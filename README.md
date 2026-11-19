@@ -1,0 +1,1 @@
+# elite-dangerous-helper-app
