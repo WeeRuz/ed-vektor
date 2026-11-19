@@ -7,7 +7,7 @@ Arbetsnamn: **Elite Dangerous Helper App**. Detta dokument ersätter `elite-nexu
 - Elite Nexus (Rust + egui, källkoden i `EliteNexus-main.zip`) är **endast referens**: för att förstå spelets data, vilka problem som redan är lösta och vilka fallgropar som finns.
 - Tekniker och lösningsidéer får återanvändas, men skrivs om i den nya appen.
 - **Undantag:** när WeeRuz uttryckligen säger att något ska flyttas över i princip rakt av, görs det. Det noteras då under "Överflyttat från Elite Nexus" längst ner, med vad och varför.
-- Kodspråk och GUI-ramverk är **inte bestämda**. Inget i planen förutsätter Rust/egui.
+- Kodspråk och GUI-ramverk: **C# / .NET + Avalonia** (beslutat 2026-11-19, se [decisions/0001-sprak-och-ramverk.md](decisions/0001-sprak-och-ramverk.md)).
 
 ## Vad appen ska göra (övergripande)
 En desktop-app som följer Elite Dangerous medan man spelar, genom spelets egna lokala filer, och samlar det man annars behöver flera verktyg och webbplatser för. Exakt omfång för första versionen bestäms tillsammans (se Öppna beslut).
@@ -44,13 +44,7 @@ Spelet körs på Windows och på Linux via Proton/Wine. Om appen ska stödja Lin
 - Linux (Steam/Proton): `<steamapps>/compatdata/359320/pfx/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous`
 
 ## Öppna beslut (diskuteras härnäst)
-1. **Språk och GUI-ramverk.** Exempel på alternativ, inget valt:
-   - Rust + egui (som förut) eller Rust + Slint/Iced
-   - Rust eller annat backend + webb-UI via Tauri
-   - C#/.NET med Avalonia eller WPF/WinUI
-   - TypeScript + Electron
-   - Python + Qt (PySide6)
-   Att väga in: prestanda vid stora journalhistoriker, plattformsstöd, hur lätt det är att göra snyggt UI, overlay-möjligheter, och vad WeeRuz vill lära sig/trivs med.
+1. ~~**Språk och GUI-ramverk.**~~ Beslutat: C# / .NET + Avalonia, se [decisions/0001-sprak-och-ramverk.md](decisions/0001-sprak-och-ramverk.md).
 2. **Omfång för första versionen.** Vilka sidor/funktioner först (t.ex. översikt, navigation/rutt, utforskning, exobiologi, marknad, engineering, flotta, uppdrag, carrier, kolonisering, mining).
 3. **Datakällor från start.** Bara journalen, eller även Spansh/EDSM/Inara/EDDN?
 4. **Lokal galaxdatabas** (som i Elite Nexus) eller bara uppslag mot externa API:er?
@@ -58,7 +52,7 @@ Spelet körs på Windows och på Linux via Proton/Wine. Om appen ska stödja Lin
 6. **Overlay i spelet** – ska det finnas med, och i så fall när?
 7. **Licens och synlighet** för repot (privat nu; öppen källkod senare?).
 
-## Föreslagen repostruktur (tills språk är valt)
+## Föreslagen repostruktur
 ```
 README.md          kort beskrivning
 docs/
@@ -67,7 +61,7 @@ docs/
   research/        egna anteckningar om journalformat och externa tjänster
 .gitignore
 ```
-Kodmappar läggs till när språk och ramverk är bestämda.
+Kodmappar (`src/`, `tests/`, solution-fil) läggs till när första koden skrivs. Uppdelningen i lager ovan blir egna .NET-projekt, så att journal, spelkunskap och modell kan testas utan GUI.
 
 ## Arbetssätt
 - En logisk ändring per commit, ämnesrad i imperativ.
