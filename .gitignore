@@ -1,0 +1,15 @@
+# Lokal användardata och hemligheter
+*.db
+*.db-wal
+*.db-shm
+*.log
+.env
+.env.*
+secrets/
+data-local/
+
+# Editorer och OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
