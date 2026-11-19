@@ -1,0 +1,78 @@
+# Elite Dangerous Helper App – strukturplan
+
+Arbetsnamn: **Elite Dangerous Helper App**. Detta dokument ersätter `elite-nexus-struktur.md` som styrdokument. Det gamla dokumentet ligger kvar som beskrivning av den förra appen (Elite Nexus).
+
+## Utgångspunkt
+- Appen byggs **helt ny från grunden**. Ingen kod, struktur eller filnamn tas över från Elite Nexus som standard.
+- Elite Nexus (Rust + egui, källkoden i `EliteNexus-main.zip`) är **endast referens**: för att förstå spelets data, vilka problem som redan är lösta och vilka fallgropar som finns.
+- Tekniker och lösningsidéer får återanvändas, men skrivs om i den nya appen.
+- **Undantag:** när Linus uttryckligen säger att något ska flyttas över i princip rakt av, görs det. Det noteras då under "Överflyttat från Elite Nexus" längst ner, med vad och varför.
+- Kodspråk och GUI-ramverk är **inte bestämda**. Inget i planen förutsätter Rust/egui.
+
+## Vad appen ska göra (övergripande)
+En desktop-app som följer Elite Dangerous medan man spelar, genom spelets egna lokala filer, och samlar det man annars behöver flera verktyg och webbplatser för. Exakt omfång för första versionen bestäms tillsammans (se Öppna beslut).
+
+Datakällor som finns att tillgå:
+- **Journalfiler** (`Journal.*.log`, en JSON-händelse per rad) och **companion-filer** (`Status.json`, `NavRoute.json`, `Market.json`, `Cargo.json`, `ModulesInfo.json`, `Outfitting.json`, `Shipyard.json`, `Backpack.json`, `ShipLocker.json`, `FCMaterials.json`). Detta är kärnan och fungerar helt offline.
+- **Externa tjänster** (valfria): Spansh (planerare, sökning), EDSM, Inara, EDDN (marknads- och systemdata i realtid), Frontiers CAPI.
+
+## Arkitekturprinciper (språkoberoende)
+Lärdomar från Elite Nexus som är värda att bygga vidare på, oavsett språk:
+
+1. **Lager med tydlig beroenderiktning.**
+   - *Journal* – läser och tolkar filerna till typade händelser. Ingen GUI, inget nätverk.
+   - *Spelkunskap* – statisk data (skepp, moduler, material, exobiologi, utforskningsvärden, ranker).
+   - *Modell/tillstånd* – en ren tillståndsmaskin som tar händelser och bygger upp spelarens läge (plats, skepp, last, uppdrag, utforskning …). Deterministisk och lätt att testa genom att spela upp en journal.
+   - *Tjänster* – nätverk, databas, externa API:er. Var för sig.
+   - *UI* – läser tillståndet och visar det. Ändrar det aldrig direkt.
+2. **UI blockeras aldrig.** Fil-I/O, databas och HTTP körs i bakgrunden; UI hämtar resultat när de är klara.
+3. **Historik och live hålls isär.** Gamla journaler läses in för att bygga upp tillståndet, men bara nya live-händelser får ge larm eller skickas vidare till externa tjänster.
+4. **Tålig inläsning.** Okända eller saknade fält i spelets data ska ignoreras, aldrig krascha appen. Spelet ändrar format mellan uppdateringar.
+5. **Uppspelning som testmetod.** En inspelad journal ska kunna spelas upp mot modellen för att testa och felsöka utan att spelet körs.
+6. **Ärliga gränssnitt.** Visa varifrån data kommer och vad den inte kan visa.
+7. **Enkel yta, dold djup.** Vettiga standardval från spelarens läge, avancerade inställningar bakom en ihopfälld sektion.
+
+## Hårda regler
+- Uppladdning till externa tjänster är alltid **opt-in**, och bara live-händelser skickas. Historik laddas aldrig upp.
+- Appen ändrar aldrig något i spelets mapp eller inställningar utan att användaren uttryckligen klickat för det, och originalet ska alltid kunna återställas.
+- API-nycklar sparas skyddat (OS:ets nyckelförråd) och committas aldrig. Inte heller databaser, loggar eller användardata.
+- Läs på om en extern tjänst innan integrationen byggs; dokumentation och verklighet skiljer sig ibland (gäller särskilt EDDN). `docs/research/` i Elite Nexus är bra referens här.
+
+## Plattformar
+Spelet körs på Windows och på Linux via Proton/Wine. Om appen ska stödja Linux (och macOS) från början påverkar det valet av språk och ramverk. Journalmappen ligger på olika ställen per plattform:
+- Windows: `%USERPROFILE%\Saved Games\Frontier Developments\Elite Dangerous`
+- Linux (Steam/Proton): `<steamapps>/compatdata/359320/pfx/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous`
+
+## Öppna beslut (diskuteras härnäst)
+1. **Språk och GUI-ramverk.** Exempel på alternativ, inget valt:
+   - Rust + egui (som förut) eller Rust + Slint/Iced
+   - Rust eller annat backend + webb-UI via Tauri
+   - C#/.NET med Avalonia eller WPF/WinUI
+   - TypeScript + Electron
+   - Python + Qt (PySide6)
+   Att väga in: prestanda vid stora journalhistoriker, plattformsstöd, hur lätt det är att göra snyggt UI, overlay-möjligheter, och vad Linus vill lära sig/trivs med.
+2. **Omfång för första versionen.** Vilka sidor/funktioner först (t.ex. översikt, navigation/rutt, utforskning, exobiologi, marknad, engineering, flotta, uppdrag, carrier, kolonisering, mining).
+3. **Datakällor från start.** Bara journalen, eller även Spansh/EDSM/Inara/EDDN?
+4. **Lokal galaxdatabas** (som i Elite Nexus) eller bara uppslag mot externa API:er?
+5. **Plattformar från start.** Bara Windows, eller Windows + Linux direkt?
+6. **Overlay i spelet** – ska det finnas med, och i så fall när?
+7. **Licens och synlighet** för repot (privat nu; öppen källkod senare?).
+
+## Föreslagen repostruktur (tills språk är valt)
+```
+README.md          kort beskrivning
+docs/
+  struktur.md      detta dokument
+  decisions/       ett kort beslutsdokument per större val (språk, ramverk, omfång …)
+  research/        egna anteckningar om journalformat och externa tjänster
+.gitignore
+```
+Kodmappar läggs till när språk och ramverk är bestämda.
+
+## Arbetssätt
+- En logisk ändring per commit, ämnesrad i imperativ.
+- Kod och kommentarer på engelska; dokument och diskussion får vara på svenska.
+- Större val skrivs ner i `docs/decisions/` så att det går att se varför något blev som det blev.
+
+## Överflyttat från Elite Nexus
+*(Tomt. Fylls i när Linus uttryckligen ber om att något flyttas över.)*
