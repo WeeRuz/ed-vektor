@@ -2,7 +2,7 @@
 
 En ny hjälpapp för Elite Dangerous som följer spelet via dess journal- och statusfiler. Arbetsnamn tills vidare.
 
-Projektet är i planeringsfasen. Språk och GUI-ramverk är inte bestämda än.
+Projektet är i planeringsfasen. Byggs i C# / .NET med Avalonia som GUI-ramverk.
 
 - [Strukturplan](docs/struktur.md) – utgångspunkt, arkitekturprinciper, regler och öppna beslut
 - [docs/decisions/](docs/decisions/) – ett dokument per större beslut
