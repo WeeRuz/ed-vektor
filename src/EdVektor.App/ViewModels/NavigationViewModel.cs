@@ -111,6 +111,22 @@ public sealed class NavigationViewModel : ObservableObject
 
     public bool LookupsOff => !_routes.Lookup.EdsmOn && !_routes.Lookup.SpanshOn;
 
+    private string _copiedText = "";
+    private Avalonia.Threading.DispatcherTimer? _copiedTimer;
+
+    /// <summary>"Copied Coests YM-Q d6-97" for a moment after a row was clicked.</summary>
+    public string CopiedText { get => _copiedText; private set { if (Set(ref _copiedText, value)) OnPropertyChanged(nameof(HasCopied)); } }
+    public bool HasCopied => CopiedText.Length > 0;
+
+    public void ShowCopied(string name)
+    {
+        CopiedText = "Copied " + name;
+        _copiedTimer?.Stop();
+        _copiedTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+        _copiedTimer.Tick += (_, _) => { _copiedTimer.Stop(); CopiedText = ""; };
+        _copiedTimer.Start();
+    }
+
     private void Rebuild()
     {
         Rows.Clear();
@@ -119,6 +135,8 @@ public sealed class NavigationViewModel : ObservableObject
         var aheadFrom = current >= 0 ? current + 1 : _routes.Active.IsGameRoute ? 1 : 0;
         for (var i = 0; i < stops.Count; i++)
         {
+            // Where you are is shown above the list ("You are in").
+            if (i == current) continue;
             var jump = i > 0 ? stops[i - 1].DistanceTo(stops[i]) : null;
             var ahead = i >= aheadFrom;
             var lookedUp = ahead && i < aheadFrom + RouteService.Lookahead;
