@@ -1,25 +1,52 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using EdVektor.Journal;
 
 namespace EdVektor.Services;
 
 /// <summary>
-/// Holds the service clients and feeds them: settings when they change, live journal lines as they come.
-/// A service without a client still gets its state reported, so the status bar can say it is on but not
-/// built yet.
+/// Holds the service clients and feeds them: settings when they change, live journal events as they come.
+/// A service without a client still gets its state reported, so the status bar can say what is set up.
 /// </summary>
+/// <remarks>
+/// Journal lines are read and parsed on a worker thread, never on the caller's. The history only builds up
+/// the game state (where the commander is, which game version); it is never passed to a client.
+/// </remarks>
 public sealed class ServiceHub : IAsyncDisposable
 {
+    private abstract record Work;
+    private sealed record History(IReadOnlyList<JournalEntry> Entries) : Work;
+    private sealed record Live(IReadOnlyList<JournalEntry> Entries) : Work;
+
     private readonly Dictionary<ServiceId, IServiceReporter> _reporters;
     private readonly Dictionary<ServiceId, IServiceClient> _clients = [];
+    private readonly GameContextTracker _tracker = new();
+    private readonly Func<JournalEntry, string?> _readLine;
+    private readonly Channel<Work>? _work;
+    private readonly Task? _worker;
+    private volatile IServiceClient[] _clientList = [];
 
-    public ServiceHub(ServiceConfig config, IReadOnlyDictionary<ServiceId, IServiceReporter>? reporters = null)
+    /// <param name="readLine">Reads an entry's JSON (tests pass their own).</param>
+    /// <param name="inline">Process journal entries on the caller's thread (tests).</param>
+    public ServiceHub(ServiceConfig config, IReadOnlyDictionary<ServiceId, IServiceReporter>? reporters = null,
+        Func<JournalEntry, string?>? readLine = null, bool inline = false)
     {
         Config = config;
         _reporters = reporters?.ToDictionary() ?? [];
+        _readLine = readLine ?? JournalFiles.ReadLine;
         foreach (var (id, reporter) in _reporters) reporter.Configured(config.State(id));
+        if (!inline)
+        {
+            _work = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
+            _worker = Task.Run(WorkAsync);
+        }
     }
 
     public ServiceConfig Config { get; private set; }
+
+    /// <summary>The game state after the last journal event processed.</summary>
+    public GameContext Context => _tracker.Current;
 
     /// <summary>The reporter for a service; a no-op one if the app gave none.</summary>
     public IServiceReporter Reporter(ServiceId id) => _reporters.TryGetValue(id, out var r) ? r : NullReporter.Instance;
@@ -31,6 +58,7 @@ public sealed class ServiceHub : IAsyncDisposable
     {
         if (!_clients.TryAdd(client.Id, client))
             throw new InvalidOperationException($"A client for {client.Id} is already registered.");
+        _clientList = [.. _clients.Values];
         client.Configure(Config);
     }
 
@@ -44,14 +72,16 @@ public sealed class ServiceHub : IAsyncDisposable
         foreach (var client in _clients.Values) client.Configure(config);
     }
 
+    /// <summary>The journal history was (re)read: rebuild the game state from it. Nothing is sent.</summary>
+    public void OnHistory(IReadOnlyList<JournalEntry> entries) => Post(new History(entries));
+
     /// <summary>Live journal lines, from the journal service. History must not be passed here.</summary>
     public void OnLiveEntries(IReadOnlyList<JournalEntry> entries)
     {
-        if (entries.Count == 0) return;
-        foreach (var client in _clients.Values) client.OnLiveEntries(entries);
+        if (entries.Count > 0) Post(new Live(entries));
     }
 
-    /// <summary>Checks a service's key or sign-in; says so plainly if there is no client yet.</summary>
+    /// <summary>Checks a service's key or sign-in; says so plainly if there is no client.</summary>
     public Task<ConnectionCheck> CheckAsync(ServiceId id, CancellationToken cancellationToken = default)
     {
         if (!Config.IsReady(id)) return Task.FromResult(new ConnectionCheck(false, Config.State(id).Text));
@@ -62,8 +92,75 @@ public sealed class ServiceHub : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_work is not null)
+        {
+            _work.Writer.TryComplete();
+            try { await _worker!.WaitAsync(TimeSpan.FromSeconds(2)); } catch (TimeoutException) { }
+        }
         foreach (var client in _clients.Values) await client.DisposeAsync();
         _clients.Clear();
+        _clientList = [];
+    }
+
+    // ---- Worker -------------------------------------------------------------------------------
+
+    private void Post(Work work)
+    {
+        if (_work is null) Process(work);
+        else _work.Writer.TryWrite(work);
+    }
+
+    private async Task WorkAsync()
+    {
+        await foreach (var work in _work!.Reader.ReadAllAsync())
+        {
+            try { Process(work); }
+            catch (Exception ex) { Console.Error.WriteLine($"Services: {ex}"); }
+        }
+    }
+
+    private void Process(Work work)
+    {
+        switch (work)
+        {
+            case History h:
+                _tracker.Reset();
+                // Only the last game session matters for the state: start at its Fileheader.
+                var start = 0;
+                for (var i = h.Entries.Count - 1; i >= 0; i--)
+                    if (h.Entries[i].Event == "Fileheader") { start = i; break; }
+                for (var i = start; i < h.Entries.Count; i++)
+                    if (Parse(h.Entries[i]) is { } o) _tracker.Apply(h.Entries[i].Event, o);
+                break;
+
+            case Live l:
+                var events = new List<LiveEvent>(l.Entries.Count);
+                foreach (var entry in l.Entries)
+                {
+                    if (Parse(entry) is not { } o) continue;
+                    var context = _tracker.Apply(entry.Event, o);
+                    events.Add(new LiveEvent(entry.Event, entry.Timestamp, o, context, Path.GetDirectoryName(entry.File) ?? ""));
+                }
+                if (events.Count == 0) return;
+                foreach (var client in _clientList)
+                {
+                    try { client.OnLiveEvents(events); }
+                    catch (Exception ex) { Console.Error.WriteLine($"{client.Id}: {ex}"); }
+                }
+                break;
+        }
+    }
+
+    private JsonObject? Parse(JournalEntry entry)
+    {
+        try
+        {
+            return _readLine(entry) is { } line ? JsonNode.Parse(line) as JsonObject : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private sealed class NullReporter : IServiceReporter

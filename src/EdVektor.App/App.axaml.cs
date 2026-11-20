@@ -25,7 +25,8 @@ public partial class App : Application
             desktop.MainWindow = new MainWindow { DataContext = new MainViewModel(settings, journal, api, connections) };
             desktop.Exit += (_, _) =>
             {
-                connections.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                // Off the UI thread: the clients' last sends must not wait for it.
+                Task.Run(() => connections.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(5));
                 journal.Dispose();
                 settings.Save();
             };
