@@ -1,0 +1,90 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The app's look, "Vektor". Cold cockpit HUD. Blue-black glass, ice cyan for what you can act on, sharp corners, a thin square-ended line, wide technical type (Tomorrow, Share Tech Mono).
+       Every view and style uses these keys, never raw values: change the look here. -->
+
+  <!-- Surfaces, back to front -->
+  <Color x:Key="WindowColor">#0A0E13</Color>
+  <Color x:Key="SidebarColor">#0E141B</Color>
+  <Color x:Key="CardColor">#111922</Color>
+  <Color x:Key="CardHiColor">#1A2531</Color>
+  <Color x:Key="FieldColor">#0C1218</Color>
+  <Color x:Key="SeparatorColor">#1D2935</Color>
+
+  <!-- Text: primary, secondary, tertiary -->
+  <Color x:Key="TextColor">#E6EEF5</Color>
+  <Color x:Key="DimColor">#8497A8</Color>
+  <Color x:Key="FaintColor">#55687A</Color>
+
+  <!-- Accent: the one colour for what you can act on and what is selected -->
+  <Color x:Key="AccentColor">#3DD9EB</Color>
+  <Color x:Key="AccentSoftColor">#8BEAF4</Color>
+  <Color x:Key="AccentBgColor">#0F3A44</Color>
+  <Color x:Key="OnAccentColor">#03151A</Color>
+
+  <!-- Meaning -->
+  <Color x:Key="GoodColor">#5BE39A</Color>
+  <Color x:Key="WarnColor">#F2C94C</Color>
+  <Color x:Key="BadColor">#FF5A6A</Color>
+  <Color x:Key="InfoColor">#7AA7FF</Color>
+  <Color x:Key="GoldColor">#E8C25A</Color>
+
+  <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
+  <SolidColorBrush x:Key="SidebarBrush" Color="{StaticResource SidebarColor}" />
+  <SolidColorBrush x:Key="CardBrush" Color="{StaticResource CardColor}" />
+  <SolidColorBrush x:Key="CardHiBrush" Color="{StaticResource CardHiColor}" />
+  <SolidColorBrush x:Key="FieldBrush" Color="{StaticResource FieldColor}" />
+  <SolidColorBrush x:Key="SeparatorBrush" Color="{StaticResource SeparatorColor}" />
+  <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+  <SolidColorBrush x:Key="DimBrush" Color="{StaticResource DimColor}" />
+  <SolidColorBrush x:Key="FaintBrush" Color="{StaticResource FaintColor}" />
+  <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+  <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
+  <SolidColorBrush x:Key="AccentBgBrush" Color="{StaticResource AccentBgColor}" />
+  <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
+  <SolidColorBrush x:Key="GoodBrush" Color="{StaticResource GoodColor}" />
+  <SolidColorBrush x:Key="WarnBrush" Color="{StaticResource WarnColor}" />
+  <SolidColorBrush x:Key="BadBrush" Color="{StaticResource BadColor}" />
+  <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
+  <SolidColorBrush x:Key="GoldBrush" Color="{StaticResource GoldColor}" />
+
+  <!-- Overlays for hover, selection, alternate rows and dialogs -->
+  <SolidColorBrush x:Key="HoverBrush" Color="#123DD9EB" />
+  <Color x:Key="SelectedColor">#1F3DD9EB</Color>
+  <SolidColorBrush x:Key="ZebraBrush" Color="#06FFFFFF" />
+  <SolidColorBrush x:Key="ScrimBrush" Color="#B3050709" />
+
+  <SolidColorBrush x:Key="SelectedBrush" Color="{StaticResource SelectedColor}" />
+
+  <!-- The selected menu item -->
+  <SolidColorBrush x:Key="NavSelectedBrush" Color="{StaticResource SelectedColor}" />
+  <SolidColorBrush x:Key="NavSelectedTextBrush" Color="{StaticResource TextColor}" />
+  <SolidColorBrush x:Key="NavSelectedIconBrush" Color="{StaticResource AccentColor}" />
+
+  <!-- Shape -->
+  <CornerRadius x:Key="PanelRadius">2</CornerRadius>
+  <CornerRadius x:Key="BigRadius">2</CornerRadius>
+  <CornerRadius x:Key="ControlRadius">2</CornerRadius>
+  <CornerRadius x:Key="PillRadius">2</CornerRadius>
+  <CornerRadius x:Key="SmallRadius">1</CornerRadius>
+  <!-- Accent bar on the left edge of the selected menu item (0 = none) -->
+  <Thickness x:Key="NavIndicator">2,0,0,0</Thickness>
+
+  <!-- Icons: line width in pixels at 18 px, line ends and corners -->
+  <x:Double x:Key="IconStroke">1.4</x:Double>
+  <PenLineCap x:Key="IconCap">Square</PenLineCap>
+  <PenLineJoin x:Key="IconJoin">Miter</PenLineJoin>
+
+  <!-- Type -->
+  <FontFamily x:Key="DisplayFont">avares://EdVektor/Assets/Fonts#Tomorrow</FontFamily>
+  <FontFamily x:Key="UiFont">avares://EdVektor/Assets/Fonts#Tomorrow</FontFamily>
+  <FontFamily x:Key="MonoFont">avares://EdVektor/Assets/Fonts#Share Tech Mono</FontFamily>
+  <FontFamily x:Key="LabelFont">avares://EdVektor/Assets/Fonts#Tomorrow</FontFamily>
+  <FontWeight x:Key="TitleWeight">SemiBold</FontWeight>
+  <x:Double x:Key="GroupLetterSpacing">2</x:Double>
+  <x:Double x:Key="LargeTitleSize">28</x:Double>
+  <x:Double x:Key="TitleSize">22</x:Double>
+  <x:Double x:Key="HeadlineSize">16</x:Double>
+  <x:Double x:Key="BodySize">14</x:Double>
+  <x:Double x:Key="CaptionSize">12</x:Double>
+</ResourceDictionary>

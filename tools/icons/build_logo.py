@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the ED Vektor logo: a sharp V inside target-frame corners, on a dark plate with cut corners.
 
-Writes src/EdHelper.App/Assets/Logo.svg (the master) and Assets/EdVektor.ico (16-256 px), which is
+Writes src/EdVektor.App/Assets/Logo.svg (the master) and Assets/EdVektor.ico (16-256 px), which is
 the exe's icon and the window's icon. The title-bar mark is the same drawing without the plate
 (Icon.Logo in tools/icons/build_icons.py).
 Run:  pip install cairosvg pillow && python3 tools/icons/build_logo.py
@@ -9,7 +9,7 @@ Run:  pip install cairosvg pillow && python3 tools/icons/build_logo.py
 import io
 from pathlib import Path
 
-ASSETS = Path(__file__).resolve().parents[2] / "src/EdHelper.App/Assets"
+ASSETS = Path(__file__).resolve().parents[2] / "src/EdVektor.App/Assets"
 ACCENT, PLATE, EDGE = "#3DD9EB", "#0A0E13", "#1D3A44"
 
 

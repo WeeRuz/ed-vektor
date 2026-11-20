@@ -1,0 +1,18 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EdVektor.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <!-- The look: colours, shapes, type and icon line (change it here) -->
+        <ResourceInclude Source="avares://EdVektor/Theme/Theme.axaml" />
+        <ResourceInclude Source="avares://EdVektor/Assets/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://EdVektor/Theme/Styles.axaml" />
+  </Application.Styles>
+</Application>
