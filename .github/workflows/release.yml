@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the Windows app (EdHelper.exe) and attaches it as a zip to a GitHub Release.
+# Builds the Windows app (EDVektor.exe) and attaches it as a zip to a GitHub Release.
 # Three ways to start it:
 #   1. Push a version tag:   git tag v0.1.0 && git push origin v0.1.0   (also "0.1.0" without v)
 #   2. Publish a release on GitHub's Releases page (the zip is added to that release).
@@ -23,8 +23,8 @@ jobs:
   release:
     runs-on: windows-latest
     env:
-      PROJECT: src/EdHelper.App/EdHelper.App.csproj
-      APP_NAME: EdHelper
+      PROJECT: src/EdVektor.App/EdVektor.App.csproj
+      APP_NAME: EDVektor
       TAG: ${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +36,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Test
-        run: dotnet test EliteDangerousHelper.slnx -c Release
+        run: dotnet test EdVektor.slnx -c Release
 
       - name: Publish (self-contained, single file, win-x64)
         shell: pwsh

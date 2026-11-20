@@ -1,6 +1,6 @@
-# Elite Dangerous Helper App – strukturplan
+# ED Vektor – strukturplan
 
-Arbetsnamn: **Elite Dangerous Helper App**. Detta dokument ersätter `elite-nexus-struktur.md` som styrdokument. Det gamla dokumentet ligger kvar som beskrivning av den förra appen (Elite Nexus).
+Appen heter **ED Vektor** (hette tidigare arbetsnamnet Elite Dangerous Helper App / EdHelper). Detta dokument ersätter `elite-nexus-struktur.md` som styrdokument. Det gamla dokumentet ligger kvar som beskrivning av den förra appen (Elite Nexus).
 
 ## Utgångspunkt
 - Appen byggs **helt ny från grunden**. Ingen kod, struktur eller filnamn tas över från Elite Nexus som standard.
@@ -55,18 +55,18 @@ Spelet körs på Windows och på Linux via Proton/Wine. Om appen ska stödja Lin
 ## Repostruktur
 ```
 README.md                    kort beskrivning, hur man kör appen
-EliteDangerousHelper.slnx    solution-fil (öppnas i Visual Studio / Rider / VS Code)
+EdVektor.slnx                solution-fil (öppnas i Visual Studio / Rider / VS Code)
 src/
-  EdHelper.App/              själva appen (Avalonia): huvudfönster, sektioner, tema
+  EdVektor.App/              själva appen (Avalonia): huvudfönster, sektioner, tema
     Navigation/              listan över sektioner och snabbsökningen
     ViewModels/              tillstånd för fönster och sektioner
     Views/                   XAML-vyer
     Theme/                   temat Vektor (Theme.axaml: färger, former, typsnitt, ikonlinje) och kontrollstilar (Styles.axaml)
     Services/                inställningar (JSON i app-datamappen) och journal-tjänsten som följer journalen live
     Assets/                  egna ikoner (Icons.axaml, ritas i tools/icons/build_icons.py) och typsnitt (Fonts: Tomorrow, Share Tech Mono; OFL)
-  EdHelper.Journal/          journal-lagret: hitta mappen, läsa filerna, beskriva händelser. Ingen GUI, inget nätverk.
+  EdVektor.Journal/          journal-lagret: hitta mappen, läsa filerna, beskriva händelser. Ingen GUI, inget nätverk.
 tests/
-  EdHelper.Journal.Tests/    tester för journal-lagret (xUnit), körs med `dotnet test`
+  EdVektor.Journal.Tests/    tester för journal-lagret (xUnit), körs med `dotnet test`
 prototypes/                  fristående prototyper (t.ex. OverlayPrototype)
 docs/
   struktur.md                detta dokument
@@ -76,7 +76,7 @@ docs/
 Lagren ovan (journal, spelkunskap, modell, tjänster) blir egna .NET-projekt under `src/` när de skrivs, så att de kan testas utan GUI. Tester hamnar i `tests/`.
 
 ### Journalen
-- Mappen hittas automatiskt: Windows "Sparade spel" (`Saved Games\Frontier Developments\Elite Dangerous`, även om mappen flyttats), på Linux Steams Proton-mapp i alla Steam-bibliotek. Kan ändras under Settings; valet sparas i `%APPDATA%\EdHelper\settings.json` (Linux `~/.config/EdHelper/`).
+- Mappen hittas automatiskt: Windows "Sparade spel" (`Saved Games\Frontier Developments\Elite Dangerous`, även om mappen flyttats), på Linux Steams Proton-mapp i alla Steam-bibliotek. Kan ändras under Settings; valet sparas i `%APPDATA%\EDVektor\settings.json` (Linux `~/.config/EDVektor/`). Inställningar från det gamla namnet (`EdHelper`) kopieras över vid första start.
 - Hela historiken läses i bakgrunden när appen startar, sedan kontrolleras mappen varje sekund efter nya rader och nya filer. En rad som spelet håller på att skriva väntar till nästa läsning.
 - Bara tidsstämpel, händelsenamn och var raden ligger hålls i minnet; full JSON läses från filen när den behövs.
 - Trasiga rader hoppas över, okända fält ignoreras.
