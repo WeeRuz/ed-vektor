@@ -88,13 +88,22 @@ public sealed class OverlayWindow : Window
         {
             _hwnd = hwnd;
             Win32Properties.AddWndProcHookCallback(this, WndProcHook);
-            Win32.RegisterHotKey(_hwnd, HotkeyToggleEdit, Win32.MOD_CONTROL | Win32.MOD_ALT | Win32.MOD_NOREPEAT, 'O');
-            Win32.RegisterHotKey(_hwnd, HotkeyReload, Win32.MOD_CONTROL | Win32.MOD_ALT | Win32.MOD_NOREPEAT, 'R');
-            Win32.RegisterHotKey(_hwnd, HotkeyQuit, Win32.MOD_CONTROL | Win32.MOD_ALT | Win32.MOD_NOREPEAT, 'Q');
+            RegisterHotkey(HotkeyToggleEdit, 'O', "Ctrl+Alt+O (edit/lås)");
+            RegisterHotkey(HotkeyReload, 'R', "Ctrl+Alt+R (ladda om)");
+            RegisterHotkey(HotkeyQuit, 'Q', "Ctrl+Alt+Q (avsluta)");
             _topmostKeeper.Start();
         }
 
         ApplyMode();
+    }
+
+    private void RegisterHotkey(int id, char key, string description)
+    {
+        var ok = Win32.RegisterHotKey(_hwnd, id, Win32.MOD_CONTROL | Win32.MOD_ALT | Win32.MOD_NOREPEAT, key);
+        // Fails if another program already owns the same combination.
+        Console.WriteLine(ok
+            ? $"Snabbtangent registrerad: {description}"
+            : $"KUNDE INTE registrera {description}, Win32-fel {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()} (upptagen av annat program?)");
     }
 
     protected override void OnClosed(EventArgs e)
@@ -181,7 +190,10 @@ public sealed class OverlayWindow : Window
             {
                 case HotkeyToggleEdit: ToggleEditMode(); break;
                 case HotkeyReload: LoadOverlay(); break;
-                case HotkeyQuit: Close(); break;
+                case HotkeyQuit:
+                    Console.WriteLine("Ctrl+Alt+Q: avslutar.");
+                    Close();
+                    break;
             }
         }
         return IntPtr.Zero;

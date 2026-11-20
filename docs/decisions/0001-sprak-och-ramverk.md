@@ -29,3 +29,5 @@
 
 ## Att verifiera tidigt
 - En prototyp av ett overlay-fönster ovanpå spelet (borderless): genomskinlighet, klick-igenom och att det håller sig överst.
+
+**Verifierat 2026-11-20:** overlay-prototypen (`prototypes/OverlayPrototype/`) provkörd av WeeRuz på Windows ovanpå spelet. Genomskinlighet, klick-igenom, alltid överst, globala snabbtangenter och live-design fungerade utan problem.
