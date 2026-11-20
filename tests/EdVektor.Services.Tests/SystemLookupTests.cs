@@ -45,11 +45,15 @@ public class SystemLookupTests
     [Fact]
     public void Reads_spansh_records()
     {
-        var info = SystemLookup.ParseSpansh("""{"record":{"name":"Sol","id64":10477373803,"body_count":40,"updated_at":"2026-11-01 12:00:00+00"}}""")!;
+        const string hits = """{"count":2,"results":[{"name":"Sol","id64":1,"body_count":3},{"name":"Sol","id64":10477373803,"body_count":40,"updated_at":"2026-11-01 12:00:00+00"}]}""";
+        var info = SystemLookup.ParseSpanshSearch(hits, 10477373803, "Sol")!;
         Assert.True(info.Known);
         Assert.Equal(40, info.BodyCount);
         Assert.Equal(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero), info.Updated);
-        Assert.False(SystemLookup.ParseSpansh("""{"error":"Not found"}""")!.Known);
+        // A system with the same name but another id64 is not this one.
+        Assert.False(SystemLookup.ParseSpanshSearch(hits, 42, "Sol")!.Known);
+        Assert.False(SystemLookup.ParseSpanshSearch("""{"count":0,"results":[]}""", 42, "Lost")!.Known);
+        Assert.Null(SystemLookup.ParseSpanshSearch("<html>", 42, "Lost"));
     }
 
     [Fact]
@@ -60,9 +64,11 @@ public class SystemLookupTests
         {
             Answer = r => r.RequestUri!.Host.Contains("edsm")
                 ? Answer(HttpStatusCode.OK, r.RequestUri.Query.Contains("Sol") ? EdsmSol : "[]")
-                : r.RequestUri.AbsolutePath.EndsWith("/10477373803")
-                    ? Answer(HttpStatusCode.OK, """{"record":{"name":"Sol","body_count":40}}""")
-                    : Answer(HttpStatusCode.NotFound, """{"error":"Not found"}"""),
+                : r.Method == HttpMethod.Post && r.RequestUri.AbsolutePath == "/api/systems/search"
+                    ? Answer(HttpStatusCode.OK, r.Content!.ReadAsStringAsync().Result.Contains("\"Sol\"")
+                        ? """{"count":1,"results":[{"name":"Sol","id64":10477373803,"body_count":40}]}"""
+                        : """{"count":0,"results":[]}""")
+                    : Answer(HttpStatusCode.NotFound, ""),
         };
         var (edsm, spansh) = (new TestReporter(), new TestReporter());
         await using var lookup = new SystemLookup(new HttpClient(http), edsm, spansh, clock, autoStart: false);
@@ -137,6 +143,28 @@ public class SystemLookupTests
         Assert.False(await lookup.StepAsync());
         clock.Now += TimeSpan.FromSeconds(30);
         Assert.True(await lookup.StepAsync());
+    }
+
+    [Fact]
+    public async Task A_server_error_is_the_service_s_trouble_not_the_system_s()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));
+        var http = new FakeHttp { Answer = _ => Answer((HttpStatusCode)522, "") };
+        var edsm = new TestReporter();
+        await using var lookup = new SystemLookup(new HttpClient(http), edsm, new TestReporter(), clock, autoStart: false);
+        lookup.Configure(Lookups(spansh: false));
+        lookup.Want([Sol]);
+        // Many failures in a row: the system is still asked about once EDSM answers again.
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.True(await lookup.StepAsync());
+            clock.Now += TimeSpan.FromMinutes(11);
+        }
+        Assert.Contains("HTTP 522", edsm.Failures[0]);
+        http.Answer = _ => Answer(HttpStatusCode.OK, EdsmSol);
+        Assert.True(await lookup.StepAsync());
+        Assert.True(lookup.Edsm(Sol)!.Known);
+        Assert.Equal("application/json", http.Requests[^1].Request.Headers.Accept.Single().MediaType);
     }
 
     [Fact]
