@@ -23,9 +23,10 @@ public sealed class MainViewModel : ObservableObject
 
     private readonly SettingsStore _settings;
 
-    public MainViewModel(SettingsStore settings, JournalService journal, ApiActivity api)
+    public MainViewModel(SettingsStore settings, JournalService journal, ApiActivity api, Connections connections)
     {
         _settings = settings;
+        Connections = connections;
         Journal = journal;
         Api = api;
         StatusBar = new StatusBarViewModel(journal, api);
@@ -53,6 +54,7 @@ public sealed class MainViewModel : ObservableObject
 
     public JournalService Journal { get; }
     public ApiActivity Api { get; }
+    public Connections Connections { get; }
     public StatusBarViewModel StatusBar { get; }
 
     /// <summary>Where the status bar is; saved with the settings and applied at once.</summary>
@@ -257,6 +259,7 @@ public sealed class MainViewModel : ObservableObject
             page = item.Section.Id switch
             {
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
+                SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };

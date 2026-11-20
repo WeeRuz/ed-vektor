@@ -673,4 +673,75 @@
     <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
+  <!-- On/off switch: a square knob in a sharp track, lit with the accent when on -->
+  <Style Selector="ToggleButton.switch">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Track" Width="38" Height="20" Background="{StaticResource FieldBrush}"
+                BorderBrush="{StaticResource FaintBrush}" BorderThickness="1" CornerRadius="{StaticResource SmallRadius}">
+          <Border Name="PART_Knob" Width="12" Height="12" Margin="3,0" HorizontalAlignment="Left"
+                  Background="{StaticResource DimBrush}" CornerRadius="{StaticResource SmallRadius}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.switch:pointerover /template/ Border#PART_Track">
+    <Setter Property="BorderBrush" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.switch:checked /template/ Border#PART_Track">
+    <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.switch:checked /template/ Border#PART_Knob">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.switch:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+
+  <!-- A setting row: what it does on the left, its control on the right -->
+  <Style Selector="Grid.settingRow">
+    <Setter Property="Margin" Value="0,4" />
+  </Style>
+  <Style Selector="Grid.settingRow > StackPanel">
+    <Setter Property="Margin" Value="0,0,16,0" />
+    <Setter Property="Spacing" Value="2" />
+  </Style>
+
+  <!-- A link to a web page -->
+  <Style Selector="Button.link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+  </Style>
+  <Style Selector="Button.link:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- Status dot next to a service's state -->
+  <Style Selector="Ellipse.dot">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Fill" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="Ellipse.dot.ready">
+    <Setter Property="Fill" Value="{StaticResource GoodBrush}" />
+  </Style>
+  <Style Selector="Ellipse.dot.setup">
+    <Setter Property="Fill" Value="{StaticResource WarnBrush}" />
+  </Style>
 </Styles>
