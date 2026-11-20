@@ -3,6 +3,7 @@
              xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
              xmlns:svc="using:EdVektor.App.Services"
+             xmlns:v="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.StatusStripView"
              x:DataType="vm:StatusBarViewModel">
   <!-- The status bar as one line: used at the bottom of the window and under the top bar. -->
@@ -45,6 +46,7 @@
                 <ui:ActivityLights Out="{Binding SendPulse}" In="{Binding ReceivePulse}"
                                    IsOff="{Binding IsOff}" IsError="{Binding IsError}" />
                 <TextBlock Classes="sbKey" Classes.off="{Binding IsOff}" Classes.error="{Binding IsError}" Text="{Binding Name}" />
+                <v:ApiCountsView />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -55,9 +57,9 @@
         <Button Classes="flat sbEddn" Classes.paused="{Binding IsPaused}" Command="{Binding TogglePauseCommand}"
                 IsEnabled="{Binding CanTogglePause}" ToolTip.Tip="{Binding ToolTip}" ToolTip.ShowOnDisabled="True" DataContext="{Binding Eddn}" x:DataType="svc:ApiChannel">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <ui:ActivityLights In="{Binding ReceivePulse}" IsOff="{Binding IsOff}" IsError="{Binding IsError}" ShowOut="False" />
-            <TextBlock Classes="sbKey" Classes.off="{Binding IsOff}" Text="EDDN" />
-            <TextBlock Classes="sbValue" Classes.none="{Binding !IsActive}" Text="{Binding ReceivedShort}" IsVisible="{Binding !IsOff}" />
+            <ui:ActivityLights Out="{Binding SendPulse}" In="{Binding ReceivePulse}" IsOff="{Binding IsOff}" IsError="{Binding IsError}" />
+            <TextBlock Classes="sbKey" Classes.off="{Binding IsOff}" Classes.error="{Binding IsError}" Text="EDDN" />
+            <v:ApiCountsView />
             <TextBlock Classes="sbValue none" Text="{Binding StateText}" IsVisible="{Binding !IsActive}" />
             <ui:Glyph Classes="sb control" Data="{StaticResource Icon.Pause}" IsVisible="{Binding !IsPaused}" />
             <ui:Glyph Classes="sb control" Data="{StaticResource Icon.Play}" IsVisible="{Binding IsPaused}" />

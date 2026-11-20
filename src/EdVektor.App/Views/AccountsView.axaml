@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:v="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.AccountsView"
              x:DataType="vm:AccountsViewModel">
   <!-- Accounts & sync: one card per service. Every switch saves at once. -->
@@ -63,13 +64,15 @@
               <StackPanel>
                 <TextBlock Text="Test mode" />
                 <TextBlock Classes="caption dim" TextWrapping="Wrap"
-                           Text="Send to EDDN's test schemas only, so nothing reaches other tools. For checking that sharing works." />
+                           Text="Send to EDDN's test schemas only, so nothing reaches other tools. For checking that sharing works: once the activity below shows messages accepted and none refused, it is safe to switch it off." />
                 <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding EddnTestForced}"
                            Text="This is a test build of ED Vektor, so EDDN gets test data whatever this switch says." />
               </StackPanel>
               <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EddnTestMode}" />
             </Grid>
           </StackPanel>
+
+          <v:ServiceActivityView DataContext="{Binding EddnActivity}" />
         </StackPanel>
       </Border>
 
@@ -132,6 +135,8 @@
             </StackPanel>
             <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EdsmLookups}" />
           </Grid>
+
+          <v:ServiceActivityView DataContext="{Binding EdsmActivity}" />
         </StackPanel>
       </Border>
 
@@ -221,6 +226,8 @@
             </StackPanel>
             <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding SpanshLookups}" />
           </Grid>
+
+          <v:ServiceActivityView DataContext="{Binding SpanshActivity}" />
         </StackPanel>
       </Border>
 

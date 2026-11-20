@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <!-- Windows DPAPI, for API keys at rest. -->
+    <!-- ZeroMQ in plain C#, for the EDDN live feed. -->
+    <PackageReference Include="NetMQ" Version="4.0.4.5" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
   </ItemGroup>
 

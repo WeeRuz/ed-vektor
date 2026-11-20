@@ -169,4 +169,15 @@ public sealed class GameContextTracker
 /// <param name="Data">The event's JSON. Shared between clients: copy it before changing anything.</param>
 /// <param name="Context">The game state after the event.</param>
 /// <param name="Folder">The journal folder (companion files such as Cargo.json are there).</param>
-public sealed record LiveEvent(string Name, DateTimeOffset Timestamp, JsonObject Data, GameContext Context, string Folder);
+/// <param name="Mark">Where the event is in the journal, so a client can remember how far it got.</param>
+public sealed record LiveEvent(string Name, DateTimeOffset Timestamp, JsonObject Data, GameContext Context, string Folder, JournalMark? Mark = null);
+
+/// <summary>A place in the journal: a line in a file, with its time (used when the file is gone).</summary>
+public sealed record JournalMark(string? File, long Offset, DateTimeOffset Timestamp)
+{
+    /// <summary>The line is after this mark.</summary>
+    public bool IsBefore(string file, long offset, DateTimeOffset timestamp) =>
+        File is not null && string.Equals(Path.GetFileName(File), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+            ? offset > Offset
+            : timestamp > Timestamp;
+}

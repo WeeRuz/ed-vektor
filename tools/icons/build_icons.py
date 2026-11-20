@@ -223,6 +223,11 @@ ICONS = {
     # Uplink: a mast sending in both directions
     "Uplink": " ".join([line(12, 11, 12, 21), poly([(8.5, 21), (12, 15.5), (15.5, 21)], False),
                         arc(12, 9, 3.2, 200, 340), arc(12, 9, 6.6, 205, 335), circle(12, 9, 1.1)]),
+    # Up / Down: what went out and what came in (status bar counts, activity log)
+    "Up": line(12, 20, 12, 5) + " " + poly([(6.5, 10.5), (12, 5), (17.5, 10.5)], False),
+    "Down": line(12, 4, 12, 19) + " " + poly([(6.5, 13.5), (12, 19), (17.5, 13.5)], False),
+    # Refused: a struck-through circle
+    "Refused": circle(12, 12, 8) + " " + line(6.4, 17.6, 17.6, 6.4),
     "Folder": poly([(3, 19), (3, 5), (9.5, 5), (11.5, 7.5), (21, 7.5), (21, 19)]) + " " + line(3, 11, 21, 11),
 }
 

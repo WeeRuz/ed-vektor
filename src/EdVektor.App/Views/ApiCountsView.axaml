@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:svc="using:EdVektor.App.Services"
+             x:Class="EdVektor.App.Views.ApiCountsView"
+             x:DataType="svc:ApiChannel">
+  <!-- A service's counts in the status bar: accepted uploads, messages in, refused uploads. -->
+  <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" IsVisible="{Binding HasCounts}">
+    <StackPanel Classes="count" IsVisible="{Binding HasSent}">
+      <ui:Glyph Classes="count up" Data="{StaticResource Icon.Up}" />
+      <TextBlock Classes="count" Text="{Binding SentShort}" />
+    </StackPanel>
+    <StackPanel Classes="count" IsVisible="{Binding HasReceived}">
+      <ui:Glyph Classes="count down" Data="{StaticResource Icon.Down}" />
+      <TextBlock Classes="count" Text="{Binding ReceivedShort}" />
+    </StackPanel>
+    <StackPanel Classes="count" IsVisible="{Binding HasRefused}">
+      <ui:Glyph Classes="count refused" Data="{StaticResource Icon.Refused}" />
+      <TextBlock Classes="count refused" Text="{Binding RefusedShort}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

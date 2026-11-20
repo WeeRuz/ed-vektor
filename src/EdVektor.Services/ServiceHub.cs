@@ -131,6 +131,7 @@ public sealed class ServiceHub : IAsyncDisposable
                     if (h.Entries[i].Event == "Fileheader") { start = i; break; }
                 for (var i = start; i < h.Entries.Count; i++)
                     if (Parse(h.Entries[i]) is { } o) _tracker.Apply(h.Entries[i].Event, o);
+                foreach (var client in _clientList.OfType<ICatchUpClient>()) CatchUp(client, h.Entries);
                 break;
 
             case Live l:
@@ -139,7 +140,7 @@ public sealed class ServiceHub : IAsyncDisposable
                 {
                     if (Parse(entry) is not { } o) continue;
                     var context = _tracker.Apply(entry.Event, o);
-                    events.Add(new LiveEvent(entry.Event, entry.Timestamp, o, context, Path.GetDirectoryName(entry.File) ?? ""));
+                    events.Add(ToEvent(entry, o, context));
                 }
                 if (events.Count == 0) return;
                 foreach (var client in _clientList)
@@ -150,6 +151,40 @@ public sealed class ServiceHub : IAsyncDisposable
                 break;
         }
     }
+
+    /// <summary>Most events one catch-up sends (about a few weeks of play); older ones are left.</summary>
+    public const int MaxCatchUp = 20_000;
+
+    /// <summary>Replays the history after the client's mark, with the game state rebuilt from that session's start.</summary>
+    private void CatchUp(ICatchUpClient client, IReadOnlyList<JournalEntry> entries)
+    {
+        if (client.ResumeAfter is not { } mark) return;
+        var first = -1;
+        for (var i = 0; i < entries.Count; i++)
+            if (mark.IsBefore(entries[i].File, entries[i].Offset, entries[i].Timestamp)) { first = i; break; }
+        if (first < 0) return;
+        first = Math.Max(first, entries.Count - MaxCatchUp);
+
+        var start = 0;
+        for (var i = first; i >= 0; i--)
+            if (entries[i].Event == "Fileheader") { start = i; break; }
+
+        var tracker = new GameContextTracker();
+        var events = new List<LiveEvent>();
+        for (var i = start; i < entries.Count; i++)
+        {
+            if (Parse(entries[i]) is not { } o) continue;
+            var context = tracker.Apply(entries[i].Event, o);
+            if (i >= first) events.Add(ToEvent(entries[i], o, context));
+        }
+        if (events.Count == 0) return;
+        try { client.OnCatchUp(events); }
+        catch (Exception ex) { Console.Error.WriteLine($"Catch-up: {ex}"); }
+    }
+
+    private static LiveEvent ToEvent(JournalEntry entry, JsonObject o, GameContext context) =>
+        new(entry.Event, entry.Timestamp, o, context, Path.GetDirectoryName(entry.File) ?? "",
+            new JournalMark(entry.File, entry.Offset, entry.Timestamp));
 
     private JsonObject? Parse(JournalEntry entry)
     {
@@ -170,6 +205,9 @@ public sealed class ServiceHub : IAsyncDisposable
         public void Connected() { }
         public void Disconnected() { }
         public void RequestSent() { }
+        public void Uploaded(int items) { }
+        public void Rejected(int items, string reason) { }
+        public void Queued(int count) { }
         public void DataReceived(long bytes = 0, int messages = 1) { }
         public void Failed(string message) { }
     }

@@ -11,16 +11,18 @@ namespace EdVektor.Services.Edsm;
 /// Batches go out after a jump, docking or session change, after 10 s without new events, or at 100 events.
 /// Only the Live galaxy (game 4.x), never beta, never as crew in someone else's ship. EDSM ignores events it has
 /// already stored (msgnum 101/103), so another tool sending the same journal does no harm.
-/// The queue lives in memory: what is unsent when the app closes is lost.
+/// The last event EDSM accepted is saved (edsm-sync.json). When the app starts, everything after it in the journal
+/// is sent (<see cref="ICatchUpClient"/>), so nothing is lost when the app was closed or the game ran without it.
+/// When sync is first switched on, it starts from that moment; switching it off forgets the place.
 /// </remarks>
-public sealed class EdsmClient : IServiceClient
+public sealed class EdsmClient : IServiceClient, ICatchUpClient
 {
     private const int BatchSize = 100;
     private const int MaxPending = 5000;
     private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan DiscardRefresh = TimeSpan.FromHours(6);
 
-    private sealed record Pending(string GameVersion, string GameBuild, JsonObject Event);
+    private sealed record Pending(string GameVersion, string GameBuild, JsonObject Event, JournalMark? Mark);
 
     private readonly HttpClient _http;
     private readonly IServiceReporter _reporter;
@@ -40,13 +42,18 @@ public sealed class EdsmClient : IServiceClient
     private bool _blocked;
     private DateTimeOffset _retryAt;
     private TimeSpan _backoff = TimeSpan.FromSeconds(30);
+    private readonly string? _stateFile;
+    private JournalMark? _mark;
 
     /// <param name="autoStart">Run the send loop (tests call <see cref="FlushAsync"/> themselves).</param>
-    public EdsmClient(HttpClient http, IServiceReporter reporter, TimeProvider? time = null, bool autoStart = true)
+    /// <param name="stateFile">Where the last sent event is remembered; null keeps it in memory only.</param>
+    public EdsmClient(HttpClient http, IServiceReporter reporter, TimeProvider? time = null, bool autoStart = true, string? stateFile = null)
     {
         _http = http;
         _reporter = reporter;
         _time = time ?? TimeProvider.System;
+        _stateFile = stateFile;
+        _mark = LoadMark(stateFile);
         if (autoStart) _loop = Task.Run(LoopAsync);
     }
 
@@ -65,18 +72,40 @@ public sealed class EdsmClient : IServiceClient
         if (credentials is null)
         {
             lock (_lock) _pending.Clear();
+            _reporter.Queued(0);
+            SaveMark(null);
             _reporter.Disconnected();
         }
         else
         {
+            // Switched on for the first time: start from now, not from years of history.
+            if (_mark is null) SaveMark(new JournalMark(null, 0, _time.GetUtcNow()));
             _reporter.Connected();
             _wake.Release();
         }
     }
 
+    /// <summary>The last event EDSM has from this app (null while sync is off).</summary>
+    public JournalMark? ResumeAfter => _credentials is null ? null : _mark;
+
+    /// <summary>What happened while the app was closed: queued and sent at once.</summary>
+    public void OnCatchUp(IReadOnlyList<LiveEvent> events)
+    {
+        if (_credentials is null) return;
+        Enqueue(events);
+        lock (_lock) _urgent = _pending.Count > 0;
+        _wake.Release();
+    }
+
     public void OnLiveEvents(IReadOnlyList<LiveEvent> events)
     {
         if (_credentials is null) return;
+        if (Enqueue(events)) _wake.Release();
+    }
+
+    /// <summary>Queues what EDSM wants; true if one of the events should go out at once.</summary>
+    private bool Enqueue(IReadOnlyList<LiveEvent> events)
+    {
         var urgent = false;
         lock (_lock)
         {
@@ -89,13 +118,14 @@ public sealed class EdsmClient : IServiceClient
                 if (EdsmRules.CompanionFile(ev.Name, data) is { } file && EdsmRules.ReadCompanion(ev.Folder, file, data) is { } full)
                     data = full;
                 if (_pending.Count >= MaxPending) _pending.RemoveAt(0);
-                _pending.Add(new Pending(ctx.GameVersion, ctx.GameBuild, EdsmRules.WithTransientFields(data, ctx)));
+                _pending.Add(new Pending(ctx.GameVersion, ctx.GameBuild, EdsmRules.WithTransientFields(data, ctx), ev.Mark));
                 urgent |= EdsmRules.Urgent.Contains(ev.Name);
             }
             _lastAdded = _time.GetUtcNow();
             _urgent |= urgent;
         }
-        if (urgent) _wake.Release();
+        _reporter.Queued(PendingCount);
+        return urgent;
     }
 
     public async Task<ConnectionCheck> CheckAsync(CancellationToken cancellationToken = default)
@@ -108,7 +138,7 @@ public sealed class EdsmClient : IServiceClient
             _reporter.RequestSent();
             using var response = await _http.GetAsync(url, cancellationToken);
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            _reporter.DataReceived(body.Length);
+            _reporter.DataReceived(body.Length, 0);
             var (outcome, text) = EdsmRules.Classify((int)response.StatusCode, body);
             return outcome switch
             {
@@ -144,6 +174,7 @@ public sealed class EdsmClient : IServiceClient
             }
 
             var ok = await SendAsync(credentials, batch, cancel);
+            if (ok && batch.LastOrDefault(p => p.Mark is not null)?.Mark is { } reached) SaveMark(reached);
             lock (_lock)
             {
                 if (ok)
@@ -152,6 +183,7 @@ public sealed class EdsmClient : IServiceClient
                     if (_pending.Count == 0) _urgent = false;
                 }
             }
+            if (ok) _reporter.Queued(PendingCount);
             if (!ok) return;
         }
     }
@@ -199,10 +231,10 @@ public sealed class EdsmClient : IServiceClient
         {
             case EdsmOutcome.Done:
                 _backoff = TimeSpan.FromSeconds(30);
-                _reporter.DataReceived(body.Length, batch.Count);
+                _reporter.Uploaded(batch.Count);
                 return true;
             case EdsmOutcome.BadBatch:
-                _reporter.Failed($"{text}. {batch.Count} events were dropped.");
+                _reporter.Rejected(batch.Count, text);
                 return true;
             case EdsmOutcome.BadCredentials:
             case EdsmOutcome.SoftwareRejected:
@@ -224,6 +256,44 @@ public sealed class EdsmClient : IServiceClient
         _reporter.Failed(message);
         _retryAt = _time.GetUtcNow() + _backoff;
         _backoff = TimeSpan.FromTicks(Math.Min(_backoff.Ticks * 2, TimeSpan.FromMinutes(10).Ticks));
+    }
+
+    /// <summary>The last event EDSM has, as saved; null if none (or unreadable).</summary>
+    public JournalMark? Mark => _mark;
+
+    private void SaveMark(JournalMark? mark)
+    {
+        _mark = mark;
+        if (_stateFile is null) return;
+        try
+        {
+            if (mark is null)
+            {
+                File.Delete(_stateFile);
+                return;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(_stateFile)!);
+            var tmp = _stateFile + ".tmp";
+            File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(mark));
+            File.Move(tmp, _stateFile, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"EDSM: could not save the sync position: {ex.Message}");
+        }
+    }
+
+    private static JournalMark? LoadMark(string? file)
+    {
+        if (file is null || !File.Exists(file)) return null;
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<JournalMark>(File.ReadAllText(file));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>EDSM's list of unwanted events changes now and then: fetched at start and every 6 hours.</summary>
@@ -269,8 +339,11 @@ public sealed class EdsmClient : IServiceClient
         }
     }
 
+    private int _disposed;
+
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         _stop.Cancel();
         if (_loop is not null) try { await _loop; } catch (OperationCanceledException) { }
         // One last try for what is waiting (a jump just before closing), briefly.
