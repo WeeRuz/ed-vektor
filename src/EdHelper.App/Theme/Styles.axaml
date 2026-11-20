@@ -36,15 +36,6 @@
     <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
   </Style>
 
-  <!-- Menu group title: small capitals in the label font -->
-  <Style Selector="TextBlock.groupTitle">
-    <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="{StaticResource GroupLetterSpacing}" />
-    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
-  </Style>
-
   <!-- Icons from Assets/Icons.axaml, stroked with the theme's line -->
   <Style Selector="ui|Glyph">
     <Setter Property="Width" Value="18" />
@@ -118,7 +109,7 @@
     <Setter Property="RenderTransform" Value="none" />
   </Style>
 
-  <!-- Menu item in the sidebar -->
+  <!-- Menu item (section list in the rail layout) -->
   <Style Selector="Button.nav">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -142,24 +133,6 @@
   </Style>
   <Style Selector="Button.nav.selected ui|Glyph">
     <Setter Property="Foreground" Value="{StaticResource NavSelectedIconBrush}" />
-  </Style>
-
-  <!-- Sidebar: full width with labels, or a narrow icon rail when collapsed -->
-  <Style Selector="Border.sidebar">
-    <Setter Property="Width" Value="252" />
-  </Style>
-  <Style Selector="Border.sidebar.collapsed">
-    <Setter Property="Width" Value="72" />
-  </Style>
-  <Style Selector="Border.sidebar.collapsed :is(Control).label, Border.sidebar.collapsed TextBlock.groupTitle">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <Style Selector="Border.sidebar:not(.collapsed) Separator.groupRule">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <Style Selector="Border.sidebar.collapsed Button.nav">
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="Padding" Value="0" />
   </Style>
 
   <!-- Capsule in the page header (search, status) -->

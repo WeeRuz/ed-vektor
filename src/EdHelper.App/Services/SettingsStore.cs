@@ -10,6 +10,9 @@ public sealed class AppSettings
 
     /// <summary>The section that was open when the app closed.</summary>
     public string? LastSection { get; set; }
+
+    /// <summary>Menu layout: Tabs, Rail or Dock (see MenuLayout).</summary>
+    public string? MenuLayout { get; set; }
 }
 
 /// <summary>
