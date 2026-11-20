@@ -187,6 +187,7 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
     public string EdsmText => !IsLookedUp ? "" : !routes.Lookup.EdsmOn ? "off"
         : Edsm switch
         {
+            null when routes.Lookup.EdsmGaveUp(Stop) => "No answer",
             null => Asking ? "checking…" : "waiting",
             { Known: false } => "Not on EDSM",
             { Bodies: 0 } => "No bodies",
@@ -220,6 +221,7 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
     public string SpanshText => !IsLookedUp ? "" : !routes.Lookup.SpanshOn ? "off" : Stop.SystemAddress is null ? "no id"
         : Spansh switch
         {
+            null when routes.Lookup.SpanshGaveUp(Stop) => "No answer",
             null => Asking ? "checking…" : "waiting",
             { Known: false } => "Not on Spansh",
             { BodyCount: 1 } => "1 body",
