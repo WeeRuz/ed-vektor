@@ -1,0 +1,196 @@
+using System.Collections.ObjectModel;
+using EdHelper.App.Navigation;
+
+namespace EdHelper.App.ViewModels;
+
+/// <summary>The main window: which section is open, the menu, history and the quick switcher.</summary>
+public sealed class MainViewModel : ObservableObject
+{
+    private readonly List<NavItemViewModel> _items;
+    private readonly Dictionary<SectionId, object> _pages = [];
+    private readonly List<NavItemViewModel> _back = [];
+    private readonly List<NavItemViewModel> _forward = [];
+    private NavItemViewModel _current;
+    private object _currentPage;
+    private bool _sidebarCollapsed;
+    private bool _isSwitcherOpen;
+    private string _switcherQuery = "";
+    private NavItemViewModel? _switcherHighlight;
+
+    public MainViewModel()
+    {
+        _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
+        Groups = _items
+            .GroupBy(i => i.Group)
+            .Select(g => new NavGroupViewModel(g.Key, g.ToList()))
+            .ToList();
+
+        _current = Item(SectionId.Dashboard);
+        _current.IsSelected = true;
+        _currentPage = PageFor(_current);
+
+        ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
+        OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
+    }
+
+    public IReadOnlyList<NavGroupViewModel> Groups { get; }
+    public RelayCommand ToggleSidebarCommand { get; }
+    public RelayCommand OpenSwitcherCommand { get; }
+
+    public NavItemViewModel Current
+    {
+        get => _current;
+        private set
+        {
+            if (_current == value) return;
+            _current.IsSelected = false;
+            value.IsSelected = true;
+            Set(ref _current, value);
+            CurrentPage = PageFor(value);
+        }
+    }
+
+    /// <summary>The content view model of the open section.</summary>
+    public object CurrentPage { get => _currentPage; private set => Set(ref _currentPage, value); }
+
+    public bool SidebarCollapsed { get => _sidebarCollapsed; set => Set(ref _sidebarCollapsed, value); }
+
+    public bool CanGoBack => _back.Count > 0;
+    public bool CanGoForward => _forward.Count > 0;
+
+    public void Navigate(SectionId id) => Navigate(Item(id));
+
+    public void Navigate(NavItemViewModel item)
+    {
+        CloseSwitcher();
+        if (item == Current) return;
+        _back.Add(Current);
+        _forward.Clear();
+        Current = item;
+        RaiseHistory();
+    }
+
+    /// <summary>Next (or previous) section in menu order, wrapping around.</summary>
+    public void Step(int delta)
+    {
+        var i = _items.IndexOf(Current);
+        Navigate(_items[((i + delta) % _items.Count + _items.Count) % _items.Count]);
+    }
+
+    public void GoBack()
+    {
+        if (_back.Count == 0) return;
+        _forward.Add(Current);
+        Current = Pop(_back);
+        RaiseHistory();
+    }
+
+    public void GoForward()
+    {
+        if (_forward.Count == 0) return;
+        _back.Add(Current);
+        Current = Pop(_forward);
+        RaiseHistory();
+    }
+
+    // ---- Quick switcher -------------------------------------------------------------------
+
+    public bool IsSwitcherOpen { get => _isSwitcherOpen; private set => Set(ref _isSwitcherOpen, value); }
+
+    public ObservableCollection<NavItemViewModel> SwitcherResults { get; } = [];
+
+    public string SwitcherQuery
+    {
+        get => _switcherQuery;
+        set
+        {
+            if (Set(ref _switcherQuery, value ?? "")) Filter();
+        }
+    }
+
+    public NavItemViewModel? SwitcherHighlight
+    {
+        get => _switcherHighlight;
+        set
+        {
+            if (_switcherHighlight == value) return;
+            if (_switcherHighlight != null) _switcherHighlight.IsHighlighted = false;
+            if (value != null) value.IsHighlighted = true;
+            Set(ref _switcherHighlight, value);
+        }
+    }
+
+    public void OpenSwitcher()
+    {
+        _switcherQuery = "";
+        OnPropertyChanged(nameof(SwitcherQuery));
+        Filter();
+        IsSwitcherOpen = true;
+    }
+
+    public void CloseSwitcher()
+    {
+        IsSwitcherOpen = false;
+        SwitcherHighlight = null;
+    }
+
+    public void MoveSwitcherHighlight(int delta)
+    {
+        if (SwitcherResults.Count == 0) return;
+        var i = SwitcherHighlight is { } h ? SwitcherResults.IndexOf(h) : -1;
+        i = Math.Clamp(i + delta, 0, SwitcherResults.Count - 1);
+        SwitcherHighlight = SwitcherResults[i];
+    }
+
+    public void AcceptSwitcher()
+    {
+        if (SwitcherHighlight is { } item) Navigate(item);
+    }
+
+    private void Filter()
+    {
+        var q = SwitcherQuery.Trim();
+        var ranked = _items
+            .Select(i => (Item: i, Score: QuickMatch.Score(q, i.Section)))
+            .Where(x => x.Score > 0)
+            .OrderByDescending(x => x.Score)
+            .ThenBy(x => _items.IndexOf(x.Item))
+            .Select(x => x.Item)
+            .ToList();
+
+        SwitcherResults.Clear();
+        foreach (var item in ranked) SwitcherResults.Add(item);
+        SwitcherHighlight = SwitcherResults.FirstOrDefault();
+    }
+
+    // ---- Helpers ----------------------------------------------------------------------------
+
+    private NavItemViewModel Item(SectionId id) => _items.First(i => i.Section.Id == id);
+
+    /// <summary>One content view model per section, kept for the session so pages keep their state.</summary>
+    private object PageFor(NavItemViewModel item)
+    {
+        if (!_pages.TryGetValue(item.Section.Id, out var page))
+        {
+            page = item.Section.Id switch
+            {
+                _ => new PlaceholderViewModel(item),
+            };
+            _pages[item.Section.Id] = page;
+        }
+        return page;
+    }
+
+    private static NavItemViewModel Pop(List<NavItemViewModel> stack)
+    {
+        var last = stack[^1];
+        stack.RemoveAt(stack.Count - 1);
+        return last;
+    }
+
+    private void RaiseHistory()
+    {
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(CanGoForward));
+    }
+}
