@@ -13,6 +13,9 @@ public sealed class AppSettings
 
     /// <summary>Menu layout: Tabs, Rail or Dock (see MenuLayout).</summary>
     public string? MenuLayout { get; set; }
+
+    /// <summary>Status bar placement: Bottom, Top, Side or Hidden (see StatusBarPlacement).</summary>
+    public string? StatusBarPlacement { get; set; }
 }
 
 /// <summary>

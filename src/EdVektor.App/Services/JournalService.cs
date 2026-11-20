@@ -32,6 +32,7 @@ public sealed class JournalService : ObservableObject, IDisposable
     private int _fileCount;
     private DateTimeOffset _lastLive;
     private string? _lastEvent;
+    private CommanderStatus _commander = CommanderStatus.Empty;
 
     private readonly List<JournalEntry> _entries = [];
 
@@ -40,6 +41,9 @@ public sealed class JournalService : ObservableObject, IDisposable
 
     public event Action<IReadOnlyList<JournalEntry>>? HistoryLoaded;
     public event Action<IReadOnlyList<JournalEntry>>? LiveEntries;
+
+    /// <summary>Credits, location and unsold data, as the journal tells it. Updated live.</summary>
+    public CommanderStatus Commander { get => _commander; private set => Set(ref _commander, value); }
 
     public string Folder { get => _folder; private set => Set(ref _folder, value); }
     public int FileCount { get => _fileCount; private set => Set(ref _fileCount, value); }
@@ -74,6 +78,7 @@ public sealed class JournalService : ObservableObject, IDisposable
         FileCount = 0;
         _lastEvent = null;
         _entries.Clear();
+        Commander = CommanderStatus.Empty;
         State = JournalState.Loading;
         var token = _run.Token;
         Task.Run(() => RunAsync(folder, token), token);
@@ -81,10 +86,13 @@ public sealed class JournalService : ObservableObject, IDisposable
 
     private async Task RunAsync(string folder, CancellationToken token)
     {
-        var reader = new JournalReader(folder);
+        var tracker = new CommanderTracker();
+        var reader = new JournalReader(folder) { Observer = tracker };
         try
         {
             var history = reader.ReadNew(token);
+            ApplyStatusFile(folder, tracker);
+            var status = tracker.Snapshot;
             Post(token, () =>
             {
                 FileCount = reader.FileCount;
@@ -92,6 +100,7 @@ public sealed class JournalService : ObservableObject, IDisposable
                 _lastEvent = history.Count > 0 ? history[^1].Event : null;
                 _lastLive = history.Count > 0 ? history[^1].Timestamp : default;
                 _entries.AddRange(history);
+                Commander = status;
                 UpdateState(reader.FileCount);
                 HistoryLoaded?.Invoke(history);
             });
@@ -101,9 +110,12 @@ public sealed class JournalService : ObservableObject, IDisposable
             {
                 var fresh = reader.ReadNew(token);
                 var files = reader.FileCount;
+                ApplyStatusFile(folder, tracker);
+                var now = tracker.Snapshot;
                 Post(token, () =>
                 {
                     FileCount = files;
+                    Commander = now;
                     if (fresh.Count > 0)
                     {
                         _lastLive = DateTimeOffset.UtcNow;
@@ -125,6 +137,12 @@ public sealed class JournalService : ObservableObject, IDisposable
             Console.Error.WriteLine($"Journal reading stopped: {ex}");
             Post(token, () => State = JournalState.NotFound);
         }
+    }
+
+    /// <summary>Status.json holds the live credit balance while the game runs.</summary>
+    private static void ApplyStatusFile(string folder, CommanderTracker tracker)
+    {
+        if (StatusFile.ReadBalance(folder) is { } balance) tracker.ApplyBalance(balance);
     }
 
     private void UpdateState(int files) =>

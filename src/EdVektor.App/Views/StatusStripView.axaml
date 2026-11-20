@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:svc="using:EdVektor.App.Services"
+             x:Class="EdVektor.App.Views.StatusStripView"
+             x:DataType="vm:StatusBarViewModel">
+  <!-- The status bar as one line: used at the bottom of the window and under the top bar. -->
+  <Border Classes="statusStrip">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+
+      <!-- Commander readouts -->
+      <StackPanel Orientation="Horizontal" Spacing="0">
+        <StackPanel Classes="sbCell" ToolTip.Tip="{Binding ShipText}">
+          <TextBlock Classes="sbKey" Text="{Binding CommanderText}" />
+          <TextBlock Classes="sbValue dim" Text="{Binding SystemText}" />
+        </StackPanel>
+        <Rectangle Classes="sbRule" />
+        <StackPanel Classes="sbCell" ToolTip.Tip="Credit balance">
+          <ui:Glyph Classes="sb gold" Data="{StaticResource Icon.Credits}" />
+          <TextBlock Classes="sbValue gold" Text="{Binding CreditsText}" />
+        </StackPanel>
+        <Rectangle Classes="sbRule" />
+        <StackPanel Classes="sbCell" ToolTip.Tip="{Binding CartographicTip}">
+          <ui:Glyph Classes="sb" Classes.on="{Binding HasCartographic}" Data="{StaticResource Icon.Cartographic}" />
+          <TextBlock Classes="sbKey" Text="CARTO" />
+          <TextBlock Classes="sbValue" Classes.none="{Binding !HasCartographic}" Text="{Binding CartographicText}" />
+        </StackPanel>
+        <StackPanel Classes="sbCell" ToolTip.Tip="{Binding ExobiologyTip}">
+          <ui:Glyph Classes="sb" Classes.on="{Binding HasExobiology}" Data="{StaticResource Icon.Exobiology}" />
+          <TextBlock Classes="sbKey" Text="EXOBIO" />
+          <TextBlock Classes="sbValue" Classes.none="{Binding !HasExobiology}" Text="{Binding ExobiologyText}" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Outside services: an out and an in light each -->
+      <StackPanel Grid.Column="2" Orientation="Horizontal">
+        <ItemsControl ItemsSource="{Binding Services}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="svc:ApiChannel">
+              <StackPanel Classes="sbCell" ToolTip.Tip="{Binding ToolTip}">
+                <ui:ActivityLights Out="{Binding SendPulse}" In="{Binding ReceivePulse}"
+                                   IsOff="{Binding IsOff}" IsError="{Binding IsError}" />
+                <TextBlock Classes="sbKey" Classes.off="{Binding IsOff}" Classes.error="{Binding IsError}" Text="{Binding Name}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Rectangle Classes="sbRule" />
+
+        <!-- EDDN: live stream, can be paused -->
+        <Button Classes="flat sbEddn" Classes.paused="{Binding IsPaused}" Command="{Binding TogglePauseCommand}"
+                IsEnabled="{Binding !IsOff}" ToolTip.Tip="{Binding ToolTip}" ToolTip.ShowOnDisabled="True" DataContext="{Binding Eddn}" x:DataType="svc:ApiChannel">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ui:ActivityLights In="{Binding ReceivePulse}" IsOff="{Binding IsOff}" IsError="{Binding IsError}" ShowOut="False" />
+            <TextBlock Classes="sbKey" Classes.off="{Binding IsOff}" Text="EDDN" />
+            <TextBlock Classes="sbValue" Classes.none="{Binding !IsActive}" Text="{Binding ReceivedShort}" IsVisible="{Binding !IsOff}" />
+            <TextBlock Classes="sbValue none" Text="{Binding StateText}" IsVisible="{Binding !IsActive}" />
+            <ui:Glyph Classes="sb control" Data="{StaticResource Icon.Pause}" IsVisible="{Binding !IsPaused}" />
+            <ui:Glyph Classes="sb control" Data="{StaticResource Icon.Play}" IsVisible="{Binding IsPaused}" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>
