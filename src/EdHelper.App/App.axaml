@@ -5,7 +5,8 @@
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://EdHelper/Theme/Palette.axaml" />
+        <!-- The look: colours, shapes, type and icon line (change it here) -->
+        <ResourceInclude Source="avares://EdHelper/Theme/Theme.axaml" />
         <ResourceInclude Source="avares://EdHelper/Assets/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>

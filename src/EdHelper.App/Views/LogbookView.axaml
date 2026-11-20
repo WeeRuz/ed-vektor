@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdHelper.App.Controls"
              xmlns:vm="using:EdHelper.App.ViewModels"
              xmlns:j="using:EdHelper.Journal"
              x:Class="EdHelper.App.Views.LogbookView"
@@ -16,7 +17,7 @@
     <Border Classes="card" IsVisible="{Binding IsNotFound}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
       <StackPanel Spacing="8">
         <StackPanel Orientation="Horizontal" Spacing="10">
-          <PathIcon Data="{StaticResource Icon.WarningCircle}" Foreground="{StaticResource WarnBrush}" Width="22" Height="22" />
+          <ui:Glyph Data="{StaticResource Icon.Warning}" Foreground="{StaticResource WarnBrush}" Width="22" Height="22" />
           <TextBlock Classes="headline" VerticalAlignment="Center" Text="No journal files found" />
         </StackPanel>
         <TextBlock Classes="dim" TextWrapping="Wrap" Text="The app looked for Journal.*.log files in this folder:" />
@@ -39,7 +40,7 @@
         </Border>
         <Border Grid.Column="1" Classes="field" Margin="12,0,0,0" Width="260">
           <Grid ColumnDefinitions="Auto,*">
-            <PathIcon Data="{StaticResource Icon.Funnel}" Width="14" Height="14" Foreground="{StaticResource FaintBrush}" />
+            <ui:Glyph Data="{StaticResource Icon.Filter}" Width="14" Height="14" Foreground="{StaticResource FaintBrush}" />
             <TextBox Grid.Column="1" Classes="bare small" Margin="8,0,0,0" PlaceholderText="Filter" Text="{Binding Filter}" />
           </Grid>
         </Border>
@@ -94,12 +95,12 @@
               <TextBlock Classes="headline" VerticalAlignment="Center" Text="{Binding Selected.Event}" TextTrimming="CharacterEllipsis" />
               <Button Grid.Column="1" Classes="flat small" x:Name="CopyJsonButton" ToolTip.Tip="Copy the JSON">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Data="{StaticResource Icon.Copy}" Width="14" Height="14" />
+                  <ui:Glyph Data="{StaticResource Icon.Copy}" Width="14" Height="14" />
                   <TextBlock Classes="caption" VerticalAlignment="Center" Text="Copy JSON" />
                 </StackPanel>
               </Button>
               <Button Grid.Column="2" Classes="flat small" Command="{Binding ClearSelectionCommand}" ToolTip.Tip="Close">
-                <PathIcon Data="{StaticResource Icon.X}" Width="14" Height="14" />
+                <ui:Glyph Data="{StaticResource Icon.Close}" Width="14" Height="14" />
               </Button>
             </Grid>
             <TextBlock Grid.Row="1" Classes="caption faint" Margin="0,2,0,10" TextTrimming="CharacterEllipsis">

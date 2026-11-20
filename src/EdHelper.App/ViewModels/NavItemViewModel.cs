@@ -31,4 +31,32 @@ public sealed class NavItemViewModel : ObservableObject
     public bool IsHighlighted { get => _isHighlighted; set => Set(ref _isHighlighted, value); }
 }
 
-public sealed record NavGroupViewModel(string Title, IReadOnlyList<NavItemViewModel> Items);
+/// <summary>A menu group (Cockpit, Exploration, ...) and its sections.</summary>
+public sealed class NavGroupViewModel : ObservableObject
+{
+    private bool _isActive;
+
+    public NavGroupViewModel(string title, string iconKey, IReadOnlyList<NavItemViewModel> items, Action<NavGroupViewModel> select)
+    {
+        Title = title;
+        Items = items;
+        LastItem = items[0];
+        Icon = Application.Current?.TryGetResource(iconKey, null, out var g) == true ? g as Geometry : null;
+        SelectCommand = new RelayCommand(() => select(this));
+    }
+
+    public string Title { get; }
+
+    /// <summary>The group title as the menu shows it: in capitals, like a panel label.</summary>
+    public string Label => Title.ToUpperInvariant();
+
+    public Geometry? Icon { get; }
+    public IReadOnlyList<NavItemViewModel> Items { get; }
+    public RelayCommand SelectCommand { get; }
+
+    /// <summary>The section last opened in this group; choosing the group opens it again.</summary>
+    public NavItemViewModel LastItem { get; set; }
+
+    /// <summary>The open section belongs to this group.</summary>
+    public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
+}
