@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdHelper.App.Controls"
              xmlns:vm="using:EdHelper.App.ViewModels"
              x:Class="EdHelper.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
@@ -9,7 +10,7 @@
       <Border Classes="card">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <PathIcon Data="{StaticResource Icon.BookOpen}" Foreground="{StaticResource AccentBrush}" />
+            <ui:Glyph Data="{StaticResource Icon.Logbook}" Foreground="{StaticResource AccentBrush}" />
             <TextBlock Classes="headline" VerticalAlignment="Center" Text="Journal folder" />
           </StackPanel>
           <TextBlock Classes="dim" TextWrapping="Wrap"
@@ -20,7 +21,7 @@
                      Text="{Binding FolderInput}" />
             <Button Grid.Column="1" Classes="flat outline" Margin="8,0,0,0" x:Name="BrowseButton">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Data="{StaticResource Icon.FolderOpen}" Width="15" Height="15" />
+                <ui:Glyph Data="{StaticResource Icon.Folder}" Width="15" Height="15" />
                 <TextBlock VerticalAlignment="Center" Text="Browse…" />
               </StackPanel>
             </Button>

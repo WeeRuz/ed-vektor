@@ -1,6 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Shared control styles. Colours come from Palette.axaml. -->
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:EdHelper.App.Controls">
+  <!-- Shared control styles. Every colour, radius, font and line width comes from the theme
+       (Theme/Directions/*.axaml); nothing here is a raw value that belongs to the look. -->
 
   <Style Selector="Window">
     <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
@@ -9,13 +11,16 @@
   </Style>
 
   <!-- Text -->
+  <Style Selector="TextBlock.display">
+    <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+  </Style>
   <Style Selector="TextBlock.largeTitle">
     <Setter Property="FontSize" Value="{StaticResource LargeTitleSize}" />
-    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
   </Style>
   <Style Selector="TextBlock.title">
     <Setter Property="FontSize" Value="{StaticResource TitleSize}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
   </Style>
   <Style Selector="TextBlock.headline">
     <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
@@ -31,16 +36,65 @@
     <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
   </Style>
 
-  <!-- Icons: a Path with a 256x256 Phosphor geometry, scaled to the control size -->
-  <Style Selector="PathIcon">
+  <!-- Menu group title: small capitals in the label font -->
+  <Style Selector="TextBlock.groupTitle">
+    <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="{StaticResource GroupLetterSpacing}" />
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+  </Style>
+
+  <!-- Icons from Assets/Icons.axaml, stroked with the theme's line -->
+  <Style Selector="ui|Glyph">
     <Setter Property="Width" Value="18" />
     <Setter Property="Height" Value="18" />
+    <Setter Property="StrokeThickness" Value="{StaticResource IconStroke}" />
+    <Setter Property="LineCap" Value="{StaticResource IconCap}" />
+    <Setter Property="LineJoin" Value="{StaticResource IconJoin}" />
+  </Style>
+
+  <!-- The app's mark in the sidebar -->
+  <Style Selector="Border.appMark">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="CornerRadius" Value="{StaticResource BadgeRadius}" />
+  </Style>
+  <Style Selector="Border.appMark ui|Glyph">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+  </Style>
+
+  <!-- Large icon on an accent tile (empty pages) -->
+  <Style Selector="Border.iconTile">
+    <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    <Setter Property="CornerRadius" Value="{StaticResource BigRadius}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,0,12" />
+  </Style>
+
+  <!-- Small label, e.g. "Not built yet" -->
+  <Style Selector="Border.tag">
+    <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+    <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,12,0,0" />
+  </Style>
+  <Style Selector="Border.tag TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+  </Style>
+
+  <!-- Status capsule in the header -->
+  <Style Selector="Border.pill">
+    <Setter Property="Background" Value="{StaticResource CardBrush}" />
+    <Setter Property="CornerRadius" Value="{StaticResource PillRadius}" />
   </Style>
 
   <!-- Card: grouped content on the window background -->
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{StaticResource CardBrush}" />
-    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="CornerRadius" Value="{StaticResource PanelRadius}" />
     <Setter Property="Padding" Value="20" />
   </Style>
 
@@ -49,7 +103,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -71,14 +125,23 @@
     <Setter Property="Height" Value="29" />
     <Setter Property="Padding" Value="11,0" />
   </Style>
-  <Style Selector="Button.nav PathIcon">
+  <Style Selector="Button.nav ui|Glyph">
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="Button.nav:pointerover ui|Glyph">
     <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
   </Style>
-  <Style Selector="Button.nav.selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+  <Style Selector="Button.nav.selected /template/ ContentPresenter#PART_ContentPresenter, Button.nav.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource NavSelectedBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource NavSelectedTextBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource NavIndicator}" />
   </Style>
   <Style Selector="Button.nav.selected TextBlock">
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.nav.selected ui|Glyph">
+    <Setter Property="Foreground" Value="{StaticResource NavSelectedIconBrush}" />
   </Style>
 
   <!-- Sidebar: full width with labels, or a narrow icon rail when collapsed -->
@@ -102,7 +165,7 @@
   <!-- Capsule in the page header (search, status) -->
   <Style Selector="Button.capsule">
     <Setter Property="Background" Value="{StaticResource CardBrush}" />
-    <Setter Property="CornerRadius" Value="17" />
+    <Setter Property="CornerRadius" Value="{StaticResource PillRadius}" />
     <Setter Property="Height" Value="34" />
     <Setter Property="Padding" Value="14,0" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -114,10 +177,11 @@
   <!-- Keyboard shortcut hint, e.g. "Ctrl K" -->
   <Style Selector="Border.kbd">
     <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
-    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
     <Setter Property="Padding" Value="6,1" />
   </Style>
   <Style Selector="Border.kbd TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
   </Style>
@@ -126,13 +190,13 @@
   <Style Selector="Button.caption">
     <Setter Property="Width" Value="40" />
     <Setter Property="Height" Value="32" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
   </Style>
-  <Style Selector="Button.caption PathIcon">
+  <Style Selector="Button.caption ui|Glyph">
     <Setter Property="Width" Value="14" />
     <Setter Property="Height" Value="14" />
   </Style>
@@ -146,12 +210,12 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Padding" Value="12,8" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
   </Style>
   <Style Selector="Button.switcherRow.highlighted /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
   </Style>
-  <Style Selector="Button.switcherRow PathIcon">
+  <Style Selector="Button.switcherRow ui|Glyph">
     <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
   </Style>
 
@@ -185,7 +249,7 @@
     <Setter Property="Background" Value="{StaticResource AccentBrush}" />
     <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="Padding" Value="14,6" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
@@ -201,11 +265,11 @@
   <!-- Segmented control (tabs) -->
   <Style Selector="Border.segmented">
     <Setter Property="Background" Value="{StaticResource CardBrush}" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="Padding" Value="3" />
   </Style>
   <Style Selector="Button.segment">
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="Padding" Value="14,5" />
     <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
   </Style>
@@ -223,7 +287,7 @@
     <Setter Property="Background" Value="{StaticResource FieldBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="Padding" Value="10,0" />
     <Setter Property="Height" Value="34" />
   </Style>
@@ -236,6 +300,8 @@
     <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource GroupLetterSpacing}" />
   </Style>
 
   <!-- Table rows: a list with hover and selection, no Fluent accent bar -->
@@ -246,10 +312,10 @@
     <Setter Property="Padding" Value="12,0" />
     <Setter Property="Height" Value="34" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
   </Style>
   <Style Selector="ListBox.rows ListBoxItem:nth-child(2n) /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#08FFFFFF" />
+    <Setter Property="Background" Value="{StaticResource ZebraBrush}" />
   </Style>
   <Style Selector="ListBox.rows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource HoverBrush}" />
@@ -280,7 +346,7 @@
   <Style Selector="TextBox:not(.bare)">
     <Setter Property="Background" Value="{StaticResource FieldBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
-    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBox:not(.bare):pointerover /template/ Border#PART_BorderElement">
