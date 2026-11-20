@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using EdVektor.Journal;
@@ -207,7 +206,7 @@ public sealed class SystemLookup : IAsyncDisposable
     {
         var key = EdsmKey(stop);
         var url = $"{ServiceEndpoints.Edsm.Bodies}?systemName={Uri.EscapeDataString(stop.Name)}";
-        var (status, body, headers) = await GetAsync(_edsm, url, cancel);
+        var (status, body, headers) = await SendAsync(_edsm, () => new HttpRequestMessage(HttpMethod.Get, url), cancel);
         lock (_lock) _edsm.Asking = null;
         if (status is null) return;
 
@@ -221,7 +220,10 @@ public sealed class SystemLookup : IAsyncDisposable
         }
         if (status != 200 || ParseEdsm(body!) is not { } info)
         {
-            Fail(_edsm, key, $"EDSM answered {status} for {stop.Name}.");
+            // 5xx (522: Cloudflare could not reach EDSM's server) is EDSM having trouble, not this system.
+            Fail(_edsm, key, status >= 500
+                ? $"EDSM is not answering (HTTP {status}). Lookups wait and try again."
+                : $"EDSM answered {status} for {stop.Name}.", countAgainstSystem: status < 500);
             return;
         }
         _edsm.Reporter.DataReceived(body!.Length);
@@ -236,21 +238,28 @@ public sealed class SystemLookup : IAsyncDisposable
     private async Task AskSpanshAsync(RouteStop stop, CancellationToken cancel)
     {
         var key = SpanshKey(stop.SystemAddress!.Value);
-        var url = $"{ServiceEndpoints.Spansh.Api}/system/{key}";
-        var (status, body, _) = await GetAsync(_spansh, url, cancel);
+        // The systems search, by exact name; the hit with the right id64 is the system. The same request Elite Nexus
+        // used; GET /api/system/{id64} answered 500 in real use.
+        var search = new JsonObject
+        {
+            ["filters"] = new JsonObject { ["name"] = new JsonObject { ["value"] = stop.Name } },
+            ["sort"] = new JsonArray(),
+            ["size"] = 10,
+            ["page"] = 0,
+        };
+        var (status, body, _) = await SendAsync(_spansh, () => new HttpRequestMessage(HttpMethod.Post, ServiceEndpoints.Spansh.SystemSearch)
+        {
+            Content = new StringContent(search.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
+        }, cancel);
         lock (_lock) _spansh.Asking = null;
         if (status is null) return;
 
-        SpanshSystem? info = status switch
-        {
-            200 => ParseSpansh(body!),
-            // Spansh answers an unknown id with 400 or 404 and {"error": "..."}.
-            400 or 404 => new SpanshSystem(false, null, null),
-            _ => null,
-        };
+        var info = status == 200 ? ParseSpanshSearch(body!, stop.SystemAddress, stop.Name) : null;
         if (info is null)
         {
-            Fail(_spansh, key, $"Spansh answered {status} for {stop.Name}.");
+            Fail(_spansh, key, status >= 500
+                ? $"Spansh is having trouble (HTTP {status}). Lookups wait and try again."
+                : $"Spansh answered {status} for {stop.Name}.", countAgainstSystem: status < 500);
             return;
         }
         _spansh.Reporter.DataReceived(body!.Length);
@@ -264,14 +273,16 @@ public sealed class SystemLookup : IAsyncDisposable
 
     private readonly record struct RateHeaders(int? Remaining, long? Reset);
 
-    private async Task<(int? Status, string? Body, RateHeaders Headers)> GetAsync(ServiceState service, string url, CancellationToken cancel)
+    private async Task<(int? Status, string? Body, RateHeaders Headers)> SendAsync(ServiceState service, Func<HttpRequestMessage> request, CancellationToken cancel)
     {
         service.Reporter.RequestSent();
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             timeout.CancelAfter(TimeSpan.FromSeconds(20));
-            using var response = await _http.GetAsync(url, timeout.Token);
+            using var message = request();
+            message.Headers.Accept.ParseAdd("application/json");
+            using var response = await _http.SendAsync(message, timeout.Token);
             var body = await response.Content.ReadAsStringAsync(timeout.Token);
             int? remaining = response.Headers.TryGetValues("X-Rate-Limit-Remaining", out var r) && int.TryParse(r.FirstOrDefault(), out var rv) ? rv : null;
             long? reset = response.Headers.TryGetValues("X-Rate-Limit-Reset", out var s) && long.TryParse(s.FirstOrDefault(), out var sv) ? sv : null;
@@ -286,12 +297,12 @@ public sealed class SystemLookup : IAsyncDisposable
         }
     }
 
-    private void Fail(ServiceState service, string? key, string message)
+    private void Fail(ServiceState service, string? key, string message, bool countAgainstSystem = true)
     {
         service.Reporter.Failed(message);
         lock (_lock)
         {
-            if (key is not null) service.Failed[key] = service.Failed.GetValueOrDefault(key) + 1;
+            if (key is not null && countAgainstSystem) service.Failed[key] = service.Failed.GetValueOrDefault(key) + 1;
             service.NextAllowed = _time.GetUtcNow() + service.Backoff;
             service.Backoff = TimeSpan.FromTicks(Math.Min(service.Backoff.Ticks * 2, TimeSpan.FromMinutes(10).Ticks));
         }
@@ -326,17 +337,22 @@ public sealed class SystemLookup : IAsyncDisposable
         return new EdsmSystem(true, listed, withDiscoverer, Int(o["bodyCount"]), discoverer, discoverer is null ? null : when, Str(o["url"]));
     }
 
-    /// <summary>Spansh's /api/system/{id64} answer: {"record": {...}}.</summary>
-    internal static SpanshSystem? ParseSpansh(string body)
+    /// <summary>Spansh's systems search answer: {"results": [...], "count": n}. The hit with the id64 (or else the
+    /// exact name) is the system; no such hit means Spansh does not have it. Null when the answer is not readable.</summary>
+    internal static SpanshSystem? ParseSpanshSearch(string body, long? id64, string name)
     {
         JsonNode? root;
         try { root = JsonNode.Parse(body); }
         catch (JsonException) { return null; }
-        if (root is not JsonObject o) return null;
-        if (o["record"] is not JsonObject r) return o["error"] is not null ? new SpanshSystem(false, null, null) : null;
-        DateTimeOffset? updated = Str(r["updated_at"]) is { } u && DateTimeOffset.TryParse(u, CultureInfo.InvariantCulture,
+        if (root is not JsonObject o || o["results"] is not JsonArray results) return null;
+        var hits = results.OfType<JsonObject>().ToList();
+        var hit = id64 is { } id
+            ? hits.FirstOrDefault(r => r["id64"] is JsonValue v && v.TryGetValue<long>(out var x) && x == id)
+            : hits.FirstOrDefault(r => string.Equals(Str(r["name"]), name, StringComparison.OrdinalIgnoreCase));
+        if (hit is null) return new SpanshSystem(false, null, null);
+        DateTimeOffset? updated = Str(hit["updated_at"]) is { } u && DateTimeOffset.TryParse(u, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal, out var t) ? t : null;
-        return new SpanshSystem(true, Int(r["body_count"]), updated);
+        return new SpanshSystem(true, Int(hit["body_count"]), updated);
     }
 
     private static string? Discoverer(JsonObject body) =>
