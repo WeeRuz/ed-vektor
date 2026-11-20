@@ -44,6 +44,9 @@ public sealed class Connections : IAsyncDisposable
     private readonly HttpClient _http;
 
     public SoftwareIdentity Software { get; }
+
+    /// <summary>The status bar's channels: what each service has done this session.</summary>
+    public ApiActivity Api => _api;
     public ServiceHub Hub { get; }
 
     /// <summary>The saved choices. Change them with <see cref="Update"/>.</summary>

@@ -164,6 +164,12 @@ public sealed class AccountsViewModel : ObservableObject
     public string SoftwareText => $"The services see this app as \"{_c.Software.Name}\" {_c.Software.Version}.";
 
     private IReadOnlyDictionary<ServiceId, ServiceStatusViewModel> Statuses { get; }
+    /// <summary>What each service has done this session (the panel at the foot of its card).</summary>
+    public ApiChannel EddnActivity => _c.Api.Eddn;
+    public ApiChannel EdsmActivity => _c.Api.Edsm;
+    public ApiChannel InaraActivity => _c.Api.Inara;
+    public ApiChannel SpanshActivity => _c.Api.Spansh;
+
     public ServiceStatusViewModel EddnStatus => Statuses[ServiceId.Eddn];
     public ServiceStatusViewModel EdsmStatus => Statuses[ServiceId.Edsm];
     public ServiceStatusViewModel InaraStatus => Statuses[ServiceId.Inara];

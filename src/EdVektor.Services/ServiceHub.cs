@@ -205,6 +205,9 @@ public sealed class ServiceHub : IAsyncDisposable
         public void Connected() { }
         public void Disconnected() { }
         public void RequestSent() { }
+        public void Uploaded(int items) { }
+        public void Rejected(int items, string reason) { }
+        public void Queued(int count) { }
         public void DataReceived(long bytes = 0, int messages = 1) { }
         public void Failed(string message) { }
     }

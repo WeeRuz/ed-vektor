@@ -51,12 +51,16 @@ internal sealed class TestJournal
 internal sealed class TestReporter : IServiceReporter
 {
     public ServiceState? Last;
-    public int Sent, Received, Connects, Disconnects;
+    public int Sent, Received, Connects, Disconnects, Uploads, Rejects, Queue;
+    public List<string> Rejections { get; } = [];
     public List<string> Failures { get; } = [];
     public void Configured(ServiceState state) => Last = state;
     public void Connected() => Connects++;
     public void Disconnected() => Disconnects++;
     public void RequestSent() => Sent++;
+    public void Uploaded(int items) => Uploads += items;
+    public void Rejected(int items, string reason) { Rejects += items; Rejections.Add(reason); }
+    public void Queued(int count) => Queue = count;
     public void DataReceived(long bytes = 0, int messages = 1) => Received++;
     public void Failed(string message) => Failures.Add(message);
 }

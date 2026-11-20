@@ -118,13 +118,15 @@ public class EddnClientTests
     {
         var http = new FakeHttp();
         var reporter = new TestReporter();
-        await using var client = new EddnClient(new HttpClient(http), reporter, new TestClock(DateTimeOffset.Parse("2026-11-20T10:02:01Z")), autoStart: false);
+        await using var client = new EddnClient(new HttpClient(http), reporter, new TestClock(DateTimeOffset.Parse("2026-11-20T10:02:01Z")), autoStart: false, listener: _ => null);
         client.Configure(Sharing());
         client.OnLiveEvents([Jump()]);
         Assert.True(await client.SendNextAsync());
         Assert.Equal(0, client.Queued);
         Assert.Equal(1, reporter.Sent);
-        Assert.Equal(1, reporter.Received);
+        Assert.Equal(1, reporter.Uploads);
+        Assert.Equal(0, reporter.Received);
+        Assert.Equal(0, reporter.Queue);
 
         var (request, body) = http.Requests.Single();
         Assert.Equal("https://eddn.edcd.io:4430/upload/", request.RequestUri!.ToString());
@@ -140,12 +142,15 @@ public class EddnClientTests
         var http = new FakeHttp { Answer = _ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("FAIL: Schema Validation") } };
         var reporter = new TestReporter();
         var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T10:02:01Z"));
-        await using var client = new EddnClient(new HttpClient(http), reporter, clock, autoStart: false);
+        await using var client = new EddnClient(new HttpClient(http), reporter, clock, autoStart: false, listener: _ => null);
         client.Configure(Sharing());
         client.OnLiveEvents([Jump(), Jump()]);
         Assert.True(await client.SendNextAsync());
         Assert.Equal(1, client.Queued);
-        Assert.Contains("refused", reporter.Failures.Single());
+        Assert.Equal(1, reporter.Rejects);
+        Assert.Equal("journal/1 message refused (400): FAIL: Schema Validation", reporter.Rejections.Single());
+        Assert.Empty(reporter.Failures);
+        Assert.Equal(1, reporter.Queue);
 
         http.Answer = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
         Assert.False(await client.SendNextAsync());
@@ -157,6 +162,17 @@ public class EddnClientTests
         clock.Now += TimeSpan.FromMinutes(2);
         Assert.True(await client.SendNextAsync());
         Assert.Equal(0, client.Queued);
+        Assert.Equal(1, reporter.Uploads);
+        Assert.Single(reporter.Failures);
+    }
+
+    [Fact]
+    public void Gateway_answers_are_cut_to_one_line()
+    {
+        Assert.Equal("no reason given", EddnClient.Reason("  \n"));
+        Assert.Equal("FAIL: [<ValidationError: 'StarPos' is a required property>]",
+            EddnClient.Reason("FAIL: [<ValidationError:\n  'StarPos' is a required property>]\n"));
+        Assert.EndsWith("…", EddnClient.Reason(new string('x', 400)));
     }
 
     [Fact]
@@ -164,7 +180,7 @@ public class EddnClientTests
     {
         var http = new FakeHttp();
         var reporter = new TestReporter();
-        await using var client = new EddnClient(new HttpClient(http), reporter, autoStart: false);
+        await using var client = new EddnClient(new HttpClient(http), reporter, autoStart: false, listener: _ => null);
         client.Configure(Sharing());
         client.OnLiveEvents([Jump()]);
         client.Configure(Sharing(paused: true));

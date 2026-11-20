@@ -72,6 +72,7 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
         if (credentials is null)
         {
             lock (_lock) _pending.Clear();
+            _reporter.Queued(0);
             SaveMark(null);
             _reporter.Disconnected();
         }
@@ -123,6 +124,7 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
             _lastAdded = _time.GetUtcNow();
             _urgent |= urgent;
         }
+        _reporter.Queued(PendingCount);
         return urgent;
     }
 
@@ -136,7 +138,7 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
             _reporter.RequestSent();
             using var response = await _http.GetAsync(url, cancellationToken);
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            _reporter.DataReceived(body.Length);
+            _reporter.DataReceived(body.Length, 0);
             var (outcome, text) = EdsmRules.Classify((int)response.StatusCode, body);
             return outcome switch
             {
@@ -181,6 +183,7 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
                     if (_pending.Count == 0) _urgent = false;
                 }
             }
+            if (ok) _reporter.Queued(PendingCount);
             if (!ok) return;
         }
     }
@@ -228,10 +231,10 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
         {
             case EdsmOutcome.Done:
                 _backoff = TimeSpan.FromSeconds(30);
-                _reporter.DataReceived(body.Length, batch.Count);
+                _reporter.Uploaded(batch.Count);
                 return true;
             case EdsmOutcome.BadBatch:
-                _reporter.Failed($"{text}. {batch.Count} events were dropped.");
+                _reporter.Rejected(batch.Count, text);
                 return true;
             case EdsmOutcome.BadCredentials:
             case EdsmOutcome.SoftwareRejected:
