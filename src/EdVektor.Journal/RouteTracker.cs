@@ -1,0 +1,153 @@
+using System.Text.Json;
+
+namespace EdVektor.Journal;
+
+/// <summary>A route: the one the game plotted, or one another part of the app (a planner) hands over.</summary>
+/// <param name="Source">What made it, for the page: "In-game route", "Spansh neutron plotter"...</param>
+/// <param name="Stops">Every system on it, the origin first.</param>
+/// <param name="Plotted">When it was made, when known.</param>
+/// <param name="IsGameRoute">The game's own route (NavRoute.json).</param>
+public sealed record PlannedRoute(string Source, IReadOnlyList<RouteStop> Stops, DateTimeOffset? Plotted, bool IsGameRoute)
+{
+    public const string GameSource = "In-game route";
+
+    public static readonly PlannedRoute NoGameRoute = new(GameSource, [], null, true);
+
+    public bool IsEmpty => Stops.Count == 0;
+}
+
+/// <summary>How often you have been to a system, by your own journal.</summary>
+public sealed record SystemVisit(int Count, DateTimeOffset First, DateTimeOffset Last);
+
+/// <summary>
+/// Follows the current route from the journal: the game's plotted route (NavRoute / NavRouteClear and NavRoute.json),
+/// a route handed over from elsewhere in the app that takes its place until <see cref="BackToGameRoute"/>, where the
+/// commander is, and every system the journal says they have visited.
+/// </summary>
+/// <remarks>Not thread safe: feed it from one thread.</remarks>
+public sealed class RouteTracker
+{
+    private readonly Dictionary<long, SystemVisit> _visitsById = [];
+    private readonly Dictionary<string, SystemVisit> _visitsByName = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The events the tracker wants to see.</summary>
+    public static readonly IReadOnlySet<string> Events = new HashSet<string> { "Location", "FSDJump", "CarrierJump", "NavRoute", "NavRouteClear" };
+
+    public PlannedRoute GameRoute { get; private set; } = PlannedRoute.NoGameRoute;
+
+    /// <summary>A route from elsewhere in the app; null while the game's route is shown.</summary>
+    public PlannedRoute? FedRoute { get; private set; }
+
+    /// <summary>The route the page shows.</summary>
+    public PlannedRoute Active => FedRoute ?? GameRoute;
+
+    public string? SystemName { get; private set; }
+    public long? SystemAddress { get; private set; }
+    public (double X, double Y, double Z)? Position { get; private set; }
+
+    /// <summary>When the last NavRoute or NavRouteClear event was written (null: none seen).</summary>
+    public DateTimeOffset? LastRouteEvent { get; private set; }
+
+    /// <summary>True when the last route event was NavRoute, so NavRoute.json should be read.</summary>
+    public bool RouteFilePending { get; private set; }
+
+    /// <summary>Takes in one journal event.</summary>
+    /// <returns>True if what the page shows may have changed.</returns>
+    public bool Observe(string eventName, DateTimeOffset timestamp, JsonElement data)
+    {
+        switch (eventName)
+        {
+            case "Location" or "FSDJump" or "CarrierJump":
+                var name = data.TryGetProperty("StarSystem", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                long? address = data.TryGetProperty("SystemAddress", out var a) && a.TryGetInt64(out var av) ? av : null;
+                if (name is null) return false;
+                SystemName = name;
+                SystemAddress = address;
+                Position = data.TryGetProperty("StarPos", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() == 3
+                    ? (p[0].GetDouble(), p[1].GetDouble(), p[2].GetDouble()) : null;
+                // A Location after loading the game is not a visit of its own.
+                if (eventName != "Location" || !Visited(address, name)) AddVisit(address, name, timestamp);
+                return true;
+
+            case "NavRoute":
+                LastRouteEvent = timestamp;
+                RouteFilePending = true;
+                // Older games wrote the route into the event itself.
+                if (data.TryGetProperty("Route", out var r) && r.ValueKind == JsonValueKind.Array && r.GetArrayLength() > 0)
+                {
+                    SetGameRoute(NavRouteFile.Parse(data.GetRawText()).Stops, timestamp);
+                    RouteFilePending = false;
+                }
+                return true;
+
+            case "NavRouteClear":
+                LastRouteEvent = timestamp;
+                RouteFilePending = false;
+                GameRoute = PlannedRoute.NoGameRoute;
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>The contents of NavRoute.json after a NavRoute event (or at start).</summary>
+    /// <returns>True when the file is as new as the last route event (so it is the right one).</returns>
+    public bool ApplyRouteFile(IReadOnlyList<RouteStop> stops, DateTimeOffset? fileTime)
+    {
+        // The game writes the file just before the event; an older file is the previous route.
+        if (LastRouteEvent is { } last && (fileTime is null || fileTime < last - TimeSpan.FromSeconds(5))) return false;
+        if (stops.Count == 0) GameRoute = PlannedRoute.NoGameRoute;
+        else SetGameRoute(stops, fileTime);
+        RouteFilePending = false;
+        return true;
+    }
+
+    /// <summary>Shows another route instead of the game's, until <see cref="BackToGameRoute"/>.</summary>
+    public void Feed(PlannedRoute route) => FedRoute = route with { IsGameRoute = false };
+
+    public void BackToGameRoute() => FedRoute = null;
+
+    /// <summary>Where the commander is on the active route: the index of the current system, or -1 when not on it.</summary>
+    public int CurrentIndex
+    {
+        get
+        {
+            var stops = Active.Stops;
+            for (var i = stops.Count - 1; i >= 0; i--)
+                if (stops[i].IsSameSystem(SystemAddress, SystemName)) return i;
+            return -1;
+        }
+    }
+
+    /// <summary>The stops still ahead: after the current system, or all but the origin when you are not on the route.</summary>
+    public IReadOnlyList<RouteStop> Remaining
+    {
+        get
+        {
+            var stops = Active.Stops;
+            if (stops.Count == 0) return [];
+            var i = CurrentIndex;
+            var from = i >= 0 ? i + 1 : Active.IsGameRoute ? 1 : 0;
+            return stops.Skip(from).ToList();
+        }
+    }
+
+    public SystemVisit? Visit(RouteStop stop) =>
+        stop.SystemAddress is { } id && _visitsById.TryGetValue(id, out var v) ? v
+        : _visitsByName.TryGetValue(stop.Name, out var w) ? w : null;
+
+    public int VisitedSystems => Math.Max(_visitsById.Count, _visitsByName.Count);
+
+    private bool Visited(long? address, string name) =>
+        address is { } id ? _visitsById.ContainsKey(id) : _visitsByName.ContainsKey(name);
+
+    private void AddVisit(long? address, string name, DateTimeOffset when)
+    {
+        var old = address is { } id && _visitsById.TryGetValue(id, out var v) ? v : _visitsByName.GetValueOrDefault(name);
+        var visit = old is null ? new SystemVisit(1, when, when) : old with { Count = old.Count + 1, Last = when };
+        if (address is { } key) _visitsById[key] = visit;
+        _visitsByName[name] = visit;
+    }
+
+    private void SetGameRoute(IReadOnlyList<RouteStop> stops, DateTimeOffset? when) =>
+        GameRoute = new PlannedRoute(PlannedRoute.GameSource, stops, when, true);
+}

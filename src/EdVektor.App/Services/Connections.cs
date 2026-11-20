@@ -2,6 +2,7 @@ using System.Net;
 using EdVektor.Services;
 using EdVektor.Services.Eddn;
 using EdVektor.Services.Edsm;
+using EdVektor.Services.Systems;
 
 namespace EdVektor.App.Services;
 
@@ -37,6 +38,8 @@ public sealed class Connections : IAsyncDisposable
         var state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EDVektor");
         Hub.Register(new EdsmClient(_http, api.Edsm, stateFile: Path.Combine(state, "edsm-sync.json")));
         Hub.Register(new EddnClient(_http, api.Eddn, stateFile: Path.Combine(state, "eddn-queue.json")));
+        Lookup = new SystemLookup(_http, api.Edsm, api.Spansh, cacheFile: Path.Combine(state, "system-lookups.json"));
+        Lookup.Configure(Hub.Config);
         // Clients first, so EDSM can catch up on what it missed when the history arrives.
         if (journal.Entries.Count > 0) Hub.OnHistory([.. journal.Entries]);
     }
@@ -48,6 +51,9 @@ public sealed class Connections : IAsyncDisposable
     /// <summary>The status bar's channels: what each service has done this session.</summary>
     public ApiActivity Api => _api;
     public ServiceHub Hub { get; }
+
+    /// <summary>EDSM and Spansh lookups of systems (the Navigation page's route).</summary>
+    public SystemLookup Lookup { get; }
 
     /// <summary>The saved choices. Change them with <see cref="Update"/>.</summary>
     public AccountSettings Accounts => _store.Current.Accounts;
@@ -67,6 +73,7 @@ public sealed class Connections : IAsyncDisposable
         change(Accounts);
         _store.Save();
         Hub.Apply(ServiceConfig.From(Accounts, Software));
+        Lookup.Configure(Hub.Config);
         _api.Eddn.SetPaused(Accounts.Eddn.Paused);
         Changed?.Invoke();
     }
@@ -76,6 +83,7 @@ public sealed class Connections : IAsyncDisposable
         _journal.HistoryLoaded -= Hub.OnHistory;
         _journal.LiveEntries -= Hub.OnLiveEntries;
         await Hub.DisposeAsync();
+        await Lookup.DisposeAsync();
         _http.Dispose();
     }
 

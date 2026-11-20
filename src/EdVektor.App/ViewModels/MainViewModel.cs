@@ -30,6 +30,7 @@ public sealed class MainViewModel : ObservableObject
         Journal = journal;
         Api = api;
         StatusBar = new StatusBarViewModel(journal, api);
+        Routes = new RouteService(journal, connections.Lookup);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
@@ -56,6 +57,9 @@ public sealed class MainViewModel : ObservableObject
     public ApiActivity Api { get; }
     public Connections Connections { get; }
     public StatusBarViewModel StatusBar { get; }
+
+    /// <summary>The current route: the game's, or one another page hands over (<see cref="RouteService.Feed"/>).</summary>
+    public RouteService Routes { get; }
 
     /// <summary>Where the status bar is; saved with the settings and applied at once.</summary>
     public StatusBarPlacement StatusBarPlacement
@@ -258,6 +262,7 @@ public sealed class MainViewModel : ObservableObject
         {
             page = item.Section.Id switch
             {
+                SectionId.Navigation => new NavigationViewModel(Routes, Journal, () => Navigate(SectionId.Accounts)),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
