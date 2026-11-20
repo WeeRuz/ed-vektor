@@ -1,0 +1,23 @@
+name: CI
+
+# Build everything and run the tests on every pull request and push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build EliteDangerousHelper.slnx -c Release
+
+      - name: Test
+        run: dotnet test EliteDangerousHelper.slnx -c Release --no-build
