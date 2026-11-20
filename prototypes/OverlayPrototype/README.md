@@ -20,7 +20,7 @@ Den ska verifiera:
 
 ### Eller ladda ner färdig build
 
-Under [Releases](../../../../releases) finns en zip med `OverlayPrototype.exe` (behöver ingen .NET installerad). Packa upp och kör exe-filen. Overlay-filen ligger då i `Overlays\overlay.axaml` bredvid exe-filen och kan redigeras live på samma sätt.
+Under [Releases](https://github.com/weeruz/elite-dangerous-helper-app/releases) finns en zip med `OverlayPrototype.exe` (behöver ingen .NET installerad). Packa upp och kör exe-filen. Overlay-filen ligger då i `Overlays\overlay.axaml` bredvid exe-filen och kan redigeras live på samma sätt.
 
 En ny release skapas automatiskt när en versionstagg pushas:
 ```
