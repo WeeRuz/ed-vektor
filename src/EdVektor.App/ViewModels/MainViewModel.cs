@@ -19,13 +19,18 @@ public sealed class MainViewModel : ObservableObject
     private NavItemViewModel? _switcherHighlight;
     private NavGroupViewModel _currentGroup;
     private MenuLayout _menuLayout;
+    private StatusBarPlacement _statusPlacement;
 
     private readonly SettingsStore _settings;
 
-    public MainViewModel(SettingsStore settings, JournalService journal)
+    public MainViewModel(SettingsStore settings, JournalService journal, ApiActivity api)
     {
         _settings = settings;
         Journal = journal;
+        Api = api;
+        StatusBar = new StatusBarViewModel(journal, api);
+        _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
+            ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
         Groups = _items
             .GroupBy(i => i.Group)
@@ -47,6 +52,29 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public JournalService Journal { get; }
+    public ApiActivity Api { get; }
+    public StatusBarViewModel StatusBar { get; }
+
+    /// <summary>Where the status bar is; saved with the settings and applied at once.</summary>
+    public StatusBarPlacement StatusBarPlacement
+    {
+        get => _statusPlacement;
+        set
+        {
+            if (!Set(ref _statusPlacement, value)) return;
+            _settings.Current.StatusBarPlacement = value.ToString();
+            _settings.Save();
+            OnPropertyChanged(nameof(IsStatusBottom));
+            OnPropertyChanged(nameof(IsStatusTop));
+            OnPropertyChanged(nameof(IsStatusSide));
+            OnPropertyChanged(nameof(IsStatusHidden));
+        }
+    }
+
+    public bool IsStatusBottom => StatusBarPlacement == StatusBarPlacement.Bottom;
+    public bool IsStatusTop => StatusBarPlacement == StatusBarPlacement.Top;
+    public bool IsStatusSide => StatusBarPlacement == StatusBarPlacement.Side;
+    public bool IsStatusHidden => StatusBarPlacement == StatusBarPlacement.Hidden;
 
     /// <summary>How the menu is shown; saved with the settings and applied at once.</summary>
     public MenuLayout MenuLayout

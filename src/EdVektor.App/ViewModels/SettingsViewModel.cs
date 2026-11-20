@@ -4,7 +4,7 @@ using EdVektor.Journal;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>Settings: the journal folder and the menu layout.</summary>
+/// <summary>Settings: the journal folder, the menu layout and where the status bar is.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     private readonly SettingsStore _store;
@@ -19,8 +19,19 @@ public sealed class SettingsViewModel : ObservableObject
         UseTabsCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Tabs);
         UseRailCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Rail);
         UseDockCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Dock);
+        UseStatusBottomCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Bottom);
+        UseStatusTopCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Top);
+        UseStatusSideCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Side);
+        UseStatusHiddenCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Hidden);
         shell.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(MainViewModel.StatusBarPlacement))
+            {
+                OnPropertyChanged(nameof(IsStatusBottom));
+                OnPropertyChanged(nameof(IsStatusTop));
+                OnPropertyChanged(nameof(IsStatusSide));
+                OnPropertyChanged(nameof(IsStatusHidden));
+            }
             if (e.PropertyName is nameof(MainViewModel.MenuLayout))
             {
                 OnPropertyChanged(nameof(IsTabs));
@@ -48,6 +59,16 @@ public sealed class SettingsViewModel : ObservableObject
     public bool IsTabs => _shell.IsTabsNav;
     public bool IsRail => _shell.IsRailNav;
     public bool IsDock => _shell.IsDockNav;
+
+    // ---- Status bar ----
+    public RelayCommand UseStatusBottomCommand { get; }
+    public RelayCommand UseStatusTopCommand { get; }
+    public RelayCommand UseStatusSideCommand { get; }
+    public RelayCommand UseStatusHiddenCommand { get; }
+    public bool IsStatusBottom => _shell.IsStatusBottom;
+    public bool IsStatusTop => _shell.IsStatusTop;
+    public bool IsStatusSide => _shell.IsStatusSide;
+    public bool IsStatusHidden => _shell.IsStatusHidden;
 
     // ---- Journal folder ----
     public RelayCommand ApplyCommand { get; }

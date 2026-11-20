@@ -211,6 +211,18 @@ ICONS = {
     "Warning": poly([(12, 3.5), (21.5, 20), (2.5, 20)]) + " " + line(12, 9.5, 12, 14) + " " + line(12, 16.9, 12, 17.1),
     "Filter": poly([(3.5, 5), (20.5, 5), (14, 12.5), (14, 19), (10, 21), (10, 12.5)]),
     "Copy": rect(8.5, 8.5, 11.5, 11.5) + " " + poly([(15.5, 8.5), (15.5, 4), (4, 4), (4, 15.5), (8.5, 15.5)], False),
+    # --- Status bar ---
+    # Credits: a cut gem (the game's credit mark is a stylised C; this stays our own)
+    "Credits": poly([(7, 4.5), (17, 4.5), (21, 9.5), (12, 20.5), (3, 9.5)]) + " " + line(3, 9.5, 21, 9.5)
+               + " " + poly([(9, 4.5), (12, 9.5), (15, 4.5)], False) + " " + line(12, 9.5, 12, 20.5),
+    # Cartographic data: a scan sweep over a grid
+    "Cartographic": " ".join([arc(12, 13, 8.5, 200, 340), arc(12, 13, 5, 200, 340), line(12, 13, 19, 8.5),
+                              line(3, 19.5, 21, 19.5), line(12, 13, 12, 13.1)]),
+    "Pause": rect(7, 5, 3, 14) + " " + rect(14, 5, 3, 14),
+    "Play": poly([(7, 4.5), (19, 12), (7, 19.5)]),
+    # Uplink: a mast sending in both directions
+    "Uplink": " ".join([line(12, 11, 12, 21), poly([(8.5, 21), (12, 15.5), (15.5, 21)], False),
+                        arc(12, 9, 3.2, 200, 340), arc(12, 9, 6.6, 205, 335), circle(12, 9, 1.1)]),
     "Folder": poly([(3, 19), (3, 5), (9.5, 5), (11.5, 7.5), (21, 7.5), (21, 19)]) + " " + line(3, 11, 21, 11),
 }
 
