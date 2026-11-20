@@ -35,6 +35,33 @@
       <Border Classes="card" ui:CardColumns.Column="0">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Sidebar}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Page tabs" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Sections with pages of their own (Navigation: Current route, Galaxy plotter...). The change applies at once." />
+          <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="flat segment" Classes.active="{Binding IsPageBar}" Command="{Binding UsePageBarCommand}" Content="Bar" />
+              <Button Classes="flat segment" Classes.active="{Binding IsPageHeading}" Command="{Binding UsePageHeadingCommand}" Content="Heading" />
+              <Button Classes="flat segment" Classes.active="{Binding IsPageSwitch}" Command="{Binding UsePageSwitchCommand}" Content="Switch" />
+              <Button Classes="flat segment" Classes.active="{Binding IsPageSide}" Command="{Binding UsePageSideCommand}" Content="Side" />
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsPageBar}"
+                     Text="A third bar under the menu, with an accent line along the whole width." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsPageHeading}"
+                     Text="Underlined tabs under the page title." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsPageSwitch}"
+                     Text="A switch to the right of the page title." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsPageSide}"
+                     Text="A list down the left side of the page." />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" ui:CardColumns.Column="0">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
             <ui:Glyph Data="{StaticResource Icon.Credits}" Foreground="{StaticResource AccentBrush}" />
             <TextBlock Classes="headline" VerticalAlignment="Center" Text="Status bar" />
           </StackPanel>

@@ -407,6 +407,68 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
+  <!-- A section's own pages (Navigation: Current route, Galaxy plotter...), in four styles -->
+  <Style Selector="Border.pagebar">
+    <Setter Property="Background" Value="{StaticResource SidebarBrush}" />
+    <Setter Property="Padding" Value="24,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Button.pageTab">
+    <Setter Property="Padding" Value="14,7" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
+    <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="Button.pageTab.selected /template/ ContentPresenter#PART_ContentPresenter, Button.pageTab.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+
+  <Style Selector="Border.headingTabs">
+    <Setter Property="Margin" Value="0,14,0,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Button.headingTab">
+    <Setter Property="Padding" Value="0,6" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.headingTab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.headingTab.selected /template/ ContentPresenter#PART_ContentPresenter, Button.headingTab.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+
+  <Style Selector="Border.sideTabs">
+    <Setter Property="Width" Value="190" />
+    <Setter Property="Margin" Value="0,0,24,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+  </Style>
+  <Style Selector="Button.sideTab">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.sideTab.selected /template/ ContentPresenter#PART_ContentPresenter, Button.sideTab.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+
   <!-- Rail layout: group rail and section panel -->
   <Style Selector="Border.rail">
     <Setter Property="Width" Value="84" />

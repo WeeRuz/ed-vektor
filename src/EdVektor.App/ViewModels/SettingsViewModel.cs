@@ -19,6 +19,10 @@ public sealed class SettingsViewModel : ObservableObject
         UseTabsCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Tabs);
         UseRailCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Rail);
         UseDockCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Dock);
+        UsePageBarCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Bar);
+        UsePageHeadingCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Heading);
+        UsePageSwitchCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Switch);
+        UsePageSideCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Side);
         UseStatusBottomCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Bottom);
         UseStatusTopCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Top);
         UseStatusSideCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Side);
@@ -31,6 +35,13 @@ public sealed class SettingsViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsStatusTop));
                 OnPropertyChanged(nameof(IsStatusSide));
                 OnPropertyChanged(nameof(IsStatusHidden));
+            }
+            if (e.PropertyName is nameof(MainViewModel.PageTabStyle))
+            {
+                OnPropertyChanged(nameof(IsPageBar));
+                OnPropertyChanged(nameof(IsPageHeading));
+                OnPropertyChanged(nameof(IsPageSwitch));
+                OnPropertyChanged(nameof(IsPageSide));
             }
             if (e.PropertyName is nameof(MainViewModel.MenuLayout))
             {
@@ -51,6 +62,16 @@ public sealed class SettingsViewModel : ObservableObject
             if (e.PropertyName is nameof(JournalService.Folder)) OnPropertyChanged(nameof(IsChanged));
         };
     }
+
+    // ---- Page tabs ----
+    public RelayCommand UsePageBarCommand { get; }
+    public RelayCommand UsePageHeadingCommand { get; }
+    public RelayCommand UsePageSwitchCommand { get; }
+    public RelayCommand UsePageSideCommand { get; }
+    public bool IsPageBar => _shell.PageTabStyle == PageTabStyle.Bar;
+    public bool IsPageHeading => _shell.PageTabStyle == PageTabStyle.Heading;
+    public bool IsPageSwitch => _shell.PageTabStyle == PageTabStyle.Switch;
+    public bool IsPageSide => _shell.PageTabStyle == PageTabStyle.Side;
 
     // ---- Menu layout ----
     public RelayCommand UseTabsCommand { get; }

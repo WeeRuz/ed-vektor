@@ -18,6 +18,12 @@ public sealed class AppSettings
     /// <summary>Status bar placement: Bottom, Top, Side or Hidden (see StatusBarPlacement).</summary>
     public string? StatusBarPlacement { get; set; }
 
+    /// <summary>How a section's own pages are shown: Bar, Heading, Switch or Side (see PageTabStyle).</summary>
+    public string? PageTabStyle { get; set; }
+
+    /// <summary>The open page of each section that has pages (section id -> page key).</summary>
+    public Dictionary<string, string> SectionPages { get; set; } = [];
+
     /// <summary>Accounts &amp; sync: the outside services. Keys are sealed (DPAPI on Windows).</summary>
     public AccountSettings Accounts { get; set; } = new();
 }
@@ -90,6 +96,7 @@ public sealed class SettingsStore
             {
                 var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), Json) ?? new AppSettings();
                 settings.Accounts = (settings.Accounts ?? new AccountSettings()).Normalize();
+                settings.SectionPages ??= [];
                 return settings;
             }
         }
