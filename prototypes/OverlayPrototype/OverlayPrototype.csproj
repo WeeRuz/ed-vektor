@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <!-- Lets us parse overlay XAML files at runtime (live reload). -->
+    <PackageReference Include="Avalonia.Markup.Xaml.Loader" Version="12.1.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Overlay files are loaded at runtime, not compiled. -->
+    <AvaloniaXaml Remove="Overlays\**" />
+    <None Include="Overlays\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets the app find and watch the source copy of the overlay files during development,
+         so edits show up immediately without rebuilding. -->
+    <AssemblyMetadata Include="OverlaySourceDir" Value="$(MSBuildProjectDirectory)$([System.IO.Path]::DirectorySeparatorChar)Overlays" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,55 @@
+<!--
+  Overlay content. Edit and save this file while the app is running: the overlay reloads at once.
+  If the XAML is broken, the previous version stays and an error is shown in red.
+  Root element can be any control. Styles work much like CSS selectors.
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="320"
+        CornerRadius="6"
+        Padding="14,10"
+        Background="#B0101418"
+        BorderBrush="#FF8C00"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="#FFB347" />
+      <Setter Property="FontFamily" Value="Consolas, Courier New, monospace" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#FF8C00" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <Style Selector="ProgressBar">
+      <Setter Property="Height" Value="6" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Foreground" Value="#FF8C00" />
+      <Setter Property="Background" Value="#40FF8C00" />
+    </Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="6">
+    <TextBlock Classes="title" Text="ED HELPER · OVERLAY" />
+    <TextBlock Text="Prototyp: genomskinlig, ramlös, klick-igenom" FontSize="11" />
+
+    <Grid ColumnDefinitions="90,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+      <TextBlock Classes="label" Text="Bränsle" />
+      <ProgressBar Grid.Column="1" Value="72" VerticalAlignment="Center" />
+
+      <TextBlock Grid.Row="1" Classes="label" Text="Hopp kvar" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Text="4 / 11" />
+
+      <TextBlock Grid.Row="2" Classes="label" Text="Nästa" />
+      <TextBlock Grid.Row="2" Grid.Column="1" Text="Colonia (K)" />
+    </Grid>
+
+    <!-- Fully transparent area: you should see the game here and be able to click through it. -->
+    <Ellipse Width="48" Height="48" HorizontalAlignment="Right"
+             Fill="#00000000" Stroke="#80FF8C00" StrokeThickness="2" />
+  </StackPanel>
+</Border>
