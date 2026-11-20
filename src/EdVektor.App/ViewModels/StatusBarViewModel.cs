@@ -39,7 +39,8 @@ public sealed class StatusBarViewModel : ObservableObject
         $"Unsold cartographic data, estimated value: {Format.Credits(S.CartographicValue)}\n{CartographicDetail}\n" +
         $"First discovered: {S.CartographicFirstDiscovered:#,0} (x2.6) · First mapped: {S.CartographicFirstMapped:#,0}\n\n" +
         "Estimated from your scans with the community's formula; the game pays the exact amount when you sell. " +
-        "Lost if the ship is destroyed.";
+        "If another commander sells data for the same body first, the first discovered and first mapped bonuses are lost; " +
+        "the journal cannot tell. Lost if the ship is destroyed.";
 
     public bool HasExobiology => S.ExobiologySamples > 0;
     public string ExobiologyText => HasExobiology ? "≈ " + Format.CreditsShort(S.ExobiologyValue) : "None";
