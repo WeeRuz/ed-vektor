@@ -18,6 +18,7 @@ public sealed class MainViewModel : ObservableObject
     private string _switcherQuery = "";
     private NavItemViewModel? _switcherHighlight;
     private NavGroupViewModel _currentGroup;
+    private MenuLayout _menuLayout;
 
     private readonly SettingsStore _settings;
 
@@ -30,6 +31,8 @@ public sealed class MainViewModel : ObservableObject
             .GroupBy(i => i.Group)
             .Select(g => new NavGroupViewModel(g.Key, Sections.GroupIconKey(g.Key), g.ToList(), group => Navigate(group.LastItem)))
             .ToList();
+
+        _menuLayout = Enum.TryParse<MenuLayout>(settings.Current.MenuLayout, out var layout) ? layout : MenuLayout.Tabs;
 
         var last = Enum.TryParse<SectionId>(settings.Current.LastSection, out var id) ? id : SectionId.Dashboard;
         _current = Item(last);
@@ -45,11 +48,24 @@ public sealed class MainViewModel : ObservableObject
 
     public JournalService Journal { get; }
 
-    // Draft menu layouts, picked with EDHELPER_NAV (tabs, rail, dock) until one is chosen.
-    private static readonly string NavStyle = (Environment.GetEnvironmentVariable("EDHELPER_NAV") ?? "tabs").ToLowerInvariant();
-    public bool IsTabsNav => NavStyle == "tabs";
-    public bool IsRailNav => NavStyle == "rail";
-    public bool IsDockNav => NavStyle == "dock";
+    /// <summary>How the menu is shown; saved with the settings and applied at once.</summary>
+    public MenuLayout MenuLayout
+    {
+        get => _menuLayout;
+        set
+        {
+            if (!Set(ref _menuLayout, value)) return;
+            _settings.Current.MenuLayout = value.ToString();
+            _settings.Save();
+            OnPropertyChanged(nameof(IsTabsNav));
+            OnPropertyChanged(nameof(IsRailNav));
+            OnPropertyChanged(nameof(IsDockNav));
+        }
+    }
+
+    public bool IsTabsNav => MenuLayout == MenuLayout.Tabs;
+    public bool IsRailNav => MenuLayout == MenuLayout.Rail;
+    public bool IsDockNav => MenuLayout == MenuLayout.Dock;
 
     /// <summary>"Version 0.1.0", from the build (a release build gets the tag's version).</summary>
     public string VersionText { get; } = "Version " + (
@@ -213,7 +229,7 @@ public sealed class MainViewModel : ObservableObject
             page = item.Section.Id switch
             {
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
-                SectionId.Settings => new SettingsViewModel(_settings, Journal),
+                SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };
             _pages[item.Section.Id] = page;

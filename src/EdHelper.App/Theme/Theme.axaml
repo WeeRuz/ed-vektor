@@ -68,10 +68,6 @@
   <CornerRadius x:Key="PillRadius">2</CornerRadius>
   <CornerRadius x:Key="SmallRadius">1</CornerRadius>
   <CornerRadius x:Key="BadgeRadius">2</CornerRadius>
-  <!-- Sidebar: a margin makes it float, a border docks it to the window edge -->
-  <Thickness x:Key="SidebarMargin">0</Thickness>
-  <CornerRadius x:Key="SidebarRadius">0</CornerRadius>
-  <Thickness x:Key="SidebarBorder">0,0,1,0</Thickness>
   <!-- Accent bar on the left edge of the selected menu item (0 = none) -->
   <Thickness x:Key="NavIndicator">2,0,0,0</Thickness>
 
