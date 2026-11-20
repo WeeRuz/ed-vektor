@@ -1,0 +1,95 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Theme "Signal". Technical survey sheet. Warm graphite with a hint of green, signal lime as the one accent, squared shapes with a little rounding, monospace labels.
+       Every view and style uses these keys, never raw values: change the look here. -->
+
+  <!-- Surfaces, back to front -->
+  <Color x:Key="WindowColor">#121412</Color>
+  <Color x:Key="SidebarColor">#171A17</Color>
+  <Color x:Key="CardColor">#1B1F1B</Color>
+  <Color x:Key="CardHiColor">#262B25</Color>
+  <Color x:Key="FieldColor">#151815</Color>
+  <Color x:Key="SeparatorColor">#2A302A</Color>
+
+  <!-- Text: primary, secondary, tertiary -->
+  <Color x:Key="TextColor">#ECF0E6</Color>
+  <Color x:Key="DimColor">#9AA393</Color>
+  <Color x:Key="FaintColor">#646C5E</Color>
+
+  <!-- Accent: the one colour for what you can act on and what is selected -->
+  <Color x:Key="AccentColor">#C8F031</Color>
+  <Color x:Key="AccentSoftColor">#DDF77E</Color>
+  <Color x:Key="AccentBgColor">#323D12</Color>
+  <Color x:Key="OnAccentColor">#141A02</Color>
+
+  <!-- Meaning -->
+  <Color x:Key="GoodColor">#7EE08A</Color>
+  <Color x:Key="WarnColor">#F5B83D</Color>
+  <Color x:Key="BadColor">#FF6150</Color>
+  <Color x:Key="InfoColor">#5EC8E5</Color>
+  <Color x:Key="GoldColor">#F0D04A</Color>
+
+  <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
+  <SolidColorBrush x:Key="SidebarBrush" Color="{StaticResource SidebarColor}" />
+  <SolidColorBrush x:Key="CardBrush" Color="{StaticResource CardColor}" />
+  <SolidColorBrush x:Key="CardHiBrush" Color="{StaticResource CardHiColor}" />
+  <SolidColorBrush x:Key="FieldBrush" Color="{StaticResource FieldColor}" />
+  <SolidColorBrush x:Key="SeparatorBrush" Color="{StaticResource SeparatorColor}" />
+  <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+  <SolidColorBrush x:Key="DimBrush" Color="{StaticResource DimColor}" />
+  <SolidColorBrush x:Key="FaintBrush" Color="{StaticResource FaintColor}" />
+  <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+  <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
+  <SolidColorBrush x:Key="AccentBgBrush" Color="{StaticResource AccentBgColor}" />
+  <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
+  <SolidColorBrush x:Key="GoodBrush" Color="{StaticResource GoodColor}" />
+  <SolidColorBrush x:Key="WarnBrush" Color="{StaticResource WarnColor}" />
+  <SolidColorBrush x:Key="BadBrush" Color="{StaticResource BadColor}" />
+  <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
+  <SolidColorBrush x:Key="GoldBrush" Color="{StaticResource GoldColor}" />
+
+  <!-- Overlays for hover, selection, alternate rows and dialogs -->
+  <SolidColorBrush x:Key="HoverBrush" Color="#10DDF77E" />
+  <Color x:Key="SelectedColor">#1CC8F031</Color>
+  <SolidColorBrush x:Key="ZebraBrush" Color="#05FFFFFF" />
+  <SolidColorBrush x:Key="ScrimBrush" Color="#B3080908" />
+
+  <SolidColorBrush x:Key="SelectedBrush" Color="{StaticResource SelectedColor}" />
+
+  <!-- The selected menu item -->
+  <SolidColorBrush x:Key="NavSelectedBrush" Color="{StaticResource AccentColor}" />
+  <SolidColorBrush x:Key="NavSelectedTextBrush" Color="{StaticResource OnAccentColor}" />
+  <SolidColorBrush x:Key="NavSelectedIconBrush" Color="{StaticResource OnAccentColor}" />
+
+  <!-- Shape -->
+  <CornerRadius x:Key="PanelRadius">6</CornerRadius>
+  <CornerRadius x:Key="BigRadius">6</CornerRadius>
+  <CornerRadius x:Key="ControlRadius">4</CornerRadius>
+  <CornerRadius x:Key="PillRadius">4</CornerRadius>
+  <CornerRadius x:Key="SmallRadius">2</CornerRadius>
+  <CornerRadius x:Key="BadgeRadius">4</CornerRadius>
+  <!-- Sidebar: a margin makes it float, a border docks it to the window edge -->
+  <Thickness x:Key="SidebarMargin">0</Thickness>
+  <CornerRadius x:Key="SidebarRadius">0</CornerRadius>
+  <Thickness x:Key="SidebarBorder">0,0,1,0</Thickness>
+  <!-- Accent bar on the left edge of the selected menu item (0 = none) -->
+  <Thickness x:Key="NavIndicator">0</Thickness>
+
+  <!-- Icons: line width in pixels at 18 px, line ends and corners -->
+  <x:Double x:Key="IconStroke">1.6</x:Double>
+  <PenLineCap x:Key="IconCap">Flat</PenLineCap>
+  <PenLineJoin x:Key="IconJoin">Miter</PenLineJoin>
+
+  <!-- Type -->
+  <FontFamily x:Key="DisplayFont">avares://EdHelper/Assets/Fonts#IBM Plex Sans Condensed</FontFamily>
+  <FontFamily x:Key="UiFont">avares://EdHelper/Assets/Fonts#IBM Plex Sans Condensed</FontFamily>
+  <FontFamily x:Key="MonoFont">avares://EdHelper/Assets/Fonts#Space Mono</FontFamily>
+  <FontFamily x:Key="LabelFont">avares://EdHelper/Assets/Fonts#Space Mono</FontFamily>
+  <FontWeight x:Key="TitleWeight">SemiBold</FontWeight>
+  <x:Double x:Key="GroupLetterSpacing">1.5</x:Double>
+  <x:Double x:Key="LargeTitleSize">28</x:Double>
+  <x:Double x:Key="TitleSize">22</x:Double>
+  <x:Double x:Key="HeadlineSize">16</x:Double>
+  <x:Double x:Key="BodySize">14.5</x:Double>
+  <x:Double x:Key="CaptionSize">12</x:Double>
+</ResourceDictionary>

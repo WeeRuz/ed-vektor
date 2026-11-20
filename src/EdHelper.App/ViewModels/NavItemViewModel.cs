@@ -31,4 +31,8 @@ public sealed class NavItemViewModel : ObservableObject
     public bool IsHighlighted { get => _isHighlighted; set => Set(ref _isHighlighted, value); }
 }
 
-public sealed record NavGroupViewModel(string Title, IReadOnlyList<NavItemViewModel> Items);
+public sealed record NavGroupViewModel(string Title, IReadOnlyList<NavItemViewModel> Items)
+{
+    /// <summary>The group title as the menu shows it: in capitals, like a panel label.</summary>
+    public string Label => Title.ToUpperInvariant();
+}
