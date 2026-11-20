@@ -65,8 +65,10 @@ src/
     Services/                inställningar (JSON i app-datamappen) och journal-tjänsten som följer journalen live
     Assets/                  egna ikoner (Icons.axaml, ritas i tools/icons/build_icons.py) och typsnitt (Fonts: Tomorrow, Share Tech Mono; OFL)
   EdVektor.Journal/          journal-lagret: hitta mappen, läsa filerna, beskriva händelser. Ingen GUI, inget nätverk.
+  EdVektor.Services/         externa tjänster: inställningar, krypterade nycklar, gränssnitt för klienterna. Ingen GUI.
 tests/
   EdVektor.Journal.Tests/    tester för journal-lagret (xUnit), körs med `dotnet test`
+  EdVektor.Services.Tests/   tester för tjänstelagret
 prototypes/                  fristående prototyper (t.ex. OverlayPrototype)
 docs/
   struktur.md                detta dokument
@@ -96,7 +98,13 @@ Lagren ovan (journal, spelkunskap, modell, tjänster) blir egna .NET-projekt und
 - Osåld kartografi: värdet uppskattas per kropp från `Scan` och `SAAScanComplete` med spelcommunityns formel (`EdVektor.Journal/ExplorationValue.cs`); nollställs per system vid försäljning och helt vid `Died`.
 - Osåld exobiologi: varje `ScanOrganic` med `Analyse` räknas med artens basvärde (`ExobiologyValue.cs`), ×5 om kroppens `Scan` hade `WasFootfalled: false` (first footfall); nollställs vid `SellOrganicData` och `Died`.
 - Kartografi räknar med first discovered (`WasDiscovered: false`, ×2,6) och first mapped (`WasMapped: false`, högre mappningsfaktor); antalen syns i tooltip.
-- Tjänsterna rapporterar via `Services/ApiActivity.cs` (`ApiChannel`). Ingen klient finns än, så alla visar "Not connected". Miljövariabeln `EDVEKTOR_DEMO_API=1` startar simulerad trafik för att se fältet arbeta.
+- Tjänsterna rapporterar via `Services/ApiActivity.cs` (`ApiChannel`, som implementerar `IServiceReporter`). Utan klient visar en tjänst vad som är inställt: "Turned off", "Needs setup" eller "Not connected". Miljövariabeln `EDVEKTOR_DEMO_API=1` startar simulerad trafik för att se fältet arbeta.
+
+### Accounts & sync (externa tjänster)
+- Sidan har ett kort per tjänst: EDDN (ta emot flödet, dela min data, paus, testläge), EDSM (synka journalen med CMDR-namn och API-nyckel, uppslag), Inara (synka profilen med API-nyckel, developer mode), Spansh (rutter och uppslag), EDAstro (skicka de händelser de vill ha) och Frontiers Companion API (client ID; inloggningen kommer med klienten). Allt som laddar upp är avstängt tills spelaren slår på det; bara läsande tjänster (EDDN-flödet, EDSM- och Spansh-uppslag) är på från början.
+- Valen sparas under `Accounts` i settings.json. API-nycklar och tokens krypteras med DPAPI för Windows-kontot (`dpapi:` + base64, `SecretBox`); andra system har ingen DPAPI, där sparas de som `b64:` och filen görs läsbar bara för användaren.
+- `src/EdVektor.Services` (ingen GUI): `AccountSettings` (det som sparas), `ServiceConfig` (valen med öppnade nycklar, oföränderlig, `State(id)` säger på/av/saknar något), `SoftwareIdentity` (namnet "ED Vektor" som tjänsterna ser, User-Agent, testbyggen skickar till EDDN:s test-scheman), `ServiceEndpoints` (adresserna, kollade mot Elite Nexus), `IServiceClient`/`IServiceReporter` och `ServiceHub`.
+- En klient byggs genom att implementera `IServiceClient` och registreras i `ServiceHub`; den får inställningarna vid start och vid varje ändring, och bara live-rader från journalen (aldrig historiken). "Check"-knappen anropar `CheckAsync`. `Connections` i appen kopplar ihop sparade val, hubben, statusfältet och journalen.
 
 ## Arbetssätt
 - En logisk ändring per commit, ämnesrad i imperativ.
