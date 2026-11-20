@@ -83,13 +83,6 @@
     <Style Selector="TextBlock.cell.new">
       <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
     </Style>
-    <Style Selector="Button.copy">
-      <Setter Property="Opacity" Value="0" />
-      <Setter Property="Padding" Value="4" />
-    </Style>
-    <Style Selector="ListBoxItem:pointerover Button.copy">
-      <Setter Property="Opacity" Value="1" />
-    </Style>
   </UserControl.Styles>
 
   <Panel>
@@ -122,6 +115,10 @@
               <Border Classes="chip source">
                 <TextBlock Text="{Binding SourceText}" />
               </Border>
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasCopied}" VerticalAlignment="Center">
+                <ui:Glyph Data="{StaticResource Icon.Copy}" Width="12" Height="12" Foreground="{StaticResource GoodBrush}" />
+                <TextBlock Classes="caption" Foreground="{StaticResource GoodBrush}" Text="{Binding CopiedText}" />
+              </StackPanel>
             </StackPanel>
             <Button Grid.Column="2" Classes="outline small" IsVisible="{Binding IsFedRoute}"
                     Command="{Binding BackToGameRouteCommand}" Content="{Binding BackText}"
@@ -188,15 +185,13 @@
       <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRoute}">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="vm:RouteStopRow">
-            <Grid Classes="stopRow" Classes.behind="{Binding IsBehind}" ColumnDefinitions="40,2*,150,80,130,1.6*,120,150">
+            <Grid Classes="stopRow" Classes.behind="{Binding IsBehind}" ColumnDefinitions="40,2*,150,80,130,1.6*,120,150"
+                  Background="Transparent" Cursor="Hand" Tapped="CopyName" ToolTip.Tip="Click to copy the system name">
               <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding NumberText}" />
               <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto">
                 <ui:Glyph Data="{StaticResource Icon.Navigation}" Width="13" Height="13" Margin="0,0,6,0"
                           Foreground="{StaticResource AccentBrush}" IsVisible="{Binding IsHere}" ToolTip.Tip="You are here" />
                 <TextBlock Grid.Column="1" Classes="sys" Classes.here="{Binding IsHere}" Classes.next="{Binding IsNext}" Text="{Binding Name}" />
-                <Button Grid.Column="2" Classes="flat small copy" Click="CopyName" ToolTip.Tip="Copy the system name">
-                  <ui:Glyph Data="{StaticResource Icon.Copy}" Width="12" Height="12" />
-                </Button>
               </Grid>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
                 <TextBlock Classes="cell" Text="{Binding StarText}" MaxWidth="96" />
