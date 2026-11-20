@@ -7,16 +7,19 @@
              x:DataType="vm:AccountsViewModel">
   <!-- Accounts & sync: one card per service. Every switch saves at once. -->
   <ScrollViewer>
-    <StackPanel Spacing="16" MaxWidth="860" HorizontalAlignment="Left">
+    <StackPanel Spacing="16" MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
 
-      <StackPanel Spacing="4">
+      <StackPanel Spacing="4" MaxWidth="860" HorizontalAlignment="Left">
         <TextBlock Classes="dim" TextWrapping="Wrap"
                    Text="Connect your commander to the community services. Nothing is uploaded until you switch it on, and only what happens while ED Vektor runs is sent: your journal history never is." />
         <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding KeptText}" />
       </StackPanel>
 
+      <!-- Two columns of cards; one column when the window is narrow. -->
+      <ui:CardColumns>
+
       <!-- EDDN -->
-      <Border Classes="card">
+      <Border Classes="card" ui:CardColumns.Column="0">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ui:Glyph Data="{StaticResource Icon.Uplink}" Foreground="{StaticResource AccentBrush}" />
@@ -77,7 +80,7 @@
       </Border>
 
       <!-- EDSM -->
-      <Border Classes="card">
+      <Border Classes="card" ui:CardColumns.Column="1">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ui:Glyph Data="{StaticResource Icon.GalaxyMap}" Foreground="{StaticResource AccentBrush}" />
@@ -141,7 +144,7 @@
       </Border>
 
       <!-- Inara -->
-      <Border Classes="card">
+      <Border Classes="card" ui:CardColumns.Column="1">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ui:Glyph Data="{StaticResource Icon.Accounts}" Foreground="{StaticResource AccentBrush}" />
@@ -205,7 +208,7 @@
       </Border>
 
       <!-- Spansh -->
-      <Border Classes="card">
+      <Border Classes="card" ui:CardColumns.Column="0">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ui:Glyph Data="{StaticResource Icon.Navigation}" Foreground="{StaticResource AccentBrush}" />
@@ -232,7 +235,7 @@
       </Border>
 
       <!-- EDAstro -->
-      <Border Classes="card">
+      <Border Classes="card" ui:CardColumns.Column="1">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ui:Glyph Data="{StaticResource Icon.Statistics}" Foreground="{StaticResource AccentBrush}" />
@@ -255,6 +258,8 @@
           </Grid>
         </StackPanel>
       </Border>
+
+      </ui:CardColumns>
 
       <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding SoftwareText}" />
     </StackPanel>

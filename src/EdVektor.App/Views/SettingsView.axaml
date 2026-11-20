@@ -5,9 +5,10 @@
              x:Class="EdVektor.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer>
-    <StackPanel Spacing="16" MaxWidth="860" HorizontalAlignment="Left">
+    <!-- Two columns of cards; one column when the window is narrow. -->
+    <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
 
-      <Border Classes="card">
+      <Border Classes="card" ui:CardColumns.Column="0">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <ui:Glyph Data="{StaticResource Icon.Sidebar}" Foreground="{StaticResource AccentBrush}" />
@@ -31,7 +32,7 @@
         </StackPanel>
       </Border>
 
-      <Border Classes="card">
+      <Border Classes="card" ui:CardColumns.Column="0">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <ui:Glyph Data="{StaticResource Icon.Credits}" Foreground="{StaticResource AccentBrush}" />
@@ -58,7 +59,7 @@
         </StackPanel>
       </Border>
 
-      <Border Classes="card">
+      <Border Classes="card" ui:CardColumns.Column="1">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <ui:Glyph Data="{StaticResource Icon.Logbook}" Foreground="{StaticResource AccentBrush}" />
@@ -101,6 +102,6 @@
         </StackPanel>
       </Border>
 
-    </StackPanel>
+    </ui:CardColumns>
   </ScrollViewer>
 </UserControl>
