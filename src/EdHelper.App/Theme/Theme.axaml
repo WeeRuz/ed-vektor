@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- The app's look, "Vektor". Cold cockpit HUD. Blue-black glass, ice cyan for what you can act on, sharp corners, a thin square-ended line, condensed technical type.
+  <!-- The app's look, "Vektor". Cold cockpit HUD. Blue-black glass, ice cyan for what you can act on, sharp corners, a thin square-ended line, wide technical type (Tomorrow, Share Tech Mono).
        Every view and style uses these keys, never raw values: change the look here. -->
 
   <!-- Surfaces, back to front -->
@@ -77,15 +77,15 @@
   <PenLineJoin x:Key="IconJoin">Miter</PenLineJoin>
 
   <!-- Type -->
-  <FontFamily x:Key="DisplayFont">avares://EdHelper/Assets/Fonts#Chakra Petch</FontFamily>
-  <FontFamily x:Key="UiFont">avares://EdHelper/Assets/Fonts#Barlow</FontFamily>
-  <FontFamily x:Key="MonoFont">avares://EdHelper/Assets/Fonts#IBM Plex Mono</FontFamily>
-  <FontFamily x:Key="LabelFont">avares://EdHelper/Assets/Fonts#Chakra Petch</FontFamily>
+  <FontFamily x:Key="DisplayFont">avares://EdHelper/Assets/Fonts#Tomorrow</FontFamily>
+  <FontFamily x:Key="UiFont">avares://EdHelper/Assets/Fonts#Tomorrow</FontFamily>
+  <FontFamily x:Key="MonoFont">avares://EdHelper/Assets/Fonts#Share Tech Mono</FontFamily>
+  <FontFamily x:Key="LabelFont">avares://EdHelper/Assets/Fonts#Tomorrow</FontFamily>
   <FontWeight x:Key="TitleWeight">SemiBold</FontWeight>
   <x:Double x:Key="GroupLetterSpacing">2</x:Double>
   <x:Double x:Key="LargeTitleSize">28</x:Double>
   <x:Double x:Key="TitleSize">22</x:Double>
   <x:Double x:Key="HeadlineSize">16</x:Double>
-  <x:Double x:Key="BodySize">14.5</x:Double>
+  <x:Double x:Key="BodySize">14</x:Double>
   <x:Double x:Key="CaptionSize">12</x:Double>
 </ResourceDictionary>
