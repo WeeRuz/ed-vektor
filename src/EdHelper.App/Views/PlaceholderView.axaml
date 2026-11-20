@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EdHelper.App.ViewModels"
+             x:Class="EdHelper.App.Views.PlaceholderView"
+             x:DataType="vm:PlaceholderViewModel">
+  <!-- Shown for sections that are not built yet. -->
+  <Border Classes="card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+      <Border Width="84" Height="84" CornerRadius="42" Background="{StaticResource AccentBgBrush}" HorizontalAlignment="Center" Margin="0,0,0,12">
+        <PathIcon Data="{Binding Item.Icon}" Width="40" Height="40" Foreground="{StaticResource AccentBrush}" />
+      </Border>
+      <TextBlock Classes="title" HorizontalAlignment="Center" Text="{Binding Item.Title}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="420" TextWrapping="Wrap" Text="{Binding Item.Summary}" />
+      <Border Background="{StaticResource CardHiBrush}" CornerRadius="10" Padding="10,3" HorizontalAlignment="Center" Margin="0,12,0,0">
+        <TextBlock Classes="caption dim" Text="Not built yet" />
+      </Border>
+    </StackPanel>
+  </Border>
+</UserControl>

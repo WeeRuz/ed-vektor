@@ -1,0 +1,201 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:EdHelper.App.ViewModels"
+        xmlns:views="using:EdHelper.App.Views"
+        mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="880"
+        x:Class="EdHelper.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Elite Dangerous Helper"
+        Width="1400" Height="880" MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        Background="{StaticResource WindowBrush}">
+
+  <!-- No system title bar: the window is drawn by the app. The page header and the top of the
+       sidebar act as the title bar (drag to move, double-click to maximise); controls inside them
+       are marked as User so they stay clickable. -->
+
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:PlaceholderViewModel">
+      <views:PlaceholderView />
+    </DataTemplate>
+  </Window.DataTemplates>
+
+  <Panel x:Name="Root">
+    <Grid ColumnDefinitions="Auto,*">
+
+      <!-- ===== Sidebar ===== -->
+      <Border Grid.Column="0" x:Name="Sidebar" Classes="sidebar"
+              Classes.collapsed="{Binding SidebarCollapsed}"
+              Margin="10,10,0,10" CornerRadius="18"
+              Background="{StaticResource SidebarBrush}">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+          <!-- App identity; also a drag area -->
+          <Border Grid.Row="0" Padding="14,14,14,10" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource AccentBrush}">
+                <PathIcon Data="{StaticResource Icon.Compass}" Width="20" Height="20" Foreground="{StaticResource OnAccentBrush}" />
+              </Border>
+              <StackPanel Classes="label" VerticalAlignment="Center">
+                <TextBlock Classes="headline" Text="ED Helper" />
+                <TextBlock Classes="caption dim" Text="Version 0.1.0" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Sections, grouped -->
+          <ScrollViewer Grid.Row="1" Padding="10,0,10,0" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:NavGroupViewModel">
+                  <StackPanel Margin="0,0,0,8">
+                    <TextBlock Classes="caption faint groupTitle" FontWeight="SemiBold" Margin="11,6,0,4" Text="{Binding Title}" />
+                    <Separator Classes="groupRule" Margin="10,4,10,6" Background="{StaticResource SeparatorBrush}" />
+                    <ItemsControl ItemsSource="{Binding Items}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:NavItemViewModel">
+                          <Button Classes="flat nav" Classes.selected="{Binding IsSelected}"
+                                  Command="{Binding SelectCommand}"
+                                  ToolTip.Tip="{Binding Title}" ToolTip.Placement="Right">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                              <PathIcon Data="{Binding Icon}" />
+                              <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Title}" />
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+          <!-- Footer: collapse to an icon rail -->
+          <Border Grid.Row="2" Padding="10" BorderThickness="0,1,0,0" BorderBrush="{StaticResource SeparatorBrush}">
+            <Button Classes="flat nav" Command="{Binding ToggleSidebarCommand}" ToolTip.Tip="Collapse or expand the menu (Ctrl+B)">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <PathIcon Data="{StaticResource Icon.SidebarSimple}" Foreground="{StaticResource DimBrush}" />
+                <TextBlock Classes="label dim" VerticalAlignment="Center" Text="Collapse menu" />
+              </StackPanel>
+            </Button>
+          </Border>
+        </Grid>
+      </Border>
+
+      <!-- ===== Page ===== -->
+      <Grid Grid.Column="1" RowDefinitions="Auto,*">
+
+        <!-- Header; the empty parts are the title bar -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Background="Transparent"
+              WindowDecorationProperties.ElementRole="TitleBar">
+          <StackPanel Grid.Column="0" Margin="32,22,16,14" VerticalAlignment="Center">
+            <TextBlock Classes="largeTitle" Text="{Binding Current.Title}" />
+            <TextBlock Classes="dim" Margin="0,2,0,0" Text="{Binding Current.Summary}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,16,0">
+            <Button Classes="flat capsule" Command="{Binding OpenSwitcherCommand}"
+                    WindowDecorationProperties.ElementRole="User"
+                    ToolTip.Tip="Jump to any section by typing its name">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource Icon.MagnifyingGlass}" Width="15" Height="15" Foreground="{StaticResource DimBrush}" />
+                <TextBlock Classes="dim" VerticalAlignment="Center" Text="Go to section" />
+                <Border Classes="kbd" VerticalAlignment="Center"><TextBlock Text="Ctrl K" /></Border>
+              </StackPanel>
+            </Button>
+            <Border Background="{StaticResource CardBrush}" CornerRadius="17" Height="34" Padding="14,0"
+                    ToolTip.Tip="The journal is not read yet. Coming with the Logbook.">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" Fill="{StaticResource FaintBrush}" />
+                <TextBlock Classes="dim" Text="Offline" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Window buttons -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="0,12,12,0"
+                      WindowDecorationProperties.ElementRole="User">
+            <Button Classes="flat caption" x:Name="MinimizeButton" ToolTip.Tip="Minimise">
+              <PathIcon Data="{StaticResource Icon.Minus}" />
+            </Button>
+            <Button Classes="flat caption" x:Name="MaximizeButton" ToolTip.Tip="Maximise">
+              <PathIcon x:Name="MaximizeIcon" Data="{StaticResource Icon.Square}" />
+            </Button>
+            <Button Classes="flat caption close" x:Name="CloseButton" ToolTip.Tip="Close">
+              <PathIcon Data="{StaticResource Icon.X}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <!-- Section content -->
+        <ContentControl Grid.Row="1" Margin="32,8,32,24" Content="{Binding CurrentPage}" />
+      </Grid>
+    </Grid>
+
+    <!-- ===== Quick switcher (Ctrl+K) ===== -->
+    <Panel IsVisible="{Binding IsSwitcherOpen}">
+      <Border x:Name="SwitcherScrim" Background="{StaticResource ScrimBrush}" />
+      <Border Width="560" VerticalAlignment="Top" Margin="0,96,0,0"
+              Background="{StaticResource SidebarBrush}" CornerRadius="16"
+              BorderThickness="1" BorderBrush="{StaticResource SeparatorBrush}"
+              BoxShadow="0 16 48 0 #80000000">
+        <Grid RowDefinitions="Auto,Auto,*,Auto">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="18,14">
+            <PathIcon Data="{StaticResource Icon.MagnifyingGlass}" Foreground="{StaticResource DimBrush}" Width="18" Height="18" />
+            <TextBox Grid.Column="1" x:Name="SwitcherBox" Classes="bare" Margin="12,0,0,0"
+                     PlaceholderText="Go to section…" Text="{Binding SwitcherQuery}" />
+          </Grid>
+          <Separator Grid.Row="1" Margin="0" Background="{StaticResource SeparatorBrush}" />
+          <ScrollViewer Grid.Row="2" MaxHeight="420" Padding="8">
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding SwitcherResults}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:NavItemViewModel">
+                    <Button Classes="flat switcherRow" Classes.highlighted="{Binding IsHighlighted}"
+                            Command="{Binding SelectCommand}">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <PathIcon Data="{Binding Icon}" />
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                          <TextBlock Classes="caption dim" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Classes="caption faint" VerticalAlignment="Center" Margin="12,0,0,0" Text="{Binding Group}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="dim" Margin="12,10" Text="No section matches."
+                         IsVisible="{Binding !SwitcherResults.Count}" />
+            </StackPanel>
+          </ScrollViewer>
+          <Border Grid.Row="3" Padding="18,10" BorderThickness="0,1,0,0" BorderBrush="{StaticResource SeparatorBrush}">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Classes="kbd"><TextBlock Text="↑ ↓" /></Border>
+                <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="choose" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Classes="kbd"><TextBlock Text="Enter" /></Border>
+                <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="open" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Classes="kbd"><TextBlock Text="Esc" /></Border>
+                <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="close" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Classes="kbd"><TextBlock Text="Ctrl Tab" /></Border>
+                <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="next section" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </Panel>
+  </Panel>
+</Window>
