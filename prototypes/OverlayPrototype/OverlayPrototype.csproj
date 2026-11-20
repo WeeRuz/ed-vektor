@@ -18,9 +18,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Overlay files are loaded at runtime, not compiled. -->
+    <!-- Overlay files are loaded at runtime, not compiled. Content, not None: Avalonia removes *.axaml from None. -->
     <AvaloniaXaml Remove="Overlays\**" />
-    <None Include="Overlays\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Overlays\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>
