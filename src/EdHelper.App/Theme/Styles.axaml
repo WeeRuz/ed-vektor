@@ -45,15 +45,13 @@
     <Setter Property="LineJoin" Value="{StaticResource IconJoin}" />
   </Style>
 
-  <!-- The app's mark in the sidebar -->
-  <Style Selector="Border.appMark">
-    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-    <Setter Property="CornerRadius" Value="{StaticResource BadgeRadius}" />
-  </Style>
-  <Style Selector="Border.appMark ui|Glyph">
-    <Setter Property="Width" Value="20" />
-    <Setter Property="Height" Value="20" />
-    <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+  <!-- The ED Vektor mark in the top bar -->
+  <Style Selector="ui|Glyph.logo">
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="StrokeThickness" Value="2" />
+    <Setter Property="LineCap" Value="Square" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
   </Style>
 
   <!-- Large icon on an accent tile (empty pages) -->
