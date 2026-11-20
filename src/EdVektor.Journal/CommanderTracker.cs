@@ -50,6 +50,8 @@ public sealed class CommanderTracker : IJournalObserver
     // Unsold cartographic data, by system then body name.
     private readonly Dictionary<string, Dictionary<string, Body>> _bodies = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Mapping> _mapped = new(StringComparer.OrdinalIgnoreCase);
+    // Systems where every body was found (FSSAllBodiesFound): 1,000 CR per body on top, sold with the system.
+    private readonly Dictionary<string, int> _fullScans = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _soldBodies = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Sample> _samples = [];
     // WasFootfalled from each body's Scan, by (SystemAddress, BodyID). Kept after sales: still true for later samples.
@@ -64,7 +66,7 @@ public sealed class CommanderTracker : IJournalObserver
     private static readonly HashSet<string> Watched = new(StringComparer.Ordinal)
     {
         "Commander", "LoadGame", "Location", "FSDJump", "CarrierJump", "Loadout", "ShipyardSwap",
-        "Scan", "SAAScanComplete", "SellExplorationData", "MultiSellExplorationData",
+        "Scan", "SAAScanComplete", "FSSAllBodiesFound", "SellExplorationData", "MultiSellExplorationData",
         "ScanOrganic", "SellOrganicData", "Died",
         // Credit changes
         "MarketBuy", "MarketSell", "RedeemVoucher", "MissionCompleted", "RefuelAll", "RefuelPartial",
@@ -112,6 +114,10 @@ public sealed class CommanderTracker : IJournalObserver
             case "Scan":
                 OnScan(e);
                 break;
+            case "FSSAllBodiesFound":
+                if ((Str(e, "SystemName") ?? _system) is { } full && Long(e, "Count") is { } bodyCount)
+                    _fullScans[full] = (int)bodyCount;
+                break;
             case "SAAScanComplete":
                 if (Str(e, "BodyName") is { } mapped)
                     _mapped[mapped] = new Mapping(Long(e, "ProbesUsed") <= Long(e, "EfficiencyTarget"));
@@ -148,6 +154,7 @@ public sealed class CommanderTracker : IJournalObserver
             case "Died":
                 // Unsold data is lost with the ship.
                 _bodies.Clear();
+                _fullScans.Clear();
                 _mapped.Clear();
                 _samples.Clear();
                 break;
@@ -217,6 +224,7 @@ public sealed class CommanderTracker : IJournalObserver
 
     private void Sold(string system)
     {
+        _fullScans.Remove(system);
         if (!_bodies.Remove(system, out var bodies)) return;
         foreach (var name in bodies.Keys)
         {
@@ -241,11 +249,16 @@ public sealed class CommanderTracker : IJournalObserver
                 else
                 {
                     var mapped = _mapped.TryGetValue(name, out var m);
-                    if (mapped && !b.WasMapped) firstMapped++;
+                    // A Scan written after your own mapping already says WasMapped; nobody maps an undiscovered body first.
+                    var firstMap = !b.WasMapped || !b.WasDiscovered;
+                    if (mapped && firstMap) firstMapped++;
                     carto += ExplorationValue.Planet(b.Type, b.Terraformable, b.Mass, !b.WasDiscovered,
-                        mapped, !b.WasMapped, m?.Efficient == true);
+                        mapped, firstMap, m?.Efficient == true);
                 }
             }
+
+        foreach (var (system, n) in _fullScans)
+            if (_bodies.ContainsKey(system)) carto += 1000L * n;
 
         return new CommanderStatus(_commander, _credits, _system, _ship,
             carto, count, _bodies.Count, firstDiscovered, firstMapped,
