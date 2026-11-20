@@ -96,6 +96,40 @@ public class CommanderTrackerTests
     }
 
     [Fact]
+    public void First_footfall_samples_count_five_times()
+    {
+        var t = new CommanderTracker();
+        Feed(t,
+            """{"event":"Scan","BodyName":"D 1","StarSystem":"D","SystemAddress":77,"BodyID":5,"PlanetClass":"Rocky body","MassEM":0.2,"WasDiscovered":true,"WasMapped":true,"WasFootfalled":false}""",
+            """{"event":"Scan","BodyName":"D 2","StarSystem":"D","SystemAddress":77,"BodyID":6,"PlanetClass":"Rocky body","MassEM":0.2,"WasDiscovered":true,"WasMapped":true,"WasFootfalled":true}""",
+            """{"event":"ScanOrganic","ScanType":"Analyse","SystemAddress":77,"Body":5,"Species_Localised":"Bacterium Vesicula"}""",
+            """{"event":"ScanOrganic","ScanType":"Analyse","SystemAddress":77,"Body":6,"Species_Localised":"Bacterium Vesicula"}""",
+            """{"event":"ScanOrganic","ScanType":"Analyse","SystemAddress":99,"Body":1,"Species_Localised":"Bacterium Vesicula"}""");
+        var s = t.Snapshot;
+        Assert.Equal(3, s.ExobiologySamples);
+        Assert.Equal(1, s.ExobiologyFirstFootfall);
+        Assert.Equal(5_000_000 + 1_000_000 + 1_000_000, s.ExobiologyValue);
+    }
+
+    [Fact]
+    public void Counts_first_discoveries_and_first_maps()
+    {
+        var t = new CommanderTracker();
+        Feed(t,
+            """{"event":"Scan","BodyName":"E 1","StarSystem":"E","PlanetClass":"Water world","MassEM":0.5,"WasDiscovered":false,"WasMapped":false}""",
+            """{"event":"Scan","BodyName":"E 2","StarSystem":"E","PlanetClass":"Water world","MassEM":0.5,"WasDiscovered":true,"WasMapped":false}""",
+            """{"event":"Scan","BodyName":"E 3","StarSystem":"E","PlanetClass":"Water world","MassEM":0.5,"WasDiscovered":true,"WasMapped":true}""",
+            """{"event":"SAAScanComplete","BodyName":"E 2","ProbesUsed":9,"EfficiencyTarget":6}""",
+            """{"event":"SAAScanComplete","BodyName":"E 3","ProbesUsed":9,"EfficiencyTarget":6}""");
+        var s = t.Snapshot;
+        Assert.Equal(1, s.CartographicFirstDiscovered);
+        Assert.Equal(1, s.CartographicFirstMapped);
+        // First mapped pays more than mapping a body someone else mapped.
+        Assert.True(ExplorationValue.Planet("Water world", false, 0.5, false, true, true, false)
+                    > ExplorationValue.Planet("Water world", false, 0.5, false, true, false, false) * 2);
+    }
+
+    [Fact]
     public void Reader_feeds_the_observer()
     {
         using var dir = new TempFolder();
