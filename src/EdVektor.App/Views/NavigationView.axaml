@@ -151,10 +151,6 @@
               <TextBlock Classes="th" Text="Route distance" />
               <TextBlock Classes="stat" Text="{Binding DistanceLeftText}" />
             </StackPanel>
-            <StackPanel Classes="statBlock">
-              <TextBlock Classes="th" Text="Straight line" />
-              <TextBlock Classes="stat" Text="{Binding DirectText}" />
-            </StackPanel>
           </WrapPanel>
 
           <StackPanel Spacing="2" IsVisible="{Binding HasRoute}">

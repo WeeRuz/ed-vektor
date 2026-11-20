@@ -72,18 +72,6 @@ public sealed class NavigationViewModel : ObservableObject
         }
     }
 
-    /// <summary>Straight line from here to the destination.</summary>
-    public string DirectText
-    {
-        get
-        {
-            var stops = _routes.Active.Stops;
-            if (stops.Count == 0) return "–";
-            var here = _routes.CurrentIndex is var i and >= 0 ? stops[i] : stops[0];
-            return here.DistanceTo(stops[^1]) is { } d ? Ly(d) : "–";
-        }
-    }
-
     public string PlottedText => _routes.Active.Plotted is { } t
         ? "Plotted " + t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv)
         : "";
@@ -150,7 +138,7 @@ public sealed class NavigationViewModel : ObservableObject
                  {
                      nameof(IsLoading), nameof(IsNotFound), nameof(HasRoute), nameof(HasNoRoute), nameof(SourceText), nameof(IsFedRoute),
                      nameof(BackText), nameof(DestinationText), nameof(HereText), nameof(JumpsLeftText), nameof(DistanceLeftText),
-                     nameof(DirectText), nameof(PlottedText), nameof(ScoopableText), nameof(LookupText), nameof(LookupsOff),
+                     nameof(PlottedText), nameof(ScoopableText), nameof(LookupText), nameof(LookupsOff),
                  })
             OnPropertyChanged(name);
     }
