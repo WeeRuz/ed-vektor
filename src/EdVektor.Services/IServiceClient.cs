@@ -15,13 +15,24 @@ public interface IServiceReporter
     /// <summary>Stopped (switched off, or gone).</summary>
     void Disconnected();
 
-    /// <summary>A request or message went out.</summary>
+    /// <summary>A request went out (the out light blinks; nothing is counted yet).</summary>
     void RequestSent();
 
-    /// <summary>A response or stream message came in.</summary>
+    /// <summary>The service accepted <paramref name="items"/> uploads (events, messages): counted as sent.</summary>
+    void Uploaded(int items);
+
+    /// <summary>The service turned down <paramref name="items"/> uploads for good (invalid, refused, outdated schema).
+    /// <paramref name="reason"/> is what the service said, for the user; no secrets.</summary>
+    void Rejected(int items, string reason);
+
+    /// <summary>How many uploads are waiting to go out now.</summary>
+    void Queued(int count);
+
+    /// <summary>Data came in: <paramref name="messages"/> are counted as received (0 for a plain answer to an upload).</summary>
     void DataReceived(long bytes = 0, int messages = 1);
 
-    /// <summary>The last attempt failed. <paramref name="message"/> is shown to the user, so no secrets.</summary>
+    /// <summary>The last attempt failed and will be tried again (network, busy server, rate limit, bad key).
+    /// <paramref name="message"/> is shown to the user, so no secrets.</summary>
     void Failed(string message);
 }
 

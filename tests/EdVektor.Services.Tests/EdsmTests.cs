@@ -89,7 +89,8 @@ public class EdsmTests
         var events = (JsonArray)JsonNode.Parse(form["message"]!)!;
         Assert.Equal(["Loadout", "FSDJump"], events.Select(e => (string)e!["event"]!));
         Assert.Equal("Sol", (string)events[1]!["_systemName"]!);
-        Assert.Equal(1, reporter.Received);
+        Assert.Equal(2, reporter.Uploads);
+        Assert.Equal(0, reporter.Queue);
     }
 
     [Fact]

@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:svc="using:EdVektor.App.Services"
+             x:Class="EdVektor.App.Views.ServiceActivityView"
+             x:DataType="svc:ApiChannel">
+  <!-- A service's traffic this session, at the foot of its card in Accounts & sync. -->
+  <StackPanel Spacing="10" IsVisible="{Binding HasActivity}">
+    <Separator Background="{StaticResource SeparatorBrush}" />
+
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="actTitle" Text="ACTIVITY THIS SESSION" />
+      <Button Grid.Column="1" Classes="link" Content="Clear" Command="{Binding ClearCommand}" />
+    </Grid>
+
+    <!-- The counts -->
+    <WrapPanel Orientation="Horizontal">
+      <Border Classes="stat">
+        <StackPanel>
+          <TextBlock Classes="statValue accent" Text="{Binding SentText}" />
+          <TextBlock Classes="statKey" Text="ACCEPTED" />
+        </StackPanel>
+      </Border>
+      <Border Classes="stat">
+        <StackPanel>
+          <TextBlock Classes="statValue" Classes.error="{Binding HasRefused}" Text="{Binding RefusedText}" />
+          <TextBlock Classes="statKey" Text="REFUSED" />
+        </StackPanel>
+      </Border>
+      <Border Classes="stat">
+        <StackPanel>
+          <TextBlock Classes="statValue" Text="{Binding QueuedText}" />
+          <TextBlock Classes="statKey" Text="WAITING" />
+        </StackPanel>
+      </Border>
+      <Border Classes="stat">
+        <StackPanel>
+          <TextBlock Classes="statValue" Classes.warn="{Binding HasErrors}" Text="{Binding ErrorsText}" />
+          <TextBlock Classes="statKey" Text="RETRIED" />
+        </StackPanel>
+      </Border>
+      <Border Classes="stat" IsVisible="{Binding HasReceived}">
+        <StackPanel>
+          <TextBlock Classes="statValue good" Text="{Binding ReceivedText}" />
+          <TextBlock Classes="statKey" Text="RECEIVED" />
+        </StackPanel>
+      </Border>
+    </WrapPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="16">
+      <TextBlock Classes="caption dim" Text="{Binding LastAcceptedText}" />
+      <TextBlock Classes="caption dim" Text="{Binding LastReceivedText}" IsVisible="{Binding HasReceived}" />
+    </StackPanel>
+
+    <!-- The latest problem, in the service's own words; dimmed once something has been accepted since -->
+    <Border Classes="problem" Classes.recovered="{Binding ProblemRecovered}" IsVisible="{Binding HasProblem}">
+      <Grid ColumnDefinitions="Auto,*">
+        <ui:Glyph Classes="count refused" Data="{StaticResource Icon.Warning}" Margin="0,2,8,0" VerticalAlignment="Top" />
+        <StackPanel Grid.Column="1" Spacing="2">
+          <TextBlock Classes="caption dim" Text="Since recovered:" IsVisible="{Binding ProblemRecovered}" />
+          <SelectableTextBlock Classes="problemText" TextWrapping="Wrap" Text="{Binding LastProblem}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- What happened, newest first -->
+    <ToggleButton x:Name="LogToggle" Classes="link">
+      <Panel>
+        <TextBlock Text="Show the log" IsVisible="{Binding !#LogToggle.IsChecked}" />
+        <TextBlock Text="Hide the log" IsVisible="{Binding #LogToggle.IsChecked}" />
+      </Panel>
+    </ToggleButton>
+    <ItemsControl ItemsSource="{Binding Log}" IsVisible="{Binding #LogToggle.IsChecked}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="svc:ActivityEntry">
+          <Grid ColumnDefinitions="64,18,*" Margin="0,2">
+            <TextBlock Classes="logTime" Text="{Binding TimeText}" />
+            <Panel Grid.Column="1" VerticalAlignment="Top" Margin="0,2,0,0">
+              <ui:Glyph Classes="count up" Data="{StaticResource Icon.Up}" IsVisible="{Binding IsAccepted}" />
+              <ui:Glyph Classes="count refused" Data="{StaticResource Icon.Refused}" IsVisible="{Binding IsRefused}" />
+              <ui:Glyph Classes="count warn" Data="{StaticResource Icon.Warning}" IsVisible="{Binding IsError}" />
+              <ui:Glyph Classes="count" Data="{StaticResource Icon.Uplink}" IsVisible="{Binding IsInfo}" />
+            </Panel>
+            <SelectableTextBlock Grid.Column="2" Classes="logLine" Classes.refused="{Binding IsRefused}"
+                                 TextWrapping="Wrap" Text="{Binding Line}" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

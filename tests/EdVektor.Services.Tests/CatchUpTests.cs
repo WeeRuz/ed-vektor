@@ -131,7 +131,7 @@ public class CatchUpTests
             var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T10:06:00Z"));
             var jump = TestJournal.Live(Later[0]);
 
-            await using (var client = new EddnClient(new HttpClient(new FakeHttp()), new TestReporter(), clock, autoStart: false, stateFile: state))
+            await using (var client = new EddnClient(new HttpClient(new FakeHttp()), new TestReporter(), clock, autoStart: false, stateFile: state, listener: _ => null))
             {
                 client.Configure(config);
                 client.OnLiveEvents([jump]);
@@ -139,7 +139,7 @@ public class CatchUpTests
             Assert.True(File.Exists(state));
 
             var http = new FakeHttp();
-            await using (var client = new EddnClient(new HttpClient(http), new TestReporter(), clock, autoStart: false, stateFile: state))
+            await using (var client = new EddnClient(new HttpClient(http), new TestReporter(), clock, autoStart: false, stateFile: state, listener: _ => null))
             {
                 client.Configure(config);
                 Assert.Equal(1, client.Queued);
@@ -148,13 +148,13 @@ public class CatchUpTests
             Assert.False(File.Exists(state));
 
             // Too old by the next run: dropped.
-            await using (var client = new EddnClient(new HttpClient(new FakeHttp()), new TestReporter(), clock, autoStart: false, stateFile: state))
+            await using (var client = new EddnClient(new HttpClient(new FakeHttp()), new TestReporter(), clock, autoStart: false, stateFile: state, listener: _ => null))
             {
                 client.Configure(config);
                 client.OnLiveEvents([jump]);
             }
             clock.Now += TimeSpan.FromDays(2);
-            await using (var client = new EddnClient(new HttpClient(new FakeHttp()), new TestReporter(), clock, autoStart: false, stateFile: state))
+            await using (var client = new EddnClient(new HttpClient(new FakeHttp()), new TestReporter(), clock, autoStart: false, stateFile: state, listener: _ => null))
                 Assert.Equal(0, client.Queued);
         }
         finally
