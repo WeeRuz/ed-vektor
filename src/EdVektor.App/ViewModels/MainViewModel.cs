@@ -20,6 +20,7 @@ public sealed class MainViewModel : ObservableObject
     private NavGroupViewModel _currentGroup;
     private MenuLayout _menuLayout;
     private StatusBarPlacement _statusPlacement;
+    private PageTabStyle _pageTabStyle;
 
     private readonly SettingsStore _settings;
 
@@ -39,6 +40,7 @@ public sealed class MainViewModel : ObservableObject
             .Select(g => new NavGroupViewModel(g.Key, Sections.GroupIconKey(g.Key), g.ToList(), group => Navigate(group.LastItem)))
             .ToList();
 
+        _pageTabStyle = Enum.TryParse<PageTabStyle>(settings.Current.PageTabStyle, out var tabStyle) ? tabStyle : PageTabStyle.Bar;
         _menuLayout = Enum.TryParse<MenuLayout>(settings.Current.MenuLayout, out var layout) ? layout : MenuLayout.Tabs;
 
         var last = Enum.TryParse<SectionId>(settings.Current.LastSection, out var id) ? id : SectionId.Dashboard;
@@ -97,6 +99,33 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>How a section's own pages are shown; saved with the settings and applied at once.</summary>
+    public PageTabStyle PageTabStyle
+    {
+        get => _pageTabStyle;
+        set
+        {
+            if (!Set(ref _pageTabStyle, value)) return;
+            _settings.Current.PageTabStyle = value.ToString();
+            _settings.Save();
+            RaisePageTabs();
+        }
+    }
+
+    /// <summary>The open section's pages; empty when it has none.</summary>
+    public IReadOnlyList<PageTabViewModel> PageTabs => (CurrentPage as IPageTabs)?.Tabs ?? [];
+    public bool HasPageTabs => PageTabs.Count > 0;
+    public bool IsPageTabBar => HasPageTabs && PageTabStyle == PageTabStyle.Bar;
+    public bool IsPageTabHeading => HasPageTabs && PageTabStyle == PageTabStyle.Heading;
+    public bool IsPageTabSwitch => HasPageTabs && PageTabStyle == PageTabStyle.Switch;
+    public bool IsPageTabSide => HasPageTabs && PageTabStyle == PageTabStyle.Side;
+
+    private void RaisePageTabs()
+    {
+        foreach (var n in new[] { nameof(PageTabs), nameof(HasPageTabs), nameof(IsPageTabBar), nameof(IsPageTabHeading), nameof(IsPageTabSwitch), nameof(IsPageTabSide) })
+            OnPropertyChanged(n);
+    }
+
     public bool IsTabsNav => MenuLayout == MenuLayout.Tabs;
     public bool IsRailNav => MenuLayout == MenuLayout.Rail;
     public bool IsDockNav => MenuLayout == MenuLayout.Dock;
@@ -137,7 +166,14 @@ public sealed class MainViewModel : ObservableObject
     public NavGroupViewModel CurrentGroup => _currentGroup;
 
     /// <summary>The content view model of the open section.</summary>
-    public object CurrentPage { get => _currentPage; private set => Set(ref _currentPage, value); }
+    public object CurrentPage
+    {
+        get => _currentPage;
+        private set
+        {
+            if (Set(ref _currentPage, value)) RaisePageTabs();
+        }
+    }
 
     public bool SidebarCollapsed { get => _sidebarCollapsed; set => Set(ref _sidebarCollapsed, value); }
 
@@ -262,7 +298,7 @@ public sealed class MainViewModel : ObservableObject
         {
             page = item.Section.Id switch
             {
-                SectionId.Navigation => new NavigationViewModel(Routes, Journal, () => Navigate(SectionId.Accounts)),
+                SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),

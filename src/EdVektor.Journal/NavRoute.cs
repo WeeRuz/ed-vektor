@@ -2,19 +2,28 @@ using System.Text.Json;
 
 namespace EdVektor.Journal;
 
+/// <summary>What a planner says about a stop, beyond the star class (Spansh knows these, the game's route does not).</summary>
+/// <param name="Refuel">Scoop here.</param>
+/// <param name="Neutron">A neutron star to boost from.</param>
+/// <param name="Scoopable">The star can be scooped.</param>
+/// <param name="Inject">Use an FSD injection for the next jump.</param>
+/// <param name="FuelInTank">Fuel on arrival, t.</param>
+public sealed record StopHints(bool Refuel, bool Neutron, bool Scoopable, bool Inject, double? FuelInTank);
+
 /// <summary>One system on a route.</summary>
 /// <param name="Name">The system's name, as the game (or the planner) spells it.</param>
 /// <param name="SystemAddress">The game's id64 for the system; null when the source does not say.</param>
 /// <param name="StarClass">Main star class ("K", "DA", "N"...); null when not known.</param>
 /// <param name="Position">Galactic coordinates in light years (x, y, z); null when not known.</param>
-public sealed record RouteStop(string Name, long? SystemAddress, string? StarClass, (double X, double Y, double Z)? Position)
+/// <param name="Hints">What the planner said about the stop; null for the game's route.</param>
+public sealed record RouteStop(string Name, long? SystemAddress, string? StarClass, (double X, double Y, double Z)? Position, StopHints? Hints = null)
 {
     /// <summary>The fuel scoop works on K, G, B, F, O, A and M stars (KGBFOAM).</summary>
     /// <remarks>Giants count too ("K_OrangeGiant"); "MS" (an S-type) and "AeBe" (a proto star) do not.</remarks>
-    public bool IsScoopable => StarClass is { Length: > 0 } c && "KGBFOAM".Contains(c[0]) && (c.Length == 1 || c[1] == '_');
+    public bool IsScoopable => StarClass is { Length: > 0 } c ? "KGBFOAM".Contains(c[0]) && (c.Length == 1 || c[1] == '_') : Hints?.Scoopable == true;
 
     /// <summary>Neutron star or white dwarf: the FSD can be boosted there, carefully.</summary>
-    public bool IsNeutron => StarClass == "N";
+    public bool IsNeutron => StarClass == "N" || Hints?.Neutron == true;
     public bool IsWhiteDwarf => StarClass is { Length: > 0 } c && c[0] == 'D';
 
     /// <summary>Straight line distance to another stop, when both positions are known.</summary>
