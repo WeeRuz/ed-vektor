@@ -40,6 +40,13 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public JournalService Journal { get; }
+
+    /// <summary>"Version 0.1.0", from the build (a release build gets the tag's version).</summary>
+    public string VersionText { get; } = "Version " + (
+        System.Reflection.Assembly.GetExecutingAssembly()
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "dev");
     public IReadOnlyList<NavGroupViewModel> Groups { get; }
     public RelayCommand ToggleSidebarCommand { get; }
     public RelayCommand OpenSwitcherCommand { get; }

@@ -1,11 +1,20 @@
 name: Release
 
-# Push a version tag (e.g. `git tag v0.1.0 && git push origin v0.1.0`) to build the
-# Windows app and publish it as a GitHub Release with a zip attached.
+# Builds the Windows app (EdHelper.exe) and attaches it as a zip to a GitHub Release.
+# Three ways to start it:
+#   1. Push a version tag:   git tag v0.1.0 && git push origin v0.1.0   (also "0.1.0" without v)
+#   2. Publish a release on GitHub's Releases page (the zip is added to that release).
+#   3. Run it by hand under Actions > Release > Run workflow, with an existing tag.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '[0-9]*']
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and release (e.g. 0.0.1)'
+        required: true
 
 permissions:
   contents: write
@@ -14,29 +23,36 @@ jobs:
   release:
     runs-on: windows-latest
     env:
-      PROJECT: prototypes/OverlayPrototype/OverlayPrototype.csproj
-      APP_NAME: ED-Helper-Overlay
+      PROJECT: src/EdHelper.App/EdHelper.App.csproj
+      APP_NAME: EdHelper
+      TAG: ${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
+      - name: Test
+        run: dotnet test EliteDangerousHelper.slnx -c Release
+
       - name: Publish (self-contained, single file, win-x64)
         shell: pwsh
-        run: >
-          dotnet publish $env:PROJECT -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true -p:DebugType=none
-          -o publish
+        run: |
+          $version = $env:TAG -replace '^v', ''
+          if ($version -notmatch '^\d+(\.\d+){0,3}([-+].*)?$') { $version = '0.0.0' }
+          dotnet publish $env:PROJECT -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none `
+            -p:Version=$version -o publish
 
       - name: Zip
         id: zip
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0,7))" }
-          $zip = "$env:APP_NAME-$version-win-x64.zip"
+          $zip = "$env:APP_NAME-$env:TAG-win-x64.zip"
           Remove-Item publish/*.pdb -ErrorAction SilentlyContinue  # native debug symbols from packages
           Compress-Archive -Path publish/* -DestinationPath $zip
           "zip=$zip" >> $env:GITHUB_OUTPUT
@@ -47,12 +63,15 @@ jobs:
           name: ${{ steps.zip.outputs.zip }}
           path: ${{ steps.zip.outputs.zip }}
 
-      - name: Create GitHub Release
-        if: github.ref_type == 'tag'
+      - name: Create the release or add the zip to it
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create $env:GITHUB_REF_NAME "${{ steps.zip.outputs.zip }}"
-          --title "$env:GITHUB_REF_NAME" --generate-notes
-          $(if ($env:GITHUB_REF_NAME -match '-') { '--prerelease' })
+        run: |
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG "${{ steps.zip.outputs.zip }}" --clobber
+          } else {
+            $pre = if ($env:TAG -match '-') { '--prerelease' } else { $null }
+            gh release create $env:TAG "${{ steps.zip.outputs.zip }}" --title $env:TAG --generate-notes $pre
+          }
