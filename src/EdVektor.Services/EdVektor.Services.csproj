@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The outside services (EDDN, EDSM, Inara, EDAstro, Spansh, Frontier CAPI): their settings,
+  <!-- The outside services (EDDN, EDSM, Inara, EDAstro, Spansh): their settings,
        stored secrets and the interfaces the clients are built on. No GUI. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

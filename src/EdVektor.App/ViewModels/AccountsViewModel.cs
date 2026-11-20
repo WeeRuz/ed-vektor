@@ -143,7 +143,6 @@ public sealed class AccountsViewModel : ObservableObject
     private readonly Connections _c;
     private bool _showEddnOptions;
     private bool _showInaraOptions;
-    private bool _showCapiOptions;
 
     public AccountsViewModel(Connections connections)
     {
@@ -153,7 +152,6 @@ public sealed class AccountsViewModel : ObservableObject
         Statuses = Enum.GetValues<ServiceId>().ToDictionary(id => id, id => new ServiceStatusViewModel(id));
         ToggleEddnOptionsCommand = new RelayCommand(() => ShowEddnOptions = !ShowEddnOptions);
         ToggleInaraOptionsCommand = new RelayCommand(() => ShowInaraOptions = !ShowInaraOptions);
-        ToggleCapiOptionsCommand = new RelayCommand(() => ShowCapiOptions = !ShowCapiOptions);
         connections.Changed += Refresh;
         Refresh();
     }
@@ -171,7 +169,6 @@ public sealed class AccountsViewModel : ObservableObject
     public ServiceStatusViewModel InaraStatus => Statuses[ServiceId.Inara];
     public ServiceStatusViewModel EdAstroStatus => Statuses[ServiceId.EdAstro];
     public ServiceStatusViewModel SpanshStatus => Statuses[ServiceId.Spansh];
-    public ServiceStatusViewModel CapiStatus => Statuses[ServiceId.Capi];
 
     // ---- EDDN ----
     public bool EddnReceive { get => A.Eddn.Receive; set => Change(a => a.Eddn.Receive = value); }
@@ -216,16 +213,6 @@ public sealed class AccountsViewModel : ObservableObject
     public bool SpanshLookups { get => A.Spansh.Lookups; set => Change(a => a.Spansh.Lookups = value); }
     public bool EdAstroSend { get => A.EdAstro.Send; set => Change(a => a.EdAstro.Send = value); }
 
-    // ---- Frontier Companion API ----
-    public bool CapiEnabled { get => A.Capi.Enabled; set => Change(a => a.Capi.Enabled = value); }
-    public string CapiClientId { get => A.Capi.ClientId; set => Change(a => a.Capi.ClientId = (value ?? "").Trim()); }
-    public string CapiSignedInText => A.Capi.SignedInAs is { Length: > 0 } who
-        ? $"Signed in as CMDR {who}."
-        : "Not signed in. Signing in with Frontier comes with the Companion API client.";
-    public string CapiPortal => ServiceEndpoints.Capi.DeveloperPortal;
-    public bool ShowCapiOptions { get => _showCapiOptions; set => Set(ref _showCapiOptions, value); }
-    public RelayCommand ToggleCapiOptionsCommand { get; }
-
     private void Change(Action<AccountSettings> change) => _c.Update(change);
 
     private void Refresh()
@@ -236,7 +223,7 @@ public sealed class AccountsViewModel : ObservableObject
         foreach (var name in (string[])
                  [nameof(EddnReceive), nameof(EddnShare), nameof(EddnPaused), nameof(EddnTestMode), nameof(EddnOn),
                   nameof(EdsmSync), nameof(EdsmCommander), nameof(EdsmLookups), nameof(InaraSync), nameof(InaraDeveloperMode),
-                  nameof(SpanshLookups), nameof(EdAstroSend), nameof(CapiEnabled), nameof(CapiClientId), nameof(CapiSignedInText)])
+                  nameof(SpanshLookups), nameof(EdAstroSend)])
             OnPropertyChanged(name);
     }
 }

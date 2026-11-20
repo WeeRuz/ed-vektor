@@ -229,7 +229,7 @@ public sealed class ApiActivity
 
     public IReadOnlyList<ApiChannel> All => [Eddn, Edsm, Spansh, Inara];
 
-    /// <summary>The channels as reporters for <see cref="ServiceHub"/> (EDAstro and the Companion API have no place in the bar).</summary>
+    /// <summary>The channels as reporters for <see cref="ServiceHub"/> (EDAstro has no place in the bar).</summary>
     public IReadOnlyDictionary<ServiceId, IServiceReporter> Reporters => new Dictionary<ServiceId, IServiceReporter>
     {
         [ServiceId.Eddn] = Eddn,

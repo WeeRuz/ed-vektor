@@ -43,6 +43,7 @@ public static class ServiceEndpoints
         public const string Site = "https://spansh.co.uk/";
     }
 
+    /// <summary>Frontier's Companion API. Not used yet (left out for now; kept here for when it is added).</summary>
     public static class Capi
     {
         /// <summary>OAuth2 with PKCE: authorize in the browser, then token exchange.</summary>

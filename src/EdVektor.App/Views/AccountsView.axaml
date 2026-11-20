@@ -249,45 +249,6 @@
         </StackPanel>
       </Border>
 
-      <!-- Frontier Companion API -->
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <ui:Glyph Data="{StaticResource Icon.Carrier}" Foreground="{StaticResource AccentBrush}" />
-            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-              <TextBlock Classes="headline" Text="Frontier Companion API" />
-              <TextBlock Classes="caption faint" Text="Sign in with your Frontier account" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" DataContext="{Binding CapiStatus}" VerticalAlignment="Center">
-              <Ellipse Classes="dot" Classes.ready="{Binding IsReady}" Classes.setup="{Binding NeedsSetup}" />
-              <TextBlock Classes="caption dim" Text="{Binding Text}" />
-            </StackPanel>
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel>
-              <TextBlock Text="Fetch fleet carrier, market and shipyard data" />
-              <TextBlock Classes="caption dim" TextWrapping="Wrap"
-                         Text="What the journal does not have: your carrier's market and crew, and shipyards you are not docked at. The journal covers almost everything else." />
-            </StackPanel>
-            <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding CapiEnabled}" />
-          </Grid>
-          <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding CapiSignedInText}" />
-
-          <Button Classes="link" Command="{Binding ToggleCapiOptionsCommand}" Content="More options" IsVisible="{Binding !ShowCapiOptions}" />
-          <StackPanel Spacing="8" IsVisible="{Binding ShowCapiOptions}">
-            <Separator Background="{StaticResource SeparatorBrush}" />
-            <Grid ColumnDefinitions="140,*">
-              <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="Client ID" />
-              <TextBox Grid.Column="1" FontFamily="{StaticResource MonoFont}"
-                       Text="{Binding CapiClientId, UpdateSourceTrigger=LostFocus}" PlaceholderText="From Frontier's developer portal" />
-            </Grid>
-            <TextBlock Classes="caption faint" TextWrapping="Wrap"
-                       Text="Frontier gives each app its own client ID once it approves the app. Sign-in uses it to open Frontier's login page in your browser; no password ever passes through ED Vektor." />
-            <Button Classes="link" Content="Frontier developer portal ↗" Tag="{Binding CapiPortal}" Click="OnLink" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-
       <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding SoftwareText}" />
     </StackPanel>
   </ScrollViewer>
