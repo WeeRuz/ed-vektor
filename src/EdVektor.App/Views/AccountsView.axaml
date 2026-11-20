@@ -1,0 +1,255 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.AccountsView"
+             x:DataType="vm:AccountsViewModel">
+  <!-- Accounts & sync: one card per service. Every switch saves at once. -->
+  <ScrollViewer>
+    <StackPanel Spacing="16" MaxWidth="860" HorizontalAlignment="Left">
+
+      <StackPanel Spacing="4">
+        <TextBlock Classes="dim" TextWrapping="Wrap"
+                   Text="Connect your commander to the community services. Nothing is uploaded until you switch it on, and only what happens while ED Vektor runs is sent: your journal history never is." />
+        <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding KeptText}" />
+      </StackPanel>
+
+      <!-- EDDN -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ui:Glyph Data="{StaticResource Icon.Uplink}" Foreground="{StaticResource AccentBrush}" />
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock Classes="headline" Text="EDDN" />
+              <TextBlock Classes="caption faint" Text="Elite Dangerous Data Network" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" DataContext="{Binding EddnStatus}" VerticalAlignment="Center">
+              <Ellipse Classes="dot" Classes.ready="{Binding IsReady}" Classes.setup="{Binding NeedsSetup}" />
+              <TextBlock Classes="caption dim" Text="{Binding Text}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Receive the live feed" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                         Text="Every commander's market, outfitting and system data as it happens. Read only: nothing of yours is sent." />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EddnReceive}" />
+          </Grid>
+
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Share my market, outfitting, shipyard and exploration data" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                         Text="The same data other tools send: station prices and services, system and body scans, routes. No credits, cargo or personal data. It keeps Spansh, Inara, EDSM and everyone else up to date." />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EddnShare}" />
+          </Grid>
+
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsVisible="{Binding EddnOn}">
+            <StackPanel>
+              <TextBlock Text="Pause" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                         Text="Nothing is sent or received until you resume. Also in the status bar. Prices are only sent when you undock, so pausing while docked keeps a market you just found to yourself." />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EddnPaused}" />
+          </Grid>
+
+          <Button Classes="link" Command="{Binding ToggleEddnOptionsCommand}" Content="More options" IsVisible="{Binding !ShowEddnOptions}" />
+          <StackPanel Spacing="10" IsVisible="{Binding ShowEddnOptions}">
+            <Separator Background="{StaticResource SeparatorBrush}" />
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Test mode" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                           Text="Send to EDDN's test schemas only, so nothing reaches other tools. For checking that sharing works." />
+                <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding EddnTestForced}"
+                           Text="This is a test build of ED Vektor, so EDDN gets test data whatever this switch says." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EddnTestMode}" />
+            </Grid>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- EDSM -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ui:Glyph Data="{StaticResource Icon.GalaxyMap}" Foreground="{StaticResource AccentBrush}" />
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock Classes="headline" Text="EDSM" />
+              <TextBlock Classes="caption faint" Text="Elite Dangerous Star Map: flight log and star map" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" DataContext="{Binding EdsmStatus}" VerticalAlignment="Center">
+              <Ellipse Classes="dot" Classes.ready="{Binding IsReady}" Classes.setup="{Binding NeedsSetup}" />
+              <TextBlock Classes="caption dim" Text="{Binding Text}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Sync my journal to EDSM" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                         Text="Jumps, scans, docking, ship and materials, as you play. Needs your commander name and API key from EDSM." />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EdsmSync}" />
+          </Grid>
+
+          <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,4,0,0">
+            <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="Commander name" />
+            <TextBox Grid.Column="1" Text="{Binding EdsmCommander, UpdateSourceTrigger=LostFocus}"
+                     PlaceholderText="{Binding EdsmCommanderWatermark}" />
+
+            <TextBlock Grid.Row="1" Classes="caption dim" VerticalAlignment="Center" Margin="0,10,0,0" Text="API key" />
+            <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto,Auto" Margin="0,10,0,0" DataContext="{Binding EdsmKey}">
+              <TextBox x:Name="EdsmKeyBox" PasswordChar="•" FontFamily="{StaticResource MonoFont}"
+                       Text="{Binding Input}" PlaceholderText="{Binding Watermark}" />
+              <Button Grid.Column="1" Classes="primary" Margin="8,0,0,0" Content="Save"
+                      Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}" />
+              <Button Grid.Column="2" Classes="flat outline" Margin="8,0,0,0" Content="Remove"
+                      Command="{Binding RemoveCommand}" IsVisible="{Binding IsSaved}" />
+            </Grid>
+            <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,6,0,0" Spacing="6" Orientation="Horizontal" DataContext="{Binding EdsmKey}">
+              <Ellipse Classes="dot" Classes.ready="{Binding IsSaved}" Classes.setup="{Binding IsUnreadable}" />
+              <TextBlock Classes="caption dim" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Detail}" />
+            </StackPanel>
+            <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" Spacing="16" Orientation="Horizontal">
+              <Button Classes="link" Content="Get your EDSM API key ↗" Tag="{Binding EdsmKeyPage}" Click="OnLink" />
+              <Button Classes="link" Content="Check" Command="{Binding EdsmKey.CheckCommand}" IsVisible="{Binding EdsmKey.IsSaved}" />
+              <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding EdsmKey.CheckText}"
+                         Foreground="{StaticResource DimBrush}" />
+            </StackPanel>
+          </Grid>
+
+          <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Look up systems and bodies on EDSM" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                         Text="What is known about the systems on your route and the bodies around you. Public data, no key needed, and nothing of yours is sent." />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EdsmLookups}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Inara -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ui:Glyph Data="{StaticResource Icon.Accounts}" Foreground="{StaticResource AccentBrush}" />
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock Classes="headline" Text="Inara" />
+              <TextBlock Classes="caption faint" Text="Commander profile" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" DataContext="{Binding InaraStatus}" VerticalAlignment="Center">
+              <Ellipse Classes="dot" Classes.ready="{Binding IsReady}" Classes.setup="{Binding NeedsSetup}" />
+              <TextBlock Classes="caption dim" Text="{Binding Text}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Sync my commander profile to Inara" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                         Text="Credits, ranks, reputation, ship and loadout, materials, cargo and location: sent when sync starts, then kept up to date as you play." />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding InaraSync}" />
+          </Grid>
+
+          <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto" Margin="0,4,0,0">
+            <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="API key" />
+            <Grid Grid.Column="1" ColumnDefinitions="*,Auto,Auto" DataContext="{Binding InaraKey}">
+              <TextBox x:Name="InaraKeyBox" PasswordChar="•" FontFamily="{StaticResource MonoFont}"
+                       Text="{Binding Input}" PlaceholderText="{Binding Watermark}" />
+              <Button Grid.Column="1" Classes="primary" Margin="8,0,0,0" Content="Save"
+                      Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}" />
+              <Button Grid.Column="2" Classes="flat outline" Margin="8,0,0,0" Content="Remove"
+                      Command="{Binding RemoveCommand}" IsVisible="{Binding IsSaved}" />
+            </Grid>
+            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" Spacing="6" Orientation="Horizontal" DataContext="{Binding InaraKey}">
+              <Ellipse Classes="dot" Classes.ready="{Binding IsSaved}" Classes.setup="{Binding IsUnreadable}" />
+              <TextBlock Classes="caption dim" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Detail}" />
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" Spacing="16" Orientation="Horizontal">
+              <Button Classes="link" Content="Get your Inara API key ↗" Tag="{Binding InaraKeyPage}" Click="OnLink" />
+              <Button Classes="link" Content="Check" Command="{Binding InaraKey.CheckCommand}" IsVisible="{Binding InaraKey.IsSaved}" />
+              <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding InaraKey.CheckText}"
+                         Foreground="{StaticResource DimBrush}" />
+            </StackPanel>
+          </Grid>
+
+          <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                     Text="Inara only accepts data from apps it has approved by name. ED Vektor has not been approved yet, so Inara may refuse the key until it is." />
+
+          <Button Classes="link" Command="{Binding ToggleInaraOptionsCommand}" Content="More options" IsVisible="{Binding !ShowInaraOptions}" />
+          <StackPanel Spacing="10" IsVisible="{Binding ShowInaraOptions}">
+            <Separator Background="{StaticResource SeparatorBrush}" />
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Developer mode" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                           Text="Tells Inara the app is still being developed: it then ignores shared data such as community goal progress, so test data cannot spoil it. Leave it on until ED Vektor is approved." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding InaraDeveloperMode}" />
+            </Grid>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Spansh -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ui:Glyph Data="{StaticResource Icon.Navigation}" Foreground="{StaticResource AccentBrush}" />
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock Classes="headline" Text="Spansh" />
+              <TextBlock Classes="caption faint" Text="Route plotters and galaxy search" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" DataContext="{Binding SpanshStatus}" VerticalAlignment="Center">
+              <Ellipse Classes="dot" Classes.ready="{Binding IsReady}" Classes.setup="{Binding NeedsSetup}" />
+              <TextBlock Classes="caption dim" Text="{Binding Text}" />
+            </StackPanel>
+          </Grid>
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Use Spansh for routes and lookups" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                         Text="Neutron, road to riches, trade and carrier routes, and system and station search. No account; only what you search for is sent." />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding SpanshLookups}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- EDAstro -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ui:Glyph Data="{StaticResource Icon.Statistics}" Foreground="{StaticResource AccentBrush}" />
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock Classes="headline" Text="EDAstro" />
+              <TextBlock Classes="caption faint" Text="Galaxy maps and statistics" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" DataContext="{Binding EdAstroStatus}" VerticalAlignment="Center">
+              <Ellipse Classes="dot" Classes.ready="{Binding IsReady}" Classes.setup="{Binding NeedsSetup}" />
+              <TextBlock Classes="caption dim" Text="{Binding Text}" />
+            </StackPanel>
+          </Grid>
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Send the events EDAstro asks for" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                         Text="Carrier jumps and stats, docking and organic scans. No key needed." />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EdAstroSend}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding SoftwareText}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -21,9 +21,11 @@ public partial class App : Application
             journal.Start(settings.Current.JournalFolder ?? EdVektor.Journal.JournalLocator.DefaultFolder());
             var api = new ApiActivity();
             if (Environment.GetEnvironmentVariable("EDVEKTOR_DEMO_API") is { Length: > 0 }) api.StartDemo();
-            desktop.MainWindow = new MainWindow { DataContext = new MainViewModel(settings, journal, api) };
+            var connections = new Connections(settings, journal, api);
+            desktop.MainWindow = new MainWindow { DataContext = new MainViewModel(settings, journal, api, connections) };
             desktop.Exit += (_, _) =>
             {
+                connections.DisposeAsync().AsTask().GetAwaiter().GetResult();
                 journal.Dispose();
                 settings.Save();
             };

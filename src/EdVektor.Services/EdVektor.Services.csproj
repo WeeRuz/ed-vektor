@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The outside services (EDDN, EDSM, Inara, EDAstro, Spansh): their settings,
+       stored secrets and the interfaces the clients are built on. No GUI. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>EdVektor.Services</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Windows DPAPI, for API keys at rest. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EdVektor.Journal\EdVektor.Journal.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EdVektor.Services.Tests" />
+  </ItemGroup>
+
+</Project>

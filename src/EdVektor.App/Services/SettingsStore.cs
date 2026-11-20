@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EdVektor.Services;
 
 namespace EdVektor.App.Services;
 
@@ -16,6 +17,9 @@ public sealed class AppSettings
 
     /// <summary>Status bar placement: Bottom, Top, Side or Hidden (see StatusBarPlacement).</summary>
     public string? StatusBarPlacement { get; set; }
+
+    /// <summary>Accounts &amp; sync: the outside services. Keys are sealed (DPAPI on Windows).</summary>
+    public AccountSettings Accounts { get; set; } = new();
 }
 
 /// <summary>
@@ -49,6 +53,9 @@ public sealed class SettingsStore
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var tmp = _path + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(Current, Json));
+            // Without DPAPI the API keys are only base64: keep the file to this user account.
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             File.Move(tmp, _path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -80,7 +87,11 @@ public sealed class SettingsStore
         try
         {
             if (File.Exists(_path))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), Json) ?? new AppSettings();
+            {
+                var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), Json) ?? new AppSettings();
+                settings.Accounts = (settings.Accounts ?? new AccountSettings()).Normalize();
+                return settings;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

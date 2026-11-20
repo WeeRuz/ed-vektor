@@ -27,6 +27,9 @@
     <DataTemplate DataType="vm:LogbookViewModel">
       <views:LogbookView />
     </DataTemplate>
+    <DataTemplate DataType="vm:AccountsViewModel">
+      <views:AccountsView />
+    </DataTemplate>
     <DataTemplate DataType="vm:SettingsViewModel">
       <views:SettingsView />
     </DataTemplate>

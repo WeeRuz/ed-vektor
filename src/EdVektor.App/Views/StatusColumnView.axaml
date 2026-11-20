@@ -67,7 +67,7 @@
                                Margin="0,0,10,0" />
             <TextBlock Grid.Column="1" Classes="scRow" Classes.off="{Binding IsOff}" Text="EDDN live" />
             <Button Grid.Column="2" Grid.RowSpan="2" Classes="flat sbPause" Command="{Binding TogglePauseCommand}"
-                    IsEnabled="{Binding !IsOff}">
+                    IsEnabled="{Binding CanTogglePause}">
               <Panel>
                 <ui:Glyph Classes="sb control" Data="{StaticResource Icon.Pause}" IsVisible="{Binding !IsPaused}" />
                 <ui:Glyph Classes="sb control" Data="{StaticResource Icon.Play}" IsVisible="{Binding IsPaused}" />

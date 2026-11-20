@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using EdVektor.App.ViewModels;
+using EdVektor.Services;
 
 namespace EdVektor.App.Services;
 
@@ -22,14 +23,16 @@ public enum ApiState
 /// how much has gone out and come in. A client for the service reports here; the bar only reads it.
 /// Every method may be called from any thread.
 /// </summary>
-public sealed class ApiChannel : ObservableObject
+public sealed class ApiChannel : ObservableObject, IServiceReporter
 {
     private static readonly TimeSpan PulseTime = TimeSpan.FromMilliseconds(450);
 
     private ApiState _state = ApiState.Off;
+    private ApiState _beforePause = ApiState.Off;
     private long _sent, _received, _bytesIn, _errors;
     private bool _sendPulse, _receivePulse;
     private string? _lastError;
+    private ServiceState _setup = new(ServiceReadiness.Off, "Turned off in Accounts & sync");
     private DateTimeOffset? _lastActivity;
     private readonly DispatcherTimer _sendTimer, _receiveTimer;
 
@@ -66,6 +69,7 @@ public sealed class ApiChannel : ObservableObject
             OnPropertyChanged(nameof(IsOff));
             OnPropertyChanged(nameof(IsActive));
             OnPropertyChanged(nameof(IsError));
+            OnPropertyChanged(nameof(CanTogglePause));
             OnPropertyChanged(nameof(StateText));
             OnPropertyChanged(nameof(ToolTip));
         }
@@ -87,9 +91,34 @@ public sealed class ApiChannel : ObservableObject
     public bool SendPulse { get => _sendPulse; private set => Set(ref _sendPulse, value); }
     public bool ReceivePulse { get => _receivePulse; private set => Set(ref _receivePulse, value); }
 
+    /// <summary>What the user has set up in Accounts &amp; sync (on, off, missing a key).</summary>
+    public ServiceState Setup
+    {
+        get => _setup;
+        private set
+        {
+            if (!Set(ref _setup, value)) return;
+            OnPropertyChanged(nameof(StateText));
+            OnPropertyChanged(nameof(ToolTip));
+            OnPropertyChanged(nameof(IsTurnedOff));
+            OnPropertyChanged(nameof(CanTogglePause));
+        }
+    }
+
+    /// <summary>The status bar's pause button works: the service is switched on, or traffic is running.</summary>
+    public bool CanTogglePause => CanPause && (!IsTurnedOff || !IsOff);
+
+    /// <summary>Switched off in Accounts &amp; sync (the bar draws it dimmer than "not connected").</summary>
+    public bool IsTurnedOff => Setup.Readiness == ServiceReadiness.Off;
+
     public string StateText => State switch
     {
-        ApiState.Off => "Not connected",
+        ApiState.Off => Setup.Readiness switch
+        {
+            ServiceReadiness.Off => "Turned off",
+            ServiceReadiness.NeedsSetup => "Needs setup",
+            _ => "Not connected",
+        },
         ApiState.Busy => "Working",
         ApiState.Paused => "Paused",
         ApiState.Error => "Error",
@@ -101,12 +130,24 @@ public sealed class ApiChannel : ObservableObject
 
     public string ToolTip =>
         $"{Name}: {Description}\n{StateText}" +
+        (Setup.Text != StateText ? $" · {Setup.Text}" : "") +
         (IsOff ? "" : $"\nOut {Sent:#,0} · In {Received:#,0} · {Format.Bytes(BytesIn)}") +
         (Errors > 0 ? $"\nErrors {Errors:#,0}" + (_lastError is null ? "" : $": {_lastError}") : "") +
         (_lastActivity is { } t ? $"\nLast activity {t.ToLocalTime():HH:mm:ss}" : "") +
         (CanPause ? $"\nClick to {(IsPaused ? "resume" : "pause")}." : "");
 
     // ---- For the service client ---------------------------------------------------------------
+
+    /// <summary>The settings for the service changed (see <see cref="ServiceHub"/>).</summary>
+    public void Configured(ServiceState state) => Ui(() => Setup = state);
+
+    /// <summary>Paused or resumed from Accounts &amp; sync (the status bar's button raises <see cref="PauseChanged"/> instead).</summary>
+    public void SetPaused(bool paused) => Ui(() =>
+    {
+        if (!CanPause || paused == IsPaused) return;
+        if (paused) _beforePause = State;
+        State = paused ? ApiState.Paused : _beforePause;
+    });
 
     /// <summary>The client is set up and ready (or connected).</summary>
     public void Connected() => Ui(() => { if (State != ApiState.Paused) State = ApiState.Idle; });
@@ -144,7 +185,8 @@ public sealed class ApiChannel : ObservableObject
     {
         if (!CanPause) return;
         var pause = State != ApiState.Paused;
-        State = pause ? ApiState.Paused : ApiState.Idle;
+        if (pause) _beforePause = State;
+        State = pause ? ApiState.Paused : _beforePause;
         PauseChanged?.Invoke(pause);
     }
 
@@ -171,8 +213,9 @@ public sealed class ApiChannel : ObservableObject
 }
 
 /// <summary>
-/// The outside services the app talks to. None is built yet; each channel shows "Not connected" until
-/// its client calls <see cref="ApiChannel.Connected"/>.
+/// The outside services the status bar shows. No client is built yet; each channel shows what is set up in
+/// Accounts &amp; sync ("Turned off", "Needs setup", "Not connected") until its client calls
+/// <see cref="ApiChannel.Connected"/>.
 /// </summary>
 public sealed class ApiActivity
 {
@@ -185,6 +228,15 @@ public sealed class ApiActivity
     public IReadOnlyList<ApiChannel> Services => [Edsm, Spansh, Inara];
 
     public IReadOnlyList<ApiChannel> All => [Eddn, Edsm, Spansh, Inara];
+
+    /// <summary>The channels as reporters for <see cref="ServiceHub"/> (EDAstro has no place in the bar).</summary>
+    public IReadOnlyDictionary<ServiceId, IServiceReporter> Reporters => new Dictionary<ServiceId, IServiceReporter>
+    {
+        [ServiceId.Eddn] = Eddn,
+        [ServiceId.Edsm] = Edsm,
+        [ServiceId.Spansh] = Spansh,
+        [ServiceId.Inara] = Inara,
+    };
 
     /// <summary>
     /// Fake traffic so the bar can be seen working before any client exists. Started when the

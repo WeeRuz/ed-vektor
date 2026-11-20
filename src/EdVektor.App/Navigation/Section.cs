@@ -77,7 +77,7 @@ public static class Sections
         new(SectionId.Overlays, "Overlays", "System", "Icon.Overlays",
             "In-game overlays and how they look.", "hud overlay in-game"),
         new(SectionId.Accounts, "Accounts & sync", "System", "Icon.Accounts",
-            "EDSM, Inara, EDDN and Spansh connections.", "edsm inara eddn spansh capi upload api key"),
+            "EDSM, Inara, EDDN and Spansh connections.", "edsm inara eddn spansh upload api key"),
         new(SectionId.Settings, "Settings", "System", "Icon.Settings",
             "Journal folder, appearance and behaviour.", "preferences options journal folder path"),
     ];
