@@ -27,7 +27,8 @@
       <StackPanel Grid.Row="2" Classes="scBlock">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="scLabel" Text="UNSOLD DATA" />
-          <TextBlock Grid.Column="1" Classes="scLabel accent" Text="{Binding UnsoldTotalText}" />
+          <TextBlock Grid.Column="1" Classes="scLabel accent" Text="{Binding UnsoldTotalText, StringFormat='≈ {0}'}"
+                     ToolTip.Tip="{Binding UnsoldTotalTip}" />
         </Grid>
         <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,4,0,0" ToolTip.Tip="{Binding CartographicTip}">
           <ui:Glyph Grid.RowSpan="2" Classes="sb" Classes.on="{Binding HasCartographic}" VerticalAlignment="Top" Margin="0,2,10,0"

@@ -7,8 +7,11 @@ namespace EdVektor.Journal;
 /// <param name="CartographicValue">Estimated value of unsold cartographic data.</param>
 /// <param name="CartographicBodies">Scanned bodies in that data.</param>
 /// <param name="CartographicSystems">Systems those bodies are in.</param>
-/// <param name="ExobiologyValue">Base value of unsold exobiology samples (no first-logged bonus).</param>
+/// <param name="CartographicFirstDiscovered">Bodies in that data nobody had scanned before.</param>
+/// <param name="CartographicFirstMapped">Bodies in that data you mapped first.</param>
+/// <param name="ExobiologyValue">Value of unsold exobiology samples, with the first footfall bonus (x5) where it applies.</param>
 /// <param name="ExobiologySamples">Analysed samples not sold yet.</param>
+/// <param name="ExobiologyFirstFootfall">Samples from bodies nobody had set foot on before you.</param>
 public sealed record CommanderStatus(
     string? Commander,
     long? Credits,
@@ -17,10 +20,13 @@ public sealed record CommanderStatus(
     long CartographicValue,
     int CartographicBodies,
     int CartographicSystems,
+    int CartographicFirstDiscovered,
+    int CartographicFirstMapped,
     long ExobiologyValue,
-    int ExobiologySamples)
+    int ExobiologySamples,
+    int ExobiologyFirstFootfall)
 {
-    public static readonly CommanderStatus Empty = new(null, null, null, null, 0, 0, 0, 0, 0);
+    public static readonly CommanderStatus Empty = new(null, null, null, null, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
 /// <summary>
@@ -32,13 +38,24 @@ public sealed class CommanderTracker : IJournalObserver
 {
     private sealed record Body(string System, bool IsStar, string Type, double Mass, bool Terraformable, bool WasDiscovered, bool WasMapped);
     private sealed record Mapping(bool Efficient);
-    private sealed record Sample(string System, string Species, long Value);
+    /// <param name="FirstFootfall">Nobody had set foot on the body before: the sale pays five times the base value.</param>
+    private sealed record Sample(string System, string Species, long BaseValue, bool FirstFootfall)
+    {
+        public long Value => FirstFootfall ? BaseValue * FirstFootfallMultiplier : BaseValue;
+    }
+
+    /// <summary>Exobiology from a body without an earlier footfall sells for five times the base value.</summary>
+    public const int FirstFootfallMultiplier = 5;
 
     // Unsold cartographic data, by system then body name.
     private readonly Dictionary<string, Dictionary<string, Body>> _bodies = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Mapping> _mapped = new(StringComparer.OrdinalIgnoreCase);
+    // Systems where every body was found (FSSAllBodiesFound): 1,000 CR per body on top, sold with the system.
+    private readonly Dictionary<string, int> _fullScans = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _soldBodies = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Sample> _samples = [];
+    // WasFootfalled from each body's Scan, by (SystemAddress, BodyID). Kept after sales: still true for later samples.
+    private readonly Dictionary<(long System, long Body), bool> _footfalled = [];
 
     private string? _commander;
     private long? _credits;
@@ -49,7 +66,7 @@ public sealed class CommanderTracker : IJournalObserver
     private static readonly HashSet<string> Watched = new(StringComparer.Ordinal)
     {
         "Commander", "LoadGame", "Location", "FSDJump", "CarrierJump", "Loadout", "ShipyardSwap",
-        "Scan", "SAAScanComplete", "SellExplorationData", "MultiSellExplorationData",
+        "Scan", "SAAScanComplete", "FSSAllBodiesFound", "SellExplorationData", "MultiSellExplorationData",
         "ScanOrganic", "SellOrganicData", "Died",
         // Credit changes
         "MarketBuy", "MarketSell", "RedeemVoucher", "MissionCompleted", "RefuelAll", "RefuelPartial",
@@ -97,6 +114,10 @@ public sealed class CommanderTracker : IJournalObserver
             case "Scan":
                 OnScan(e);
                 break;
+            case "FSSAllBodiesFound":
+                if ((Str(e, "SystemName") ?? _system) is { } full && Long(e, "Count") is { } bodyCount)
+                    _fullScans[full] = (int)bodyCount;
+                break;
             case "SAAScanComplete":
                 if (Str(e, "BodyName") is { } mapped)
                     _mapped[mapped] = new Mapping(Long(e, "ProbesUsed") <= Long(e, "EfficiencyTarget"));
@@ -118,7 +139,10 @@ public sealed class CommanderTracker : IJournalObserver
                 if (Str(e, "ScanType") == "Analyse")
                 {
                     var species = Str(e, "Species_Localised") ?? Str(e, "Species") ?? "?";
-                    _samples.Add(new Sample(_system ?? "", species, ExobiologyValue.Of(species) ?? 0));
+                    // First footfall: the body's Scan said nobody had landed there (no Scan seen: no bonus).
+                    var first = Long(e, "SystemAddress") is { } sa && Long(e, "Body") is { } bid
+                        && _footfalled.TryGetValue((sa, bid), out var footfalled) && !footfalled;
+                    _samples.Add(new Sample(_system ?? "", species, ExobiologyValue.Of(species) ?? 0, first));
                 }
                 break;
             case "SellOrganicData":
@@ -130,6 +154,7 @@ public sealed class CommanderTracker : IJournalObserver
             case "Died":
                 // Unsold data is lost with the ship.
                 _bodies.Clear();
+                _fullScans.Clear();
                 _mapped.Clear();
                 _samples.Clear();
                 break;
@@ -168,6 +193,9 @@ public sealed class CommanderTracker : IJournalObserver
 
     private void OnScan(JsonElement e)
     {
+        if (Long(e, "SystemAddress") is { } sa && Long(e, "BodyID") is { } bid && Bool(e, "WasFootfalled") is { } ff)
+            _footfalled[(sa, bid)] = ff;
+
         if (Str(e, "ScanType") == "NavBeaconDetail") return; // bought data, not sellable
         var name = Str(e, "BodyName");
         var system = Str(e, "StarSystem") ?? _system;
@@ -196,6 +224,7 @@ public sealed class CommanderTracker : IJournalObserver
 
     private void Sold(string system)
     {
+        _fullScans.Remove(system);
         if (!_bodies.Remove(system, out var bodies)) return;
         foreach (var name in bodies.Keys)
         {
@@ -207,11 +236,12 @@ public sealed class CommanderTracker : IJournalObserver
     private CommanderStatus Build()
     {
         long carto = 0;
-        var count = 0;
+        int count = 0, firstDiscovered = 0, firstMapped = 0;
         foreach (var (_, bodies) in _bodies)
             foreach (var (name, b) in bodies)
             {
                 count++;
+                if (!b.WasDiscovered) firstDiscovered++;
                 if (b.IsStar)
                 {
                     carto += ExplorationValue.Star(b.Type, b.Mass, !b.WasDiscovered);
@@ -219,14 +249,20 @@ public sealed class CommanderTracker : IJournalObserver
                 else
                 {
                     var mapped = _mapped.TryGetValue(name, out var m);
+                    // A Scan written after your own mapping already says WasMapped; nobody maps an undiscovered body first.
+                    var firstMap = !b.WasMapped || !b.WasDiscovered;
+                    if (mapped && firstMap) firstMapped++;
                     carto += ExplorationValue.Planet(b.Type, b.Terraformable, b.Mass, !b.WasDiscovered,
-                        mapped, !b.WasMapped, m?.Efficient == true);
+                        mapped, firstMap, m?.Efficient == true);
                 }
             }
 
+        foreach (var (system, n) in _fullScans)
+            if (_bodies.ContainsKey(system)) carto += 1000L * n;
+
         return new CommanderStatus(_commander, _credits, _system, _ship,
-            carto, count, _bodies.Count,
-            _samples.Sum(s => s.Value), _samples.Count);
+            carto, count, _bodies.Count, firstDiscovered, firstMapped,
+            _samples.Sum(s => s.Value), _samples.Count, _samples.Count(s => s.FirstFootfall));
     }
 
     private void Add(long? amount)

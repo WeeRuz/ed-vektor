@@ -57,11 +57,16 @@ public static class ExplorationValue
             mapping = firstDiscovery && firstMapped ? 3.699622554
                 : firstMapped ? 8.0956
                 : 10.0 / 3.0;
-            if (efficient) mapping *= 1.25;
         }
 
-        var value = Math.Max(500, (k + k * PlanetQ * Math.Pow(Math.Max(earthMasses, 0), 0.2)) * mapping);
-        if (mapped) value += Math.Max(value * 0.3, 555); // Odyssey mapping bonus
+        // Order as in the community formula: mapping, Odyssey bonus, efficiency, floor, first discovery.
+        var value = (k + k * PlanetQ * Math.Pow(Math.Max(earthMasses, 0), 0.2)) * mapping;
+        if (mapped)
+        {
+            value += Math.Max(value * 0.3, 555); // Odyssey mapping bonus
+            if (efficient) value *= 1.25;
+        }
+        value = Math.Max(500, value);
         if (firstDiscovery) value *= 2.6;
         return (long)Math.Round(value);
     }

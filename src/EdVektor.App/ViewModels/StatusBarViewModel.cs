@@ -32,19 +32,30 @@ public sealed class StatusBarViewModel : ObservableObject
     public string CreditsShortText => S.Credits is { } c ? Format.CreditsShort(c) : "—";
 
     public bool HasCartographic => S.CartographicBodies > 0;
-    public string CartographicText => HasCartographic ? Format.CreditsShort(S.CartographicValue) : "None";
+    public string CartographicText => HasCartographic ? "≈ " + Format.CreditsShort(S.CartographicValue) : "None";
     public string CartographicDetail =>
         $"{S.CartographicBodies:#,0} {(S.CartographicBodies == 1 ? "body" : "bodies")} in {S.CartographicSystems:#,0} {(S.CartographicSystems == 1 ? "system" : "systems")}";
     public string CartographicTip =>
-        $"Unsold cartographic data: about {Format.Credits(S.CartographicValue)}\n{CartographicDetail}\n" +
-        "Estimated from your scans; the game pays the exact amount when you sell. Lost if the ship is destroyed.";
+        $"Unsold cartographic data, estimated value: {Format.Credits(S.CartographicValue)}\n{CartographicDetail}\n" +
+        $"First discovered: {S.CartographicFirstDiscovered:#,0} (x2.6) · First mapped: {S.CartographicFirstMapped:#,0}\n\n" +
+        "Estimated from your scans with the community's formula; the game pays the exact amount when you sell. " +
+        "If another commander sells data for the same body first, the first discovered and first mapped bonuses are lost; " +
+        "the journal cannot tell. Lost if the ship is destroyed.";
 
     public bool HasExobiology => S.ExobiologySamples > 0;
-    public string ExobiologyText => HasExobiology ? Format.CreditsShort(S.ExobiologyValue) : "None";
-    public string ExobiologyDetail => $"{S.ExobiologySamples:#,0} {(S.ExobiologySamples == 1 ? "sample" : "samples")}";
+    public string ExobiologyText => HasExobiology ? "≈ " + Format.CreditsShort(S.ExobiologyValue) : "None";
+    public string ExobiologyDetail =>
+        $"{S.ExobiologySamples:#,0} {(S.ExobiologySamples == 1 ? "sample" : "samples")}" +
+        (S.ExobiologyFirstFootfall > 0 ? $", {S.ExobiologyFirstFootfall:#,0} first footfall" : "");
     public string ExobiologyTip =>
-        $"Unsold exobiology data: {Format.Credits(S.ExobiologyValue)}\n{ExobiologyDetail}\n" +
-        "Base value; first-logged species pay five times as much. Lost if you die before selling.";
+        $"Unsold exobiology data, estimated value: {Format.Credits(S.ExobiologyValue)}\n{ExobiologyDetail}\n\n" +
+        "Samples from a body nobody had set foot on before count five times (first footfall). " +
+        "If another commander sells data from the same body first, the bonus is lost; the journal cannot tell. " +
+        "Lost if you die before selling.";
+
+    public string UnsoldTotalTip =>
+        $"Estimated value of all unsold data: {Format.Credits(S.CartographicValue + S.ExobiologyValue)}\n" +
+        "The game pays the exact amount when you sell.";
 
     /// <summary>Both kinds of unsold data together.</summary>
     public string UnsoldTotalText => Format.CreditsShort(S.CartographicValue + S.ExobiologyValue);
@@ -55,7 +66,7 @@ public sealed class StatusBarViewModel : ObservableObject
         foreach (var name in (string[])[nameof(CommanderText), nameof(SystemText), nameof(ShipText), nameof(CreditsText),
                      nameof(CreditsShortText), nameof(HasCartographic), nameof(CartographicText), nameof(CartographicDetail),
                      nameof(CartographicTip), nameof(HasExobiology), nameof(ExobiologyText), nameof(ExobiologyDetail),
-                     nameof(ExobiologyTip), nameof(UnsoldTotalText)])
+                     nameof(ExobiologyTip), nameof(UnsoldTotalText), nameof(UnsoldTotalTip)])
             OnPropertyChanged(name);
     }
 }
