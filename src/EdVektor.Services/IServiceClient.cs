@@ -1,0 +1,61 @@
+using EdVektor.Journal;
+
+namespace EdVektor.Services;
+
+/// <summary>
+/// Where a client reports what it is doing, so the status bar can show it. The app passes one per
+/// service (the status bar's channel). Every method may be called from any thread.
+/// </summary>
+public interface IServiceReporter
+{
+    /// <summary>The user's settings for the service changed: on, off or missing something.</summary>
+    void Configured(ServiceState state);
+
+    /// <summary>Set up and ready (or connected), nothing in flight.</summary>
+    void Connected();
+
+    /// <summary>Stopped (switched off, or gone).</summary>
+    void Disconnected();
+
+    /// <summary>A request or message went out.</summary>
+    void RequestSent();
+
+    /// <summary>A response or stream message came in.</summary>
+    void DataReceived(long bytes = 0, int messages = 1);
+
+    /// <summary>The last attempt failed. <paramref name="message"/> is shown to the user, so no secrets.</summary>
+    void Failed(string message);
+}
+
+/// <summary>What a key or sign-in check found, in words for the user.</summary>
+/// <param name="Ok">The service accepted the account.</param>
+/// <param name="Message">"Connected as CMDR Jameson", "The API key was not accepted"...</param>
+/// <param name="ProfileUrl">The commander's page on the service, when it says.</param>
+public sealed record ConnectionCheck(bool Ok, string Message, string? ProfileUrl = null);
+
+/// <summary>
+/// One outside service. Clients are built on this and registered with <see cref="ServiceHub"/>; the hub
+/// hands them the settings and the live journal.
+/// </summary>
+/// <remarks>
+/// Rules every client follows:
+/// <list type="bullet">
+/// <item>Do nothing until <see cref="Configure"/> says the service is ready; stop when it is no longer.</item>
+/// <item>Only live events are sent on. The history read at start-up never reaches a client.</item>
+/// <item>Never block the caller: network work runs in the background.</item>
+/// <item>Never log or show a key or token.</item>
+/// </list>
+/// </remarks>
+public interface IServiceClient : IAsyncDisposable
+{
+    ServiceId Id { get; }
+
+    /// <summary>At start and after every settings change. Must return quickly.</summary>
+    void Configure(ServiceConfig config);
+
+    /// <summary>New journal lines while the game runs (never the history).</summary>
+    void OnLiveEntries(IReadOnlyList<JournalEntry> entries);
+
+    /// <summary>Asks the service whether the key or sign-in works ("Check" in Accounts &amp; sync).</summary>
+    Task<ConnectionCheck> CheckAsync(CancellationToken cancellationToken = default);
+}

@@ -1,0 +1,57 @@
+namespace EdVektor.Services;
+
+/// <summary>Where the services live. Checked against Elite Nexus and the services' own documentation.</summary>
+public static class ServiceEndpoints
+{
+    public static class Eddn
+    {
+        /// <summary>Upload gateway (HTTPS POST, port 4430; the trailing slash is required).</summary>
+        public const string Upload = "https://eddn.edcd.io:4430/upload/";
+        /// <summary>The relay: a ZeroMQ SUB socket, zlib-compressed JSON messages.</summary>
+        public const string Relay = "tcp://eddn.edcd.io:9500";
+        /// <summary>Schema refs are this + "journal/1", "commodity/3"... with "/test" appended in test mode.</summary>
+        public const string SchemaBase = "https://eddn.edcd.io/schemas/";
+    }
+
+    public static class Edsm
+    {
+        public const string Journal = "https://www.edsm.net/api-journal-v1";
+        /// <summary>The events EDSM does not want (fetch once per session, then filter).</summary>
+        public const string Discard = "https://www.edsm.net/api-journal-v1/discard";
+        public const string Systems = "https://www.edsm.net/api-v1/systems";
+        public const string Bodies = "https://www.edsm.net/api-system-v1/bodies";
+        public const string ApiKeyPage = "https://www.edsm.net/en/settings/api";
+    }
+
+    public static class Inara
+    {
+        /// <summary>One POST with a header and a batch of events; about two requests a minute at most.</summary>
+        public const string Api = "https://inara.cz/inapi/v1/";
+        public const string ApiKeyPage = "https://inara.cz/elite/cmdr-settings-api/";
+    }
+
+    public static class EdAstro
+    {
+        /// <summary>GET: which events EDAstro accepts right now.</summary>
+        public const string Accepting = "https://edastro.com/api/accepting";
+        public const string Journal = "https://edastro.com/api/journal";
+    }
+
+    public static class Spansh
+    {
+        public const string Api = "https://spansh.co.uk/api";
+        public const string Site = "https://spansh.co.uk/";
+    }
+
+    public static class Capi
+    {
+        /// <summary>OAuth2 with PKCE: authorize in the browser, then token exchange.</summary>
+        public const string Auth = "https://auth.frontierstore.net/auth";
+        public const string Token = "https://auth.frontierstore.net/token";
+        public const string Decode = "https://auth.frontierstore.net/decode";
+        /// <summary>Live galaxy; /profile, /market, /shipyard, /fleetcarrier, /journal...</summary>
+        public const string Live = "https://companion.orerve.net";
+        public const string Legacy = "https://legacy-companion.orerve.net";
+        public const string DeveloperPortal = "https://user.frontierstore.net/";
+    }
+}

@@ -2,8 +2,10 @@
   <Folder Name="/src/">
     <Project Path="src/EdVektor.App/EdVektor.App.csproj" />
     <Project Path="src/EdVektor.Journal/EdVektor.Journal.csproj" />
+    <Project Path="src/EdVektor.Services/EdVektor.Services.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EdVektor.Journal.Tests/EdVektor.Journal.Tests.csproj" />
+    <Project Path="tests/EdVektor.Services.Tests/EdVektor.Services.Tests.csproj" />
   </Folder>
 </Solution>
