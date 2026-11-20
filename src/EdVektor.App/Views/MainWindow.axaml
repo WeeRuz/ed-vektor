@@ -11,6 +11,7 @@
         Title="ED Vektor"
         Width="1400" Height="880" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen"
+        Icon="avares://EdVektor/Assets/EdVektor.ico"
         WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True"
         Background="{StaticResource WindowBrush}">
@@ -40,9 +41,7 @@
           <!-- App identity -->
           <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,0,28,0" VerticalAlignment="Center"
                       ToolTip.Tip="{Binding VersionText}">
-            <Border Classes="appMark" Width="28" Height="28">
-              <ui:Glyph Data="{StaticResource Icon.AppMark}" />
-            </Border>
+            <ui:Glyph Classes="logo" Data="{StaticResource Icon.Logo}" />
             <TextBlock Classes="brand" VerticalAlignment="Center" Text="ED VEKTOR" />
           </StackPanel>
 
