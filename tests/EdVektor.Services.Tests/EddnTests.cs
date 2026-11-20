@@ -1,0 +1,176 @@
+using System.IO.Compression;
+using System.Net;
+using System.Text.Json.Nodes;
+using EdVektor.Services;
+using EdVektor.Services.Eddn;
+
+namespace EdVektor.Services.Tests;
+
+public class EddnMessagesTests
+{
+    private static readonly SoftwareIdentity Release = SoftwareIdentity.Create("1.0.0");
+
+    private static JsonObject Message(EddnMessage m) => (JsonObject)m.Envelope["message"]!;
+
+    [Fact]
+    public void Scan_goes_to_journal_with_star_pos_and_without_localised_keys()
+    {
+        var m = EddnMessages.Build(TestJournal.Live(
+            """{"timestamp":"2026-11-20T10:01:00Z","event":"Scan","ScanType":"AutoScan","BodyName":"Ross 775 A 1","BodyID":6,"StarSystem":"Ross 775","SystemAddress":2871319274977,"PlanetClass":"Icy body","Materials":[{"Name":"iron","Name_Localised":"Iron","Percent":10.0}],"WasDiscovered":true}"""),
+            Release, forceTest: false)!;
+        Assert.Equal("https://eddn.edcd.io/schemas/journal/1", (string)m.Envelope["$schemaRef"]!);
+        var header = (JsonObject)m.Envelope["header"]!;
+        Assert.Equal("Jameson", (string)header["uploaderID"]!);
+        Assert.Equal("ED Vektor", (string)header["softwareName"]!);
+        Assert.Equal("r332841/r0 ", (string)header["gamebuild"]!);
+        var msg = Message(m);
+        Assert.Equal(3, ((JsonArray)msg["StarPos"]!).Count);
+        Assert.True((bool)msg["horizons"]!);
+        Assert.True((bool)msg["odyssey"]!);
+        Assert.DoesNotContain("_Localised", m.Envelope.ToJsonString());
+        Assert.Equal(["$schemaRef", "header", "message"], m.Envelope.Select(p => p.Key));
+    }
+
+    [Fact]
+    public void Location_loses_personal_keys()
+    {
+        var ev = TestJournal.Live("""{"timestamp":"2026-11-20T10:02:00Z","event":"Location","Docked":false,"StarSystem":"Ross 775","SystemAddress":2871319274977,"StarPos":[1,2,3],"Latitude":1.5,"Longitude":2.5,"Wanted":true,"Factions":[{"Name":"A","MyReputation":10.0,"HomeSystem":"B","SquadronFaction":true,"FactionState":"Boom"}]}""");
+        var msg = Message(EddnMessages.Build(ev, Release, false)!);
+        foreach (var key in new[] { "Latitude", "Longitude", "Wanted" }) Assert.Null(msg[key]);
+        var faction = (JsonObject)((JsonArray)msg["Factions"]!)[0]!;
+        Assert.Null(faction["MyReputation"]);
+        Assert.Null(faction["HomeSystem"]);
+        Assert.Equal("Boom", (string)faction["FactionState"]!);
+    }
+
+    [Fact]
+    public void A_scan_from_another_system_is_dropped()
+    {
+        var ev = TestJournal.Live("""{"timestamp":"2026-11-20T10:01:00Z","event":"Scan","BodyName":"Elsewhere 1","BodyID":1,"StarSystem":"Elsewhere","SystemAddress":99999}""");
+        Assert.Null(EddnMessages.Build(ev, Release, false));
+    }
+
+    [Fact]
+    public void Strict_schemas_are_whitelisted()
+    {
+        var fss = Message(EddnMessages.Build(TestJournal.Live(
+            """{"timestamp":"2026-11-20T10:01:00Z","event":"FSSDiscoveryScan","Progress":0.5,"BodyCount":12,"NonBodyCount":3,"SystemName":"Ross 775","SystemAddress":2871319274977}"""),
+            Release, false)!);
+        Assert.Null(fss["Progress"]);
+        Assert.NotNull(fss["StarPos"]);
+        Assert.Equal(12, (int)fss["BodyCount"]!);
+
+        var signals = EddnMessages.Build(TestJournal.Live(
+            """{"timestamp":"2026-11-20T10:01:00Z","event":"FSSBodySignals","BodyName":"Ross 775 A 1","BodyID":6,"SystemAddress":2871319274977,"Signals":[{"Type":"$SAA_SignalType_Biological;","Type_Localised":"Biological","Count":3}]}"""),
+            Release, false)!;
+        Assert.Equal("fssbodysignals/1", signals.Schema);
+        Assert.Equal("Ross 775", (string)Message(signals)["StarSystem"]!);
+        Assert.DoesNotContain("Localised", signals.Envelope.ToJsonString());
+
+        var codex = Message(EddnMessages.Build(TestJournal.Live(
+            """{"timestamp":"2026-11-20T10:01:00Z","event":"CodexEntry","EntryID":2100401,"Name":"$Codex_Ent_Bacterial;","Name_Localised":"Bacterium","SubCategory":"$Codex_SubCategory_Organic_Structures;","Category":"$Codex_Category_Biology;","Region":"$Codex_RegionName_18;","System":"Ross 775","SystemAddress":2871319274977,"IsNewEntry":true,"VoucherAmount":2500}"""),
+            Release, false)!);
+        Assert.Null(codex["IsNewEntry"]);
+        Assert.Null(codex["Name_Localised"]);
+        Assert.Equal(2500, (int)codex["VoucherAmount"]!);
+
+        var organic = EddnMessages.Build(TestJournal.Live(
+            """{"timestamp":"2026-11-20T10:01:00Z","event":"ScanOrganic","ScanType":"Analyse","Genus":"$Codex_Ent_Bacterial_Genus_Name;","Species":"$Codex_Ent_Bacterial_01_Name;","SystemAddress":2871319274977,"Body":6}"""),
+            Release, false);
+        Assert.Null(organic);
+    }
+
+    [Fact]
+    public void Nothing_is_built_for_other_events_or_as_crew()
+    {
+        Assert.Null(EddnMessages.Build(TestJournal.Live("""{"timestamp":"2026-11-20T10:01:00Z","event":"Music","MusicTrack":"x"}"""), Release, false));
+        var crew = TestJournal.Live(
+            """{"timestamp":"2026-11-20T10:01:00Z","event":"Scan","BodyName":"Ross 775 A 1","BodyID":6,"StarSystem":"Ross 775","SystemAddress":2871319274977}""",
+            """{"timestamp":"2026-11-20T10:00:30Z","event":"JoinACrew","Captain":"Someone"}""");
+        Assert.Null(EddnMessages.Build(crew, Release, false));
+    }
+
+    [Fact]
+    public void Test_builds_use_the_test_schemas()
+    {
+        var ev = TestJournal.Live("""{"timestamp":"2026-11-20T10:02:00Z","event":"FSDJump","StarSystem":"Sol","SystemAddress":10477373803,"StarPos":[0,0,0],"FuelUsed":2.0,"JumpDist":10.0}""");
+        var m = EddnMessages.Build(ev, SoftwareIdentity.Create("0.2.0-dev"), forceTest: true)!;
+        Assert.EndsWith("/journal/1/test", (string)m.Envelope["$schemaRef"]!);
+        Assert.Null(Message(m)["FuelUsed"]);
+    }
+}
+
+public class EddnClientTests
+{
+    private static ServiceConfig Sharing(bool paused = false)
+    {
+        var a = new AccountSettings();
+        a.Eddn.Share = true;
+        a.Eddn.Paused = paused;
+        return ServiceConfig.From(a, SoftwareIdentity.Create("1.0.0"));
+    }
+
+    private static LiveEvent Jump() => TestJournal.Live(
+        """{"timestamp":"2026-11-20T10:02:00Z","event":"FSDJump","StarSystem":"Sol","SystemAddress":10477373803,"StarPos":[0,0,0]}""");
+
+    [Fact]
+    public async Task Sends_gzipped_json_and_reports_it()
+    {
+        var http = new FakeHttp();
+        var reporter = new TestReporter();
+        await using var client = new EddnClient(new HttpClient(http), reporter, new TestClock(DateTimeOffset.Parse("2026-11-20T10:02:01Z")), autoStart: false);
+        client.Configure(Sharing());
+        client.OnLiveEvents([Jump()]);
+        Assert.True(await client.SendNextAsync());
+        Assert.Equal(0, client.Queued);
+        Assert.Equal(1, reporter.Sent);
+        Assert.Equal(1, reporter.Received);
+
+        var (request, body) = http.Requests.Single();
+        Assert.Equal("https://eddn.edcd.io:4430/upload/", request.RequestUri!.ToString());
+        Assert.Contains("gzip", request.Content!.Headers.ContentEncoding);
+        using var unzip = new GZipStream(new MemoryStream(body), CompressionMode.Decompress);
+        var json = JsonNode.Parse(unzip)!;
+        Assert.Equal("Sol", (string)json["message"]!["StarSystem"]!);
+    }
+
+    [Fact]
+    public async Task Rejected_messages_are_dropped_and_server_trouble_retried_later()
+    {
+        var http = new FakeHttp { Answer = _ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("FAIL: Schema Validation") } };
+        var reporter = new TestReporter();
+        var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T10:02:01Z"));
+        await using var client = new EddnClient(new HttpClient(http), reporter, clock, autoStart: false);
+        client.Configure(Sharing());
+        client.OnLiveEvents([Jump(), Jump()]);
+        Assert.True(await client.SendNextAsync());
+        Assert.Equal(1, client.Queued);
+        Assert.Contains("refused", reporter.Failures.Single());
+
+        http.Answer = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        Assert.False(await client.SendNextAsync());
+        Assert.Equal(1, client.Queued);
+        Assert.False(await client.SendNextAsync());
+        Assert.Equal(2, http.Requests.Count);
+
+        http.Answer = _ => new HttpResponseMessage(HttpStatusCode.OK);
+        clock.Now += TimeSpan.FromMinutes(2);
+        Assert.True(await client.SendNextAsync());
+        Assert.Equal(0, client.Queued);
+    }
+
+    [Fact]
+    public async Task Pausing_drops_the_queue_and_sends_nothing()
+    {
+        var http = new FakeHttp();
+        var reporter = new TestReporter();
+        await using var client = new EddnClient(new HttpClient(http), reporter, autoStart: false);
+        client.Configure(Sharing());
+        client.OnLiveEvents([Jump()]);
+        client.Configure(Sharing(paused: true));
+        Assert.Equal(0, client.Queued);
+        client.OnLiveEvents([Jump()]);
+        Assert.False(await client.SendNextAsync());
+        Assert.Empty(http.Requests);
+    }
+}

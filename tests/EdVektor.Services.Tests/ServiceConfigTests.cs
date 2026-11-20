@@ -1,5 +1,4 @@
 using System.Text.Json;
-using EdVektor.Journal;
 using EdVektor.Services;
 
 namespace EdVektor.Services.Tests;
@@ -88,70 +87,5 @@ public class ServiceConfigTests
         Assert.NotNull(broken.Eddn);
         Assert.Equal("", broken.Edsm.ApiKey);
         Assert.True(broken.Eddn.Receive);
-    }
-}
-
-public class ServiceHubTests
-{
-    private sealed class Reporter : IServiceReporter
-    {
-        public ServiceState? Last;
-        public void Configured(ServiceState state) => Last = state;
-        public void Connected() { }
-        public void Disconnected() { }
-        public void RequestSent() { }
-        public void DataReceived(long bytes = 0, int messages = 1) { }
-        public void Failed(string message) { }
-    }
-
-    private sealed class Client(ServiceId id) : IServiceClient
-    {
-        public ServiceId Id { get; } = id;
-        public int Configures;
-        public int Live;
-        public void Configure(ServiceConfig config) => Configures++;
-        public void OnLiveEntries(IReadOnlyList<JournalEntry> entries) => Live += entries.Count;
-        public Task<ConnectionCheck> CheckAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(new ConnectionCheck(true, "Connected as CMDR Jameson"));
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-    }
-
-    [Fact]
-    public async Task Reports_state_and_feeds_clients()
-    {
-        var sw = SoftwareIdentity.Create("1.0.0");
-        var a = new AccountSettings();
-        var edsm = new Reporter();
-        var hub = new ServiceHub(ServiceConfig.From(a, sw), new Dictionary<ServiceId, IServiceReporter> { [ServiceId.Edsm] = edsm });
-        Assert.Equal("Lookups only, no sync", edsm.Last?.Text);
-
-        var client = new Client(ServiceId.Edsm);
-        hub.Register(client);
-        Assert.Equal(1, client.Configures);
-        Assert.Throws<InvalidOperationException>(() => hub.Register(new Client(ServiceId.Edsm)));
-
-        a.Edsm.Sync = true;
-        hub.Apply(ServiceConfig.From(a, sw));
-        Assert.Equal(ServiceReadiness.NeedsSetup, edsm.Last?.Readiness);
-        Assert.Equal(2, client.Configures);
-        hub.Apply(ServiceConfig.From(a, sw));
-        Assert.Equal(2, client.Configures);
-
-        Assert.False((await hub.CheckAsync(ServiceId.Edsm)).Ok);
-        a.Edsm.CommanderName = "Jameson";
-        a.Edsm.ApiKey = SecretBox.Seal("key");
-        hub.Apply(ServiceConfig.From(a, sw));
-        Assert.True((await hub.CheckAsync(ServiceId.Edsm)).Ok);
-
-        a.Inara.Sync = true;
-        a.Inara.ApiKey = SecretBox.Seal("key");
-        hub.Apply(ServiceConfig.From(a, sw));
-        var noClient = await hub.CheckAsync(ServiceId.Inara);
-        Assert.False(noClient.Ok);
-        Assert.Contains("not built yet", noClient.Message);
-
-        var entry = new JournalEntry(DateTimeOffset.Now, "FSDJump", "Journal.log", 0, 2, null);
-        hub.OnLiveEntries([entry]);
-        Assert.Equal(1, client.Live);
     }
 }
