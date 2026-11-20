@@ -83,4 +83,15 @@ public static class Sections
     ];
 
     public static Section Get(SectionId id) => All.First(s => s.Id == id);
+
+    /// <summary>Icon that stands for a whole menu group.</summary>
+    public static string GroupIconKey(string group) => group switch
+    {
+        "Cockpit" => "Icon.Dashboard",
+        "Exploration" => "Icon.Exploration",
+        "Economy" => "Icon.Market",
+        "Commander" => "Icon.Fleet",
+        "Records" => "Icon.Logbook",
+        _ => "Icon.Settings",
+    };
 }

@@ -17,6 +17,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _isSwitcherOpen;
     private string _switcherQuery = "";
     private NavItemViewModel? _switcherHighlight;
+    private NavGroupViewModel _currentGroup;
 
     private readonly SettingsStore _settings;
 
@@ -27,19 +28,28 @@ public sealed class MainViewModel : ObservableObject
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
         Groups = _items
             .GroupBy(i => i.Group)
-            .Select(g => new NavGroupViewModel(g.Key, g.ToList()))
+            .Select(g => new NavGroupViewModel(g.Key, Sections.GroupIconKey(g.Key), g.ToList(), group => Navigate(group.LastItem)))
             .ToList();
 
         var last = Enum.TryParse<SectionId>(settings.Current.LastSection, out var id) ? id : SectionId.Dashboard;
         _current = Item(last);
         _current.IsSelected = true;
         _currentPage = PageFor(_current);
+        _currentGroup = GroupOf(_current);
+        _currentGroup.IsActive = true;
+        _currentGroup.LastItem = _current;
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
     }
 
     public JournalService Journal { get; }
+
+    // Draft menu layouts, picked with EDHELPER_NAV (tabs, rail, dock) until one is chosen.
+    private static readonly string NavStyle = (Environment.GetEnvironmentVariable("EDHELPER_NAV") ?? "tabs").ToLowerInvariant();
+    public bool IsTabsNav => NavStyle == "tabs";
+    public bool IsRailNav => NavStyle == "rail";
+    public bool IsDockNav => NavStyle == "dock";
 
     /// <summary>"Version 0.1.0", from the build (a release build gets the tag's version).</summary>
     public string VersionText { get; } = "Version " + (
@@ -61,9 +71,20 @@ public sealed class MainViewModel : ObservableObject
             value.IsSelected = true;
             Set(ref _current, value);
             CurrentPage = PageFor(value);
+            var group = GroupOf(value);
+            group.LastItem = value;
+            if (group != _currentGroup)
+            {
+                _currentGroup.IsActive = false;
+                group.IsActive = true;
+                Set(ref _currentGroup, group, nameof(CurrentGroup));
+            }
             _settings.Current.LastSection = value.Section.Id.ToString();
         }
     }
+
+    /// <summary>The group of the open section.</summary>
+    public NavGroupViewModel CurrentGroup => _currentGroup;
 
     /// <summary>The content view model of the open section.</summary>
     public object CurrentPage { get => _currentPage; private set => Set(ref _currentPage, value); }
@@ -181,6 +202,8 @@ public sealed class MainViewModel : ObservableObject
     // ---- Helpers ----------------------------------------------------------------------------
 
     private NavItemViewModel Item(SectionId id) => _items.First(i => i.Section.Id == id);
+
+    private NavGroupViewModel GroupOf(NavItemViewModel item) => Groups.First(g => g.Items.Contains(item));
 
     /// <summary>One content view model per section, kept for the session so pages keep their state.</summary>
     private object PageFor(NavItemViewModel item)

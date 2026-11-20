@@ -32,81 +32,44 @@
   </Window.DataTemplates>
 
   <Panel x:Name="Root">
-    <Grid ColumnDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="Auto,*">
 
-      <!-- ===== Sidebar ===== -->
-      <Border Grid.Column="0" x:Name="Sidebar" Classes="sidebar"
-              Classes.collapsed="{Binding SidebarCollapsed}"
-              Margin="{StaticResource SidebarMargin}" CornerRadius="{StaticResource SidebarRadius}"
-              BorderThickness="{StaticResource SidebarBorder}" BorderBrush="{StaticResource SeparatorBrush}"
-              Background="{StaticResource SidebarBrush}">
-        <Grid RowDefinitions="Auto,*,Auto">
-
-          <!-- App identity; also a drag area -->
-          <Border Grid.Row="0" Padding="14,14,14,10" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Border Classes="appMark" Width="34" Height="34">
-                <ui:Glyph Data="{StaticResource Icon.AppMark}" Width="20" Height="20" Foreground="{StaticResource OnAccentBrush}" />
-              </Border>
-              <StackPanel Classes="label" VerticalAlignment="Center">
-                <TextBlock Classes="headline display" Text="ED Helper" />
-                <TextBlock Classes="caption dim" Text="{Binding VersionText}" />
-              </StackPanel>
-            </StackPanel>
-          </Border>
-
-          <!-- Sections, grouped -->
-          <ScrollViewer Grid.Row="1" Padding="10,0,10,0" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Groups}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="vm:NavGroupViewModel">
-                  <StackPanel Margin="0,0,0,6">
-                    <TextBlock Classes="groupTitle" Margin="11,8,0,5" Text="{Binding Label}" />
-                    <Separator Classes="groupRule" Margin="10,4,10,6" Background="{StaticResource SeparatorBrush}" />
-                    <ItemsControl ItemsSource="{Binding Items}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vm:NavItemViewModel">
-                          <Button Classes="flat nav" Classes.selected="{Binding IsSelected}"
-                                  Command="{Binding SelectCommand}"
-                                  ToolTip.Tip="{Binding Title}" ToolTip.Placement="Right">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                              <ui:Glyph Data="{Binding Icon}" />
-                              <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Title}" />
-                            </StackPanel>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-
-          <!-- Footer: collapse to an icon rail -->
-          <Border Grid.Row="2" Padding="10" BorderThickness="0,1,0,0" BorderBrush="{StaticResource SeparatorBrush}">
-            <Button Classes="flat nav" Command="{Binding ToggleSidebarCommand}" ToolTip.Tip="Collapse or expand the menu (Ctrl+B)">
-              <StackPanel Orientation="Horizontal" Spacing="12">
-                <ui:Glyph Data="{StaticResource Icon.Sidebar}" Foreground="{StaticResource DimBrush}" />
-                <TextBlock Classes="label dim" VerticalAlignment="Center" Text="Collapse menu" />
-              </StackPanel>
-            </Button>
-          </Border>
-        </Grid>
-      </Border>
-
-      <!-- ===== Page ===== -->
-      <Grid Grid.Column="1" RowDefinitions="Auto,*">
-
-        <!-- Header; the empty parts are the title bar -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Background="Transparent"
-              WindowDecorationProperties.ElementRole="TitleBar">
-          <StackPanel Grid.Column="0" Margin="32,22,16,14" VerticalAlignment="Center">
-            <TextBlock Classes="largeTitle display" Text="{Binding Current.Title}" />
-            <TextBlock Classes="dim" Margin="0,2,0,0" Text="{Binding Current.Summary}" TextTrimming="CharacterEllipsis" />
+      <!-- ===== Top bar: the window's title bar (drag to move, double-click to maximise) ===== -->
+      <Border Grid.Row="0" Grid.ColumnSpan="2" Classes="topbar" WindowDecorationProperties.ElementRole="TitleBar">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+          <!-- App identity -->
+          <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,0,28,0" VerticalAlignment="Center"
+                      ToolTip.Tip="{Binding VersionText}">
+            <Border Classes="appMark" Width="28" Height="28">
+              <ui:Glyph Data="{StaticResource Icon.AppMark}" />
+            </Border>
+            <TextBlock Classes="brand" VerticalAlignment="Center" Text="ED HELPER" />
           </StackPanel>
 
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,16,0">
+          <!-- Tabs layout: one tab per group -->
+          <ItemsControl Grid.Column="1" ItemsSource="{Binding Groups}" IsVisible="{Binding IsTabsNav}" VerticalAlignment="Stretch">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:NavGroupViewModel">
+                <Button Classes="flat groupTab" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}"
+                        WindowDecorationProperties.ElementRole="User">
+                  <TextBlock Text="{Binding Label}" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Rail and dock layouts: where you are -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                      IsVisible="{Binding !IsTabsNav}">
+            <TextBlock Classes="crumb faint" Text="{Binding CurrentGroup.Label}" />
+            <TextBlock Classes="crumb faint" Text="/" />
+            <TextBlock Classes="crumb" Text="{Binding Current.Title}" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
             <Button Classes="flat capsule" Command="{Binding OpenSwitcherCommand}"
                     WindowDecorationProperties.ElementRole="User"
                     ToolTip.Tip="Jump to any section by typing its name">
@@ -126,7 +89,7 @@
           </StackPanel>
 
           <!-- Window buttons -->
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="0,12,12,0"
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="0,0,10,0"
                       WindowDecorationProperties.ElementRole="User">
             <Button Classes="flat caption" x:Name="MinimizeButton" ToolTip.Tip="Minimise">
               <ui:Glyph Data="{StaticResource Icon.Minimize}" />
@@ -139,10 +102,115 @@
             </Button>
           </StackPanel>
         </Grid>
+      </Border>
+
+      <!-- ===== Rail layout: group rail and the open group's sections ===== -->
+      <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" IsVisible="{Binding IsRailNav}">
+        <Border Classes="rail">
+          <Grid RowDefinitions="*,Auto">
+            <ItemsControl ItemsSource="{Binding Groups}" Margin="0,10,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:NavGroupViewModel">
+                  <Button Classes="flat railGroup" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}"
+                          ToolTip.Tip="{Binding Title}" ToolTip.Placement="Right">
+                    <StackPanel Spacing="5">
+                      <ui:Glyph Data="{Binding Icon}" Width="22" Height="22" HorizontalAlignment="Center" />
+                      <TextBlock Classes="railLabel" HorizontalAlignment="Center" Text="{Binding Label}" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Grid.Row="1" Classes="flat railGroup" Command="{Binding ToggleSidebarCommand}" Margin="0,0,0,10"
+                    ToolTip.Tip="Show or hide the section list (Ctrl+B)" ToolTip.Placement="Right">
+              <ui:Glyph Data="{StaticResource Icon.Sidebar}" HorizontalAlignment="Center" />
+            </Button>
+          </Grid>
+        </Border>
+        <Border Classes="sectionPanel" IsVisible="{Binding !SidebarCollapsed}">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="panelTitle" Margin="10,4,0,12" Text="{Binding CurrentGroup.Label}" />
+            <ItemsControl ItemsSource="{Binding CurrentGroup.Items}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:NavItemViewModel">
+                  <Button Classes="flat nav panelItem" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <ui:Glyph Data="{Binding Icon}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                      <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock Text="{Binding Title}" />
+                        <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding Summary}" />
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- ===== Page ===== -->
+      <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,*">
+
+        <!-- Tabs layout: the open group's sections -->
+        <Border Grid.Row="0" Classes="subbar" IsVisible="{Binding IsTabsNav}">
+          <ItemsControl ItemsSource="{Binding CurrentGroup.Items}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:NavItemViewModel">
+                <Button Classes="flat sectionTab" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                        ToolTip.Tip="{Binding Summary}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ui:Glyph Data="{Binding Icon}" Width="16" Height="16" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Title}" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <StackPanel Grid.Row="1" Margin="32,22,32,14">
+          <TextBlock Classes="largeTitle display" Text="{Binding Current.Title}" />
+          <TextBlock Classes="dim" Margin="0,2,0,0" Text="{Binding Current.Summary}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
 
         <!-- Section content -->
-        <ContentControl Grid.Row="1" Margin="32,8,32,24" Content="{Binding CurrentPage}" />
+        <ContentControl Grid.Row="2" Margin="32,8,32,24" Content="{Binding CurrentPage}" />
       </Grid>
+
+      <!-- ===== Dock layout: every section along the bottom, in groups ===== -->
+      <Border Grid.Row="2" Grid.ColumnSpan="2" Classes="dock" IsVisible="{Binding IsDockNav}">
+        <ItemsControl ItemsSource="{Binding Groups}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="18" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:NavGroupViewModel">
+              <StackPanel Spacing="4">
+                <Border Classes="dockGroup" Classes.active="{Binding IsActive}">
+                  <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:NavItemViewModel">
+                        <Button Classes="flat dockItem" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                                ToolTip.Tip="{Binding Title}" ToolTip.Placement="Top">
+                          <ui:Glyph Data="{Binding Icon}" Width="20" Height="20" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Border>
+                <TextBlock Classes="dockLabel" Classes.active="{Binding IsActive}" HorizontalAlignment="Center" Text="{Binding Label}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
     </Grid>
 
     <!-- ===== Quick switcher (Ctrl+K) ===== -->
