@@ -9,10 +9,13 @@ public partial class NavigationView : UserControl
 {
     public NavigationView() => InitializeComponent();
 
-    /// <summary>Copies a stop's name, to paste into the galaxy map.</summary>
+    /// <summary>A click on a row copies the system's name, to paste into the galaxy map.</summary>
     private async void CopyName(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: RouteStopRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        {
             await clipboard.SetTextAsync(row.Name);
+            (DataContext as NavigationViewModel)?.ShowCopied(row.Name);
+        }
     }
 }
