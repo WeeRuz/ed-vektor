@@ -37,14 +37,17 @@ public sealed class StatusBarViewModel : ObservableObject
         $"{S.CartographicBodies:#,0} {(S.CartographicBodies == 1 ? "body" : "bodies")} in {S.CartographicSystems:#,0} {(S.CartographicSystems == 1 ? "system" : "systems")}";
     public string CartographicTip =>
         $"Unsold cartographic data: about {Format.Credits(S.CartographicValue)}\n{CartographicDetail}\n" +
+        $"First discovered: {S.CartographicFirstDiscovered:#,0} (x2.6) · First mapped: {S.CartographicFirstMapped:#,0}\n" +
         "Estimated from your scans; the game pays the exact amount when you sell. Lost if the ship is destroyed.";
 
     public bool HasExobiology => S.ExobiologySamples > 0;
     public string ExobiologyText => HasExobiology ? Format.CreditsShort(S.ExobiologyValue) : "None";
-    public string ExobiologyDetail => $"{S.ExobiologySamples:#,0} {(S.ExobiologySamples == 1 ? "sample" : "samples")}";
+    public string ExobiologyDetail =>
+        $"{S.ExobiologySamples:#,0} {(S.ExobiologySamples == 1 ? "sample" : "samples")}" +
+        (S.ExobiologyFirstFootfall > 0 ? $", {S.ExobiologyFirstFootfall:#,0} first footfall" : "");
     public string ExobiologyTip =>
         $"Unsold exobiology data: {Format.Credits(S.ExobiologyValue)}\n{ExobiologyDetail}\n" +
-        "Base value; first-logged species pay five times as much. Lost if you die before selling.";
+        "Samples from a body nobody had set foot on before count five times (first footfall). Lost if you die before selling.";
 
     /// <summary>Both kinds of unsold data together.</summary>
     public string UnsoldTotalText => Format.CreditsShort(S.CartographicValue + S.ExobiologyValue);
