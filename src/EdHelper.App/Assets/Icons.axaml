@@ -21,7 +21,7 @@
   <StreamGeometry x:Key="Icon.Overlays">M3,15 L3,4 L17,4 L17,9 M8,9 H21 V20 H8 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Accounts">M4.61,10.7 A7.5,7.5 0 0 1 17.75,7.18 M17.53,3.19 L17.75,7.18 L13.85,6.27 M19.39,13.3 A7.5,7.5 0 0 1 6.25,16.82 M6.47,20.81 L6.25,16.82 L10.15,17.73</StreamGeometry>
   <StreamGeometry x:Key="Icon.Settings">M3.5,6.5 L6.9,6.5 M11.1,6.5 L20.5,6.5 M6.9,6.5 A2.1,2.1 0 1 0 11.1,6.5 A2.1,2.1 0 1 0 6.9,6.5 Z M3.5,12 L13.4,12 M17.6,12 L20.5,12 M13.4,12 A2.1,2.1 0 1 0 17.6,12 A2.1,2.1 0 1 0 13.4,12 Z M3.5,17.5 L4.9,17.5 M9.1,17.5 L20.5,17.5 M4.9,17.5 A2.1,2.1 0 1 0 9.1,17.5 A2.1,2.1 0 1 0 4.9,17.5 Z</StreamGeometry>
-  <StreamGeometry x:Key="Icon.AppMark">M12,2.5 L14.3,9.7 L21.5,12 L14.3,14.3 L12,21.5 L9.7,14.3 L2.5,12 L9.7,9.7 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Logo">M3,8 L3,3 L8,3 M16,3 L21,3 L21,8 M21,16 L21,21 L16,21 M8,21 L3,21 L3,16 M7.5,7.5 L12,17 L16.5,7.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.Sidebar">M3,4.5 H21 V19.5 H3 Z M9,4.5 L9,19.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.Search">M4,10.5 A6.5,6.5 0 1 0 17,10.5 A6.5,6.5 0 1 0 4,10.5 Z M15.3,15.3 L20.5,20.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.Minimize">M6,12 L18,12</StreamGeometry>

@@ -198,7 +198,10 @@ ICONS = {
     "Accounts": sync(),
     "Settings": sliders(),
     # --- App and chrome ---
-    "AppMark": poly([(12, 2.5), (14.3, 9.7), (21.5, 12), (14.3, 14.3), (12, 21.5), (9.7, 14.3), (2.5, 12), (9.7, 9.7)]),
+    # The ED Vektor mark: a V in target-frame corners (same drawing as tools/icons/build_logo.py)
+    "Logo": " ".join([poly([(3, 8), (3, 3), (8, 3)], False), poly([(16, 3), (21, 3), (21, 8)], False),
+                      poly([(21, 16), (21, 21), (16, 21)], False), poly([(8, 21), (3, 21), (3, 16)], False),
+                      poly([(7.5, 7.5), (12, 17), (16.5, 7.5)], False)]),
     "Sidebar": rect(3, 4.5, 18, 15) + " " + line(9, 4.5, 9, 19.5),
     "Search": circle(10.5, 10.5, 6.5) + " " + line(15.3, 15.3, 20.5, 20.5),
     "Minimize": line(6, 12, 18, 12),
