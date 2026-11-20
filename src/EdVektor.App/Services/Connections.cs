@@ -27,7 +27,6 @@ public sealed class Connections : IAsyncDisposable
         // The history only sets the game state (where you are, which game); only live lines are sent on.
         journal.HistoryLoaded += Hub.OnHistory;
         journal.LiveEntries += Hub.OnLiveEntries;
-        if (journal.Entries.Count > 0) Hub.OnHistory([.. journal.Entries]);
 
         _http = new HttpClient(new SocketsHttpHandler
         {
@@ -35,8 +34,11 @@ public sealed class Connections : IAsyncDisposable
             PooledConnectionLifetime = TimeSpan.FromMinutes(10),
         });
         _http.DefaultRequestHeaders.UserAgent.ParseAdd(Software.UserAgent);
-        Hub.Register(new EdsmClient(_http, api.Edsm));
-        Hub.Register(new EddnClient(_http, api.Eddn));
+        var state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EDVektor");
+        Hub.Register(new EdsmClient(_http, api.Edsm, stateFile: Path.Combine(state, "edsm-sync.json")));
+        Hub.Register(new EddnClient(_http, api.Eddn, stateFile: Path.Combine(state, "eddn-queue.json")));
+        // Clients first, so EDSM can catch up on what it missed when the history arrives.
+        if (journal.Entries.Count > 0) Hub.OnHistory([.. journal.Entries]);
     }
 
     private readonly HttpClient _http;

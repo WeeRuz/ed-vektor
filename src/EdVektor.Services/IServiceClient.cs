@@ -58,3 +58,16 @@ public interface IServiceClient : IAsyncDisposable
     /// <summary>Asks the service whether the key or sign-in works ("Check" in Accounts &amp; sync).</summary>
     Task<ConnectionCheck> CheckAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// A client that can send what it missed while the app was closed (EDSM). After the journal history is read,
+/// the hub replays every event after <see cref="ResumeAfter"/> to <see cref="OnCatchUp"/>.
+/// </summary>
+public interface ICatchUpClient
+{
+    /// <summary>The last event the service has; null for nothing to catch up.</summary>
+    JournalMark? ResumeAfter { get; }
+
+    /// <summary>The events after the mark, oldest first, with the game state as it was then. On the hub's worker thread.</summary>
+    void OnCatchUp(IReadOnlyList<LiveEvent> events);
+}

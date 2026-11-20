@@ -12,7 +12,8 @@ namespace EdVektor.Services.Eddn;
 /// <remarks>
 /// One message per request, gzip-compressed, one at a time with 400 ms between them (EDDN's etiquette).
 /// 400/403/413/426 are never retried; network trouble, 408 and 5xx are retried after a minute or more.
-/// Messages older than a day are dropped. The queue lives in memory: what is unsent when the app closes is lost.
+/// Messages older than a day are dropped. What is unsent when the app closes is saved (eddn-queue.json) and sent
+/// at the next start. EDDN only wants data as it happens, so the journal history is never sent here.
 /// </remarks>
 public sealed class EddnClient : IServiceClient
 {
@@ -35,13 +36,17 @@ public sealed class EddnClient : IServiceClient
     private DateTimeOffset _retryAt;
     private TimeSpan _backoff = TimeSpan.FromMinutes(1);
     private int _forbidden;
+    private readonly string? _stateFile;
 
     /// <param name="autoStart">Run the send loop (tests drive <see cref="SendNextAsync"/> themselves).</param>
-    public EddnClient(HttpClient http, IServiceReporter reporter, TimeProvider? time = null, bool autoStart = true)
+    /// <param name="stateFile">Where unsent messages are kept between runs; null keeps them in memory only.</param>
+    public EddnClient(HttpClient http, IServiceReporter reporter, TimeProvider? time = null, bool autoStart = true, string? stateFile = null)
     {
         _http = http;
         _reporter = reporter;
         _time = time ?? TimeProvider.System;
+        _stateFile = stateFile;
+        LoadQueue();
         if (autoStart) _loop = Task.Run(LoopAsync);
     }
 
@@ -54,6 +59,7 @@ public sealed class EddnClient : IServiceClient
         _software = config.Software;
         _forceTest = config.EddnForceTest;
         var sending = config.EddnSending;
+        if (!sending) lock (_lock) _queue.Clear();
         if (sending == _sending) return;
         _sending = sending;
         if (sending)
@@ -198,10 +204,55 @@ public sealed class EddnClient : IServiceClient
         }
     }
 
+    private int _disposed;
+
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         _stop.Cancel();
         if (_loop is not null) try { await _loop; } catch (OperationCanceledException) { }
+        SaveQueue();
         _stop.Dispose();
+    }
+
+    private sealed record Saved(string Schema, string Envelope, DateTimeOffset Created);
+
+    private void SaveQueue()
+    {
+        if (_stateFile is null) return;
+        try
+        {
+            List<Saved> items;
+            lock (_lock) items = _queue.Select(m => new Saved(m.Schema, m.Envelope.ToJsonString(), m.Created)).ToList();
+            if (items.Count == 0)
+            {
+                File.Delete(_stateFile);
+                return;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(_stateFile)!);
+            File.WriteAllText(_stateFile, System.Text.Json.JsonSerializer.Serialize(items));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"EDDN: could not save the queue: {ex.Message}");
+        }
+    }
+
+    private void LoadQueue()
+    {
+        if (_stateFile is null || !File.Exists(_stateFile)) return;
+        try
+        {
+            var items = System.Text.Json.JsonSerializer.Deserialize<List<Saved>>(File.ReadAllText(_stateFile)) ?? [];
+            var now = _time.GetUtcNow();
+            foreach (var item in items.Where(i => now - i.Created <= MaxAge))
+                if (System.Text.Json.Nodes.JsonNode.Parse(item.Envelope) is System.Text.Json.Nodes.JsonObject envelope)
+                    _queue.Enqueue(new EddnMessage(item.Schema, envelope, item.Created));
+            File.Delete(_stateFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Console.Error.WriteLine($"EDDN: could not read the saved queue: {ex.Message}");
+        }
     }
 }
