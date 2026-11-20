@@ -63,7 +63,7 @@ public static class ExobiologyValue
         ["Tussock Catena"] = 1_766_600, ["Tussock Cultro"] = 1_766_600, ["Tussock Divisa"] = 1_766_600,
         ["Tussock Ignis"] = 1_849_000, ["Tussock Pennata"] = 5_853_800, ["Tussock Pennatis"] = 1_000_000,
         ["Tussock Propagito"] = 1_000_000, ["Tussock Serrati"] = 4_447_100, ["Tussock Stigmasis"] = 19_010_800,
-        ["Tussock Triticum"] = 7_774_700, ["Tussock Ventusa"] = 3_277_700, ["Tussock Virgam"] = 14_313_700,
+        ["Tussock Triticum"] = 7_774_700, ["Tussock Ventusa"] = 3_227_700, ["Tussock Virgam"] = 14_313_700,
 
         // Horizons-era life: one value per kind.
         ["Amphora Plant"] = 1_628_800, ["Bark Mound"] = 1_471_900, ["Brain Tree"] = 1_593_700,

@@ -130,6 +130,29 @@ public class CommanderTrackerTests
     }
 
     [Fact]
+    public void Undiscovered_body_mapped_before_its_scan_counts_as_first_mapped()
+    {
+        // The game writes WasMapped true in a Scan that follows your own mapping.
+        var t = new CommanderTracker();
+        Feed(t,
+            """{"event":"SAAScanComplete","BodyName":"F 1","ProbesUsed":5,"EfficiencyTarget":6}""",
+            """{"event":"Scan","BodyName":"F 1","StarSystem":"F","PlanetClass":"Rocky body","MassEM":0.3,"WasDiscovered":false,"WasMapped":true}""");
+        Assert.Equal(1, t.Snapshot.CartographicFirstMapped);
+    }
+
+    [Fact]
+    public void Fully_scanned_system_adds_1000_per_body_until_sold()
+    {
+        var t = new CommanderTracker();
+        Feed(t, """{"event":"Scan","BodyName":"G 1","StarSystem":"G","PlanetClass":"Icy body","MassEM":0.1,"WasDiscovered":true,"WasMapped":true}""");
+        var before = t.Snapshot.CartographicValue;
+        Feed(t, """{"event":"FSSAllBodiesFound","SystemName":"G","Count":7}""");
+        Assert.Equal(before + 7000, t.Snapshot.CartographicValue);
+        Feed(t, """{"event":"MultiSellExplorationData","Discovered":[{"SystemName":"G","NumBodies":1}],"TotalEarnings":1}""");
+        Assert.Equal(0, t.Snapshot.CartographicValue);
+    }
+
+    [Fact]
     public void Reader_feeds_the_observer()
     {
         using var dir = new TempFolder();
