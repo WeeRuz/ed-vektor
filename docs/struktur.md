@@ -94,7 +94,8 @@ Lagren ovan (journal, spelkunskap, modell, tjänster) blir egna .NET-projekt und
 - Placering väljs under Settings: Bottom (standard, under dockan i Docka-läget), Top (under topplisten), Side (kolumn till höger) eller Off. Sparas som `StatusBarPlacement` i settings.json.
 - Credits: `LoadGame` ger saldot, kända köp/sälj-händelser ändrar det, och `Balance` i `Status.json` gäller när den finns.
 - Osåld kartografi: värdet uppskattas per kropp från `Scan` och `SAAScanComplete` med spelcommunityns formel (`EdVektor.Journal/ExplorationValue.cs`); nollställs per system vid försäljning och helt vid `Died`.
-- Osåld exobiologi: varje `ScanOrganic` med `Analyse` räknas med artens basvärde (`ExobiologyValue.cs`, utan first-logged-bonus); nollställs vid `SellOrganicData` och `Died`.
+- Osåld exobiologi: varje `ScanOrganic` med `Analyse` räknas med artens basvärde (`ExobiologyValue.cs`), ×5 om kroppens `Scan` hade `WasFootfalled: false` (first footfall); nollställs vid `SellOrganicData` och `Died`.
+- Kartografi räknar med first discovered (`WasDiscovered: false`, ×2,6) och first mapped (`WasMapped: false`, högre mappningsfaktor); antalen syns i tooltip.
 - Tjänsterna rapporterar via `Services/ApiActivity.cs` (`ApiChannel`). Ingen klient finns än, så alla visar "Not connected". Miljövariabeln `EDVEKTOR_DEMO_API=1` startar simulerad trafik för att se fältet arbeta.
 
 ## Arbetssätt
