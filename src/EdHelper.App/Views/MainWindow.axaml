@@ -22,6 +22,12 @@
     <DataTemplate DataType="vm:PlaceholderViewModel">
       <views:PlaceholderView />
     </DataTemplate>
+    <DataTemplate DataType="vm:LogbookViewModel">
+      <views:LogbookView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel">
+      <views:SettingsView />
+    </DataTemplate>
   </Window.DataTemplates>
 
   <Panel x:Name="Root">
@@ -52,8 +58,8 @@
             <ItemsControl ItemsSource="{Binding Groups}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:NavGroupViewModel">
-                  <StackPanel Margin="0,0,0,8">
-                    <TextBlock Classes="caption faint groupTitle" FontWeight="SemiBold" Margin="11,6,0,4" Text="{Binding Title}" />
+                  <StackPanel Margin="0,0,0,6">
+                    <TextBlock Classes="caption faint groupTitle" FontWeight="SemiBold" Margin="11,4,0,3" Text="{Binding Title}" />
                     <Separator Classes="groupRule" Margin="10,4,10,6" Background="{StaticResource SeparatorBrush}" />
                     <ItemsControl ItemsSource="{Binding Items}">
                       <ItemsControl.ItemTemplate>
@@ -109,10 +115,10 @@
               </StackPanel>
             </Button>
             <Border Background="{StaticResource CardBrush}" CornerRadius="17" Height="34" Padding="14,0"
-                    ToolTip.Tip="The journal is not read yet. Coming with the Logbook.">
+                    ToolTip.Tip="{Binding Journal.Folder, StringFormat='Journal: {0}'}">
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Ellipse Width="8" Height="8" Fill="{StaticResource FaintBrush}" />
-                <TextBlock Classes="dim" Text="Offline" />
+                <Ellipse Width="8" Height="8" Classes="status" Classes.live="{Binding Journal.IsLive}" />
+                <TextBlock Classes="dim" Classes.live="{Binding Journal.IsLive}" Text="{Binding Journal.StatusText}" />
               </StackPanel>
             </Border>
           </StackPanel>

@@ -35,4 +35,9 @@ public class ActivityTextTests
     public void Sums_exobiology_sales() =>
         Assert.Equal("Sold exobiology data: 3,000 Cr",
             Describe("""{ "event":"SellOrganicData", "BioData":[ { "Value":1000, "Bonus":500 }, { "Value":1500, "Bonus":0 } ] }"""));
+
+    [Fact]
+    public void Counts_in_singular_and_plural() =>
+        Assert.Equal("Honk: 1 body, 26 non-body signals",
+            Describe("""{ "event":"FSSDiscoveryScan", "BodyCount":1, "NonBodyCount":26 }"""));
 }

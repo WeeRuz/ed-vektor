@@ -61,4 +61,5 @@
   <x:Double x:Key="CaptionSize">12</x:Double>
 
   <FontFamily x:Key="UiFont">fonts:Inter#Inter, $Default</FontFamily>
+  <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, DejaVu Sans Mono, monospace</FontFamily>
 </ResourceDictionary>

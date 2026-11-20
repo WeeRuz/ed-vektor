@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using EdHelper.App.Navigation;
+using EdHelper.App.Services;
 
 namespace EdHelper.App.ViewModels;
 
@@ -17,15 +18,20 @@ public sealed class MainViewModel : ObservableObject
     private string _switcherQuery = "";
     private NavItemViewModel? _switcherHighlight;
 
-    public MainViewModel()
+    private readonly SettingsStore _settings;
+
+    public MainViewModel(SettingsStore settings, JournalService journal)
     {
+        _settings = settings;
+        Journal = journal;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
         Groups = _items
             .GroupBy(i => i.Group)
             .Select(g => new NavGroupViewModel(g.Key, g.ToList()))
             .ToList();
 
-        _current = Item(SectionId.Dashboard);
+        var last = Enum.TryParse<SectionId>(settings.Current.LastSection, out var id) ? id : SectionId.Dashboard;
+        _current = Item(last);
         _current.IsSelected = true;
         _currentPage = PageFor(_current);
 
@@ -33,6 +39,7 @@ public sealed class MainViewModel : ObservableObject
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
     }
 
+    public JournalService Journal { get; }
     public IReadOnlyList<NavGroupViewModel> Groups { get; }
     public RelayCommand ToggleSidebarCommand { get; }
     public RelayCommand OpenSwitcherCommand { get; }
@@ -47,6 +54,7 @@ public sealed class MainViewModel : ObservableObject
             value.IsSelected = true;
             Set(ref _current, value);
             CurrentPage = PageFor(value);
+            _settings.Current.LastSection = value.Section.Id.ToString();
         }
     }
 
@@ -174,6 +182,8 @@ public sealed class MainViewModel : ObservableObject
         {
             page = item.Section.Id switch
             {
+                SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
+                SectionId.Settings => new SettingsViewModel(_settings, Journal),
                 _ => new PlaceholderViewModel(item),
             };
             _pages[item.Section.Id] = page;

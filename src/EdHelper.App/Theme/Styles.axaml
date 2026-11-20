@@ -68,7 +68,7 @@
   <Style Selector="Button.nav">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
-    <Setter Property="Height" Value="30" />
+    <Setter Property="Height" Value="29" />
     <Setter Property="Padding" Value="11,0" />
   </Style>
   <Style Selector="Button.nav PathIcon">
@@ -167,5 +167,132 @@
   <Style Selector="TextBox.bare:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <!-- Small and outlined flat buttons -->
+  <Style Selector="Button.small">
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="Button.outline">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="Padding" Value="12,6" />
+  </Style>
+
+  <!-- Primary action -->
+  <Style Selector="Button.primary">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+  </Style>
+  <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+  </Style>
+
+  <!-- Segmented control (tabs) -->
+  <Style Selector="Border.segmented">
+    <Setter Property="Background" Value="{StaticResource CardBrush}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="3" />
+  </Style>
+  <Style Selector="Button.segment">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="14,5" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="Button.segment.active">
+    <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.segment.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+  </Style>
+
+  <!-- Input field look for a bare text box with an icon -->
+  <Style Selector="Border.field">
+    <Setter Property="Background" Value="{StaticResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Height" Value="34" />
+  </Style>
+  <Style Selector="TextBox.bare.small">
+    <Setter Property="FontSize" Value="{StaticResource BodySize}" />
+  </Style>
+
+  <!-- Table header cell -->
+  <Style Selector="TextBlock.th">
+    <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+
+  <!-- Table rows: a list with hover and selection, no Fluent accent bar -->
+  <Style Selector="ListBox.rows">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem">
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:nth-child(2n) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#08FFFFFF" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+  </Style>
+
+  <!-- Journal status dot in the header -->
+  <Style Selector="Ellipse.status">
+    <Setter Property="Fill" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="Ellipse.status.live">
+    <Setter Property="Fill" Value="{StaticResource GoodBrush}" />
+  </Style>
+  <Style Selector="TextBlock.live">
+    <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Text boxes: dark field, accent outline when focused (Fluent turns them black/white) -->
+  <Style Selector="TextBox:not(.bare)">
+    <Setter Property="Background" Value="{StaticResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox:not(.bare):pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{StaticResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="TextBox:not(.bare):focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{StaticResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBox:not(.bare):focus">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
 </Styles>
