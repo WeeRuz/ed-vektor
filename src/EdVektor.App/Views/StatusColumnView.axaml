@@ -3,6 +3,7 @@
              xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
              xmlns:svc="using:EdVektor.App.Services"
+             xmlns:v="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.StatusColumnView"
              x:DataType="vm:StatusBarViewModel">
   <!-- The status bar as a column of readouts along the right edge of the window. -->
@@ -55,7 +56,8 @@
                 <ui:ActivityLights Out="{Binding SendPulse}" In="{Binding ReceivePulse}" IsOff="{Binding IsOff}" IsError="{Binding IsError}"
                                    Margin="0,0,10,0" />
                 <TextBlock Grid.Column="1" Classes="scRow" Classes.off="{Binding IsOff}" Text="{Binding Name}" />
-                <TextBlock Grid.Column="2" Classes="scRowValue none" Text="{Binding StateText}" />
+                <v:ApiCountsView Grid.Column="2" />
+                <TextBlock Grid.Column="2" Classes="scRowValue none" Text="{Binding StateText}" IsVisible="{Binding !HasCounts}" />
               </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -63,7 +65,7 @@
 
         <Border Classes="scEddn" DataContext="{Binding Eddn}" x:DataType="svc:ApiChannel" ToolTip.Tip="{Binding ToolTip}">
           <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-            <ui:ActivityLights In="{Binding ReceivePulse}" IsOff="{Binding IsOff}" IsError="{Binding IsError}" ShowOut="False"
+            <ui:ActivityLights Out="{Binding SendPulse}" In="{Binding ReceivePulse}" IsOff="{Binding IsOff}" IsError="{Binding IsError}"
                                Margin="0,0,10,0" />
             <TextBlock Grid.Column="1" Classes="scRow" Classes.off="{Binding IsOff}" Text="EDDN live" />
             <Button Grid.Column="2" Grid.RowSpan="2" Classes="flat sbPause" Command="{Binding TogglePauseCommand}"
@@ -74,7 +76,7 @@
               </Panel>
             </Button>
             <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6">
-              <TextBlock Classes="scSub" Text="{Binding ReceivedShort, StringFormat='{}{0} msgs'}" IsVisible="{Binding !IsOff}" />
+              <v:ApiCountsView />
               <TextBlock Classes="scSub faint" Text="{Binding StateText}" />
             </StackPanel>
           </Grid>

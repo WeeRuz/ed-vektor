@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
 using Avalonia.Threading;
 using EdVektor.App.ViewModels;
 using EdVektor.Services;
@@ -18,22 +20,62 @@ public enum ApiState
     Error,
 }
 
+public enum ActivityKind
+{
+    /// <summary>The service took uploads.</summary>
+    Accepted,
+    /// <summary>The service turned uploads down for good.</summary>
+    Refused,
+    /// <summary>Something failed and will be tried again.</summary>
+    Error,
+    /// <summary>Connected, stopped, paused...</summary>
+    Info,
+}
+
+/// <summary>One line of a service's recent activity (Accounts &amp; sync shows them).</summary>
+public sealed class ActivityEntry(DateTimeOffset time, ActivityKind kind, string text, int count) : ObservableObject
+{
+    private DateTimeOffset _time = time;
+    private int _count = count;
+
+    public ActivityKind Kind { get; } = kind;
+    public string Text { get; } = text;
+
+    public DateTimeOffset Time { get => _time; set { if (Set(ref _time, value)) OnPropertyChanged(nameof(TimeText)); } }
+    public int Count { get => _count; set { if (Set(ref _count, value)) OnPropertyChanged(nameof(Line)); } }
+
+    public string TimeText => Time.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+
+    /// <summary>"12 accepted" for runs of uploads, otherwise the text.</summary>
+    public string Line => Kind == ActivityKind.Accepted ? $"{Count:#,0} accepted{(Text.Length > 0 ? " · " + Text : "")}" : Text;
+
+    public bool IsAccepted => Kind == ActivityKind.Accepted;
+    public bool IsRefused => Kind == ActivityKind.Refused;
+    public bool IsError => Kind == ActivityKind.Error;
+    public bool IsInfo => Kind == ActivityKind.Info;
+}
+
 /// <summary>
-/// One outside service (EDDN, EDSM, Spansh, Inara...) as the status bar shows it: what it is doing and
-/// how much has gone out and come in. A client for the service reports here; the bar only reads it.
-/// Every method may be called from any thread.
+/// One outside service (EDDN, EDSM, Spansh, Inara...) as the status bar and Accounts &amp; sync show it:
+/// what it is doing, how much has gone out and come in, and what went wrong. A client for the service
+/// reports here; the views only read it. Every method may be called from any thread. Counts are for this
+/// session only.
 /// </summary>
 public sealed class ApiChannel : ObservableObject, IServiceReporter
 {
     private static readonly TimeSpan PulseTime = TimeSpan.FromMilliseconds(450);
+    /// <summary>Uploads accepted within this long of the last ones share a line in the log.</summary>
+    private static readonly TimeSpan MergeWindow = TimeSpan.FromMinutes(2);
+    private const int MaxLog = 50;
 
     private ApiState _state = ApiState.Off;
     private ApiState _beforePause = ApiState.Off;
-    private long _sent, _received, _bytesIn, _errors;
+    private long _sent, _refused, _received, _bytesIn, _errors;
+    private int _queued;
     private bool _sendPulse, _receivePulse;
-    private string? _lastError;
+    private string? _lastProblem;
+    private DateTimeOffset? _lastProblemAt, _lastAccepted, _lastReceived;
     private ServiceState _setup = new(ServiceReadiness.Off, "Turned off in Accounts & sync");
-    private DateTimeOffset? _lastActivity;
     private readonly DispatcherTimer _sendTimer, _receiveTimer;
 
     public ApiChannel(string name, string description, bool canPause = false)
@@ -46,6 +88,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
         _receiveTimer = new DispatcherTimer { Interval = PulseTime };
         _receiveTimer.Tick += (_, _) => { _receiveTimer.Stop(); ReceivePulse = false; };
         TogglePauseCommand = new RelayCommand(TogglePause);
+        ClearCommand = new RelayCommand(Clear);
     }
 
     public string Name { get; }
@@ -55,6 +98,9 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
     public bool CanPause { get; }
 
     public RelayCommand TogglePauseCommand { get; }
+
+    /// <summary>Zeroes the counts and empties the log.</summary>
+    public RelayCommand ClearCommand { get; }
 
     /// <summary>Raised when the user pauses or resumes; the client stops or starts its traffic.</summary>
     public event Action<bool>? PauseChanged;
@@ -71,7 +117,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
             OnPropertyChanged(nameof(IsError));
             OnPropertyChanged(nameof(CanTogglePause));
             OnPropertyChanged(nameof(StateText));
-            OnPropertyChanged(nameof(ToolTip));
+            RaiseCounts();
         }
     }
 
@@ -80,16 +126,24 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
     public bool IsActive => State is ApiState.Idle or ApiState.Busy;
     public bool IsError => State == ApiState.Error;
 
-    /// <summary>Requests (or messages) sent.</summary>
+    /// <summary>Uploads (events, messages) the service accepted.</summary>
     public long Sent { get => _sent; private set { if (Set(ref _sent, value)) RaiseCounts(); } }
-    /// <summary>Responses (or stream messages) received.</summary>
+    /// <summary>Uploads the service turned down for good.</summary>
+    public long Refused { get => _refused; private set { if (Set(ref _refused, value)) RaiseCounts(); } }
+    /// <summary>Messages (feed messages, lookup answers) that came in.</summary>
     public long Received { get => _received; private set { if (Set(ref _received, value)) RaiseCounts(); } }
     public long BytesIn { get => _bytesIn; private set { if (Set(ref _bytesIn, value)) RaiseCounts(); } }
+    /// <summary>Failed attempts that are tried again (network, busy server...).</summary>
     public long Errors { get => _errors; private set { if (Set(ref _errors, value)) RaiseCounts(); } }
+    /// <summary>Uploads waiting to go out.</summary>
+    public int QueuedCount { get => _queued; private set { if (Set(ref _queued, value)) RaiseCounts(); } }
 
     /// <summary>True for a moment after something went out / came in (the bar's activity lights).</summary>
     public bool SendPulse { get => _sendPulse; private set => Set(ref _sendPulse, value); }
     public bool ReceivePulse { get => _receivePulse; private set => Set(ref _receivePulse, value); }
+
+    /// <summary>Newest first, at most 50 lines.</summary>
+    public ObservableCollection<ActivityEntry> Log { get; } = [];
 
     /// <summary>What the user has set up in Accounts &amp; sync (on, off, missing a key).</summary>
     public ServiceState Setup
@@ -99,9 +153,9 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
         {
             if (!Set(ref _setup, value)) return;
             OnPropertyChanged(nameof(StateText));
-            OnPropertyChanged(nameof(ToolTip));
             OnPropertyChanged(nameof(IsTurnedOff));
             OnPropertyChanged(nameof(CanTogglePause));
+            RaiseCounts();
         }
     }
 
@@ -125,16 +179,53 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
         _ => "Ready",
     };
 
-    /// <summary>Short count for the bar: "1.2k" messages in.</summary>
-    public string ReceivedShort => Format.Count(Received);
+    // ---- What the views show -------------------------------------------------------------------
 
-    public string ToolTip =>
-        $"{Name}: {Description}\n{StateText}" +
-        (Setup.Text != StateText ? $" · {Setup.Text}" : "") +
-        (IsOff ? "" : $"\nOut {Sent:#,0} · In {Received:#,0} · {Format.Bytes(BytesIn)}") +
-        (Errors > 0 ? $"\nErrors {Errors:#,0}" + (_lastError is null ? "" : $": {_lastError}") : "") +
-        (_lastActivity is { } t ? $"\nLast activity {t.ToLocalTime():HH:mm:ss}" : "") +
-        (CanPause ? $"\nClick to {(IsPaused ? "resume" : "pause")}." : "");
+    public string SentShort => Format.Count(Sent);
+    public string ReceivedShort => Format.Count(Received);
+    public string RefusedShort => Format.Count(Refused);
+    public bool HasSent => Sent > 0;
+    public bool HasReceived => Received > 0;
+    public bool HasRefused => Refused > 0;
+    public bool HasErrors => Errors > 0;
+    public bool HasQueued => QueuedCount > 0;
+    /// <summary>Anything to show in the counts (the bar hides an idle service's zeros).</summary>
+    public bool HasCounts => HasSent || HasReceived || HasRefused;
+    public bool HasActivity => HasCounts || HasErrors || HasQueued || Log.Count > 0;
+
+    public string SentText => Sent.ToString("#,0", CultureInfo.InvariantCulture);
+    public string RefusedText => Refused.ToString("#,0", CultureInfo.InvariantCulture);
+    public string ErrorsText => Errors.ToString("#,0", CultureInfo.InvariantCulture);
+    public string QueuedText => QueuedCount.ToString("#,0", CultureInfo.InvariantCulture);
+    public string ReceivedText => Received.ToString("#,0", CultureInfo.InvariantCulture) +
+                                  (BytesIn > 0 ? $" · {Format.Bytes(BytesIn)}" : "");
+
+    public string LastAcceptedText => _lastAccepted is { } t ? $"Last accepted {Clock(t)}" : "Nothing accepted yet";
+    public string LastReceivedText => _lastReceived is { } t ? $"Last received {Clock(t)}" : "";
+
+    /// <summary>The latest refusal or error, as the service put it.</summary>
+    public string? LastProblem => _lastProblem is null ? null : $"{Clock(_lastProblemAt!.Value)}  {_lastProblem}";
+    public bool HasProblem => _lastProblem is not null;
+    /// <summary>Something was accepted after the latest problem: it is history now (shown dimmed).</summary>
+    public bool ProblemRecovered => _lastProblemAt is { } p && _lastAccepted is { } a && a > p;
+
+    public string ToolTip
+    {
+        get
+        {
+            var tip = $"{Name}: {Description}\n{StateText}" + (Setup.Text != StateText ? $" · {Setup.Text}" : "");
+            if (IsOff && !HasActivity) return tip + PauseHint;
+            tip += $"\nAccepted {SentText}";
+            if (HasRefused) tip += $" · Refused {RefusedText}";
+            if (HasQueued) tip += $" · Queued {QueuedText}";
+            if (HasReceived) tip += $"\nReceived {ReceivedText}";
+            if (HasErrors) tip += $"\nErrors {ErrorsText}";
+            if (LastProblem is { } p) tip += (ProblemRecovered ? "\nEarlier, since recovered: " : "\nLast problem: ") + p;
+            return tip + PauseHint;
+        }
+    }
+
+    private string PauseHint => CanPause && CanTogglePause ? $"\nClick to {(IsPaused ? "resume" : "pause")}." : "";
 
     // ---- For the service client ---------------------------------------------------------------
 
@@ -147,36 +238,68 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
         if (!CanPause || paused == IsPaused) return;
         if (paused) _beforePause = State;
         State = paused ? ApiState.Paused : _beforePause;
+        Add(ActivityKind.Info, paused ? "Paused" : "Resumed");
     });
 
     /// <summary>The client is set up and ready (or connected).</summary>
-    public void Connected() => Ui(() => { if (State != ApiState.Paused) State = ApiState.Idle; });
+    public void Connected() => Ui(() =>
+    {
+        if (State is ApiState.Paused or ApiState.Idle or ApiState.Busy) return;
+        var wasOff = State == ApiState.Off;
+        State = ApiState.Idle;
+        if (wasOff) Add(ActivityKind.Info, "Ready");
+    });
 
     /// <summary>The client is gone (turned off, or not built yet).</summary>
-    public void Disconnected() => Ui(() => { if (State != ApiState.Paused) State = ApiState.Off; });
+    public void Disconnected() => Ui(() =>
+    {
+        if (State is ApiState.Paused or ApiState.Off) return;
+        State = ApiState.Off;
+        Add(ActivityKind.Info, "Stopped");
+    });
 
-    /// <summary>A request went out.</summary>
+    /// <summary>A request went out (blinks the out light; counted once the service accepts it).</summary>
     public void RequestSent() => Ui(() =>
     {
-        Sent++;
         if (State != ApiState.Paused) State = ApiState.Busy;
         Pulse(send: true);
     });
+
+    public void Uploaded(int items) => Ui(() =>
+    {
+        Sent += items;
+        _lastAccepted = DateTimeOffset.Now;
+        if (State is ApiState.Busy or ApiState.Error or ApiState.Off) State = ApiState.Idle;
+        Add(ActivityKind.Accepted, "", items);
+        RaiseCounts();
+    });
+
+    public void Rejected(int items, string reason) => Ui(() =>
+    {
+        Refused += items;
+        Problem(reason);
+        if (State != ApiState.Paused) State = ApiState.Error;
+        Add(ActivityKind.Refused, items == 1 ? reason : $"{items:#,0} refused: {reason}");
+    });
+
+    public void Queued(int count) => Ui(() => QueuedCount = count);
 
     /// <summary>A response or stream message came in.</summary>
     public void DataReceived(long bytes = 0, int messages = 1) => Ui(() =>
     {
         Received += messages;
         BytesIn += bytes;
-        if (State is ApiState.Busy or ApiState.Error or ApiState.Off) State = ApiState.Idle;
+        if (messages > 0) _lastReceived = DateTimeOffset.Now;
+        if (State is ApiState.Busy or ApiState.Off) State = ApiState.Idle;
         Pulse(send: false);
     });
 
     public void Failed(string message) => Ui(() =>
     {
         Errors++;
-        _lastError = message;
+        Problem(message);
         if (State != ApiState.Paused) State = ApiState.Error;
+        Add(ActivityKind.Error, message);
     });
 
     // ---- Internals --------------------------------------------------------------------------------
@@ -187,22 +310,57 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
         var pause = State != ApiState.Paused;
         if (pause) _beforePause = State;
         State = pause ? ApiState.Paused : _beforePause;
+        Add(ActivityKind.Info, pause ? "Paused" : "Resumed");
         PauseChanged?.Invoke(pause);
+    }
+
+    private void Clear()
+    {
+        Sent = Refused = Received = BytesIn = Errors = 0;
+        _lastProblem = null;
+        _lastProblemAt = _lastAccepted = _lastReceived = null;
+        Log.Clear();
+        RaiseCounts();
+    }
+
+    private void Problem(string text)
+    {
+        _lastProblem = text;
+        _lastProblemAt = DateTimeOffset.Now;
+    }
+
+    private void Add(ActivityKind kind, string text, int count = 1)
+    {
+        var now = DateTimeOffset.Now;
+        if (kind == ActivityKind.Accepted && Log.Count > 0 && Log[0] is { IsAccepted: true } top && now - top.Time < MergeWindow)
+        {
+            top.Count += count;
+            top.Time = now;
+            return;
+        }
+        Log.Insert(0, new ActivityEntry(now, kind, text, count));
+        while (Log.Count > MaxLog) Log.RemoveAt(Log.Count - 1);
+        OnPropertyChanged(nameof(HasActivity));
     }
 
     private void Pulse(bool send)
     {
-        _lastActivity = DateTimeOffset.Now;
         var timer = send ? _sendTimer : _receiveTimer;
         if (send) SendPulse = true; else ReceivePulse = true;
         timer.Stop();
         timer.Start();
     }
 
+    private static string Clock(DateTimeOffset t) => t.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+
     private void RaiseCounts()
     {
-        OnPropertyChanged(nameof(ReceivedShort));
-        OnPropertyChanged(nameof(ToolTip));
+        foreach (var name in (string[])[nameof(SentShort), nameof(ReceivedShort), nameof(RefusedShort), nameof(HasSent),
+                     nameof(HasReceived), nameof(HasRefused), nameof(HasErrors), nameof(HasQueued), nameof(HasCounts),
+                     nameof(HasActivity), nameof(SentText), nameof(RefusedText), nameof(ErrorsText), nameof(QueuedText),
+                     nameof(ReceivedText), nameof(LastAcceptedText), nameof(LastReceivedText), nameof(LastProblem),
+                     nameof(HasProblem), nameof(ProblemRecovered), nameof(ToolTip)])
+            OnPropertyChanged(name);
     }
 
     private static void Ui(Action action)
@@ -213,9 +371,8 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
 }
 
 /// <summary>
-/// The outside services the status bar shows. No client is built yet; each channel shows what is set up in
-/// Accounts &amp; sync ("Turned off", "Needs setup", "Not connected") until its client calls
-/// <see cref="ApiChannel.Connected"/>.
+/// The outside services the status bar shows. Each channel shows what is set up in Accounts &amp; sync
+/// ("Turned off", "Needs setup", "Not connected") until its client calls <see cref="ApiChannel.Connected"/>.
 /// </summary>
 public sealed class ApiActivity
 {
@@ -250,10 +407,12 @@ public sealed class ApiActivity
         timer.Tick += (_, _) =>
         {
             if (!Eddn.IsPaused && rng.NextDouble() < 0.8) Eddn.DataReceived(rng.Next(800, 6000), rng.Next(1, 6));
+            if (!Eddn.IsPaused && rng.NextDouble() < 0.05) { Eddn.RequestSent(); Eddn.Uploaded(1); }
+            if (!Eddn.IsPaused && rng.NextDouble() < 0.003) Eddn.Rejected(1, "journal/1 message refused (400): FAIL: JSON Schema validation: 'StarPos' is a required property");
             foreach (var c in Services)
             {
                 if (rng.NextDouble() < 0.06) c.RequestSent();
-                else if (c.State == ApiState.Busy && rng.NextDouble() < 0.4) c.DataReceived(rng.Next(200, 40000));
+                else if (c.State == ApiState.Busy && rng.NextDouble() < 0.4) c.Uploaded(rng.Next(1, 12));
             }
         };
         timer.Start();
