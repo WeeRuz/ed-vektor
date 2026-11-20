@@ -1,4 +1,7 @@
+using System.Net;
 using EdVektor.Services;
+using EdVektor.Services.Eddn;
+using EdVektor.Services.Edsm;
 
 namespace EdVektor.App.Services;
 
@@ -21,9 +24,22 @@ public sealed class Connections : IAsyncDisposable
         Hub = new ServiceHub(ServiceConfig.From(Accounts, Software), api.Reporters);
         api.Eddn.SetPaused(Accounts.Eddn.Paused);
         api.Eddn.PauseChanged += paused => Update(a => a.Eddn.Paused = paused);
-        // Only live lines go to the services; the history read at start-up never does.
+        // The history only sets the game state (where you are, which game); only live lines are sent on.
+        journal.HistoryLoaded += Hub.OnHistory;
         journal.LiveEntries += Hub.OnLiveEntries;
+        if (journal.Entries.Count > 0) Hub.OnHistory([.. journal.Entries]);
+
+        _http = new HttpClient(new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        });
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd(Software.UserAgent);
+        Hub.Register(new EdsmClient(_http, api.Edsm));
+        Hub.Register(new EddnClient(_http, api.Eddn));
     }
+
+    private readonly HttpClient _http;
 
     public SoftwareIdentity Software { get; }
     public ServiceHub Hub { get; }
@@ -50,10 +66,12 @@ public sealed class Connections : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
+        _journal.HistoryLoaded -= Hub.OnHistory;
         _journal.LiveEntries -= Hub.OnLiveEntries;
-        return Hub.DisposeAsync();
+        await Hub.DisposeAsync();
+        _http.Dispose();
     }
 
     private static string? AppVersion() =>
