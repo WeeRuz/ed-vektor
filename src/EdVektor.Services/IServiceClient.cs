@@ -1,5 +1,3 @@
-using EdVektor.Journal;
-
 namespace EdVektor.Services;
 
 /// <summary>
@@ -53,8 +51,9 @@ public interface IServiceClient : IAsyncDisposable
     /// <summary>At start and after every settings change. Must return quickly.</summary>
     void Configure(ServiceConfig config);
 
-    /// <summary>New journal lines while the game runs (never the history).</summary>
-    void OnLiveEntries(IReadOnlyList<JournalEntry> entries);
+    /// <summary>New journal events while the game runs (never the history), parsed and with the game state.
+    /// Called on the hub's worker thread, in journal order.</summary>
+    void OnLiveEvents(IReadOnlyList<LiveEvent> events);
 
     /// <summary>Asks the service whether the key or sign-in works ("Check" in Accounts &amp; sync).</summary>
     Task<ConnectionCheck> CheckAsync(CancellationToken cancellationToken = default);
