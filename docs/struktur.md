@@ -62,7 +62,11 @@ src/
     ViewModels/              tillstånd för fönster och sektioner
     Views/                   XAML-vyer
     Theme/                   färger (Palette.axaml) och kontrollstilar (Styles.axaml)
+    Services/                inställningar (JSON i app-datamappen) och journal-tjänsten som följer journalen live
     Assets/                  ikoner (Phosphor, MIT)
+  EdHelper.Journal/          journal-lagret: hitta mappen, läsa filerna, beskriva händelser. Ingen GUI, inget nätverk.
+tests/
+  EdHelper.Journal.Tests/    tester för journal-lagret (xUnit), körs med `dotnet test`
 prototypes/                  fristående prototyper (t.ex. OverlayPrototype)
 docs/
   struktur.md                detta dokument
@@ -70,6 +74,13 @@ docs/
   research/                  egna anteckningar om journalformat och externa tjänster
 ```
 Lagren ovan (journal, spelkunskap, modell, tjänster) blir egna .NET-projekt under `src/` när de skrivs, så att de kan testas utan GUI. Tester hamnar i `tests/`.
+
+### Journalen
+- Mappen hittas automatiskt: Windows "Sparade spel" (`Saved Games\Frontier Developments\Elite Dangerous`, även om mappen flyttats), på Linux Steams Proton-mapp i alla Steam-bibliotek. Kan ändras under Settings; valet sparas i `%APPDATA%\EdHelper\settings.json` (Linux `~/.config/EdHelper/`).
+- Hela historiken läses i bakgrunden när appen startar, sedan kontrolleras mappen varje sekund efter nya rader och nya filer. En rad som spelet håller på att skriva väntar till nästa läsning.
+- Bara tidsstämpel, händelsenamn och var raden ligger hålls i minnet; full JSON läses från filen när den behövs.
+- Trasiga rader hoppas över, okända fält ignoreras.
+- Status i sidhuvudet: Live (spelet skriver, senaste händelsen inom 10 min och inte Shutdown), Offline, Loading eller No journal.
 
 ### Huvudfönstret
 - Ramlöst: ingen Windows-titelrad. Sidhuvudet och toppen av menyn fungerar som titelrad (dra för att flytta, dubbelklicka för att maximera). Egna knappar för minimera, maximera och stäng. Windows sköter kant, skugga, storleksändring och Aero Snap.

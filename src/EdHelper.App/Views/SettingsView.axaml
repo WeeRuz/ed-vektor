@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EdHelper.App.ViewModels"
+             x:Class="EdHelper.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="16" MaxWidth="860" HorizontalAlignment="Left">
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <PathIcon Data="{StaticResource Icon.BookOpen}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Journal folder" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Where Elite Dangerous writes its journal. The app only reads from this folder and never changes anything in it." />
+
+          <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,6,0,0">
+            <TextBox x:Name="FolderBox" FontFamily="{StaticResource MonoFont}" FontSize="12.5"
+                     Text="{Binding FolderInput}" />
+            <Button Grid.Column="1" Classes="flat outline" Margin="8,0,0,0" x:Name="BrowseButton">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource Icon.FolderOpen}" Width="15" Height="15" />
+                <TextBlock VerticalAlignment="Center" Text="Browse…" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="2" Classes="primary" Margin="8,0,0,0" Content="Use this folder"
+                    Command="{Binding ApplyCommand}" IsVisible="{Binding IsChanged}" />
+          </Grid>
+
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource GoodBrush}" IsVisible="{Binding FolderOk}" />
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource WarnBrush}" IsVisible="{Binding !FolderOk}" />
+            <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="{Binding FolderCheck}" />
+          </StackPanel>
+
+          <Separator Margin="0,6" Background="{StaticResource SeparatorBrush}" />
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Classes="caption faint" Text="Default on this computer" />
+              <SelectableTextBlock Classes="caption" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Text="{Binding DefaultFolder}" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="flat outline" VerticalAlignment="Center" Margin="12,0,0,0"
+                    Content="Use default" Command="{Binding UseDefaultCommand}" IsVisible="{Binding !IsDefault}" />
+            <TextBlock Grid.Column="1" Classes="caption dim" VerticalAlignment="Center" Margin="12,0,0,0"
+                       Text="In use" IsVisible="{Binding IsDefault}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
