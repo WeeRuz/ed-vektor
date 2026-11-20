@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the app's own icon set: src/EdHelper.App/Assets/Icons.axaml.
+"""Builds the app's own icon set: src/EdVektor.App/Assets/Icons.axaml.
 
 Every icon is drawn here as line work on a 24x24 grid. The app strokes the outlines (it never fills
 them), so line weight, caps and joins come from the theme and stay the same at every size.
@@ -8,7 +8,7 @@ Run:  python3 tools/icons/build_icons.py
 import math
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[2] / "src/EdHelper.App/Assets/Icons.axaml"
+OUT = Path(__file__).resolve().parents[2] / "src/EdVektor.App/Assets/Icons.axaml"
 
 
 def f(v):

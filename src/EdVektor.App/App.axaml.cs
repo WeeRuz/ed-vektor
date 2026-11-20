@@ -1,0 +1,61 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using EdVektor.App.Services;
+using EdVektor.App.ViewModels;
+using EdVektor.App.Views;
+
+namespace EdVektor.App;
+
+public partial class App : Application
+{
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var settings = new SettingsStore();
+            var journal = new JournalService();
+            journal.Start(settings.Current.JournalFolder ?? EdVektor.Journal.JournalLocator.DefaultFolder());
+            desktop.MainWindow = new MainWindow { DataContext = new MainViewModel(settings, journal) };
+            desktop.Exit += (_, _) =>
+            {
+                journal.Dispose();
+                settings.Save();
+            };
+
+            // Ctrl+C in the terminal (dotnet run): shut down cleanly on the UI thread.
+            Console.CancelKeyPress += (_, e) =>
+            {
+                e.Cancel = true;
+                Dispatcher.UIThread.Post(() => desktop.Shutdown());
+            };
+
+            // Git Bash (mintty) does not always pass Ctrl+C on to native programs; it may just kill
+            // `dotnet run` and leave this process behind. So when started by `dotnet`, exit with it.
+            if (OperatingSystem.IsWindows())
+                ExitWithLauncher(desktop);
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void ExitWithLauncher(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        try
+        {
+            if (Win32.GetParentProcessId() is not { } parentId) return;
+            var parent = System.Diagnostics.Process.GetProcessById(parentId);
+            if (!parent.ProcessName.Equals("dotnet", StringComparison.OrdinalIgnoreCase)) return;
+
+            parent.EnableRaisingEvents = true;
+            parent.Exited += (_, _) => Dispatcher.UIThread.Post(() => desktop.Shutdown());
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Parent already gone or not accessible; nothing to follow.
+        }
+    }
+}

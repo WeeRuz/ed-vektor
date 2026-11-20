@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Debug (dotnet run) keeps a console so Ctrl+C and log output work; Release has no console window. -->
+    <OutputType Condition="'$(Configuration)' == 'Release'">WinExe</OutputType>
+    <OutputType Condition="'$(Configuration)' != 'Release'">Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RootNamespace>EdVektor.App</RootNamespace>
+    <AssemblyName>EDVektor</AssemblyName>
+    <Product>ED Vektor</Product>
+    <!-- Overridden by the release workflow with the tag's version. -->
+    <Version>0.1.0</Version>
+    <!-- The exe's icon in Explorer and the taskbar (built by tools/icons/build_logo.py). -->
+    <ApplicationIcon>Assets\EdVektor.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Bundled typefaces (SIL Open Font License, see the OFL-*.txt files beside them). -->
+    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+    <AvaloniaResource Include="Assets\EdVektor.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EdVektor.Journal\EdVektor.Journal.csproj" />
+  </ItemGroup>
+
+</Project>

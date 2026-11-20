@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:j="using:EdVektor.Journal"
+             x:Class="EdVektor.App.Views.LogbookView"
+             x:DataType="vm:LogbookViewModel">
+
+  <Panel>
+    <!-- Reading the history -->
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+
+    <!-- No journal found -->
+    <Border Classes="card" IsVisible="{Binding IsNotFound}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
+      <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <ui:Glyph Data="{StaticResource Icon.Warning}" Foreground="{StaticResource WarnBrush}" Width="22" Height="22" />
+          <TextBlock Classes="headline" VerticalAlignment="Center" Text="No journal files found" />
+        </StackPanel>
+        <TextBlock Classes="dim" TextWrapping="Wrap" Text="The app looked for Journal.*.log files in this folder:" />
+        <SelectableTextBlock FontFamily="{StaticResource MonoFont}" FontSize="12.5" TextWrapping="Wrap" Text="{Binding Journal.Folder}" />
+        <TextBlock Classes="dim" TextWrapping="Wrap"
+                   Text="If the game has never run on this computer the folder is empty. Otherwise choose the right folder in Settings." />
+        <Button Classes="primary" Margin="0,8,0,0" Command="{Binding OpenSettingsCommand}" Content="Open Settings" />
+      </StackPanel>
+    </Border>
+
+    <!-- The logbook -->
+    <Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding HasData}">
+      <!-- Tabs, filter, counts -->
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+        <Border Classes="segmented">
+          <StackPanel Orientation="Horizontal">
+            <Button Classes="flat segment" Classes.active="{Binding ShowActivity}" Command="{Binding ShowActivityCommand}" Content="Activity" />
+            <Button Classes="flat segment" Classes.active="{Binding ShowAll}" Command="{Binding ShowAllCommand}" Content="Every event" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="1" Classes="field" Margin="12,0,0,0" Width="260">
+          <Grid ColumnDefinitions="Auto,*">
+            <ui:Glyph Data="{StaticResource Icon.Filter}" Width="14" Height="14" Foreground="{StaticResource FaintBrush}" />
+            <TextBox Grid.Column="1" Classes="bare small" Margin="8,0,0,0" PlaceholderText="Filter" Text="{Binding Filter}" />
+          </Grid>
+        </Border>
+        <ComboBox Grid.Column="2" Margin="12,0,0,0" MinWidth="240" MaxDropDownHeight="480"
+                  IsVisible="{Binding ShowAll}"
+                  ItemsSource="{Binding EventTypes}" SelectedItem="{Binding EventType}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="vm:EventTypeCount">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+          <TextBlock Classes="caption dim" HorizontalAlignment="Right" Text="{Binding RowCountText}" />
+          <TextBlock Classes="caption faint" HorizontalAlignment="Right" Text="{Binding SummaryText}" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Column headers -->
+      <Grid Grid.Row="1" Margin="0,18,0,4" ColumnDefinitions="*,Auto">
+        <Grid ColumnDefinitions="170,230,*" Margin="12,0">
+          <TextBlock Classes="th" Text="When" />
+          <TextBlock Grid.Column="1" Classes="th" Text="Event" />
+          <TextBlock Grid.Column="2" Classes="th" Text="Details" IsVisible="{Binding ShowActivity}" />
+          <TextBlock Grid.Column="2" Classes="th" Text="File" IsVisible="{Binding ShowAll}" />
+        </Grid>
+      </Grid>
+
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+        <!-- Rows (virtualised) -->
+        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="j:JournalEntry">
+              <Grid ColumnDefinitions="170,230,*">
+                <TextBlock Classes="faint" Text="{Binding Timestamp.LocalDateTime, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" />
+                <TextBlock Grid.Column="1" Foreground="{StaticResource AccentSoftBrush}" Text="{Binding Event}" TextTrimming="CharacterEllipsis" />
+                <Panel Grid.Column="2">
+                  <TextBlock Text="{Binding Activity}" TextTrimming="CharacterEllipsis"
+                             IsVisible="{Binding $parent[ListBox].((vm:LogbookViewModel)DataContext).ShowActivity}" />
+                  <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="{Binding FileName}"
+                             IsVisible="{Binding $parent[ListBox].((vm:LogbookViewModel)DataContext).ShowAll}" />
+                </Panel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- Details of the selected event -->
+        <Border Grid.Column="1" Classes="card" Width="440" Margin="16,0,0,0" Padding="18" IsVisible="{Binding HasSelection}">
+          <Grid RowDefinitions="Auto,Auto,*">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <TextBlock Classes="headline" VerticalAlignment="Center" Text="{Binding Selected.Event}" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="1" Classes="flat small" x:Name="CopyJsonButton" ToolTip.Tip="Copy the JSON">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ui:Glyph Data="{StaticResource Icon.Copy}" Width="14" Height="14" />
+                  <TextBlock Classes="caption" VerticalAlignment="Center" Text="Copy JSON" />
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="2" Classes="flat small" Command="{Binding ClearSelectionCommand}" ToolTip.Tip="Close">
+                <ui:Glyph Data="{StaticResource Icon.Close}" Width="14" Height="14" />
+              </Button>
+            </Grid>
+            <TextBlock Grid.Row="1" Classes="caption faint" Margin="0,2,0,10" TextTrimming="CharacterEllipsis">
+              <Run Text="{Binding Selected.FileName}" />
+            </TextBlock>
+            <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto">
+              <SelectableTextBlock FontFamily="{StaticResource MonoFont}" FontSize="12.5" Text="{Binding SelectedJson}" />
+            </ScrollViewer>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+  </Panel>
+</UserControl>
