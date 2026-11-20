@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using EdHelper.App.Services;
 using EdHelper.App.ViewModels;
@@ -11,20 +10,7 @@ namespace EdHelper.App;
 
 public partial class App : Application
 {
-    /// <summary>The themes in Theme/Directions. The first is the default.</summary>
-    public static readonly string[] Themes = ["Vektor", "Nebulosa", "Signal"];
-
-    public override void Initialize()
-    {
-        AvaloniaXamlLoader.Load(this);
-
-        // Theme first, then the styles that use it. EDHELPER_THEME picks another theme for a run.
-        var name = Environment.GetEnvironmentVariable("EDHELPER_THEME");
-        var theme = Themes.FirstOrDefault(t => t.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Themes[0];
-        var baseUri = new Uri("avares://EdHelper/");
-        Resources.MergedDictionaries.Add(new ResourceInclude(baseUri) { Source = new Uri($"avares://EdHelper/Theme/Directions/{theme}.axaml") });
-        Styles.Add(new StyleInclude(baseUri) { Source = new Uri("avares://EdHelper/Theme/Styles.axaml") });
-    }
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {

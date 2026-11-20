@@ -61,9 +61,9 @@ src/
     Navigation/              listan över sektioner och snabbsökningen
     ViewModels/              tillstånd för fönster och sektioner
     Views/                   XAML-vyer
-    Theme/                   färger (Palette.axaml) och kontrollstilar (Styles.axaml)
+    Theme/                   temat Vektor (Theme.axaml: färger, former, typsnitt, ikonlinje) och kontrollstilar (Styles.axaml)
     Services/                inställningar (JSON i app-datamappen) och journal-tjänsten som följer journalen live
-    Assets/                  ikoner (Phosphor, MIT)
+    Assets/                  egna ikoner (Icons.axaml, ritas i tools/icons/build_icons.py) och typsnitt (Fonts, OFL)
   EdHelper.Journal/          journal-lagret: hitta mappen, läsa filerna, beskriva händelser. Ingen GUI, inget nätverk.
 tests/
   EdHelper.Journal.Tests/    tester för journal-lagret (xUnit), körs med `dotnet test`
