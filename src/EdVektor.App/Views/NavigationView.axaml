@@ -1,0 +1,228 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.NavigationView"
+             x:DataType="vm:NavigationViewModel">
+  <!-- Navigation, one column (routes get long). Step 1: the current route. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="StackPanel.statBlock">
+      <Setter Property="Spacing" Value="2" />
+      <Setter Property="Margin" Value="0,0,28,0" />
+    </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Border.chip.scoop">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.scoop TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.boost">
+      <Setter Property="Background" Value="#1A7AA7FF" />
+    </Style>
+    <Style Selector="Border.chip.boost TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
+    </Style>
+    <Style Selector="Border.chip.source">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip.source TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Grid.stopRow.behind">
+      <Setter Property="Opacity" Value="0.42" />
+    </Style>
+    <Style Selector="TextBlock.sys">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.sys.here">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.sys.next">
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.pending">
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+      <Setter Property="FontStyle" Value="Italic" />
+    </Style>
+    <Style Selector="TextBlock.cell.unknown">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.known">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.you">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.new">
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    </Style>
+    <Style Selector="Button.copy">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Padding" Value="4" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Button.copy">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <!-- Reading the history -->
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+
+    <!-- No journal -->
+    <Border Classes="card" IsVisible="{Binding IsNotFound}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
+      <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <ui:Glyph Data="{StaticResource Icon.Warning}" Foreground="{StaticResource WarnBrush}" Width="22" Height="22" />
+          <TextBlock Classes="headline" VerticalAlignment="Center" Text="No journal files found" />
+        </StackPanel>
+        <TextBlock Classes="dim" TextWrapping="Wrap" Text="The route comes from the game's journal. Choose the journal folder in Settings." />
+      </StackPanel>
+    </Border>
+
+    <Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding !IsLoading}">
+
+      <!-- Summary -->
+      <Border Classes="card" IsVisible="{Binding !IsNotFound}">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ui:Glyph Data="{StaticResource Icon.Navigation}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock Classes="headline" VerticalAlignment="Center" Text="Current route" />
+              <Border Classes="chip source">
+                <TextBlock Text="{Binding SourceText}" />
+              </Border>
+            </StackPanel>
+            <Button Grid.Column="2" Classes="outline small" IsVisible="{Binding IsFedRoute}"
+                    Command="{Binding BackToGameRouteCommand}" Content="{Binding BackText}"
+                    ToolTip.Tip="Show the route plotted in the game's galaxy map again" />
+          </Grid>
+
+          <!-- No route plotted -->
+          <StackPanel Spacing="4" IsVisible="{Binding HasNoRoute}">
+            <TextBlock Classes="dim" TextWrapping="Wrap"
+                       Text="No route is plotted. Plot one in the galaxy map and it shows up here as soon as the game writes it." />
+            <TextBlock Classes="caption faint" TextWrapping="Wrap">
+              <Run Text="You are in" />
+              <Run Foreground="{StaticResource TextBrush}" Text="{Binding HereText}" />
+            </TextBlock>
+          </StackPanel>
+
+          <WrapPanel IsVisible="{Binding HasRoute}">
+            <StackPanel Classes="statBlock" MaxWidth="320">
+              <TextBlock Classes="th" Text="You are in" />
+              <TextBlock Classes="stat" Text="{Binding HereText}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock" MaxWidth="320">
+              <TextBlock Classes="th" Text="Destination" />
+              <TextBlock Classes="stat" Foreground="{StaticResource AccentBrush}" Text="{Binding DestinationText}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="Jumps left" />
+              <TextBlock Classes="stat" Text="{Binding JumpsLeftText}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="Route distance" />
+              <TextBlock Classes="stat" Text="{Binding DistanceLeftText}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="Straight line" />
+              <TextBlock Classes="stat" Text="{Binding DirectText}" />
+            </StackPanel>
+          </WrapPanel>
+
+          <StackPanel Spacing="2" IsVisible="{Binding HasRoute}">
+            <TextBlock Classes="caption faint" TextWrapping="Wrap">
+              <Run Text="{Binding PlottedText}" />
+              <Run Text="  ·  " />
+              <Run Text="{Binding ScoopableText}" />
+            </TextBlock>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding LookupText}" />
+              <Button Classes="link" IsVisible="{Binding LookupsOff}" Command="{Binding OpenAccountsCommand}" Content="Open Accounts &amp; sync" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Column headers -->
+      <Grid Grid.Row="1" Margin="12,18,12,4" IsVisible="{Binding HasRoute}"
+            ColumnDefinitions="40,2*,150,80,130,1.6*,120,150">
+        <TextBlock Classes="th" Text="#" />
+        <TextBlock Grid.Column="1" Classes="th" Text="System" />
+        <TextBlock Grid.Column="2" Classes="th" Text="Star" />
+        <TextBlock Grid.Column="3" Classes="th" Text="Jump" HorizontalAlignment="Right" Margin="0,0,16,0" />
+        <TextBlock Grid.Column="4" Classes="th" Text="EDSM" ToolTip.Tip="Bodies EDSM lists for the system (of the total, when it is known)" />
+        <TextBlock Grid.Column="5" Classes="th" Text="First discovered by" ToolTip.Tip="Who discovered the main star, as EDSM has it" />
+        <TextBlock Grid.Column="6" Classes="th" Text="Spansh" ToolTip.Tip="Bodies Spansh has for the system" />
+        <TextBlock Grid.Column="7" Classes="th" Text="Your visits" ToolTip.Tip="From your own journal" />
+      </Grid>
+
+      <!-- The stops (virtualised: Spansh routes can have hundreds) -->
+      <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRoute}">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="vm:RouteStopRow">
+            <Grid Classes="stopRow" Classes.behind="{Binding IsBehind}" ColumnDefinitions="40,2*,150,80,130,1.6*,120,150">
+              <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding NumberText}" />
+              <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto">
+                <ui:Glyph Data="{StaticResource Icon.Navigation}" Width="13" Height="13" Margin="0,0,6,0"
+                          Foreground="{StaticResource AccentBrush}" IsVisible="{Binding IsHere}" ToolTip.Tip="You are here" />
+                <TextBlock Grid.Column="1" Classes="sys" Classes.here="{Binding IsHere}" Classes.next="{Binding IsNext}" Text="{Binding Name}" />
+                <Button Grid.Column="2" Classes="flat small copy" Click="CopyName" ToolTip.Tip="Copy the system name">
+                  <ui:Glyph Data="{StaticResource Icon.Copy}" Width="12" Height="12" />
+                </Button>
+              </Grid>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="cell" Text="{Binding StarText}" MaxWidth="96" />
+                <Border Classes="chip scoop" IsVisible="{Binding IsScoopable}" ToolTip.Tip="Scoopable">
+                  <TextBlock Text="FUEL" />
+                </Border>
+                <Border Classes="chip boost" IsVisible="{Binding IsBoost}" ToolTip.Tip="FSD boost (supercharge in the jet cone). Mind the exclusion zone.">
+                  <TextBlock Text="BOOST" />
+                </Border>
+              </StackPanel>
+              <TextBlock Grid.Column="3" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                         FontFamily="{StaticResource MonoFont}" Text="{Binding JumpText}" />
+              <TextBlock Grid.Column="4" Classes="cell" Classes.pending="{Binding IsEdsmPending}" Classes.unknown="{Binding IsUnknownToEdsm}"
+                         Classes.known="{Binding IsKnownToEdsm}" Text="{Binding EdsmText}" />
+              <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Classes="cell" Classes.you="{Binding IsYou}" Classes.unknown="{Binding IsUnknownToEdsm}"
+                           Classes.known="{Binding IsKnownToEdsm}" Text="{Binding DiscovererText}" />
+                <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding DiscoveredDateText}" />
+              </StackPanel>
+              <TextBlock Grid.Column="6" Classes="cell" Classes.pending="{Binding IsSpanshPending}" Classes.unknown="{Binding IsUnknownToSpansh}"
+                         Text="{Binding SpanshText}" />
+              <TextBlock Grid.Column="7" Classes="cell" Classes.new="{Binding !IsVisited}" Text="{Binding VisitText}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+  </Panel>
+</UserControl>

@@ -24,6 +24,9 @@
     <DataTemplate DataType="vm:PlaceholderViewModel">
       <views:PlaceholderView />
     </DataTemplate>
+    <DataTemplate DataType="vm:NavigationViewModel">
+      <views:NavigationView />
+    </DataTemplate>
     <DataTemplate DataType="vm:LogbookViewModel">
       <views:LogbookView />
     </DataTemplate>

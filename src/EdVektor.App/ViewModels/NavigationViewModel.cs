@@ -1,0 +1,284 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using EdVektor.App.Services;
+using EdVektor.Journal;
+
+namespace EdVektor.App.ViewModels;
+
+/// <summary>
+/// The Navigation page. Step 1: "Current route", the game's plotted route (or one handed over from elsewhere in the
+/// app), with what EDSM and Spansh know about the next jumps and whether you have been there yourself.
+/// </summary>
+public sealed class NavigationViewModel : ObservableObject
+{
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private readonly RouteService _routes;
+    private readonly JournalService _journal;
+    private readonly Action _openAccounts;
+
+    public NavigationViewModel(RouteService routes, JournalService journal, Action openAccounts)
+    {
+        _routes = routes;
+        _journal = journal;
+        _openAccounts = openAccounts;
+        BackToGameRouteCommand = new RelayCommand(routes.BackToGameRoute);
+        OpenAccountsCommand = new RelayCommand(() => _openAccounts());
+        routes.Changed += Rebuild;
+        routes.LookupsChanged += RefreshLookups;
+        journal.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(JournalService.State)) RaiseState();
+        };
+        Rebuild();
+    }
+
+    public RelayCommand BackToGameRouteCommand { get; }
+    public RelayCommand OpenAccountsCommand { get; }
+
+    public ObservableCollection<RouteStopRow> Rows { get; } = [];
+
+    public bool IsLoading => !_routes.IsReady && _journal.State != JournalState.NotFound;
+    public bool IsNotFound => _journal.State == JournalState.NotFound;
+    public bool HasRoute => _routes.IsReady && !_routes.Active.IsEmpty;
+    public bool HasNoRoute => _routes.IsReady && _routes.Active.IsEmpty;
+
+    /// <summary>"In-game route", or the planner that made the route shown.</summary>
+    public string SourceText => _routes.Active.Source;
+    public bool IsFedRoute => !_routes.IsGameRoute;
+
+    /// <summary>"Back to game route" says what it goes back to.</summary>
+    public string BackText => _routes.HasGameRoute ? "Back to game route" : "Back to game route (none plotted)";
+
+    public string DestinationText => _routes.Active.Stops.Count > 0 ? _routes.Active.Stops[^1].Name : "";
+
+    public string HereText => _routes.SystemName is { } s ? s : "Unknown";
+
+    public string JumpsLeftText
+    {
+        get
+        {
+            var n = _routes.Remaining.Count;
+            return n == 0 ? "Arrived" : n == 1 ? "1 jump" : $"{n} jumps";
+        }
+    }
+
+    /// <summary>The jumps ahead added up.</summary>
+    public string DistanceLeftText
+    {
+        get
+        {
+            var total = Rows.Where(r => r.IsAhead).Sum(r => r.JumpDistance ?? 0);
+            return total > 0 ? Ly(total) : "–";
+        }
+    }
+
+    /// <summary>Straight line from here to the destination.</summary>
+    public string DirectText
+    {
+        get
+        {
+            var stops = _routes.Active.Stops;
+            if (stops.Count == 0) return "–";
+            var here = _routes.CurrentIndex is var i and >= 0 ? stops[i] : stops[0];
+            return here.DistanceTo(stops[^1]) is { } d ? Ly(d) : "–";
+        }
+    }
+
+    public string PlottedText => _routes.Active.Plotted is { } t
+        ? "Plotted " + t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv)
+        : "";
+
+    public string ScoopableText
+    {
+        get
+        {
+            var ahead = Rows.Where(r => r.IsAhead).ToList();
+            if (ahead.Count == 0) return "";
+            var scoop = ahead.Count(r => r.Stop.IsScoopable);
+            return $"{scoop} of {ahead.Count} stars ahead are scoopable";
+        }
+    }
+
+    /// <summary>What the lookups are doing, under the summary.</summary>
+    public string LookupText
+    {
+        get
+        {
+            var lookup = _routes.Lookup;
+            if (!lookup.EdsmOn && !lookup.SpanshOn) return "EDSM and Spansh lookups are off in Accounts & sync.";
+            var window = Rows.Where(r => r.IsLookedUp).ToList();
+            if (window.Count == 0) return "";
+            var parts = new List<string>();
+            if (lookup.EdsmOn) parts.Add($"EDSM {window.Count(r => r.Edsm is not null)}/{window.Count}");
+            else parts.Add("EDSM off");
+            if (lookup.SpanshOn) parts.Add($"Spansh {window.Count(r => r.Spansh is not null)}/{window.Count}");
+            else parts.Add("Spansh off");
+            var text = $"Next {window.Count} jumps checked: " + string.Join(" · ", parts);
+            if (lookup.Waiting is { } wait) text += $" · paused {Math.Ceiling(wait.TotalSeconds):0} s (rate limit or no answer, see the status bar)";
+            return text;
+        }
+    }
+
+    public bool LookupsOff => !_routes.Lookup.EdsmOn && !_routes.Lookup.SpanshOn;
+
+    private void Rebuild()
+    {
+        Rows.Clear();
+        var stops = _routes.Active.Stops;
+        var current = _routes.CurrentIndex;
+        var aheadFrom = current >= 0 ? current + 1 : _routes.Active.IsGameRoute ? 1 : 0;
+        for (var i = 0; i < stops.Count; i++)
+        {
+            var jump = i > 0 ? stops[i - 1].DistanceTo(stops[i]) : null;
+            var ahead = i >= aheadFrom;
+            var lookedUp = ahead && i < aheadFrom + RouteService.Lookahead;
+            Rows.Add(new RouteStopRow(stops[i], i, jump, i == current, ahead, i == aheadFrom, lookedUp, _routes));
+        }
+        RaiseState();
+    }
+
+    private void RefreshLookups()
+    {
+        foreach (var row in Rows) if (row.IsLookedUp) row.Refresh();
+        OnPropertyChanged(nameof(LookupText));
+        OnPropertyChanged(nameof(LookupsOff));
+    }
+
+    private void RaiseState()
+    {
+        foreach (var name in new[]
+                 {
+                     nameof(IsLoading), nameof(IsNotFound), nameof(HasRoute), nameof(HasNoRoute), nameof(SourceText), nameof(IsFedRoute),
+                     nameof(BackText), nameof(DestinationText), nameof(HereText), nameof(JumpsLeftText), nameof(DistanceLeftText),
+                     nameof(DirectText), nameof(PlottedText), nameof(ScoopableText), nameof(LookupText), nameof(LookupsOff),
+                 })
+            OnPropertyChanged(name);
+    }
+
+    internal static string Ly(double d) => d.ToString(d >= 100 ? "#,0" : "0.0", Inv) + " ly";
+}
+
+/// <summary>One system on the route, as a row of the list.</summary>
+public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool isHere, bool isAhead, bool isNext, bool isLookedUp, RouteService routes)
+    : ObservableObject
+{
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    public RouteStop Stop { get; } = stop;
+    public string Name => Stop.Name;
+
+    /// <summary>0 for the origin, then the jump number.</summary>
+    public string NumberText => index == 0 ? "◦" : index.ToString(Inv);
+
+    public double? JumpDistance { get; } = jump;
+    public string JumpText => JumpDistance is { } d ? NavigationViewModel.Ly(d) : "";
+
+    public bool IsHere { get; } = isHere;
+    public bool IsAhead { get; } = isAhead;
+    public bool IsNext { get; } = isNext;
+    public bool IsBehind => !IsAhead && !IsHere;
+
+    /// <summary>One of the next jumps that are looked up on EDSM and Spansh.</summary>
+    public bool IsLookedUp { get; } = isLookedUp;
+
+    // ---- Star ----
+
+    public string StarText => StarName(Stop.StarClass);
+    public bool IsScoopable => Stop.IsScoopable;
+    /// <summary>Neutron stars and white dwarfs supercharge the FSD.</summary>
+    public bool IsBoost => Stop.IsNeutron || Stop.IsWhiteDwarf;
+
+    // ---- EDSM ----
+
+    public EdVektor.Services.Systems.EdsmSystem? Edsm => IsLookedUp ? routes.Lookup.Edsm(Stop) : null;
+    public EdVektor.Services.Systems.SpanshSystem? Spansh => IsLookedUp && Stop.SystemAddress is not null ? routes.Lookup.Spansh(Stop) : null;
+    private bool Asking => IsLookedUp && routes.Lookup.IsAsking(Stop);
+
+    public string EdsmText => !IsLookedUp ? "" : !routes.Lookup.EdsmOn ? "off"
+        : Edsm switch
+        {
+            null => Asking ? "checking…" : "waiting",
+            { Known: false } => "Not on EDSM",
+            { Bodies: 0 } => "No bodies",
+            { Bodies: var n, BodyCount: { } total } when total > n => $"{n} of {total} bodies",
+            { Bodies: 1 } => "1 body",
+            { Bodies: var n } => $"{n} bodies",
+        };
+
+    /// <summary>EDSM has never heard of it: possibly undiscovered.</summary>
+    public bool IsUnknownToEdsm => Edsm is { Known: false };
+    public bool IsKnownToEdsm => Edsm is { Known: true };
+    public bool IsEdsmPending => IsLookedUp && routes.Lookup.EdsmOn && Edsm is null;
+
+    public string DiscovererText => Edsm switch
+    {
+        { Known: false } => "Nobody on record",
+        { Discoverer: { } who } when IsYou => "You (CMDR " + who + ")",
+        { Discoverer: { } who } => "CMDR " + who,
+        { Known: true, Bodies: > 0 } => "No discoverer on record",
+        { Known: true } => "No bodies on record",
+        _ => "",
+    };
+
+    public string DiscoveredDateText => Edsm?.Discovered is { } d ? d.ToString("yyyy-MM-dd", Inv) : "";
+
+    public bool IsYou => Edsm?.Discoverer is { } who && routes.Commander is { } me && string.Equals(who, me, StringComparison.OrdinalIgnoreCase);
+
+    // ---- Spansh ----
+
+    public string SpanshText => !IsLookedUp ? "" : !routes.Lookup.SpanshOn ? "off" : Stop.SystemAddress is null ? "no id"
+        : Spansh switch
+        {
+            null => Asking ? "checking…" : "waiting",
+            { Known: false } => "Not on Spansh",
+            { BodyCount: 1 } => "1 body",
+            { BodyCount: { } n } => $"{n} bodies",
+            _ => "Known",
+        };
+
+    public bool IsUnknownToSpansh => Spansh is { Known: false };
+    public bool IsSpanshPending => IsLookedUp && routes.Lookup.SpanshOn && Spansh is null;
+
+    // ---- You ----
+
+    private SystemVisit? Visit => routes.Visit(Stop);
+    public bool IsVisited => Visit is not null;
+
+    public string VisitText => Visit switch
+    {
+        null => "New to you",
+        { Count: 1, Last: var l } => "Once · " + l.ToLocalTime().ToString("yyyy-MM-dd", Inv),
+        { Count: var n, Last: var l } => $"{n}× · last " + l.ToLocalTime().ToString("yyyy-MM-dd", Inv),
+    };
+
+    public void Refresh()
+    {
+        foreach (var name in new[]
+                 {
+                     nameof(Edsm), nameof(Spansh), nameof(EdsmText), nameof(IsUnknownToEdsm), nameof(IsKnownToEdsm), nameof(IsEdsmPending),
+                     nameof(DiscovererText), nameof(DiscoveredDateText), nameof(IsYou), nameof(SpanshText), nameof(IsUnknownToSpansh),
+                     nameof(IsSpanshPending),
+                 })
+            OnPropertyChanged(name);
+    }
+
+    /// <summary>The journal's star class in words.</summary>
+    internal static string StarName(string? c) => c switch
+    {
+        null or "" => "",
+        "N" => "Neutron star",
+        "H" => "Black hole",
+        "SupermassiveBlackHole" => "Supermassive black hole",
+        "TTS" => "T Tauri",
+        "AeBe" => "Herbig Ae/Be",
+        "MS" or "S" => c + " type",
+        "C" or "CN" or "CJ" or "CH" or "CHd" or "CS" => "Carbon star",
+        "L" or "T" or "Y" => c + " brown dwarf",
+        _ when c[0] == 'D' => "White dwarf (" + c + ")",
+        _ when c[0] == 'W' => "Wolf-Rayet (" + c + ")",
+        _ when c.Contains('_') => c[0] + " " + Giant(c),
+        _ => c + " star",
+    };
+
+    private static string Giant(string c) => c.Contains("SuperGiant") ? "supergiant" : "giant";
+}
