@@ -17,7 +17,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Build
-        run: dotnet build EliteDangerousHelper.slnx -c Release
+        run: dotnet build EdVektor.slnx -c Release
 
       - name: Test
-        run: dotnet test EliteDangerousHelper.slnx -c Release --no-build
+        run: dotnet test EdVektor.slnx -c Release --no-build
