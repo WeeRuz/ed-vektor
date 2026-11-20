@@ -13,6 +13,4 @@ public enum ServiceId
     EdAstro,
     /// <summary>Spansh: route plotters and system/station lookups. Read only, no account.</summary>
     Spansh,
-    /// <summary>Frontier's Companion API (cAPI): fleet carrier, market and shipyard data, signed in with Frontier.</summary>
-    Capi,
 }

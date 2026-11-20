@@ -15,7 +15,6 @@ public class ServiceConfigTests
         Assert.False(config.AnyUpload);
         Assert.True(config.EddnListening);
         Assert.Equal(ServiceReadiness.Off, config.State(ServiceId.Inara).Readiness);
-        Assert.Equal(ServiceReadiness.Off, config.State(ServiceId.Capi).Readiness);
     }
 
     [Fact]
@@ -49,7 +48,6 @@ public class ServiceConfigTests
     {
         Assert.DoesNotContain("s3cret", new EdsmCredentials("X", "s3cret").ToString());
         Assert.DoesNotContain("s3cret", new InaraCredentials("s3cret", false).ToString());
-        Assert.DoesNotContain("s3cret", new CapiCredentials("id", "s3cret").ToString());
         var a = new AccountSettings();
         a.Inara.Sync = true;
         a.Inara.ApiKey = SecretBox.Seal("s3cret");

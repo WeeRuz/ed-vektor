@@ -12,12 +12,6 @@ public sealed record InaraCredentials(string ApiKey, bool IsBeingDeveloped)
     public override string ToString() => $"InaraCredentials {{ ApiKey = {SecretBox.Redact(ApiKey)}, IsBeingDeveloped = {IsBeingDeveloped} }}";
 }
 
-/// <summary>Frontier Companion API sign-in. <see cref="ToString"/> never shows the token.</summary>
-public sealed record CapiCredentials(string ClientId, string RefreshToken)
-{
-    public override string ToString() => $"CapiCredentials {{ ClientId = {ClientId}, RefreshToken = {SecretBox.Redact(RefreshToken)} }}";
-}
-
 public enum ServiceReadiness
 {
     /// <summary>Switched off by the user.</summary>
@@ -52,21 +46,17 @@ public sealed record ServiceConfig(
     InaraCredentials? InaraSync,
     bool InaraSyncWanted,
     bool EdAstro,
-    bool SpanshLookups,
-    CapiCredentials? Capi,
-    bool CapiWanted)
+    bool SpanshLookups)
 {
     /// <summary>Everything off: what tests and screenshot runs use.</summary>
     public static ServiceConfig Off(SoftwareIdentity software) =>
-        new(software, false, false, false, false, null, false, false, null, false, false, false, null, false);
+        new(software, false, false, false, false, null, false, false, null, false, false, false);
 
     public static ServiceConfig From(AccountSettings a, SoftwareIdentity software)
     {
         var edsmKey = SecretBox.Open(a.Edsm.ApiKey);
         var edsmName = a.Edsm.CommanderName.Trim();
         var inaraKey = SecretBox.Open(a.Inara.ApiKey);
-        var capiToken = SecretBox.Open(a.Capi.RefreshToken);
-        var capiClient = a.Capi.ClientId.Trim();
         return new ServiceConfig(
             software,
             EddnReceive: a.Eddn.Receive,
@@ -79,9 +69,7 @@ public sealed record ServiceConfig(
             InaraSync: a.Inara.Sync && inaraKey.Length > 0 ? new InaraCredentials(inaraKey, a.Inara.DeveloperMode) : null,
             InaraSyncWanted: a.Inara.Sync,
             EdAstro: a.EdAstro.Send,
-            SpanshLookups: a.Spansh.Lookups,
-            Capi: a.Capi.Enabled && capiClient.Length > 0 && capiToken.Length > 0 ? new CapiCredentials(capiClient, capiToken) : null,
-            CapiWanted: a.Capi.Enabled);
+            SpanshLookups: a.Spansh.Lookups);
     }
 
     /// <summary>EDDN messages go to the /test schemas: chosen by the user, or a pre-release build.</summary>
@@ -128,12 +116,6 @@ public sealed record ServiceConfig(
         ServiceId.Spansh => SpanshLookups
             ? new(ServiceReadiness.Ready, "Routes and lookups")
             : new(ServiceReadiness.Off, "Turned off"),
-        ServiceId.Capi => CapiWanted switch
-        {
-            true when Capi is not null => new(ServiceReadiness.Ready, "Signed in with Frontier"),
-            true => new(ServiceReadiness.NeedsSetup, "Needs a Frontier client ID and sign-in"),
-            _ => new(ServiceReadiness.Off, "Turned off"),
-        },
         _ => new(ServiceReadiness.Off, "Unknown service"),
     };
 }

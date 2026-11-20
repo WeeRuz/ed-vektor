@@ -12,7 +12,6 @@ public sealed class AccountSettings
     public InaraSettings Inara { get; set; } = new();
     public EdAstroSettings EdAstro { get; set; } = new();
     public SpanshSettings Spansh { get; set; } = new();
-    public CapiSettings Capi { get; set; } = new();
 
     /// <summary>Fills in parts a hand-edited settings file set to null. Returns this.</summary>
     public AccountSettings Normalize()
@@ -22,12 +21,9 @@ public sealed class AccountSettings
         Inara ??= new();
         EdAstro ??= new();
         Spansh ??= new();
-        Capi ??= new();
         Edsm.CommanderName ??= "";
         Edsm.ApiKey ??= "";
         Inara.ApiKey ??= "";
-        Capi.ClientId ??= "";
-        Capi.RefreshToken ??= "";
         return this;
     }
 }
@@ -78,14 +74,3 @@ public sealed class SpanshSettings
     public bool Lookups { get; set; } = true;
 }
 
-public sealed class CapiSettings
-{
-    /// <summary>Fetch Companion API data while signed in.</summary>
-    public bool Enabled { get; set; }
-    /// <summary>The app's client ID from Frontier's developer portal (not a secret; PKCE sign-in).</summary>
-    public string ClientId { get; set; } = "";
-    /// <summary>Sealed refresh token from the last Frontier sign-in (lasts about 25 days).</summary>
-    public string RefreshToken { get; set; } = "";
-    /// <summary>The commander the token belongs to, as Frontier names them (shown in the UI).</summary>
-    public string? SignedInAs { get; set; }
-}
