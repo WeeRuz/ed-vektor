@@ -37,6 +37,8 @@ GitHub Actions bygger då Windows-versionen och lägger upp den som en release m
 | `Ctrl+Alt+R` | Ladda om overlay-filen manuellt |
 | `Ctrl+Alt+Q` | Avsluta |
 
+Med `dotnet run` stänger även `Ctrl+C` i terminalen appen (även i Git Bash: avslutas `dotnet run` så följer overlayn med), och terminalen visar om snabbtangenterna gick att registrera (de misslyckas om ett annat program redan använder samma kombination). Nödutgång: `taskkill /IM OverlayPrototype.exe /F`.
+
 I edit-läge visas också en rad med fönstrets Win32-stil och transparensnivå. Om något inte fungerar är den raden bra att skicka med.
 
 ## Att testa
