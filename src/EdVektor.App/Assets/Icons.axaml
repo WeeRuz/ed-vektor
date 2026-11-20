@@ -31,5 +31,10 @@
   <StreamGeometry x:Key="Icon.Warning">M12,3.5 L21.5,20 L2.5,20 Z M12,9.5 L12,14 M12,16.9 L12,17.1</StreamGeometry>
   <StreamGeometry x:Key="Icon.Filter">M3.5,5 L20.5,5 L14,12.5 L14,19 L10,21 L10,12.5 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Copy">M8.5,8.5 H20 V20 H8.5 Z M15.5,8.5 L15.5,4 L4,4 L4,15.5 L8.5,15.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Credits">M7,4.5 L17,4.5 L21,9.5 L12,20.5 L3,9.5 Z M3,9.5 L21,9.5 M9,4.5 L12,9.5 L15,4.5 M12,9.5 L12,20.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Cartographic">M4.01,10.09 A8.5,8.5 0 0 1 19.99,10.09 M7.3,11.29 A5,5 0 0 1 16.7,11.29 M12,13 L19,8.5 M3,19.5 L21,19.5 M12,13 L12,13.1</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Pause">M7,5 H10 V19 H7 Z M14,5 H17 V19 H14 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Play">M7,4.5 L19,12 L7,19.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Uplink">M12,11 L12,21 M8.5,21 L12,15.5 L15.5,21 M8.99,7.91 A3.2,3.2 0 0 1 15.01,7.91 M6.02,6.21 A6.6,6.6 0 0 1 17.98,6.21 M10.9,9 A1.1,1.1 0 1 0 13.1,9 A1.1,1.1 0 1 0 10.9,9 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Folder">M3,19 L3,5 L9.5,5 L11.5,7.5 L21,7.5 L21,19 Z M3,11 L21,11</StreamGeometry>
 </ResourceDictionary>

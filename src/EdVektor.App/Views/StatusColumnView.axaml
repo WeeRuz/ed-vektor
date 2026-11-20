@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:svc="using:EdVektor.App.Services"
+             x:Class="EdVektor.App.Views.StatusColumnView"
+             x:DataType="vm:StatusBarViewModel">
+  <!-- The status bar as a column of readouts along the right edge of the window. -->
+  <Border Classes="statusColumn">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+
+      <StackPanel Grid.Row="0" Classes="scBlock" ToolTip.Tip="{Binding ShipText}">
+        <TextBlock Classes="scLabel" Text="COMMANDER" />
+        <TextBlock Classes="scName" Text="{Binding CommanderText}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="scSub" Text="{Binding SystemText}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="scSub faint" Text="{Binding ShipText}" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+
+      <StackPanel Grid.Row="1" Classes="scBlock" ToolTip.Tip="Credit balance">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ui:Glyph Classes="sb gold" Data="{StaticResource Icon.Credits}" />
+          <TextBlock Classes="scLabel" VerticalAlignment="Center" Text="CREDITS" />
+        </StackPanel>
+        <TextBlock Classes="scBig gold" Text="{Binding CreditsText}" />
+      </StackPanel>
+
+      <StackPanel Grid.Row="2" Classes="scBlock">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="scLabel" Text="UNSOLD DATA" />
+          <TextBlock Grid.Column="1" Classes="scLabel accent" Text="{Binding UnsoldTotalText}" />
+        </Grid>
+        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,4,0,0" ToolTip.Tip="{Binding CartographicTip}">
+          <ui:Glyph Grid.RowSpan="2" Classes="sb" Classes.on="{Binding HasCartographic}" VerticalAlignment="Top" Margin="0,2,10,0"
+                    Data="{StaticResource Icon.Cartographic}" />
+          <TextBlock Grid.Column="1" Classes="scRow" Text="Cartographic" />
+          <TextBlock Grid.Column="2" Classes="scRowValue" Classes.none="{Binding !HasCartographic}" Text="{Binding CartographicText}" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="scSub faint" Text="{Binding CartographicDetail}" />
+        </Grid>
+        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,8,0,0" ToolTip.Tip="{Binding ExobiologyTip}">
+          <ui:Glyph Grid.RowSpan="2" Classes="sb" Classes.on="{Binding HasExobiology}" VerticalAlignment="Top" Margin="0,2,10,0"
+                    Data="{StaticResource Icon.Exobiology}" />
+          <TextBlock Grid.Column="1" Classes="scRow" Text="Exobiology" />
+          <TextBlock Grid.Column="2" Classes="scRowValue" Classes.none="{Binding !HasExobiology}" Text="{Binding ExobiologyText}" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="scSub faint" Text="{Binding ExobiologyDetail}" />
+        </Grid>
+      </StackPanel>
+
+      <StackPanel Grid.Row="4" Classes="scBlock last">
+        <TextBlock Classes="scLabel" Text="UPLINKS" />
+        <ItemsControl ItemsSource="{Binding Services}" Margin="0,4,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="svc:ApiChannel">
+              <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3" Background="Transparent" ToolTip.Tip="{Binding ToolTip}">
+                <ui:ActivityLights Out="{Binding SendPulse}" In="{Binding ReceivePulse}" IsOff="{Binding IsOff}" IsError="{Binding IsError}"
+                                   Margin="0,0,10,0" />
+                <TextBlock Grid.Column="1" Classes="scRow" Classes.off="{Binding IsOff}" Text="{Binding Name}" />
+                <TextBlock Grid.Column="2" Classes="scRowValue none" Text="{Binding StateText}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Classes="scEddn" DataContext="{Binding Eddn}" x:DataType="svc:ApiChannel" ToolTip.Tip="{Binding ToolTip}">
+          <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+            <ui:ActivityLights In="{Binding ReceivePulse}" IsOff="{Binding IsOff}" IsError="{Binding IsError}" ShowOut="False"
+                               Margin="0,0,10,0" />
+            <TextBlock Grid.Column="1" Classes="scRow" Classes.off="{Binding IsOff}" Text="EDDN live" />
+            <Button Grid.Column="2" Grid.RowSpan="2" Classes="flat sbPause" Command="{Binding TogglePauseCommand}"
+                    IsEnabled="{Binding !IsOff}">
+              <Panel>
+                <ui:Glyph Classes="sb control" Data="{StaticResource Icon.Pause}" IsVisible="{Binding !IsPaused}" />
+                <ui:Glyph Classes="sb control" Data="{StaticResource Icon.Play}" IsVisible="{Binding IsPaused}" />
+              </Panel>
+            </Button>
+            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="scSub" Text="{Binding ReceivedShort, StringFormat='{}{0} msgs'}" IsVisible="{Binding !IsOff}" />
+              <TextBlock Classes="scSub faint" Text="{Binding StateText}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

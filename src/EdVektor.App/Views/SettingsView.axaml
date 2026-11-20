@@ -34,6 +34,33 @@
       <Border Classes="card">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Credits}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Status bar" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Credits, unsold data and what EDDN and the other services are doing. The change applies at once." />
+          <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="flat segment" Classes.active="{Binding IsStatusBottom}" Command="{Binding UseStatusBottomCommand}" Content="Bottom" />
+              <Button Classes="flat segment" Classes.active="{Binding IsStatusTop}" Command="{Binding UseStatusTopCommand}" Content="Top" />
+              <Button Classes="flat segment" Classes.active="{Binding IsStatusSide}" Command="{Binding UseStatusSideCommand}" Content="Side" />
+              <Button Classes="flat segment" Classes.active="{Binding IsStatusHidden}" Command="{Binding UseStatusHiddenCommand}" Content="Off" />
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsStatusBottom}"
+                     Text="A thin line along the bottom edge of the window, under the dock in the Dock layout." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsStatusTop}"
+                     Text="A thin line right under the top bar." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsStatusSide}"
+                     Text="A column of readouts along the right edge, with larger numbers." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsStatusHidden}"
+                     Text="No status bar." />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
             <ui:Glyph Data="{StaticResource Icon.Logbook}" Foreground="{StaticResource AccentBrush}" />
             <TextBlock Classes="headline" VerticalAlignment="Center" Text="Journal folder" />
           </StackPanel>
