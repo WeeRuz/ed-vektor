@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using EdHelper.App.Services;
 using EdHelper.App.ViewModels;
 using EdHelper.App.Views;
 
@@ -15,7 +16,15 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow { DataContext = new MainViewModel() };
+            var settings = new SettingsStore();
+            var journal = new JournalService();
+            journal.Start(settings.Current.JournalFolder ?? EdHelper.Journal.JournalLocator.DefaultFolder());
+            desktop.MainWindow = new MainWindow { DataContext = new MainViewModel(settings, journal) };
+            desktop.Exit += (_, _) =>
+            {
+                journal.Dispose();
+                settings.Save();
+            };
 
             // Ctrl+C in the terminal (dotnet run): shut down cleanly on the UI thread.
             Console.CancelKeyPress += (_, e) =>

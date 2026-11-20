@@ -19,4 +19,8 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\EdHelper.Journal\EdHelper.Journal.csproj" />
+  </ItemGroup>
+
 </Project>

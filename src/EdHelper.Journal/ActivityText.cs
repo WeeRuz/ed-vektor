@@ -29,8 +29,8 @@ public static class ActivityText
         ["Liftoff"] = e => "Lifted off" + Wrap(" from ", S(e, "Body")),
         ["ApproachBody"] = e => $"Approaching {S(e, "Body")}",
         ["SupercruiseExit"] = e => "Dropped from supercruise" + Wrap(" at ", S(e, "Body")),
-        ["FSSDiscoveryScan"] = e => $"Honk: {N(e, "BodyCount")} bodies, {N(e, "NonBodyCount")} non-body signals",
-        ["FSSAllBodiesFound"] = e => $"All {N(e, "Count")} bodies found" + Wrap(" in ", S(e, "SystemName")),
+        ["FSSDiscoveryScan"] = e => $"Honk: {Count(e, "BodyCount", "body", "bodies")}, {Count(e, "NonBodyCount", "non-body signal", "non-body signals")}",
+        ["FSSAllBodiesFound"] = e => $"All {Count(e, "Count", "body", "bodies")} found" + Wrap(" in ", S(e, "SystemName")),
         ["SAAScanComplete"] = e => $"Mapped {S(e, "BodyName")}" + Wrap(", ", N(e, "ProbesUsed"), " probes"),
         ["ScanOrganic"] = e => $"{S(e, "ScanType")} sample: {Name(e, "Species")}",
         ["SellOrganicData"] = e => "Sold exobiology data: " + FormatCr(SumOrganic(e)),
@@ -91,6 +91,9 @@ public static class ActivityText
         e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
 
     private static string? N(JsonElement e, string key) => D(e, key)?.ToString("#,0", Inv);
+
+    private static string Count(JsonElement e, string key, string one, string many) =>
+        D(e, key) is { } d ? $"{d.ToString("#,0", Inv)} {(d == 1 ? one : many)}" : many;
 
     private static string? Ly(JsonElement e, string key) => D(e, key) is { } d ? d.ToString("0.00", Inv) + " ly" : null;
 
