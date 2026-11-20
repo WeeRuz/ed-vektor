@@ -10,6 +10,8 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>EdHelper.App</RootNamespace>
     <AssemblyName>EdHelper</AssemblyName>
+    <!-- Overridden by the release workflow with the tag's version. -->
+    <Version>0.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
