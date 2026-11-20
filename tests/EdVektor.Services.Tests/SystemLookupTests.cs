@@ -1,0 +1,175 @@
+using System.Net;
+using EdVektor.Journal;
+using EdVektor.Services;
+using EdVektor.Services.Systems;
+
+namespace EdVektor.Services.Tests;
+
+public class SystemLookupTests
+{
+    private const string EdsmSol = """
+        {"id":27,"id64":10477373803,"name":"Sol","url":"https://www.edsm.net/en/system/bodies/id/27/name/Sol","bodyCount":40,
+         "bodies":[
+          {"id":1,"bodyId":0,"name":"Sol","type":"Star","subType":"G (White-Yellow) Star","isMainStar":true,
+           "discovery":{"commander":"Zulu Romeo","date":"2014-11-18 18:21:43"}},
+          {"id":2,"bodyId":1,"name":"Mercury","type":"Planet","discovery":{"commander":"Jameson","date":"2015-01-01 00:00:00"}},
+          {"id":3,"bodyId":2,"name":"Venus","type":"Planet"},
+          {"id":4,"name":"Sol Belt","type":"Belt"}
+         ]}
+        """;
+
+    private static ServiceConfig Lookups(bool edsm = true, bool spansh = true) =>
+        ServiceConfig.Off(SoftwareIdentity.Create("1.0.0")) with { EdsmLookups = edsm, SpanshLookups = spansh };
+
+    private static HttpResponseMessage Answer(HttpStatusCode code, string body) => new(code) { Content = new StringContent(body) };
+
+    private static readonly RouteStop Sol = new("Sol", 10477373803, "G", null);
+    private static readonly RouteStop Lost = new("Boewnst KS-S c20-3", 999, "M", null);
+
+    [Fact]
+    public void Reads_edsm_bodies_and_the_discoverer()
+    {
+        var info = SystemLookup.ParseEdsm(EdsmSol)!;
+        Assert.True(info.Known);
+        Assert.Equal(3, info.Bodies); // the belt is not a body
+        Assert.Equal(2, info.BodiesWithDiscoverer);
+        Assert.Equal(40, info.BodyCount);
+        Assert.Equal("Zulu Romeo", info.Discoverer);
+        Assert.Equal(new DateTimeOffset(2014, 11, 18, 18, 21, 43, TimeSpan.Zero), info.Discovered);
+
+        Assert.False(SystemLookup.ParseEdsm("[]")!.Known);
+        Assert.False(SystemLookup.ParseEdsm("{}")!.Known);
+        Assert.Null(SystemLookup.ParseEdsm("<html>"));
+    }
+
+    [Fact]
+    public void Reads_spansh_records()
+    {
+        var info = SystemLookup.ParseSpansh("""{"record":{"name":"Sol","id64":10477373803,"body_count":40,"updated_at":"2026-11-01 12:00:00+00"}}""")!;
+        Assert.True(info.Known);
+        Assert.Equal(40, info.BodyCount);
+        Assert.Equal(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero), info.Updated);
+        Assert.False(SystemLookup.ParseSpansh("""{"error":"Not found"}""")!.Known);
+    }
+
+    [Fact]
+    public async Task Looks_up_the_wanted_stops_one_at_a_time_and_reports_each_request()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));
+        var http = new FakeHttp
+        {
+            Answer = r => r.RequestUri!.Host.Contains("edsm")
+                ? Answer(HttpStatusCode.OK, r.RequestUri.Query.Contains("Sol") ? EdsmSol : "[]")
+                : r.RequestUri.AbsolutePath.EndsWith("/10477373803")
+                    ? Answer(HttpStatusCode.OK, """{"record":{"name":"Sol","body_count":40}}""")
+                    : Answer(HttpStatusCode.NotFound, """{"error":"Not found"}"""),
+        };
+        var (edsm, spansh) = (new TestReporter(), new TestReporter());
+        await using var lookup = new SystemLookup(new HttpClient(http), edsm, spansh, clock, autoStart: false);
+        lookup.Configure(Lookups());
+        Assert.Equal(1, spansh.Connects);
+        lookup.Want([Sol, Lost]);
+
+        Assert.True(await lookup.StepAsync());
+        Assert.Equal("Zulu Romeo", lookup.Edsm(Sol)!.Discoverer);
+        Assert.Equal(40, lookup.Spansh(Sol)!.BodyCount);
+        Assert.Null(lookup.Edsm(Lost));
+        Assert.Equal((1, 1), (edsm.Sent, edsm.Received));
+        Assert.Equal((1, 1), (spansh.Sent, spansh.Received));
+
+        // The pause between requests.
+        Assert.False(await lookup.StepAsync());
+        clock.Now += SystemLookup.Spacing;
+        Assert.True(await lookup.StepAsync());
+        Assert.False(lookup.Edsm(Lost)!.Known);
+        Assert.False(lookup.Spansh(Lost)!.Known);
+        Assert.Equal(4, http.Requests.Count);
+
+        // Everything is cached: nothing more goes out.
+        clock.Now += TimeSpan.FromMinutes(5);
+        Assert.False(await lookup.StepAsync());
+        Assert.Equal(4, http.Requests.Count);
+
+        // Unknown systems are asked again after a few hours, known ones after a day.
+        clock.Now += SystemLookup.UnknownTtl;
+        Assert.Null(lookup.Edsm(Lost));
+        Assert.NotNull(lookup.Edsm(Sol));
+    }
+
+    [Fact]
+    public async Task Waits_when_edsm_says_its_rate_limit_is_used_up()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));
+        var http = new FakeHttp
+        {
+            Answer = _ =>
+            {
+                var r = Answer(HttpStatusCode.OK, "[]");
+                r.Headers.Add("X-Rate-Limit-Remaining", "0");
+                r.Headers.Add("X-Rate-Limit-Reset", "120");
+                return r;
+            },
+        };
+        await using var lookup = new SystemLookup(new HttpClient(http), new TestReporter(), new TestReporter(), clock, autoStart: false);
+        lookup.Configure(Lookups(spansh: false));
+        lookup.Want([Sol, Lost]);
+        Assert.True(await lookup.StepAsync());
+        clock.Now += TimeSpan.FromSeconds(60);
+        Assert.False(await lookup.StepAsync());
+        Assert.NotNull(lookup.Waiting);
+        clock.Now += TimeSpan.FromSeconds(61);
+        Assert.True(await lookup.StepAsync());
+    }
+
+    [Fact]
+    public async Task Backs_off_after_a_failure_and_counts_it()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));
+        var http = new FakeHttp { Answer = _ => Answer(HttpStatusCode.BadGateway, "") };
+        var edsm = new TestReporter();
+        await using var lookup = new SystemLookup(new HttpClient(http), edsm, new TestReporter(), clock, autoStart: false);
+        lookup.Configure(Lookups(spansh: false));
+        lookup.Want([Sol]);
+        Assert.True(await lookup.StepAsync());
+        Assert.Single(edsm.Failures);
+        Assert.Null(lookup.Edsm(Sol));
+        clock.Now += TimeSpan.FromSeconds(10);
+        Assert.False(await lookup.StepAsync());
+        clock.Now += TimeSpan.FromSeconds(30);
+        Assert.True(await lookup.StepAsync());
+    }
+
+    [Fact]
+    public async Task Nothing_is_asked_while_lookups_are_off()
+    {
+        var http = new FakeHttp();
+        await using var lookup = new SystemLookup(new HttpClient(http), new TestReporter(), new TestReporter(), autoStart: false);
+        lookup.Configure(Lookups(edsm: false, spansh: false));
+        lookup.Want([Sol]);
+        Assert.False(await lookup.StepAsync());
+        Assert.Empty(http.Requests);
+    }
+
+    [Fact]
+    public async Task The_cache_survives_a_restart()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "edvektor-lookups-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));
+            var http = new FakeHttp { Answer = _ => Answer(HttpStatusCode.OK, EdsmSol) };
+            await using (var first = new SystemLookup(new HttpClient(http), new TestReporter(), new TestReporter(), clock, file, autoStart: false))
+            {
+                first.Configure(Lookups(spansh: false));
+                first.Want([Sol]);
+                await first.StepAsync();
+            }
+            await using var second = new SystemLookup(new HttpClient(new FakeHttp()), new TestReporter(), new TestReporter(), clock, file, autoStart: false);
+            Assert.Equal("Zulu Romeo", second.Edsm(Sol)!.Discoverer);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+}

@@ -1,0 +1,148 @@
+using System.Text.Json;
+using Avalonia.Threading;
+using EdVektor.Journal;
+using EdVektor.Services.Systems;
+
+namespace EdVektor.App.Services;
+
+/// <summary>
+/// The current route for the whole app. By default the game's plotted route, followed live from the journal; other
+/// parts of the app (a Spansh plotter, later) can <see cref="Feed"/> a route of their own, and
+/// <see cref="BackToGameRoute"/> returns to the game's. The next <see cref="Lookahead"/> stops are looked up on EDSM
+/// and Spansh. Lives on the UI thread; <see cref="Changed"/> is raised there.
+/// </summary>
+public sealed class RouteService : IDisposable
+{
+    /// <summary>How many of the next jumps are looked up.</summary>
+    public const int Lookahead = 10;
+
+    private readonly JournalService _journal;
+    private RouteTracker _tracker = new();
+    private int _generation;
+    private DispatcherTimer? _retry;
+
+    public RouteService(JournalService journal, SystemLookup lookup)
+    {
+        _journal = journal;
+        Lookup = lookup;
+        journal.HistoryLoaded += OnHistory;
+        journal.LiveEntries += OnLive;
+        lookup.Changed += () => Dispatcher.UIThread.Post(() => LookupsChanged?.Invoke());
+        if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
+    }
+
+    public SystemLookup Lookup { get; }
+
+    /// <summary>The route, the commander's place on it or the visits changed.</summary>
+    public event Action? Changed;
+
+    /// <summary>An EDSM or Spansh answer came in (or a lookup started).</summary>
+    public event Action? LookupsChanged;
+
+    /// <summary>False until the journal history has been read.</summary>
+    public bool IsReady { get; private set; }
+
+    public PlannedRoute Active => _tracker.Active;
+    public bool IsGameRoute => _tracker.FedRoute is null;
+    public bool HasGameRoute => !_tracker.GameRoute.IsEmpty;
+    public string? SystemName => _tracker.SystemName;
+    public int CurrentIndex => _tracker.CurrentIndex;
+    public IReadOnlyList<RouteStop> Remaining => _tracker.Remaining;
+    public SystemVisit? Visit(RouteStop stop) => _tracker.Visit(stop);
+
+    /// <summary>The commander in the journal (to tell "you" apart from other discoverers).</summary>
+    public string? Commander => _journal.Commander.Commander;
+
+    /// <summary>Shows <paramref name="route"/> instead of the game's route.</summary>
+    public void Feed(PlannedRoute route)
+    {
+        _tracker.Feed(route);
+        Updated();
+    }
+
+    public void BackToGameRoute()
+    {
+        _tracker.BackToGameRoute();
+        Updated();
+    }
+
+    private void OnHistory(IReadOnlyList<JournalEntry> entries)
+    {
+        var generation = ++_generation;
+        var folder = _journal.Folder;
+        var fed = _tracker.FedRoute;
+        IsReady = false;
+        // Reading back a few thousand lines takes a moment: off the UI thread.
+        Task.Run(() =>
+        {
+            var tracker = new RouteTracker();
+            foreach (var e in entries) Apply(tracker, e);
+            var (stops, time) = NavRouteFile.Read(folder);
+            tracker.ApplyRouteFile(stops, time);
+            if (fed is not null) tracker.Feed(fed);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (generation != _generation) return;
+                _tracker = tracker;
+                IsReady = true;
+                Updated();
+            });
+        });
+    }
+
+    private void OnLive(IReadOnlyList<JournalEntry> entries)
+    {
+        if (!IsReady) return;
+        var changed = false;
+        foreach (var e in entries) changed |= Apply(_tracker, e);
+        if (_tracker.RouteFilePending) ReadRouteFile(0);
+        if (changed) Updated();
+    }
+
+    /// <summary>The game writes NavRoute.json around the event; if it is not there yet, look again shortly.</summary>
+    private void ReadRouteFile(int attempt)
+    {
+        var (stops, time) = NavRouteFile.Read(_journal.Folder);
+        if (_tracker.ApplyRouteFile(stops, time))
+        {
+            Updated();
+            return;
+        }
+        if (attempt >= 5) return;
+        _retry?.Stop();
+        _retry = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _retry.Tick += (_, _) =>
+        {
+            _retry!.Stop();
+            if (_tracker.RouteFilePending) ReadRouteFile(attempt + 1);
+        };
+        _retry.Start();
+    }
+
+    private static bool Apply(RouteTracker tracker, JournalEntry entry)
+    {
+        if (!RouteTracker.Events.Contains(entry.Event) || JournalFiles.ReadLine(entry) is not { } line) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            return tracker.Observe(entry.Event, entry.Timestamp, doc.RootElement);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private void Updated()
+    {
+        Lookup.Want([.. Remaining.Take(Lookahead)]);
+        Changed?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        _journal.HistoryLoaded -= OnHistory;
+        _journal.LiveEntries -= OnLive;
+        _retry?.Stop();
+    }
+}
