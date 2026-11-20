@@ -52,16 +52,31 @@ Spelet körs på Windows och på Linux via Proton/Wine. Om appen ska stödja Lin
 6. **Overlay i spelet** – ska det finnas med, och i så fall när?
 7. **Licens och synlighet** för repot (privat nu; öppen källkod senare?).
 
-## Föreslagen repostruktur
+## Repostruktur
 ```
-README.md          kort beskrivning
+README.md                    kort beskrivning, hur man kör appen
+EliteDangerousHelper.slnx    solution-fil (öppnas i Visual Studio / Rider / VS Code)
+src/
+  EdHelper.App/              själva appen (Avalonia): huvudfönster, sektioner, tema
+    Navigation/              listan över sektioner och snabbsökningen
+    ViewModels/              tillstånd för fönster och sektioner
+    Views/                   XAML-vyer
+    Theme/                   färger (Palette.axaml) och kontrollstilar (Styles.axaml)
+    Assets/                  ikoner (Phosphor, MIT)
+prototypes/                  fristående prototyper (t.ex. OverlayPrototype)
 docs/
-  struktur.md      detta dokument
-  decisions/       ett kort beslutsdokument per större val (språk, ramverk, omfång …)
-  research/        egna anteckningar om journalformat och externa tjänster
-.gitignore
+  struktur.md                detta dokument
+  decisions/                 ett kort beslutsdokument per större val
+  research/                  egna anteckningar om journalformat och externa tjänster
 ```
-Kodmappar (`src/`, `tests/`, solution-fil) läggs till när första koden skrivs. Uppdelningen i lager ovan blir egna .NET-projekt, så att journal, spelkunskap och modell kan testas utan GUI.
+Lagren ovan (journal, spelkunskap, modell, tjänster) blir egna .NET-projekt under `src/` när de skrivs, så att de kan testas utan GUI. Tester hamnar i `tests/`.
+
+### Huvudfönstret
+- Ramlöst: ingen Windows-titelrad. Sidhuvudet och toppen av menyn fungerar som titelrad (dra för att flytta, dubbelklicka för att maximera). Egna knappar för minimera, maximera och stäng. Windows sköter kant, skugga, storleksändring och Aero Snap.
+- Meny till vänster med sektionerna i grupper (Cockpit, Exploration, Economy, Commander, Records, System). Fälls ihop till en ikonlist med Ctrl+B eller automatiskt när fönstret är smalt.
+- Snabbsökning med Ctrl+K: skriv en del av namnet, piltangenter, Enter.
+- Ctrl+Tab / Ctrl+Shift+Tab (och Ctrl+PgDn/PgUp) går till nästa/föregående sektion. Alt+vänster/höger och musens sidoknappar går bakåt/framåt i historiken.
+- Sektioner läggs till i `Navigation/Section.cs`. Varje sektion har en egen vy-modell som behålls under sessionen.
 
 ## Arbetssätt
 - En logisk ändring per commit, ämnesrad i imperativ.
