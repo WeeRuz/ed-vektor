@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 
 namespace OverlayPrototype;
 
@@ -14,8 +15,38 @@ public partial class App : Application
         {
             var overlayFile = Path.Combine(OverlayFiles.FindOverlayDir(), "overlay.axaml");
             desktop.MainWindow = new OverlayWindow(overlayFile);
+
+            // Ctrl+C in the terminal (dotnet run): shut down cleanly on the UI thread.
+            Console.CancelKeyPress += (_, e) =>
+            {
+                e.Cancel = true;
+                Console.WriteLine("Ctrl+C: avslutar.");
+                Dispatcher.UIThread.Post(() => desktop.Shutdown());
+            };
+
+            // Git Bash (mintty) does not always pass Ctrl+C on to native programs; it may just kill
+            // `dotnet run` and leave this process behind. So when started by `dotnet`, exit with it.
+            if (OperatingSystem.IsWindows())
+                ExitWithLauncher(desktop);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void ExitWithLauncher(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        try
+        {
+            if (Win32.GetParentProcessId() is not { } parentId) return;
+            var parent = System.Diagnostics.Process.GetProcessById(parentId);
+            if (!parent.ProcessName.Equals("dotnet", StringComparison.OrdinalIgnoreCase)) return;
+
+            parent.EnableRaisingEvents = true;
+            parent.Exited += (_, _) => Dispatcher.UIThread.Post(() => desktop.Shutdown());
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Parent already gone or not accessible; nothing to follow.
+        }
     }
 }
