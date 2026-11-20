@@ -160,7 +160,7 @@
       </StackPanel>
 
       <!-- ===== Page ===== -->
-      <Grid Grid.Row="2" Grid.Column="1" RowDefinitions="Auto,Auto,*">
+      <Grid Grid.Row="2" Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*">
 
         <!-- Tabs layout: the open group's sections -->
         <Border Grid.Row="0" Classes="subbar" IsVisible="{Binding IsTabsNav}">
@@ -182,13 +182,70 @@
           </ItemsControl>
         </Border>
 
-        <StackPanel Grid.Row="1" Margin="32,22,32,14">
-          <TextBlock Classes="largeTitle display" Text="{Binding Current.Title}" />
-          <TextBlock Classes="dim" Margin="0,2,0,0" Text="{Binding Current.Summary}" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
+        <!-- Page tabs, style "Bar": a third bar under the menu with an accent line along its whole width -->
+        <Border Grid.Row="1" Classes="pagebar" IsVisible="{Binding IsPageTabBar}">
+          <ItemsControl ItemsSource="{Binding PageTabs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:PageTabViewModel">
+                <Button Classes="flat pageTab" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                        ToolTip.Tip="{Binding Summary}" Content="{Binding Title}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
 
-        <!-- Section content -->
-        <ContentControl Grid.Row="2" Margin="32,8,32,24" Content="{Binding CurrentPage}" />
+        <Grid Grid.Row="2" Margin="32,22,32,14" ColumnDefinitions="*,Auto">
+          <StackPanel>
+            <TextBlock Classes="largeTitle display" Text="{Binding Current.Title}" />
+            <TextBlock Classes="dim" Margin="0,2,0,0" Text="{Binding Current.Summary}" TextTrimming="CharacterEllipsis" />
+            <!-- Page tabs, style "Heading": underlined tabs under the title -->
+            <Border Classes="headingTabs" IsVisible="{Binding IsPageTabHeading}">
+              <ItemsControl ItemsSource="{Binding PageTabs}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="18" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:PageTabViewModel">
+                    <Button Classes="flat headingTab" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                            ToolTip.Tip="{Binding Summary}" Content="{Binding Title}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
+          <!-- Page tabs, style "Switch": a segmented switch to the right of the title -->
+          <Border Grid.Column="1" Classes="segmented" VerticalAlignment="Center" IsVisible="{Binding IsPageTabSwitch}">
+            <ItemsControl ItemsSource="{Binding PageTabs}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:PageTabViewModel">
+                  <Button Classes="flat segment" Classes.active="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                          ToolTip.Tip="{Binding Summary}" Content="{Binding Title}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </Grid>
+
+        <!-- Section content; page tabs, style "Side": a list down the left -->
+        <Grid Grid.Row="3" Margin="32,8,32,24" ColumnDefinitions="Auto,*">
+          <Border Classes="sideTabs" IsVisible="{Binding IsPageTabSide}">
+            <ItemsControl ItemsSource="{Binding PageTabs}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:PageTabViewModel">
+                  <Button Classes="flat sideTab" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                          ToolTip.Tip="{Binding Summary}" Content="{Binding Title}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" />
+        </Grid>
       </Grid>
 
       <!-- ===== Status bar as a column on the right ===== -->

@@ -2,6 +2,7 @@ using System.Net;
 using EdVektor.Services;
 using EdVektor.Services.Eddn;
 using EdVektor.Services.Edsm;
+using EdVektor.Services.Spansh;
 using EdVektor.Services.Systems;
 
 namespace EdVektor.App.Services;
@@ -40,6 +41,7 @@ public sealed class Connections : IAsyncDisposable
         Hub.Register(new EddnClient(_http, api.Eddn, stateFile: Path.Combine(state, "eddn-queue.json")));
         Lookup = new SystemLookup(_http, api.Edsm, api.Spansh, cacheFile: Path.Combine(state, "system-lookups.json"));
         Lookup.Configure(Hub.Config);
+        Plotter = new GalaxyPlotter(_http, api.Spansh);
         // Clients first, so EDSM can catch up on what it missed when the history arrives.
         if (journal.Entries.Count > 0) Hub.OnHistory([.. journal.Entries]);
     }
@@ -54,6 +56,9 @@ public sealed class Connections : IAsyncDisposable
 
     /// <summary>EDSM and Spansh lookups of systems (the Navigation page's route).</summary>
     public SystemLookup Lookup { get; }
+
+    /// <summary>Spansh's galaxy plotter.</summary>
+    public GalaxyPlotter Plotter { get; }
 
     /// <summary>The saved choices. Change them with <see cref="Update"/>.</summary>
     public AccountSettings Accounts => _store.Current.Accounts;

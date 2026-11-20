@@ -18,4 +18,19 @@ public partial class NavigationView : UserControl
             (DataContext as NavigationViewModel)?.ShowCopied(row.Name);
         }
     }
+
+    /// <summary>Same for a row of a plotted route.</summary>
+    private async void CopyPlottedName(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: PlottedJumpRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(row.Name);
+    }
+
+    /// <summary>Opens the button's Tag (a web address) in the browser.</summary>
+    private async void OnLink(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { Tag: string url } || TopLevel.GetTopLevel(this)?.Launcher is not { } launcher) return;
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+            await launcher.LaunchUriAsync(uri);
+    }
 }

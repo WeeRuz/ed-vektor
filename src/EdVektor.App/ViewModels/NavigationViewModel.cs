@@ -9,15 +9,31 @@ namespace EdVektor.App.ViewModels;
 /// The Navigation page. Step 1: "Current route", the game's plotted route (or one handed over from elsewhere in the
 /// app), with what EDSM and Spansh know about the next jumps and whether you have been there yourself.
 /// </summary>
-public sealed class NavigationViewModel : ObservableObject
+public sealed class NavigationViewModel : ObservableObject, IPageTabs
 {
+    public const string RouteTab = "route";
+    public const string GalaxyTab = "galaxy";
+
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private readonly RouteService _routes;
     private readonly JournalService _journal;
     private readonly Action _openAccounts;
 
-    public NavigationViewModel(RouteService routes, JournalService journal, Action openAccounts)
+    private readonly SettingsStore? _settings;
+    private PageTabViewModel _tab;
+
+    public NavigationViewModel(RouteService routes, JournalService journal, Connections connections, Action openAccounts, SettingsStore? settings = null)
     {
+        _settings = settings;
+        Plotter = new GalaxyPlotterViewModel(routes, journal, connections, () => Select(Tabs![0]), openAccounts);
+        Tabs =
+        [
+            new(RouteTab, "Current route", "The route you are flying: the game's, or one from a planner.", Select),
+            new(GalaxyTab, "Galaxy plotter", "Plot a route with Spansh's galaxy plotter.", Select),
+        ];
+        var saved = settings?.Current.SectionPages.GetValueOrDefault(nameof(Navigation.SectionId.Navigation));
+        _tab = Tabs.FirstOrDefault(t => t.Key == saved) ?? Tabs[0];
+        _tab.IsSelected = true;
         _routes = routes;
         _journal = journal;
         _openAccounts = openAccounts;
@@ -30,6 +46,29 @@ public sealed class NavigationViewModel : ObservableObject
             if (e.PropertyName is nameof(JournalService.State)) RaiseState();
         };
         Rebuild();
+    }
+
+    public IReadOnlyList<PageTabViewModel> Tabs { get; }
+
+    /// <summary>The Galaxy plotter tab.</summary>
+    public GalaxyPlotterViewModel Plotter { get; }
+
+    public bool IsRouteTab => _tab.Key == RouteTab;
+    public bool IsGalaxyTab => _tab.Key == GalaxyTab;
+
+    private void Select(PageTabViewModel tab)
+    {
+        if (tab == _tab) return;
+        _tab.IsSelected = false;
+        _tab = tab;
+        tab.IsSelected = true;
+        OnPropertyChanged(nameof(IsRouteTab));
+        OnPropertyChanged(nameof(IsGalaxyTab));
+        if (_settings is not null)
+        {
+            _settings.Current.SectionPages[nameof(Navigation.SectionId.Navigation)] = tab.Key;
+            _settings.Save();
+        }
     }
 
     public RelayCommand BackToGameRouteCommand { get; }
@@ -191,8 +230,12 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
 
     // ---- Star ----
 
-    public string StarText => StarName(Stop.StarClass);
-    public bool IsScoopable => Stop.IsScoopable;
+    public string StarText => Stop.StarClass is not null ? StarName(Stop.StarClass) : Stop.IsNeutron ? "Neutron star" : "";
+    /// <summary>The planner says: scoop here.</summary>
+    public bool IsRefuel => Stop.Hints?.Refuel == true;
+    /// <summary>The planner says: FSD injection for the next jump.</summary>
+    public bool IsInject => Stop.Hints?.Inject == true;
+    public bool IsScoopable => Stop.IsScoopable && !IsRefuel;
     /// <summary>Neutron stars and white dwarfs supercharge the FSD.</summary>
     public bool IsBoost => Stop.IsNeutron || Stop.IsWhiteDwarf;
 
