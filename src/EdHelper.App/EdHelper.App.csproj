@@ -12,13 +12,20 @@
     <AssemblyName>EdHelper</AssemblyName>
     <!-- Overridden by the release workflow with the tag's version. -->
     <Version>0.1.0</Version>
+    <!-- The exe's icon in Explorer and the taskbar (built by tools/icons/build_logo.py). -->
+    <ApplicationIcon>Assets\EdVektor.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.6" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Bundled typefaces (SIL Open Font License, see the OFL-*.txt files beside them). -->
+    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+    <AvaloniaResource Include="Assets\EdVektor.ico" />
   </ItemGroup>
 
   <ItemGroup>

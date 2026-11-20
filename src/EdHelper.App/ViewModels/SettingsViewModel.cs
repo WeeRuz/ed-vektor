@@ -1,17 +1,34 @@
+using EdHelper.App.Navigation;
 using EdHelper.App.Services;
 using EdHelper.Journal;
 
 namespace EdHelper.App.ViewModels;
 
-/// <summary>Settings: for now the journal folder.</summary>
+/// <summary>Settings: the journal folder and the menu layout.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     private readonly SettingsStore _store;
     private readonly JournalService _journal;
     private string _folderInput;
 
-    public SettingsViewModel(SettingsStore store, JournalService journal)
+    private readonly MainViewModel _shell;
+
+    public SettingsViewModel(SettingsStore store, JournalService journal, MainViewModel shell)
     {
+        _shell = shell;
+        UseTabsCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Tabs);
+        UseRailCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Rail);
+        UseDockCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Dock);
+        shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(MainViewModel.MenuLayout))
+            {
+                OnPropertyChanged(nameof(IsTabs));
+                OnPropertyChanged(nameof(IsRail));
+                OnPropertyChanged(nameof(IsDock));
+            }
+        };
+
         _store = store;
         _journal = journal;
         DefaultFolder = JournalLocator.DefaultFolder();
@@ -24,6 +41,15 @@ public sealed class SettingsViewModel : ObservableObject
         };
     }
 
+    // ---- Menu layout ----
+    public RelayCommand UseTabsCommand { get; }
+    public RelayCommand UseRailCommand { get; }
+    public RelayCommand UseDockCommand { get; }
+    public bool IsTabs => _shell.IsTabsNav;
+    public bool IsRail => _shell.IsRailNav;
+    public bool IsDock => _shell.IsDockNav;
+
+    // ---- Journal folder ----
     public RelayCommand ApplyCommand { get; }
     public RelayCommand UseDefaultCommand { get; }
 

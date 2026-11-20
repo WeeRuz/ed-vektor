@@ -17,6 +17,8 @@ public sealed class MainViewModel : ObservableObject
     private bool _isSwitcherOpen;
     private string _switcherQuery = "";
     private NavItemViewModel? _switcherHighlight;
+    private NavGroupViewModel _currentGroup;
+    private MenuLayout _menuLayout;
 
     private readonly SettingsStore _settings;
 
@@ -27,19 +29,43 @@ public sealed class MainViewModel : ObservableObject
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
         Groups = _items
             .GroupBy(i => i.Group)
-            .Select(g => new NavGroupViewModel(g.Key, g.ToList()))
+            .Select(g => new NavGroupViewModel(g.Key, Sections.GroupIconKey(g.Key), g.ToList(), group => Navigate(group.LastItem)))
             .ToList();
+
+        _menuLayout = Enum.TryParse<MenuLayout>(settings.Current.MenuLayout, out var layout) ? layout : MenuLayout.Tabs;
 
         var last = Enum.TryParse<SectionId>(settings.Current.LastSection, out var id) ? id : SectionId.Dashboard;
         _current = Item(last);
         _current.IsSelected = true;
         _currentPage = PageFor(_current);
+        _currentGroup = GroupOf(_current);
+        _currentGroup.IsActive = true;
+        _currentGroup.LastItem = _current;
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
     }
 
     public JournalService Journal { get; }
+
+    /// <summary>How the menu is shown; saved with the settings and applied at once.</summary>
+    public MenuLayout MenuLayout
+    {
+        get => _menuLayout;
+        set
+        {
+            if (!Set(ref _menuLayout, value)) return;
+            _settings.Current.MenuLayout = value.ToString();
+            _settings.Save();
+            OnPropertyChanged(nameof(IsTabsNav));
+            OnPropertyChanged(nameof(IsRailNav));
+            OnPropertyChanged(nameof(IsDockNav));
+        }
+    }
+
+    public bool IsTabsNav => MenuLayout == MenuLayout.Tabs;
+    public bool IsRailNav => MenuLayout == MenuLayout.Rail;
+    public bool IsDockNav => MenuLayout == MenuLayout.Dock;
 
     /// <summary>"Version 0.1.0", from the build (a release build gets the tag's version).</summary>
     public string VersionText { get; } = "Version " + (
@@ -61,9 +87,20 @@ public sealed class MainViewModel : ObservableObject
             value.IsSelected = true;
             Set(ref _current, value);
             CurrentPage = PageFor(value);
+            var group = GroupOf(value);
+            group.LastItem = value;
+            if (group != _currentGroup)
+            {
+                _currentGroup.IsActive = false;
+                group.IsActive = true;
+                Set(ref _currentGroup, group, nameof(CurrentGroup));
+            }
             _settings.Current.LastSection = value.Section.Id.ToString();
         }
     }
+
+    /// <summary>The group of the open section.</summary>
+    public NavGroupViewModel CurrentGroup => _currentGroup;
 
     /// <summary>The content view model of the open section.</summary>
     public object CurrentPage { get => _currentPage; private set => Set(ref _currentPage, value); }
@@ -182,6 +219,8 @@ public sealed class MainViewModel : ObservableObject
 
     private NavItemViewModel Item(SectionId id) => _items.First(i => i.Section.Id == id);
 
+    private NavGroupViewModel GroupOf(NavItemViewModel item) => Groups.First(g => g.Items.Contains(item));
+
     /// <summary>One content view model per section, kept for the session so pages keep their state.</summary>
     private object PageFor(NavItemViewModel item)
     {
@@ -190,7 +229,7 @@ public sealed class MainViewModel : ObservableObject
             page = item.Section.Id switch
             {
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
-                SectionId.Settings => new SettingsViewModel(_settings, Journal),
+                SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };
             _pages[item.Section.Id] = page;

@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         if (change.Property == WindowStateProperty)
         {
             var maximized = WindowState == WindowState.Maximized;
-            MaximizeIcon.Data = (Geometry)this.FindResource(maximized ? "Icon.Copy" : "Icon.Square")!;
+            MaximizeIcon.Data = (Geometry)this.FindResource(maximized ? "Icon.Restore" : "Icon.Maximize")!;
             ToolTip.SetTip(MaximizeButton, maximized ? "Restore" : "Maximise");
             // A maximised window reaches a little past the screen edges; keep content inside.
             Root.Margin = maximized ? OffScreenMargin : default;

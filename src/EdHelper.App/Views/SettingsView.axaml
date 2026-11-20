@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdHelper.App.Controls"
              xmlns:vm="using:EdHelper.App.ViewModels"
              x:Class="EdHelper.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
@@ -9,7 +10,31 @@
       <Border Classes="card">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <PathIcon Data="{StaticResource Icon.BookOpen}" Foreground="{StaticResource AccentBrush}" />
+            <ui:Glyph Data="{StaticResource Icon.Sidebar}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Menu" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="How the sections are laid out in the window. The change applies at once. Ctrl+K works the same in all three." />
+          <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="flat segment" Classes.active="{Binding IsTabs}" Command="{Binding UseTabsCommand}" Content="Tabs" />
+              <Button Classes="flat segment" Classes.active="{Binding IsRail}" Command="{Binding UseRailCommand}" Content="Rail" />
+              <Button Classes="flat segment" Classes.active="{Binding IsDock}" Command="{Binding UseDockCommand}" Content="Dock" />
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsTabs}"
+                     Text="Groups as tabs in the top bar; the open group's sections as tabs below it." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsRail}"
+                     Text="Group icons on the left and a panel with the open group's sections. Ctrl+B hides the panel." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsDock}"
+                     Text="Every section as an icon in a grouped bar along the bottom." />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Logbook}" Foreground="{StaticResource AccentBrush}" />
             <TextBlock Classes="headline" VerticalAlignment="Center" Text="Journal folder" />
           </StackPanel>
           <TextBlock Classes="dim" TextWrapping="Wrap"
@@ -20,7 +45,7 @@
                      Text="{Binding FolderInput}" />
             <Button Grid.Column="1" Classes="flat outline" Margin="8,0,0,0" x:Name="BrowseButton">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Data="{StaticResource Icon.FolderOpen}" Width="15" Height="15" />
+                <ui:Glyph Data="{StaticResource Icon.Folder}" Width="15" Height="15" />
                 <TextBlock VerticalAlignment="Center" Text="Browse…" />
               </StackPanel>
             </Button>
