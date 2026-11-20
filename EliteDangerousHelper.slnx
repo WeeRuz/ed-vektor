@@ -1,5 +1,9 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/EdHelper.App/EdHelper.App.csproj" />
+    <Project Path="src/EdHelper.Journal/EdHelper.Journal.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EdHelper.Journal.Tests/EdHelper.Journal.Tests.csproj" />
   </Folder>
 </Solution>
