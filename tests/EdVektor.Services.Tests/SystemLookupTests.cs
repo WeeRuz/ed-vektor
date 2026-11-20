@@ -128,17 +128,16 @@ public class SystemLookupTests
     }
 
     [Fact]
-    public async Task Backs_off_after_a_failure_and_counts_it()
+    public async Task Backs_off_when_the_service_cannot_be_reached()
     {
         var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));
-        var http = new FakeHttp { Answer = _ => Answer(HttpStatusCode.BadGateway, "") };
+        var http = new FakeHttp { Answer = _ => throw new HttpRequestException("No such host") };
         var edsm = new TestReporter();
         await using var lookup = new SystemLookup(new HttpClient(http), edsm, new TestReporter(), clock, autoStart: false);
         lookup.Configure(Lookups(spansh: false));
-        lookup.Want([Sol]);
+        lookup.Want([Sol, Lost]);
         Assert.True(await lookup.StepAsync());
         Assert.Single(edsm.Failures);
-        Assert.Null(lookup.Edsm(Sol));
         clock.Now += TimeSpan.FromSeconds(10);
         Assert.False(await lookup.StepAsync());
         clock.Now += TimeSpan.FromSeconds(30);
@@ -146,25 +145,54 @@ public class SystemLookupTests
     }
 
     [Fact]
-    public async Task A_server_error_is_the_service_s_trouble_not_the_system_s()
+    public async Task A_system_edsm_does_not_answer_for_does_not_hold_up_the_others()
     {
         var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));
-        var http = new FakeHttp { Answer = _ => Answer((HttpStatusCode)522, "") };
+        // EDSM answers Sol at once and times out (522) on the system far out, as it did in real use.
+        var http = new FakeHttp
+        {
+            Answer = r => r.RequestUri!.Query.Contains("Sol") ? Answer(HttpStatusCode.OK, EdsmSol) : Answer((HttpStatusCode)522, ""),
+        };
         var edsm = new TestReporter();
         await using var lookup = new SystemLookup(new HttpClient(http), edsm, new TestReporter(), clock, autoStart: false);
         lookup.Configure(Lookups(spansh: false));
-        lookup.Want([Sol]);
-        // Many failures in a row: the system is still asked about once EDSM answers again.
-        for (var i = 0; i < 5; i++)
-        {
-            Assert.True(await lookup.StepAsync());
-            clock.Now += TimeSpan.FromMinutes(11);
-        }
+        lookup.Want([Lost, Sol]);
+
+        Assert.True(await lookup.StepAsync());
         Assert.Contains("HTTP 522", edsm.Failures[0]);
-        http.Answer = _ => Answer(HttpStatusCode.OK, EdsmSol);
+        clock.Now += SystemLookup.Spacing;
         Assert.True(await lookup.StepAsync());
         Assert.True(lookup.Edsm(Sol)!.Known);
+
+        // The far system is tried again a few times, then left alone.
+        for (var i = 0; i < 2; i++)
+        {
+            clock.Now += TimeSpan.FromMinutes(5);
+            Assert.True(await lookup.StepAsync());
+        }
+        Assert.True(lookup.EdsmGaveUp(Lost));
+        clock.Now += TimeSpan.FromMinutes(30);
+        Assert.False(await lookup.StepAsync());
+        Assert.Equal(4, http.Requests.Count);
         Assert.Equal("application/json", http.Requests[^1].Request.Headers.Accept.Single().MediaType);
+    }
+
+    [Fact]
+    public async Task Several_systems_failing_in_a_row_pause_the_service()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));
+        var http = new FakeHttp { Answer = _ => Answer((HttpStatusCode)522, "") };
+        await using var lookup = new SystemLookup(new HttpClient(http), new TestReporter(), new TestReporter(), clock, autoStart: false);
+        lookup.Configure(Lookups(spansh: false));
+        lookup.Want([new RouteStop("A", 1, "K", null), new RouteStop("B", 2, "K", null), new RouteStop("C", 3, "K", null), Sol]);
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True(await lookup.StepAsync());
+            clock.Now += SystemLookup.Spacing;
+        }
+        // Three different systems failed: EDSM is probably down, so wait.
+        Assert.False(await lookup.StepAsync());
+        Assert.NotNull(lookup.Waiting);
     }
 
     [Fact]
