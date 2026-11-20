@@ -48,7 +48,7 @@
               </Border>
               <StackPanel Classes="label" VerticalAlignment="Center">
                 <TextBlock Classes="headline" Text="ED Helper" />
-                <TextBlock Classes="caption dim" Text="Version 0.1.0" />
+                <TextBlock Classes="caption dim" Text="{Binding VersionText}" />
               </StackPanel>
             </StackPanel>
           </Border>

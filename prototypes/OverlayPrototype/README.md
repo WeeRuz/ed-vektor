@@ -20,14 +20,7 @@ Den ska verifiera:
 
 ### Eller ladda ner färdig build
 
-Under [Releases](https://github.com/weeruz/elite-dangerous-helper-app/releases) finns en zip med `OverlayPrototype.exe` (behöver ingen .NET installerad). Packa upp och kör exe-filen. Overlay-filen ligger då i `Overlays\overlay.axaml` bredvid exe-filen och kan redigeras live på samma sätt.
-
-En ny release skapas automatiskt när en versionstagg pushas:
-```
-git tag v0.1.0
-git push origin v0.1.0
-```
-GitHub Actions bygger då Windows-versionen och lägger upp den som en release med zip-filen bifogad. Taggar med bindestreck (t.ex. `v0.1.0-test`) blir pre-release. Workflowen kan också köras manuellt under Actions, då hamnar zip-filen bara som en artifact.
+Prototypen har ingen egen release längre; releaser bygger appen (se README i repots rot). Kör prototypen med `dotnet run` enligt ovan.
 
 ## Snabbtangenter (fungerar medan spelet har fokus)
 
