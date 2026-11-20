@@ -40,6 +40,8 @@ public static class ServiceEndpoints
     public static class Spansh
     {
         public const string Api = "https://spansh.co.uk/api";
+        /// <summary>POST {"filters": {...}, "sort": [], "size": n, "page": 0}; answers {"results": [...], "count": n}.</summary>
+        public const string SystemSearch = "https://spansh.co.uk/api/systems/search";
         public const string Site = "https://spansh.co.uk/";
     }
 
