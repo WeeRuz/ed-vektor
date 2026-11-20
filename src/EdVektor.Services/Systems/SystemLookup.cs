@@ -47,6 +47,8 @@ public sealed class SystemLookup : IAsyncDisposable
     public static readonly TimeSpan UnknownTtl = TimeSpan.FromHours(6);
     /// <summary>A system that keeps failing is left alone until the app restarts.</summary>
     private const int GiveUpAfter = 3;
+    /// <summary>Failures in a row (whatever the system) before the whole service is paused: it is probably down.</summary>
+    private const int ServiceDownAfter = 3;
     private const int MaxSaved = 3000;
 
     private sealed class ServiceState(ServiceId id, IServiceReporter reporter)
@@ -58,6 +60,9 @@ public sealed class SystemLookup : IAsyncDisposable
         public TimeSpan Backoff = TimeSpan.FromSeconds(30);
         public readonly Queue<DateTimeOffset> Sent = new();
         public readonly Dictionary<string, int> Failed = [];
+        /// <summary>A system that failed is asked again no sooner than this; the others go first.</summary>
+        public readonly Dictionary<string, DateTimeOffset> RetryAt = [];
+        public int Streak;
         public string? Asking;
     }
 
@@ -193,6 +198,7 @@ public sealed class SystemLookup : IAsyncDisposable
             {
                 if (missingKey(stop) is not { } key) continue;
                 if (service.Failed.GetValueOrDefault(key) >= GiveUpAfter) continue;
+                if (service.RetryAt.TryGetValue(key, out var retry) && now < retry) continue;
                 service.Asking = key;
                 service.Sent.Enqueue(now);
                 service.NextAllowed = now + Spacing;
@@ -220,10 +226,9 @@ public sealed class SystemLookup : IAsyncDisposable
         }
         if (status != 200 || ParseEdsm(body!) is not { } info)
         {
-            // 5xx (522: Cloudflare could not reach EDSM's server) is EDSM having trouble, not this system.
-            Fail(_edsm, key, status >= 500
-                ? $"EDSM is not answering (HTTP {status}). Lookups wait and try again."
-                : $"EDSM answered {status} for {stop.Name}.", countAgainstSystem: status < 500);
+            // 522: EDSM did not answer Cloudflare in time. It happens for some systems while others answer at once,
+            // so the next systems are asked meanwhile.
+            Fail(_edsm, key, $"EDSM did not answer for {stop.Name} (HTTP {status}).");
             return;
         }
         _edsm.Reporter.DataReceived(body!.Length);
@@ -231,6 +236,7 @@ public sealed class SystemLookup : IAsyncDisposable
         {
             _edsmCache[key] = new Cached<EdsmSystem>(info, now);
             _edsm.Backoff = TimeSpan.FromSeconds(30);
+            _edsm.Streak = 0;
             _dirty = true;
         }
     }
@@ -257,9 +263,7 @@ public sealed class SystemLookup : IAsyncDisposable
         var info = status == 200 ? ParseSpanshSearch(body!, stop.SystemAddress, stop.Name) : null;
         if (info is null)
         {
-            Fail(_spansh, key, status >= 500
-                ? $"Spansh is having trouble (HTTP {status}). Lookups wait and try again."
-                : $"Spansh answered {status} for {stop.Name}.", countAgainstSystem: status < 500);
+            Fail(_spansh, key, $"Spansh did not answer for {stop.Name} (HTTP {status}).");
             return;
         }
         _spansh.Reporter.DataReceived(body!.Length);
@@ -267,6 +271,7 @@ public sealed class SystemLookup : IAsyncDisposable
         {
             _spanshCache[key] = new Cached<SpanshSystem>(info, _time.GetUtcNow());
             _spansh.Backoff = TimeSpan.FromSeconds(30);
+            _spansh.Streak = 0;
             _dirty = true;
         }
     }
@@ -297,15 +302,40 @@ public sealed class SystemLookup : IAsyncDisposable
         }
     }
 
-    private void Fail(ServiceState service, string? key, string message, bool countAgainstSystem = true)
+    /// <summary>
+    /// A lookup failed. The system waits (2, 4 min) and is given up after three tries, while the next systems are
+    /// asked. Only when the service is unreachable, or several systems fail in a row, does the whole service pause.
+    /// </summary>
+    private void Fail(ServiceState service, string? key, string message)
     {
         service.Reporter.Failed(message);
         lock (_lock)
         {
-            if (key is not null && countAgainstSystem) service.Failed[key] = service.Failed.GetValueOrDefault(key) + 1;
-            service.NextAllowed = _time.GetUtcNow() + service.Backoff;
-            service.Backoff = TimeSpan.FromTicks(Math.Min(service.Backoff.Ticks * 2, TimeSpan.FromMinutes(10).Ticks));
+            var now = _time.GetUtcNow();
+            service.Streak++;
+            if (key is not null)
+            {
+                var count = service.Failed[key] = service.Failed.GetValueOrDefault(key) + 1;
+                service.RetryAt[key] = now + TimeSpan.FromMinutes(2 * count);
+            }
+            if (key is null || service.Streak >= ServiceDownAfter)
+            {
+                service.NextAllowed = now + service.Backoff;
+                service.Backoff = TimeSpan.FromTicks(Math.Min(service.Backoff.Ticks * 2, TimeSpan.FromMinutes(10).Ticks));
+            }
         }
+    }
+
+    /// <summary>EDSM failed for this system three times: it is not asked again this session.</summary>
+    public bool EdsmGaveUp(RouteStop stop)
+    {
+        lock (_lock) return _edsm.Failed.GetValueOrDefault(EdsmKey(stop)) >= GiveUpAfter;
+    }
+
+    /// <summary>Spansh failed for this system three times.</summary>
+    public bool SpanshGaveUp(RouteStop stop)
+    {
+        lock (_lock) return stop.SystemAddress is { } id && _spansh.Failed.GetValueOrDefault(SpanshKey(id)) >= GiveUpAfter;
     }
 
     // ---- Answers ----------------------------------------------------------------------------------
