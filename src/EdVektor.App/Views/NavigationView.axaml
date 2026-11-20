@@ -73,6 +73,10 @@
     <Style Selector="TextBlock.cell.known">
       <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     </Style>
+    <Style Selector="TextBlock.cell.both">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
     <Style Selector="TextBlock.cell.you">
       <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
     </Style>
@@ -208,7 +212,7 @@
               <TextBlock Grid.Column="4" Classes="cell" Classes.pending="{Binding IsEdsmPending}" Classes.unknown="{Binding IsUnknownToEdsm}"
                          Classes.known="{Binding IsKnownToEdsm}" Text="{Binding EdsmText}" />
               <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Classes="cell" Classes.you="{Binding IsYou}" Classes.unknown="{Binding IsUnknownToEdsm}"
+                <TextBlock Classes="cell" Classes.you="{Binding IsYou}" Classes.unknown="{Binding IsUnknownToEdsm}" Classes.both="{Binding IsUnknownToBoth}"
                            Classes.known="{Binding IsKnownToEdsm}" Text="{Binding DiscovererText}" />
                 <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding DiscoveredDateText}" />
               </StackPanel>

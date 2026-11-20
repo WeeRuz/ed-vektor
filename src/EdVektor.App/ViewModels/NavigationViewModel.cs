@@ -102,6 +102,8 @@ public sealed class NavigationViewModel : ObservableObject
             if (lookup.SpanshOn) parts.Add($"Spansh {window.Count(r => r.Spansh is not null)}/{window.Count}");
             else parts.Add("Spansh off");
             var text = $"Next {window.Count} jumps checked: " + string.Join(" · ", parts);
+            if (window.Count(r => r.IsUnknownToBoth) is var both and > 0)
+                text += $" · {both} unknown to both";
             if (lookup.Waiting is { } wait) text += $" · paused {Math.Ceiling(wait.TotalSeconds):0} s (rate limit or no answer, see the status bar)";
             return text;
         }
@@ -200,6 +202,7 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
 
     public string DiscovererText => Edsm switch
     {
+        { Known: false } when IsUnknownToBoth => "Unknown to EDSM and Spansh",
         { Known: false } => "Nobody on record",
         { Discoverer: { } who } when IsYou => "You (CMDR " + who + ")",
         { Discoverer: { } who } => "CMDR " + who,
@@ -225,6 +228,9 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
         };
 
     public bool IsUnknownToSpansh => Spansh is { Known: false };
+
+    /// <summary>Neither database has the system: nobody has uploaded it, maybe nobody has been there.</summary>
+    public bool IsUnknownToBoth => IsUnknownToEdsm && IsUnknownToSpansh;
     public bool IsSpanshPending => IsLookedUp && routes.Lookup.SpanshOn && Spansh is null;
 
     // ---- You ----
@@ -245,7 +251,7 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
                  {
                      nameof(Edsm), nameof(Spansh), nameof(EdsmText), nameof(IsUnknownToEdsm), nameof(IsKnownToEdsm), nameof(IsEdsmPending),
                      nameof(DiscovererText), nameof(DiscoveredDateText), nameof(IsYou), nameof(SpanshText), nameof(IsUnknownToSpansh),
-                     nameof(IsSpanshPending),
+                     nameof(IsSpanshPending), nameof(IsUnknownToBoth),
                  })
             OnPropertyChanged(name);
     }
