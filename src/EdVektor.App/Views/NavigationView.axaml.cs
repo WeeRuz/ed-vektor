@@ -26,6 +26,21 @@ public partial class NavigationView : UserControl
             await clipboard.SetTextAsync(row.Name);
     }
 
+    /// <summary>Same for a neutron waypoint.</summary>
+    private async void CopyWaypointName(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: NeutronStopRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(row.Name);
+    }
+
+    /// <summary>Enter in the via box adds the system.</summary>
+    private void ViaKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Enter || sender is not Control { DataContext: NeutronRouterViewModel vm }) return;
+        vm.AddViaCommand.Execute(null);
+        e.Handled = true;
+    }
+
     /// <summary>Opens the button's Tag (a web address) in the browser.</summary>
     private async void OnLink(object? sender, RoutedEventArgs e)
     {

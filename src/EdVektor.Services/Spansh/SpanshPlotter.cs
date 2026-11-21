@@ -60,6 +60,33 @@ public sealed record GalaxyRoute(string Job, IReadOnlyList<GalaxyJump> Jumps, bo
     public string WebUrl => $"{ServiceEndpoints.Spansh.Site}exact-plotter/results/{Job}";
 }
 
+/// <summary>A neutron plotter question.</summary>
+/// <param name="Range">Laden jump range, ly.</param>
+/// <param name="Efficiency">1–100: how closely to keep to the straight line (100 never detours for a neutron star).</param>
+/// <param name="SuperchargeMultiplier">4, or 6 for the SCO Mk II drive.</param>
+/// <param name="Via">Systems to pass on the way, in order.</param>
+public sealed record NeutronRequest(string From, string To, double Range, int Efficiency = 60, int SuperchargeMultiplier = 4,
+    IReadOnlyList<string>? Via = null)
+{
+    public IReadOnlyList<string> Via { get; init; } = Via ?? [];
+}
+
+/// <summary>One waypoint of a neutron route: plot to it in the galaxy map, boost if it is a neutron star.</summary>
+/// <param name="Distance">From the previous waypoint, ly.</param>
+/// <param name="Jumps">Spansh's estimate of the jumps from the previous waypoint.</param>
+public sealed record NeutronStop(string Name, long? Id64, (double X, double Y, double Z)? Position, double Distance,
+    double DistanceToDestination, int Jumps, bool IsNeutron);
+
+/// <summary>A route from the neutron plotter.</summary>
+public sealed record NeutronRoute(string Job, IReadOnlyList<NeutronStop> Stops, double Range, int Efficiency)
+{
+    public int Waypoints => Math.Max(0, Stops.Count - 1);
+    public int Jumps => Stops.Sum(s => s.Jumps);
+    public double Distance => Stops.Sum(s => s.Distance);
+    public int Neutrons => Stops.Count(s => s.IsNeutron);
+    public string WebUrl => $"{ServiceEndpoints.Spansh.Site}plotter/results/{Job}";
+}
+
 /// <summary>Why a plot failed, in words for the user.</summary>
 public sealed class PlotException(string message) : Exception(message);
 
@@ -68,7 +95,7 @@ public sealed class PlotException(string message) : Exception(message);
 /// Spansh has the route. Spansh keeps improving the route for the whole time it is given, so a plot takes about that
 /// long. Every request is reported on the Spansh channel (status bar counts).
 /// </summary>
-public sealed class GalaxyPlotter(HttpClient http, IServiceReporter reporter, TimeProvider? time = null)
+public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, TimeProvider? time = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
@@ -120,18 +147,51 @@ public sealed class GalaxyPlotter(HttpClient http, IServiceReporter reporter, Ti
         _ => "optimistic",
     };
 
-    /// <summary>Plots a route. <paramref name="progress"/> gets the time waited so far.</summary>
+    /// <summary>Plots a galaxy route. <paramref name="progress"/> gets the time waited so far.</summary>
     /// <exception cref="PlotException">Spansh said no, or could not be reached.</exception>
     public async Task<GalaxyRoute> PlotAsync(GalaxyRequest request, IProgress<TimeSpan>? progress = null, CancellationToken cancel = default)
     {
         if (string.IsNullOrWhiteSpace(request.From) || string.IsNullOrWhiteSpace(request.To))
             throw new PlotException("Choose where the route starts and where it goes.");
-        var started = _time.GetUtcNow();
-        var limit = TimeSpan.FromSeconds(request.MaxTimeSeconds + 90);
+        var (job, result) = await RunJobAsync(ServiceEndpoints.Spansh.GalaxyRoute, Form(request),
+            TimeSpan.FromSeconds(request.MaxTimeSeconds + 90), progress, cancel);
+        return ParseRoute(job, result);
+    }
 
-        var (status, body) = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, ServiceEndpoints.Spansh.GalaxyRoute)
+    /// <summary>Plots a neutron route. <paramref name="progress"/> gets the time waited so far.</summary>
+    /// <exception cref="PlotException">Spansh said no, or could not be reached.</exception>
+    public async Task<NeutronRoute> PlotAsync(NeutronRequest request, IProgress<TimeSpan>? progress = null, CancellationToken cancel = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.From) || string.IsNullOrWhiteSpace(request.To))
+            throw new PlotException("Choose where the route starts and where it goes.");
+        if (request.Range <= 0) throw new PlotException("The jump range must be more than 0 ly.");
+        var (job, result) = await RunJobAsync(ServiceEndpoints.Spansh.NeutronRoute, NeutronForm(request), TimeSpan.FromSeconds(120), progress, cancel);
+        return ParseNeutron(job, result);
+    }
+
+    /// <summary>The form Spansh's neutron plotter sends.</summary>
+    public static IReadOnlyList<KeyValuePair<string, string>> NeutronForm(NeutronRequest r)
+    {
+        var form = new List<KeyValuePair<string, string>>
         {
-            Content = new FormUrlEncodedContent(Form(request)),
+            new("efficiency", Math.Clamp(r.Efficiency, 1, 100).ToString(CultureInfo.InvariantCulture)),
+            new("range", Math.Round(r.Range, 2).ToString("R", CultureInfo.InvariantCulture)),
+            new("from", r.From.Trim()),
+            new("to", r.To.Trim()),
+            new("supercharge_multiplier", r.SuperchargeMultiplier.ToString(CultureInfo.InvariantCulture)),
+        };
+        foreach (var v in r.Via.Where(v => !string.IsNullOrWhiteSpace(v))) form.Add(new("via", v.Trim()));
+        return form;
+    }
+
+    /// <summary>Submits a job and polls until Spansh has the answer; returns the job id and its "result".</summary>
+    private async Task<(string Job, JsonObject Result)> RunJobAsync(string endpoint, IReadOnlyList<KeyValuePair<string, string>> form,
+        TimeSpan limit, IProgress<TimeSpan>? progress, CancellationToken cancel)
+    {
+        var started = _time.GetUtcNow();
+        var (status, body) = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, endpoint)
+        {
+            Content = new FormUrlEncodedContent(form),
         }, cancel);
         var envelope = Parse(body);
         if (status is < 200 or >= 300)
@@ -163,7 +223,21 @@ public sealed class GalaxyPlotter(HttpClient http, IServiceReporter reporter, Ti
             envelope = Parse(body) ?? throw new PlotException("Spansh's answer could not be read.");
         }
         progress?.Report(_time.GetUtcNow() - started);
-        return ParseRoute(job, (JsonObject)envelope["result"]!);
+        return (job, (JsonObject)envelope["result"]!);
+    }
+
+    internal static NeutronRoute ParseNeutron(string job, JsonObject result)
+    {
+        var stops = new List<NeutronStop>();
+        foreach (var j in (result["system_jumps"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (Str(j["system"]) is not { Length: > 0 } name) continue;
+            (double, double, double)? pos = Num(j["x"]) is { } x && Num(j["y"]) is { } y && Num(j["z"]) is { } z ? (x, y, z) : null;
+            stops.Add(new NeutronStop(name, Long(j["id64"]), pos, Num(j["distance_jumped"]) ?? 0, Num(j["distance_left"]) ?? 0,
+                (int)(Num(j["jumps"]) ?? 0), Bool(j["neutron_star"])));
+        }
+        if (stops.Count == 0) throw new PlotException("Spansh found no route.");
+        return new NeutronRoute(job, stops, Num(result["range"]) ?? 0, (int)(Num(result["efficiency"]) ?? 0));
     }
 
     internal static GalaxyRoute ParseRoute(string job, JsonObject result)
@@ -216,7 +290,8 @@ public sealed class GalaxyPlotter(HttpClient http, IServiceReporter reporter, Ti
     }
 
     private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
-    private static double? Num(JsonNode? n) => n is JsonValue v && v.TryGetValue<double>(out var d) ? d : null;
+    private static double? Num(JsonNode? n) => n is JsonValue v && v.TryGetValue<double>(out var d) ? d
+        : n is JsonValue s && s.TryGetValue<string>(out var t) && double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var p) ? p : null;
     private static long? Long(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var l) ? l
         : n is JsonValue s && s.TryGetValue<string>(out var t) && long.TryParse(t, out var p) ? p : null;
     private static bool Bool(JsonNode? n) => n is JsonValue v && (v.TryGetValue<bool>(out var b) ? b : v.TryGetValue<long>(out var l) && l != 0);
