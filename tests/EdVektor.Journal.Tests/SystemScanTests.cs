@@ -213,4 +213,21 @@ public class SystemScanTests
             order.Select(o => o.Body.Name[(Sys.Length + 1)..]));
         Assert.Equal([0, 0, 1, 1, 2, 0, 1, 1, 0, 1], order.Select(o => o.Depth));
     }
+
+    [Fact]
+    public void Orbits_are_read_and_move_on_with_time()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, """{ "timestamp":"2026-10-27T21:23:00Z", "event":"Scan", "ScanType":"Detailed", "BodyName":"X 1", "BodyID":5, "Parents":[{"Star":1}], "StarSystem":"Pro Aec WO-P c19-39", "SystemAddress":10807647, "PlanetClass":"Icy body", "SemiMajorAxis":2997924580.0, "OrbitalPeriod":864000.0, "Eccentricity":0.1, "Periapsis":30.0, "AscendingNode":20.0, "MeanAnomaly":10.0 }""");
+        Feed(t, """{ "timestamp":"2026-10-27T21:24:00Z", "event":"ScanBaryCentre", "StarSystem":"Pro Aec WO-P c19-39", "SystemAddress":10807647, "BodyID":2, "SemiMajorAxis":5.0e9, "Eccentricity":0.0, "OrbitalInclination":0.0, "Periapsis":0.0, "OrbitalPeriod":1.0e7, "AscendingNode":0.0, "MeanAnomaly":90.0 }""");
+
+        var orbit = t.Current!.Bodies[5].Orbit!;
+        Assert.Equal(10, orbit.SemiMajorAxisLs, 3);
+        Assert.Equal(10, orbit.PeriodDays, 6);
+        Assert.Equal(60, orbit.AngleAt(orbit.Epoch), 6);
+        // A quarter of the period later it has gone a quarter round.
+        Assert.Equal(150, orbit.AngleAt(orbit.Epoch.AddDays(2.5)), 6);
+        Assert.Equal(90, t.Current.Barycentres[2].MeanAnomaly);
+    }
 }
