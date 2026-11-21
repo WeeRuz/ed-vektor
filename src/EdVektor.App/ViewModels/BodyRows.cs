@@ -21,8 +21,12 @@ public static class SystemBodies
     public static List<BodyRowViewModel> Rows(SystemScan sys, Action<BodyRowViewModel> select, Action<BodyRowViewModel>? openBody = null)
     {
         var rows = BodyOrder.Of(sys).Select(o => new BodyRowViewModel(o.Body, o.Designation, sys, o.Depth, select, openBody)).ToList();
-        // Twins: planets or moons that circle each other (the same barycentre right above them).
-        foreach (var pair in rows.Where(r => !r.Body.IsStar && r.Body.Parents.Count > 0 && r.Body.Parents[0].Kind == "Null")
+        // Twins: planets or moons that circle each other (the same barycentre right above them). Not the barycentre
+        // of several stars: planets around "AB" circle the stars, not each other.
+        var stellar = rows.Where(r => r.Body.IsStar).SelectMany(r => r.Body.Parents).Where(p => p.Kind == "Null")
+            .Select(p => p.Id).ToHashSet();
+        foreach (var pair in rows.Where(r => !r.Body.IsStar && r.Body.Parents.Count > 0 && r.Body.Parents[0].Kind == "Null"
+                         && !stellar.Contains(r.Body.Parents[0].Id))
                      .GroupBy(r => r.Body.Parents[0].Id).Where(g => g.Count() > 1))
             foreach (var row in pair)
                 row.Twins = pair.Where(o => o != row).Select(o => o.ShortName).ToList();
