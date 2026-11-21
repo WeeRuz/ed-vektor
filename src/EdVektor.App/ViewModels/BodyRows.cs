@@ -111,8 +111,11 @@ public sealed class BodyRowViewModel : ObservableObject
     public Avalonia.Thickness Indent => new(Math.Min(Depth, 4) * 14, 0, 0, 0);
     public bool IsChild => Depth > 0;
 
+    /// <summary>A moon of a moon: shown with an arrow down and to the right.</summary>
+    public bool IsSubMoon => Depth > 2;
+
     /// <summary>Indent in the strip, for a moon of a moon.</summary>
-    public Avalonia.Thickness MoonIndent => new(Math.Max(0, Depth - 2) * 10, 0, 0, 0);
+    public Avalonia.Thickness MoonIndent => new(Math.Max(0, Depth - 3) * 10, 0, 0, 0);
 
     // ---- Sizes in the strip ----
 

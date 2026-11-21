@@ -241,6 +241,7 @@
                     <ui:Glyph Data="{StaticResource Icon.Body}" Width="16" Height="16" Foreground="{StaticResource AccentBrush}" />
                   </Button>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="{Binding Indent}">
+                    <TextBlock Classes="cell" Foreground="{StaticResource FaintBrush}" Text="↳" Margin="-6,0,-2,0" IsVisible="{Binding IsSubMoon}" />
                     <ui:BodyDisc Look="{Binding Look}" Diameter="12" Frame="1.6" VerticalAlignment="Center" />
                     <TextBlock Classes="bodyName" VerticalAlignment="Center" Text="{Binding ShortName}" />
                   </StackPanel>
