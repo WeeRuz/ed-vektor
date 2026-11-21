@@ -44,12 +44,15 @@
             <StackPanel Orientation="Horizontal">
               <Button Classes="flat segment" Classes.active="{Binding IsSystemStrip}" Command="{Binding UseSystemStripCommand}" Content="Strip" />
               <Button Classes="flat segment" Classes.active="{Binding IsSystemRows}" Command="{Binding UseSystemRowsCommand}" Content="Rows" />
+              <Button Classes="flat segment" Classes.active="{Binding IsSystemOrrery}" Command="{Binding UseSystemOrreryCommand}" Content="Orrery" />
             </StackPanel>
           </Border>
           <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsSystemStrip}"
                      Text="One strip: a column for every star and planet, moons under their planet." />
           <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsSystemRows}"
                      Text="A row for every star with its planets. Rings down the side join stars that circle each other." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsSystemOrrery}"
+                     Text="The system seen from above, every body where it is on its orbit now. Not to scale. Scroll to zoom, drag to move, double-click to fit." />
         </StackPanel>
       </Border>
 

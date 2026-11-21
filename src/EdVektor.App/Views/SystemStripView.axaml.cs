@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
+using EdVektor.App.ViewModels;
 
 namespace EdVektor.App.Views;
 
@@ -14,10 +16,32 @@ public partial class SystemStripView : UserControl
     /// <summary>The height of the rows box when not floating.</summary>
     public const double RowsMaxHeight = 520;
 
+    /// <summary>How often the orrery's bodies move on along their orbits.</summary>
+    private static readonly TimeSpan OrreryTick = TimeSpan.FromSeconds(10);
+
+    private readonly DispatcherTimer _orreryTimer;
+
     public SystemStripView()
     {
         InitializeComponent();
         Apply();
+        _orreryTimer = new DispatcherTimer { Interval = OrreryTick };
+        _orreryTimer.Tick += (_, _) =>
+        {
+            if (DataContext is ISystemStrip { View.IsOrrery: true } strip) strip.Orrery.Update(DateTimeOffset.UtcNow);
+        };
+    }
+
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _orreryTimer.Start();
+    }
+
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _orreryTimer.Stop();
     }
 
     public bool Floating { get => GetValue(FloatingProperty); set => SetValue(FloatingProperty, value); }
@@ -30,6 +54,7 @@ public partial class SystemStripView : UserControl
 
     private void Apply()
     {
+        if (OrreryBox is { } box) box.Height = Floating ? 680 : 560;
         if (RowsScroller is not { } s) return;
         s.MaxHeight = Floating ? double.PositiveInfinity : RowsMaxHeight;
         s.HorizontalScrollBarVisibility = Floating ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
