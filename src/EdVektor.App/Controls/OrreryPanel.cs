@@ -44,6 +44,7 @@ public sealed class OrreryPanel : Panel
     }
 
     private readonly OrbitLayer _orbits;
+    private readonly ShipLayer _ship;
 
     public OrreryPanel()
     {
@@ -52,6 +53,9 @@ public sealed class OrreryPanel : Panel
         // The orbits, under the bodies (a Panel draws nothing of its own but its background).
         _orbits = new OrbitLayer(this) { IsHitTestVisible = false, ZIndex = -1 };
         VisualChildren.Insert(0, _orbits);
+        // Your ship, over the bodies.
+        _ship = new ShipLayer(this) { IsHitTestVisible = false, ZIndex = 10 };
+        VisualChildren.Add(_ship);
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
     }
 
@@ -63,6 +67,7 @@ public sealed class OrreryPanel : Panel
         ClearPlaces();
         InvalidateArrange();
         _orbits.InvalidateVisual();
+        _ship.InvalidateVisual();
     }
 
     private double Scale(Size view) => Fit(view) * _zoom;
@@ -204,6 +209,7 @@ public sealed class OrreryPanel : Panel
         Fit(finalSize);
         ClearPlaces();
         _orbits.Arrange(new Rect(finalSize));
+        _ship.Arrange(new Rect(finalSize));
         foreach (var child in Children)
         {
             if (child.DataContext is not OrreryItem item) { child.Arrange(default); continue; }
@@ -235,6 +241,44 @@ public sealed class OrreryPanel : Panel
     private sealed class OrbitLayer(OrreryPanel owner) : Control
     {
         public override void Render(DrawingContext context) => owner.DrawOrbits(context);
+    }
+
+    private static readonly IBrush ShipFill = new SolidColorBrush(Color.Parse("#7AA7FF"));
+    private static readonly IPen ShipEdge = new Pen(new SolidColorBrush(Color.Parse("#0A0E13")), 1);
+    private static readonly IBrush ShipGlow = new SolidColorBrush(Color.FromArgb(60, 0x7A, 0xA7, 0xFF));
+
+    /// <summary>
+    /// Your ship: a small blue ship up and to the left of the body it is at, pointing at it. (The journal tells which
+    /// body you are at, not where in the system you are, so it waits beside the last one.)
+    /// </summary>
+    private void DrawShip(DrawingContext ctx)
+    {
+        if (Orrery?.Ship is not { } at) return;
+        var (p, hidden) = Place(at, Bounds.Size);
+        // A moon hidden behind its planet: show the ship by whatever is shown.
+        for (var item = at; hidden && item.Parent is { } parent; item = parent) (p, hidden) = Place(parent, Bounds.Size);
+        var d = at.Size / 2 + 16;
+        var c = new Point(p.X - d * 0.72, p.Y - d * 0.72);
+        // Pointing down and to the right, at the body.
+        var dir = new Vector(0.7071, 0.7071);
+        var side = new Vector(-dir.Y, dir.X);
+        Point P(double f, double s) => c + dir * f + side * s;
+        var g = new StreamGeometry();
+        using (var sg = g.Open())
+        {
+            sg.BeginFigure(P(10, 0), true);
+            sg.LineTo(P(-7, 7.5));
+            sg.LineTo(P(-3.5, 0));
+            sg.LineTo(P(-7, -7.5));
+            sg.EndFigure(true);
+        }
+        ctx.DrawEllipse(ShipGlow, null, c, 12, 12);
+        ctx.DrawGeometry(ShipFill, ShipEdge, g);
+    }
+
+    private sealed class ShipLayer(OrreryPanel owner) : Control
+    {
+        public override void Render(DrawingContext context) => owner.DrawShip(context);
     }
 
     /// <summary>
