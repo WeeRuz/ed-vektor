@@ -8,7 +8,7 @@ using EdVektor.Services.Systems;
 namespace EdVektor.App.Services;
 
 /// <summary>
-/// Accounts &amp; sync at run time: the saved choices, the <see cref="ServiceHub"/> that hands them to the
+/// Connections at run time: the saved choices, the <see cref="ServiceHub"/> that hands them to the
 /// service clients, and the status bar channels that show them. Lives on the UI thread.
 /// </summary>
 public sealed class Connections : IAsyncDisposable

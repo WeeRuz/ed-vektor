@@ -1,7 +1,7 @@
 namespace EdVektor.Services;
 
 /// <summary>
-/// What the user chose in Accounts &amp; sync, as saved in settings.json. Keys and tokens are kept sealed
+/// What the user chose in Connections, as saved in settings.json. Keys and tokens are kept sealed
 /// (<see cref="SecretBox"/>), never as plain text. Nothing is uploaded until the user switches a service on;
 /// only the read-only services (the EDDN feed, EDSM and Spansh lookups) start on.
 /// </summary>

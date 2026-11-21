@@ -24,7 +24,7 @@ public sealed class AppSettings
     /// <summary>The open page of each section that has pages (section id -> page key).</summary>
     public Dictionary<string, string> SectionPages { get; set; } = [];
 
-    /// <summary>Accounts &amp; sync: the outside services. Keys are sealed (DPAPI on Windows).</summary>
+    /// <summary>Connections: the outside services. Keys are sealed (DPAPI on Windows).</summary>
     public AccountSettings Accounts { get; set; } = new();
 }
 

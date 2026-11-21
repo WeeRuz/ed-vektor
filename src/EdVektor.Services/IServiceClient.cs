@@ -66,7 +66,7 @@ public interface IServiceClient : IAsyncDisposable
     /// Called on the hub's worker thread, in journal order.</summary>
     void OnLiveEvents(IReadOnlyList<LiveEvent> events);
 
-    /// <summary>Asks the service whether the key or sign-in works ("Check" in Accounts &amp; sync).</summary>
+    /// <summary>Asks the service whether the key or sign-in works ("Check" in Connections).</summary>
     Task<ConnectionCheck> CheckAsync(CancellationToken cancellationToken = default);
 }
 
