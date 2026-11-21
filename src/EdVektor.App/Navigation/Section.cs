@@ -6,6 +6,7 @@ public enum SectionId
     Dashboard,
     Navigation,
     Exploration,
+    Boxel,
     Body,
     Exobiology,
     GalaxyMap,
@@ -45,6 +46,8 @@ public static class Sections
 
         new(SectionId.Exploration, "Exploration", "Scanners", "Icon.Exploration",
             "Systems scanned, bodies found and what the data is worth.", "scan fss dss cartographics value"),
+        new(SectionId.Boxel, "Boxel", "Scanners", "Icon.Boxel",
+            "Fly a boxel's systems by number, find its end, and find boxels near you.", "boxel cube sector procedural mass code finder find end"),
         new(SectionId.Body, "Body", "Scanners", "Icon.Body",
             "The body you are at: atmosphere, gravity, rings and signals.", "planet moon star landable gravity"),
         new(SectionId.Exobiology, "Exobiology", "Scanners", "Icon.Exobiology",

@@ -1,5 +1,6 @@
 using System.Net;
 using EdVektor.Services;
+using EdVektor.Services.Boxels;
 using EdVektor.Services.Eddn;
 using EdVektor.Services.Edsm;
 using EdVektor.Services.Spansh;
@@ -42,6 +43,8 @@ public sealed class Connections : IAsyncDisposable
         Lookup = new SystemLookup(_http, api.Edsm, api.Spansh, cacheFile: Path.Combine(state, "system-lookups.json"));
         Lookup.Configure(Hub.Config);
         Plotter = new SpanshPlotter(_http, api.Spansh);
+        Boxels = new BoxelLookup(Plotter, _http, api.Edsm);
+        BoxelFinder = new BoxelFinder(Boxels);
         // Clients first, so EDSM can catch up on what it missed when the history arrives.
         if (journal.Entries.Count > 0) Hub.OnHistory([.. journal.Entries]);
     }
@@ -59,6 +62,12 @@ public sealed class Connections : IAsyncDisposable
 
     /// <summary>Spansh's galaxy plotter.</summary>
     public SpanshPlotter Plotter { get; }
+
+    /// <summary>Spansh and EDSM lookups of boxels (Scanners › Boxel).</summary>
+    public BoxelLookup Boxels { get; }
+
+    /// <summary>The one boxel finder: only one search runs at a time.</summary>
+    public BoxelFinder BoxelFinder { get; }
 
     /// <summary>The saved choices. Change them with <see cref="Update"/>.</summary>
     public AccountSettings Accounts => _store.Current.Accounts;

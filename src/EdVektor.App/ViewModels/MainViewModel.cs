@@ -35,6 +35,7 @@ public sealed class MainViewModel : ObservableObject
         CurrentSystem = new CurrentSystemService(journal, connections.Lookup);
         ExplorationHistory = new ExplorationHistoryService(journal);
         Exobiology = new ExobiologyService(journal);
+        Boxels = new BoxelService(journal, Routes);
         SystemView = new SystemViewOption(settings);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
@@ -78,6 +79,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Exobiology and the codex, from the whole journal (Scanners › Exobiology).</summary>
     public ExobiologyService Exobiology { get; }
+
+    /// <summary>Boxel systems the game has shown to exist (Scanners › Boxel).</summary>
+    public BoxelService Boxels { get; }
 
     /// <summary>Where the status bar is; saved with the settings and applied at once.</summary>
     public StatusBarPlacement StatusBarPlacement
@@ -332,6 +336,8 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory),
                 SectionId.Exobiology => new ExobiologyViewModel(Exobiology, CurrentSystem, _settings, OpenBody,
                     new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory)),
+                SectionId.Boxel => new BoxelViewModel(Connections, CurrentSystem, Routes, Boxels, ExplorationHistory, ShowCurrentRoute,
+                    () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),

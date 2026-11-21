@@ -30,6 +30,9 @@
     <DataTemplate DataType="vm:ExplorationViewModel">
       <views:ExplorationView />
     </DataTemplate>
+    <DataTemplate DataType="vm:BoxelViewModel">
+      <views:BoxelView />
+    </DataTemplate>
     <DataTemplate DataType="vm:ExobiologyViewModel">
       <views:ExobiologyView />
     </DataTemplate>
