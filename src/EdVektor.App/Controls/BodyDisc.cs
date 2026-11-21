@@ -221,6 +221,14 @@ public sealed class BodyDisc : Avalonia.Controls.Control
 
     // ---- Planets ----------------------------------------------------------------------------
 
+    /// <summary>How far from the centre a planet's drawing reaches: its air, or its landable ring.</summary>
+    public static double OuterRadius(BodyLook look, double r)
+    {
+        if (look.Landable)
+            return r + (look.Atmosphere is null ? Math.Max(2.5, r * 0.2) : Math.Max(3.5, r * 0.3)) + Math.Clamp(r * 0.09, 1.3, 3) / 2;
+        return look.Atmosphere is null ? r : r * 1.1;
+    }
+
     private static void DrawPlanet(DrawingContext ctx, Point c, double r, BodyLook look)
     {
         if (look.Atmosphere is { } atmo)
@@ -371,8 +379,17 @@ public sealed class TwinOrbit : Avalonia.Controls.Control
     public static readonly StyledProperty<OrbitSide> SideProperty = AvaloniaProperty.Register<TwinOrbit, OrbitSide>(nameof(Side));
 
     public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<TwinOrbit, IBrush?>(nameof(Stroke));
+    public static readonly StyledProperty<BodyLook?> LookProperty = AvaloniaProperty.Register<TwinOrbit, BodyLook?>(nameof(Look));
+    public static readonly StyledProperty<double> DiameterProperty = AvaloniaProperty.Register<TwinOrbit, double>(nameof(Diameter));
 
-    static TwinOrbit() => AffectsRender<TwinOrbit>(SideProperty, StrokeProperty);
+    /// <summary>The line stops this far short of the planet's edge.</summary>
+    private const double Gap = 5;
+
+    static TwinOrbit() => AffectsRender<TwinOrbit>(SideProperty, StrokeProperty, LookProperty, DiameterProperty);
+
+    /// <summary>The planet in this column, so the line breaks off before it.</summary>
+    public BodyLook? Look { get => GetValue(LookProperty); set => SetValue(LookProperty, value); }
+    public double Diameter { get => GetValue(DiameterProperty); set => SetValue(DiameterProperty, value); }
 
     public OrbitSide Side { get => GetValue(SideProperty); set => SetValue(SideProperty, value); }
 
@@ -386,7 +403,13 @@ public sealed class TwinOrbit : Avalonia.Controls.Control
         var c = new Point(Side == OrbitSide.Left ? w : 0, Bounds.Height / 2);
         var rx = w / 2;
         var ry = Bounds.Height * 0.36;
-        using (ctx.PushClip(new Rect(Bounds.Size)))
+        // The planet sits at this column's centre: leave a gap around it.
+        var p = new Point(w / 2, Bounds.Height / 2);
+        var r = Diameter / 2;
+        var hole = (Look is { } look ? BodyDisc.OuterRadius(look, r) : r) + Gap;
+        var clip = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(Bounds.Size)),
+            new EllipseGeometry(new Rect(p.X - hole, p.Y - hole, hole * 2, hole * 2)));
+        using (ctx.PushGeometryClip(clip))
             ctx.DrawEllipse(null, new Pen(Stroke ?? Brushes.Gray, 1), c, rx, ry);
     }
 }
