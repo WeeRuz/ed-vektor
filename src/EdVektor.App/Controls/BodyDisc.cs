@@ -429,7 +429,7 @@ public sealed class OrbitRings : Avalonia.Controls.Control
     /// A squarish ellipse (a superellipse), so that the line runs nearly straight into the middle of each body
     /// instead of curving round its edge.
     /// </summary>
-    private static StreamGeometry Ring(Point c, double rx, double ry)
+    internal static StreamGeometry Ring(Point c, double rx, double ry)
     {
         const double n = 3;
         var g = new StreamGeometry();
@@ -445,4 +445,64 @@ public sealed class OrbitRings : Avalonia.Controls.Control
         gc.EndFigure(true);
         return g;
     }
+}
+
+/// <summary>
+/// The rings down the side of the rows view: from one row's star to another's, for stars that circle each other.
+/// Drawn under the rows; it reads where the rows ended up from <see cref="Rows"/>.
+/// </summary>
+public sealed class StarRowRings : Avalonia.Controls.Control
+{
+    public static readonly StyledProperty<ItemsControl?> RowsProperty = AvaloniaProperty.Register<StarRowRings, ItemsControl?>(nameof(Rows));
+    public static readonly StyledProperty<IReadOnlyList<EdVektor.App.ViewModels.RowRing>?> RingsProperty =
+        AvaloniaProperty.Register<StarRowRings, IReadOnlyList<EdVektor.App.ViewModels.RowRing>?>(nameof(Rings));
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<StarRowRings, IBrush?>(nameof(Stroke));
+
+    /// <summary>Where a star's disc sits in its row: the middle of the star slot, half way down the disc button.</summary>
+    public static readonly StyledProperty<Point> StarCentreProperty = AvaloniaProperty.Register<StarRowRings, Point>(nameof(StarCentre));
+
+    /// <summary>The line stops this far short of a star's edge.</summary>
+    private const double Gap = 5;
+
+    static StarRowRings()
+    {
+        AffectsRender<StarRowRings>(RingsProperty, StrokeProperty, StarCentreProperty);
+        RowsProperty.Changed.AddClassHandler<StarRowRings>((c, e) =>
+        {
+            if (e.OldValue is ItemsControl old) old.LayoutUpdated -= c.OnRowsLaidOut;
+            if (e.NewValue is ItemsControl now) now.LayoutUpdated += c.OnRowsLaidOut;
+        });
+    }
+
+    public ItemsControl? Rows { get => GetValue(RowsProperty); set => SetValue(RowsProperty, value); }
+    public IReadOnlyList<EdVektor.App.ViewModels.RowRing>? Rings { get => GetValue(RingsProperty); set => SetValue(RingsProperty, value); }
+    public IBrush? Stroke { get => GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
+    public Point StarCentre { get => GetValue(StarCentreProperty); set => SetValue(StarCentreProperty, value); }
+
+    private void OnRowsLaidOut(object? sender, EventArgs e) => InvalidateVisual();
+
+    public override void Render(DrawingContext ctx)
+    {
+        if (Rings is not { Count: > 0 } rings || Rows is not { } items) return;
+        var pen = new Pen(Stroke ?? Brushes.Gray, 1);
+        foreach (var ring in rings)
+        {
+            if (Centre(items, ring.From) is not { } top || Centre(items, ring.To) is not { } bottom) continue;
+            Geometry clip = new RectangleGeometry(new Rect(Bounds.Size));
+            foreach (var i in new[] { ring.From, ring.To })
+                if (Centre(items, i) is { } p && items.ContainerFromIndex(i)?.DataContext is EdVektor.App.ViewModels.StripRow { Star: { } star })
+                {
+                    var r = star.StripDiameter / 2;
+                    var hole = BodyDisc.OuterRadius(star.Look, r) + Gap;
+                    clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip,
+                        new EllipseGeometry(new Rect(p.X - hole, p.Y - hole, hole * 2, hole * 2)));
+                }
+            var c = new Point(top.X, (top.Y + bottom.Y) / 2);
+            using (ctx.PushGeometryClip(clip))
+                ctx.DrawGeometry(null, pen, OrbitRings.Ring(c, ring.Width * 100, (bottom.Y - top.Y) / 2));
+        }
+    }
+
+    private Point? Centre(ItemsControl items, int index) =>
+        items.ContainerFromIndex(index) is { } row ? row.TranslatePoint(StarCentre, this) : null;
 }

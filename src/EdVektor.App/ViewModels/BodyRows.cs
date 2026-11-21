@@ -10,6 +10,16 @@ namespace EdVektor.App.ViewModels;
 public interface ISystemStrip
 {
     ObservableCollection<StripColumn> Strip { get; }
+
+    /// <summary>The same bodies for the rows view: a row per star.</summary>
+    ObservableCollection<StripRow> StripRows { get; }
+
+    /// <summary>Rings down the rows view's stars, for stars that circle each other.</summary>
+    IReadOnlyList<RowRing> RowRings { get; }
+
+    /// <summary>Which of the two is shown.</summary>
+    SystemViewOption View { get; }
+
     string UnscannedText { get; }
     bool HasUnscanned { get; }
 }
@@ -40,44 +50,112 @@ public static class SystemBodies
     public static IEnumerable<StripColumn> Columns(IEnumerable<BodyRowViewModel> all)
     {
         var cols = BuildColumns(all).ToList();
-        // Where each column sits, so a ring can run across several of them.
-        var left = new double[cols.Count];
-        var x = 0.0;
-        for (var i = 0; i < cols.Count; i++)
-        {
-            x += cols[i].StartsGroup ? StripColumn.GroupGap : 0;
-            left[i] = x;
-            x += StripColumn.Width;
-        }
-        var rings = cols.Select(_ => new List<RingSlice>()).ToList();
-        void Ring(int from, int to, double height)
-        {
-            var start = left[from] + StripColumn.Width / 2;
-            var width = left[to] + StripColumn.Width / 2 - start;
-            for (var i = from; i <= to; i++) rings[i].Add(new RingSlice(start - left[i], width, height, i == from || i == to));
-        }
+        var rings = new RingBuilder(cols);
+        // Stars that circle each other: a ring from the first to the last of them, taller for three.
+        foreach (var (members, height) in StarGroups(cols.Select(c => c.IsStar ? c.Top : null).ToList()))
+            rings.Ring(members.Min(), members.Max(), height);
+        rings.Twins();
+        return rings.Apply();
+    }
 
-        // Stars that circle each other: a ring from the first to the last of them, taller for three. Bigger
-        // groups (the whole of a large system) get none, it would only cover everything.
-        var stars = cols.Select((c, i) => (c, i)).Where(t => t.c.IsStar).ToList();
-        var barycentres = stars.SelectMany(t => t.c.Top.Body.Parents).Where(p => p.Kind == "Null").Select(p => p.Id).Distinct();
+    /// <summary>
+    /// The rows view: a row for every star with its planets, and a row for the planets that circle several stars
+    /// ("AB 1"). The rings tell which rows' stars circle each other.
+    /// </summary>
+    public static (List<StripRow> Rows, List<RowRing> Rings) StarRows(IEnumerable<BodyRowViewModel> all)
+    {
+        var rows = new List<StripRow>();
+        BodyRowViewModel? star = null;
+        string? key = null;
+        var planets = new List<StripColumn>();
+        void Flush()
+        {
+            if (star is null && planets.Count == 0) return;
+            var rings = new RingBuilder(planets);
+            rings.Twins();
+            rows.Add(new StripRow(star, star is null ? key ?? "" : "", rings.Apply()));
+            star = null;
+            planets = [];
+        }
+        foreach (var col in BuildColumns(all))
+        {
+            var d = col.Top.Designation;
+            if (col.IsStar)
+            {
+                Flush();
+                star = col.Top;
+                key = d.Stars;
+                continue;
+            }
+            // Planets of a group of stars ("AB 1") get their own row, named after the stars.
+            if (d.Parsed && d.Stars != key && (star is not null || planets.Count > 0)) Flush();
+            key = d.Parsed ? d.Stars : key;
+            planets.Add(col with { StartsGroup = false });
+        }
+        Flush();
+
+        var ringList = StarGroups(rows.Select(r => r.Star).ToList())
+            .Select(g => new RowRing(g.Members.Min(), g.Members.Max(), g.Height)).ToList();
+        return (rows, ringList);
+    }
+
+    /// <summary>
+    /// Stars that circle each other (share a barycentre), as indexes into the list, with how tall their ring is:
+    /// taller for three. Bigger groups (the whole of a large system) are left out, a ring would only cover everything.
+    /// </summary>
+    private static IEnumerable<(List<int> Members, double Height)> StarGroups(IReadOnlyList<BodyRowViewModel?> items)
+    {
+        var stars = items.Select((r, i) => (r, i)).Where(t => t.r is { Body.IsStar: true }).Select(t => (Row: t.r!, t.i)).ToList();
+        var barycentres = stars.SelectMany(t => t.Row.Body.Parents).Where(p => p.Kind == "Null").Select(p => p.Id).Distinct();
         foreach (var id in barycentres)
         {
-            var members = stars.Where(t => t.c.Top.Body.Parents.Any(p => p.Kind == "Null" && p.Id == id)).Select(t => t.i).ToList();
-            if (members.Count is 2 or 3) Ring(members.Min(), members.Max(), members.Count == 2 ? 0.43 : 0.49);
+            var members = stars.Where(t => t.Row.Body.Parents.Any(p => p.Kind == "Null" && p.Id == id)).Select(t => t.i).ToList();
+            if (members.Count is 2 or 3) yield return (members, members.Count == 2 ? 0.43 : 0.49);
         }
+    }
 
-        // Twin planets side by side.
-        for (var i = 0; i + 1 < cols.Count; i++)
+    /// <summary>Lays orbit rings across a run of strip columns.</summary>
+    private sealed class RingBuilder
+    {
+        private readonly List<StripColumn> _cols;
+        private readonly double[] _left;
+        private readonly List<RingSlice>[] _rings;
+
+        public RingBuilder(List<StripColumn> cols)
         {
-            var (a, b) = (cols[i].Top, cols[i + 1].Top);
-            if (cols[i].IsStar || cols[i + 1].IsStar || a.Twins.Count != 1 || b.Twins.Count != 1) continue;
-            if (a.Twins[0] == b.ShortName && b.Twins[0] == a.ShortName) Ring(i, i + 1, 0.36);
+            _cols = cols;
+            _left = new double[cols.Count];
+            _rings = cols.Select(_ => new List<RingSlice>()).ToArray();
+            // Where each column sits, so a ring can run across several of them.
+            var x = 0.0;
+            for (var i = 0; i < cols.Count; i++)
+            {
+                x += cols[i].StartsGroup ? StripColumn.GroupGap : 0;
+                _left[i] = x;
+                x += StripColumn.Width;
+            }
         }
 
-        for (var i = 0; i < cols.Count; i++)
-            if (rings[i].Count > 0) cols[i] = cols[i] with { Rings = rings[i] };
-        return cols;
+        public void Ring(int from, int to, double height)
+        {
+            var start = _left[from] + StripColumn.Width / 2;
+            var width = _left[to] + StripColumn.Width / 2 - start;
+            for (var i = from; i <= to; i++) _rings[i].Add(new RingSlice(start - _left[i], width, height, i == from || i == to));
+        }
+
+        /// <summary>Binary planets side by side.</summary>
+        public void Twins()
+        {
+            for (var i = 0; i + 1 < _cols.Count; i++)
+            {
+                var (a, b) = (_cols[i].Top, _cols[i + 1].Top);
+                if (_cols[i].IsStar || _cols[i + 1].IsStar || a.Twins.Count != 1 || b.Twins.Count != 1) continue;
+                if (a.Twins[0] == b.ShortName && b.Twins[0] == a.ShortName) Ring(i, i + 1, 0.36);
+            }
+        }
+
+        public List<StripColumn> Apply() =>
+            _cols.Select((c, i) => _rings[i].Count > 0 ? c with { Rings = _rings[i] } : c).ToList();
     }
 
     private static IEnumerable<StripColumn> BuildColumns(IEnumerable<BodyRowViewModel> all)
@@ -107,6 +185,20 @@ public static class SystemBodies
 
 }
 
+/// <summary>A row of the rows view: a star and its planets, or the planets of a group of stars.</summary>
+/// <param name="Star">The star; null for a row of planets that circle several stars.</param>
+/// <param name="Label">For such a row, the stars it circles ("AB").</param>
+public sealed record StripRow(BodyRowViewModel? Star, string Label, IReadOnlyList<StripColumn> Planets)
+{
+    public bool HasStar => Star is not null;
+
+    /// <summary>The star as a strip column, so the row's first slot is drawn like the strip.</summary>
+    public StripColumn? StarColumn { get; } = Star is null ? null : new StripColumn(Star, [], true, false);
+}
+
+/// <summary>An orbit ring down the stars of the rows view, from one row's star to another's.</summary>
+public sealed record RowRing(int From, int To, double Width);
+
 /// <summary>A column of the system strip: a star, or a planet with its moons under it.</summary>
 /// <param name="StartsGroup">Leaves a gap before it (a new star, or the first planets after the stars).</param>
 public sealed record StripColumn(BodyRowViewModel Top, IReadOnlyList<BodyRowViewModel> Moons, bool IsStar, bool StartsGroup)
@@ -116,7 +208,7 @@ public sealed record StripColumn(BodyRowViewModel Top, IReadOnlyList<BodyRowView
     /// <summary>A column's width in the strip, and the gap before a new star.</summary>
     public const double Width = 104, GroupGap = 22;
 
-    /// <summary>The orbit rings this column draws behind its body: twin planets, and stars circling each other.</summary>
+    /// <summary>The orbit rings this column draws behind its body: binary planets, and stars circling each other.</summary>
     public IReadOnlyList<RingSlice> Rings { get; init; } = [];
 
     /// <summary>The gap before this column, which a ring passing through has to cross too.</summary>

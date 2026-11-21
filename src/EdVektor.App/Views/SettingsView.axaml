@@ -35,6 +35,27 @@
       <Border Classes="card" ui:CardColumns.Column="0">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Body}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="System view" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="How the bodies of the system you are in are drawn on Exploration and Body. The change applies at once." />
+          <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="flat segment" Classes.active="{Binding IsSystemStrip}" Command="{Binding UseSystemStripCommand}" Content="Strip" />
+              <Button Classes="flat segment" Classes.active="{Binding IsSystemRows}" Command="{Binding UseSystemRowsCommand}" Content="Rows" />
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsSystemStrip}"
+                     Text="One strip: a column for every star and planet, moons under their planet." />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsSystemRows}"
+                     Text="A row for every star with its planets. Rings down the side join stars that circle each other." />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" ui:CardColumns.Column="0">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
             <ui:Glyph Data="{StaticResource Icon.Sidebar}" Foreground="{StaticResource AccentBrush}" />
             <TextBlock Classes="headline" VerticalAlignment="Center" Text="Page tabs" />
           </StackPanel>

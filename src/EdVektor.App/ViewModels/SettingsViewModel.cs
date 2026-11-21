@@ -23,6 +23,13 @@ public sealed class SettingsViewModel : ObservableObject
         UsePageHeadingCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Heading);
         UsePageSwitchCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Switch);
         UsePageSideCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Side);
+        UseSystemStripCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Strip);
+        UseSystemRowsCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Rows);
+        shell.SystemView.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(IsSystemStrip));
+            OnPropertyChanged(nameof(IsSystemRows));
+        };
         UseStatusBottomCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Bottom);
         UseStatusTopCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Top);
         UseStatusSideCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Side);
@@ -62,6 +69,12 @@ public sealed class SettingsViewModel : ObservableObject
             if (e.PropertyName is nameof(JournalService.Folder)) OnPropertyChanged(nameof(IsChanged));
         };
     }
+
+    // ---- System view ----
+    public RelayCommand UseSystemStripCommand { get; }
+    public RelayCommand UseSystemRowsCommand { get; }
+    public bool IsSystemStrip => _shell.SystemView.IsStrip;
+    public bool IsSystemRows => _shell.SystemView.IsRows;
 
     // ---- Page tabs ----
     public RelayCommand UsePageBarCommand { get; }

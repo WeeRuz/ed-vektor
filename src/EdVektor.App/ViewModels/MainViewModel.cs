@@ -33,6 +33,7 @@ public sealed class MainViewModel : ObservableObject
         StatusBar = new StatusBarViewModel(journal, api);
         Routes = new RouteService(journal, connections.Lookup);
         CurrentSystem = new CurrentSystemService(journal, connections.Lookup);
+        SystemView = new SystemViewOption(settings);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
@@ -57,6 +58,9 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public JournalService Journal { get; }
+
+    /// <summary>How systems are drawn on Exploration and Body (Settings).</summary>
+    public SystemViewOption SystemView { get; }
     public ApiActivity Api { get; }
     public Connections Connections { get; }
     public StatusBarViewModel StatusBar { get; }
@@ -310,8 +314,8 @@ public sealed class MainViewModel : ObservableObject
             page = item.Section.Id switch
             {
                 SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings),
-                SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts)),
-                SectionId.Body => new BodyViewModel(CurrentSystem, Journal),
+                SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView),
+                SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
