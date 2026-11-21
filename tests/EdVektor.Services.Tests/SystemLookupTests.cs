@@ -228,4 +228,40 @@ public class SystemLookupTests
             File.Delete(file);
         }
     }
+
+    [Fact]
+    public async Task Asks_about_the_system_you_are_in_first_and_again_after_a_refresh()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));
+        var asked = new List<string>();
+        var http = new FakeHttp
+        {
+            Answer = r =>
+            {
+                asked.Add(r.RequestUri!.Query.Contains("Sol") ? "Sol" : "Lost");
+                return Answer(HttpStatusCode.OK, r.RequestUri.Query.Contains("Sol") ? EdsmSol : "[]");
+            },
+        };
+        await using var lookup = new SystemLookup(new HttpClient(http), new TestReporter(), new TestReporter(), clock, autoStart: false);
+        lookup.Configure(Lookups(spansh: false));
+        lookup.Want([Lost]);
+        lookup.WantHere(Sol);
+
+        Assert.True(await lookup.StepAsync());
+        Assert.Equal(["Sol"], asked);
+        Assert.NotNull(lookup.Edsm(Sol));
+        Assert.Equal(clock.Now, lookup.EdsmAsked(Sol));
+
+        clock.Now += SystemLookup.Spacing;
+        Assert.True(await lookup.StepAsync());
+        Assert.Equal(["Sol", "Lost"], asked);
+
+        // Fresh answers are not asked again, unless refreshed.
+        clock.Now += SystemLookup.Spacing;
+        Assert.False(await lookup.StepAsync());
+        lookup.Refresh(Sol);
+        Assert.Null(lookup.Edsm(Sol));
+        Assert.True(await lookup.StepAsync());
+        Assert.Equal(["Sol", "Lost", "Sol"], asked);
+    }
 }
