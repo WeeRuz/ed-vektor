@@ -36,6 +36,7 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
     public ObservableCollection<StripColumn> Strip { get; } = [];
     public ObservableCollection<StripRow> StripRows { get; } = [];
     public IReadOnlyList<RowRing> RowRings { get; private set; } = [];
+    public Orrery Orrery { get; private set; } = Orrery.Empty;
     public SystemViewOption View { get; }
 
     public bool IsLoading => !_system.IsReady && _journal.State != JournalState.NotFound;
@@ -93,11 +94,14 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
             var (starRows, rowRings) = SystemBodies.StarRows(Rows);
             foreach (var row in starRows) StripRows.Add(row);
             RowRings = rowRings;
+            Orrery = Orrery.Build(sys, Rows);
             var savedHere = _saved is { } s && (s.Address is not null ? s.Address == sys.Address : s.System == sys.Name) ? s.BodyId : (int?)null;
             var want = keep ?? savedHere;
             Selected = Rows.FirstOrDefault(r => r.Body.BodyId == want) ?? Rows.FirstOrDefault();
         }
+        if (_system.Current is null) Orrery = Orrery.Empty;
         OnPropertyChanged(nameof(RowRings));
+        OnPropertyChanged(nameof(Orrery));
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(HasSelected));
         RaiseState();

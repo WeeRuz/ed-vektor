@@ -17,7 +17,10 @@ public interface ISystemStrip
     /// <summary>Rings down the rows view's stars, for stars that circle each other.</summary>
     IReadOnlyList<RowRing> RowRings { get; }
 
-    /// <summary>Which of the two is shown.</summary>
+    /// <summary>The same bodies seen from above.</summary>
+    Orrery Orrery { get; }
+
+    /// <summary>Which of them is shown.</summary>
     SystemViewOption View { get; }
 
     string UnscannedText { get; }

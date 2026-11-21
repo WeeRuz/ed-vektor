@@ -230,6 +230,26 @@
           </Border>
         </StackPanel>
       </ScrollViewer>
+
+      <!-- Orrery: seen from above; zoom with the wheel, drag to move, double-click to fit -->
+      <ItemsControl x:Name="OrreryBox" Height="560" ItemsSource="{Binding Orrery.Bodies}" IsVisible="{Binding View.IsOrrery}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <ui:OrreryPanel Orrery="{Binding Orrery}" Stroke="{StaticResource SeparatorBrush}" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="vm:OrreryItem">
+            <StackPanel Width="90" Spacing="1">
+              <Button Classes="disc" HorizontalAlignment="Center" Command="{Binding Row.SelectCommand}" ToolTip.Tip="{Binding Row.FullName}">
+                <ui:BodyDisc Look="{Binding Row.Look}" Diameter="{Binding Size}" Frame="1.6" IsSelected="{Binding Row.IsSelected}" />
+              </Button>
+              <TextBlock Classes="bodyName caption" Classes.selected="{Binding Row.IsSelected}" HorizontalAlignment="Center"
+                         IsVisible="{Binding ShowName}" Text="{Binding Row.ShortName}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </Panel>
   </Border>
 

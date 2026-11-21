@@ -10,6 +10,9 @@ public enum SystemViewStyle
 
     /// <summary>A row per star with its planets; rings down the side join stars that circle each other.</summary>
     Rows,
+
+    /// <summary>Seen from above: every body on its orbit, where it is now. Not to scale.</summary>
+    Orrery,
 }
 
 /// <summary>The chosen system view, shared by the pages that draw a system; saved with the settings.</summary>
@@ -32,6 +35,7 @@ public sealed class SystemViewOption : ObservableObject
             if (!Set(ref _style, value)) return;
             OnPropertyChanged(nameof(IsStrip));
             OnPropertyChanged(nameof(IsRows));
+            OnPropertyChanged(nameof(IsOrrery));
             if (_settings is null) return;
             _settings.Current.SystemView = value.ToString();
             _settings.Save();
@@ -40,4 +44,5 @@ public sealed class SystemViewOption : ObservableObject
 
     public bool IsStrip => Style == SystemViewStyle.Strip;
     public bool IsRows => Style == SystemViewStyle.Rows;
+    public bool IsOrrery => Style == SystemViewStyle.Orrery;
 }

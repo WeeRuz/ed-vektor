@@ -25,10 +25,12 @@ public sealed class SettingsViewModel : ObservableObject
         UsePageSideCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Side);
         UseSystemStripCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Strip);
         UseSystemRowsCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Rows);
+        UseSystemOrreryCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Orrery);
         shell.SystemView.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(IsSystemStrip));
             OnPropertyChanged(nameof(IsSystemRows));
+            OnPropertyChanged(nameof(IsSystemOrrery));
         };
         UseStatusBottomCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Bottom);
         UseStatusTopCommand = new RelayCommand(() => shell.StatusBarPlacement = StatusBarPlacement.Top);
@@ -74,7 +76,9 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand UseSystemStripCommand { get; }
     public RelayCommand UseSystemRowsCommand { get; }
     public bool IsSystemStrip => _shell.SystemView.IsStrip;
+    public RelayCommand UseSystemOrreryCommand { get; }
     public bool IsSystemRows => _shell.SystemView.IsRows;
+    public bool IsSystemOrrery => _shell.SystemView.IsOrrery;
 
     // ---- Page tabs ----
     public RelayCommand UsePageBarCommand { get; }
