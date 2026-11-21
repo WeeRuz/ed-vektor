@@ -4,7 +4,7 @@
              xmlns:svc="using:EdVektor.App.Services"
              x:Class="EdVektor.App.Views.ServiceActivityView"
              x:DataType="svc:ApiChannel">
-  <!-- A service's traffic this session, at the foot of its card in Accounts & sync. -->
+  <!-- A service's traffic this session, at the foot of its card in Connections. -->
   <StackPanel Spacing="10" IsVisible="{Binding HasActivity}">
     <Separator Background="{StaticResource SeparatorBrush}" />
 

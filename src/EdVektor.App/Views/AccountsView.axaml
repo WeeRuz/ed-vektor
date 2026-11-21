@@ -5,7 +5,7 @@
              xmlns:v="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.AccountsView"
              x:DataType="vm:AccountsViewModel">
-  <!-- Accounts & sync: one card per service. Every switch saves at once. -->
+  <!-- Connections: one card per service. Every switch saves at once. -->
   <ScrollViewer>
     <StackPanel Spacing="16" MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
 

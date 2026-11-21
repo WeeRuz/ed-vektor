@@ -98,7 +98,7 @@ public sealed class SystemLookup : IAsyncDisposable
     /// <summary>Raised (on a worker thread) after an answer came in or a lookup started or stopped.</summary>
     public event Action? Changed;
 
-    /// <summary>"Look up systems on EDSM" and "Use Spansh for lookups" from Accounts &amp; sync.</summary>
+    /// <summary>"Look up systems on EDSM" and "Use Spansh for lookups" from Connections.</summary>
     public void Configure(ServiceConfig config)
     {
         lock (_lock)

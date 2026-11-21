@@ -407,7 +407,7 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
-  <!-- A section's own pages (Navigation: Current route, Galaxy plotter...), in four styles -->
+  <!-- A section's own pages (Route: Current route, Galaxy plotter...), in four styles -->
   <Style Selector="Border.pagebar">
     <Setter Property="Background" Value="{StaticResource SidebarBrush}" />
     <Setter Property="Padding" Value="24,0" />
@@ -680,7 +680,7 @@
     <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
   </Style>
 
-  <!-- A service's activity panel in Accounts & sync -->
+  <!-- A service's activity panel in Connections -->
   <Style Selector="TextBlock.actTitle">
     <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
     <Setter Property="FontWeight" Value="SemiBold" />
