@@ -18,8 +18,9 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
     private BodyRowViewModel? _selected;
     private CurrentSystemViewModel.SelectedBody? _saved;
 
-    public BodyViewModel(CurrentSystemService system, JournalService journal)
+    public BodyViewModel(CurrentSystemService system, JournalService journal, SystemViewOption? view = null)
     {
+        View = view ?? new SystemViewOption();
         _system = system;
         _journal = journal;
         _saved = SavedState.Load<CurrentSystemViewModel.SelectedBody>(StateFile);
@@ -33,6 +34,10 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
 
     public ObservableCollection<BodyRowViewModel> Rows { get; } = [];
     public ObservableCollection<StripColumn> Strip { get; } = [];
+    public ObservableCollection<StripRow> StripRows { get; } = [];
+    public IReadOnlyList<RowRing> RowRings { get; private set; } = [];
+    public Orrery Orrery { get; private set; } = Orrery.Empty;
+    public SystemViewOption View { get; }
 
     public bool IsLoading => !_system.IsReady && _journal.State != JournalState.NotFound;
     public bool IsNotFound => _journal.State == JournalState.NotFound;
@@ -81,14 +86,22 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
         _selected = null;
         Rows.Clear();
         Strip.Clear();
+        StripRows.Clear();
         if (_system.Current is { } sys)
         {
             foreach (var row in SystemBodies.Rows(sys, Select)) Rows.Add(row);
             foreach (var col in SystemBodies.Columns(Rows)) Strip.Add(col);
+            var (starRows, rowRings) = SystemBodies.StarRows(Rows);
+            foreach (var row in starRows) StripRows.Add(row);
+            RowRings = rowRings;
+            Orrery = Orrery.Build(sys, Rows);
             var savedHere = _saved is { } s && (s.Address is not null ? s.Address == sys.Address : s.System == sys.Name) ? s.BodyId : (int?)null;
             var want = keep ?? savedHere;
             Selected = Rows.FirstOrDefault(r => r.Body.BodyId == want) ?? Rows.FirstOrDefault();
         }
+        if (_system.Current is null) Orrery = Orrery.Empty;
+        OnPropertyChanged(nameof(RowRings));
+        OnPropertyChanged(nameof(Orrery));
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(HasSelected));
         RaiseState();

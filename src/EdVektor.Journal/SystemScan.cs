@@ -62,6 +62,8 @@ public sealed class ScannedBody
     /// <summary>Size of the orbit (semi-major axis) in light seconds, around what it orbits.</summary>
     public double? SemiMajorAxisLs { get; internal set; }
     public double? OrbitalPeriodDays { get; internal set; }
+    /// <summary>Where it was on its orbit when scanned; null when the scan gave no orbit (a lone main star).</summary>
+    public Orbit? Orbit { get; internal set; }
     public double? RotationDays { get; internal set; }
     public bool TidalLock { get; internal set; }
     public bool Landable { get; internal set; }
@@ -127,6 +129,35 @@ public sealed class ScannedBody
     public bool IsMoon => Parents.Count > 0 && Parents[0].Kind == "Planet";
 }
 
+/// <summary>
+/// Where a body (or barycentre) is on its orbit: the angles the journal gives, at the time of the scan. Angles in
+/// degrees; the period in days.
+/// </summary>
+public sealed record Orbit(double SemiMajorAxisLs, double PeriodDays, double Eccentricity, double Periapsis,
+    double AscendingNode, double MeanAnomaly, DateTimeOffset Epoch)
+{
+    /// <summary>
+    /// The angle round the parent, seen from above, at the given time: the angles at the scan, moved on by the time
+    /// since. Circular (the mean anomaly), which is close enough for a picture.
+    /// </summary>
+    public double AngleAt(DateTimeOffset now)
+    {
+        var turns = PeriodDays > 0 ? (now - Epoch).TotalDays / PeriodDays : 0;
+        var a = AscendingNode + Periapsis + MeanAnomaly + 360 * (turns - Math.Floor(turns));
+        return (a % 360 + 360) % 360;
+    }
+
+    internal static Orbit? Read(JsonElement e, DateTimeOffset at)
+    {
+        if (Num(e, "SemiMajorAxis") is not { } sma) return null;
+        return new Orbit(sma / 299_792_458, (Num(e, "OrbitalPeriod") ?? 0) / 86400, Num(e, "Eccentricity") ?? 0,
+            Num(e, "Periapsis") ?? 0, Num(e, "AscendingNode") ?? 0, Num(e, "MeanAnomaly") ?? 0, at);
+    }
+
+    private static double? Num(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+}
+
 /// <summary>The system you are in, with every body and signal the journal has told about since you arrived.</summary>
 public sealed class SystemScan
 {
@@ -154,6 +185,9 @@ public sealed class SystemScan
     public Dictionary<int, ScannedBody> Bodies { get; } = [];
     public List<SystemSignal> Signals { get; } = [];
 
+    /// <summary>Orbits of barycentres (ScanBaryCentre), by barycentre id.</summary>
+    public Dictionary<int, Orbit> Barycentres { get; } = [];
+
     public IEnumerable<ScannedBody> Scanned => Bodies.Values.Where(b => b.IsScanned);
 
     /// <summary>Bodies scanned that count towards the FSS total (stars and planets, not belt clusters).</summary>
@@ -177,7 +211,7 @@ public sealed class SystemScanTracker : IJournalObserver
     public static readonly HashSet<string> Events = new(StringComparer.Ordinal)
     {
         "Location", "FSDJump", "CarrierJump", "FSSDiscoveryScan", "FSSAllBodiesFound", "Scan", "FSSBodySignals",
-        "SAASignalsFound", "SAAScanComplete", "FSSSignalDiscovered", "ScanOrganic",
+        "SAASignalsFound", "SAAScanComplete", "FSSSignalDiscovered", "ScanOrganic", "ScanBaryCentre",
     };
 
     /// <summary>Events that move you to another system: reading history can start at the last of these.</summary>
@@ -217,7 +251,14 @@ public sealed class SystemScanTracker : IJournalObserver
                 return true;
 
             case "Scan":
-                return OnScan(sys, e);
+                return OnScan(sys, e, timestamp);
+
+            case "ScanBaryCentre":
+            {
+                if (Int(e, "BodyID") is not { } id || Orbit.Read(e, timestamp) is not { } orbit) return false;
+                sys.Barycentres[id] = orbit;
+                return true;
+            }
 
             case "FSSBodySignals" or "SAASignalsFound":
             {
@@ -283,7 +324,7 @@ public sealed class SystemScanTracker : IJournalObserver
         return true;
     }
 
-    private static bool OnScan(SystemScan sys, JsonElement e)
+    private static bool OnScan(SystemScan sys, JsonElement e, DateTimeOffset timestamp)
     {
         if (Int(e, "BodyID") is not { } id || Str(e, "BodyName") is not { } name) return false;
         if (!sys.Bodies.TryGetValue(id, out var b)) sys.Bodies[id] = b = new ScannedBody(id, name);
@@ -313,6 +354,7 @@ public sealed class SystemScanTracker : IJournalObserver
         b.DistanceLs = Double(e, "DistanceFromArrivalLS") ?? b.DistanceLs;
         if (Double(e, "SemiMajorAxis") is { } sma) b.SemiMajorAxisLs = sma / 299_792_458;
         if (Double(e, "OrbitalPeriod") is { } op) b.OrbitalPeriodDays = op / 86400;
+        b.Orbit = Orbit.Read(e, timestamp) ?? b.Orbit;
         if (Double(e, "RotationPeriod") is { } rp) b.RotationDays = rp / 86400;
         b.TidalLock = Bool(e, "TidalLock") ?? b.TidalLock;
         b.Landable = Bool(e, "Landable") ?? b.Landable;

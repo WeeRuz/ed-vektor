@@ -11,7 +11,8 @@ public enum DiscKind { Planet, Star, WhiteDwarf, Neutron, BlackHole }
 /// How a body is drawn: a picture made from the scan (kind, class colour, bands for gas giants, a halo for an
 /// atmosphere, rings), not a photo.
 /// </summary>
-public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, bool Bands, bool Rings, Color RingColor, int Seed)
+/// <param name="Landable">You can land on it: drawn with a blue ring around it.</param>
+public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, bool Bands, bool Rings, Color RingColor, int Seed, bool Landable = false)
 {
     public static BodyLook For(ScannedBody b)
     {
@@ -40,7 +41,7 @@ public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, boo
         var c = (b.PlanetClass ?? "").ToLowerInvariant();
         var gas = c.Contains("giant");
         Color? atmo = b.Atmosphere.Length > 0 && !gas ? AtmosphereColor(b.Atmosphere) : null;
-        return new BodyLook(DiscKind.Planet, PlanetColor(c), atmo, gas, rings, ringColor, seed);
+        return new BodyLook(DiscKind.Planet, PlanetColor(c), atmo, gas, rings, ringColor, seed, b.Landable);
     }
 
     /// <summary>Colour of a planet class (lower case, as the journal names it).</summary>
@@ -220,6 +221,14 @@ public sealed class BodyDisc : Avalonia.Controls.Control
 
     // ---- Planets ----------------------------------------------------------------------------
 
+    /// <summary>How far from the centre a planet's drawing reaches: its air, or its landable ring.</summary>
+    public static double OuterRadius(BodyLook look, double r)
+    {
+        if (look.Landable)
+            return r + (look.Atmosphere is null ? Math.Max(2.5, r * 0.2) : Math.Max(3.5, r * 0.3)) + Math.Clamp(r * 0.09, 1.3, 3) / 2;
+        return look.Atmosphere is null ? r : r * 1.1;
+    }
+
     private static void DrawPlanet(DrawingContext ctx, Point c, double r, BodyLook look)
     {
         if (look.Atmosphere is { } atmo)
@@ -244,6 +253,13 @@ public sealed class BodyDisc : Avalonia.Controls.Control
             ctx.DrawEllipse(null, new Pen(new SolidColorBrush(WithA(a2, 110)), Math.Max(0.8, r * 0.05)), c, r, r);
 
         if (look.Rings) DrawRings(ctx, c, r, look.RingColor, front: true);
+
+        // Landable: a clear blue ring just outside the body (and its air).
+        if (look.Landable)
+        {
+            var gap = look.Atmosphere is null ? Math.Max(2.5, r * 0.2) : Math.Max(3.5, r * 0.3);
+            ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#E64DA6FF")), Math.Clamp(r * 0.09, 1.3, 3)), c, r + gap, r + gap);
+        }
     }
 
     /// <summary>Gas giants: soft horizontal bands, slightly different for every body.</summary>
@@ -350,4 +366,143 @@ public sealed class StarField : Avalonia.Controls.Control
             ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(a, 220, 235, 255)), null, new Point(x, y), s, s);
         }
     }
+}
+
+/// <summary>
+/// The part of an orbit ring that one strip column draws. The ring runs from the middle of one column to the middle of
+/// another (twin planets, or stars that circle each other) and passes behind the columns between them.
+/// </summary>
+/// <param name="Left">Where the ring's left end is, measured from this column's left edge (negative: further left).</param>
+/// <param name="Width">From the left end to the right end.</param>
+/// <param name="Height">Half the ring's height, as a part of the column's drawing height.</param>
+/// <param name="Hole">This column's body is an end of the ring: leave a gap round it.</param>
+public sealed record RingSlice(double Left, double Width, double Height, bool Hole);
+
+/// <summary>
+/// Orbit rings behind a strip column: twin planets, and stars that circle each other. The line stops 5 px short of
+/// the bodies at its ends and passes behind the ones between.
+/// </summary>
+public sealed class OrbitRings : Avalonia.Controls.Control
+{
+    public static readonly StyledProperty<IReadOnlyList<RingSlice>?> RingsProperty =
+        AvaloniaProperty.Register<OrbitRings, IReadOnlyList<RingSlice>?>(nameof(Rings));
+    public static readonly StyledProperty<double> ExtendLeftProperty = AvaloniaProperty.Register<OrbitRings, double>(nameof(ExtendLeft));
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<OrbitRings, IBrush?>(nameof(Stroke));
+    public static readonly StyledProperty<BodyLook?> LookProperty = AvaloniaProperty.Register<OrbitRings, BodyLook?>(nameof(Look));
+    public static readonly StyledProperty<double> DiameterProperty = AvaloniaProperty.Register<OrbitRings, double>(nameof(Diameter));
+
+    /// <summary>The line stops this far short of a body's edge.</summary>
+    private const double Gap = 5;
+
+    static OrbitRings() => AffectsRender<OrbitRings>(RingsProperty, ExtendLeftProperty, StrokeProperty, LookProperty, DiameterProperty);
+
+    public IReadOnlyList<RingSlice>? Rings { get => GetValue(RingsProperty); set => SetValue(RingsProperty, value); }
+
+    /// <summary>The gap before this column (left margin) that the ring also has to cross.</summary>
+    public double ExtendLeft { get => GetValue(ExtendLeftProperty); set => SetValue(ExtendLeftProperty, value); }
+
+    /// <summary>The line's brush: the same as the orbit line through the strip.</summary>
+    public IBrush? Stroke { get => GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
+
+    /// <summary>The body in this column, so the line breaks off before it.</summary>
+    public BodyLook? Look { get => GetValue(LookProperty); set => SetValue(LookProperty, value); }
+    public double Diameter { get => GetValue(DiameterProperty); set => SetValue(DiameterProperty, value); }
+
+    public override void Render(DrawingContext ctx)
+    {
+        if (Rings is not { Count: > 0 } rings) return;
+        var w = Bounds.Width;
+        var h = Bounds.Height;
+        var area = new RectangleGeometry(new Rect(-ExtendLeft, 0, w + ExtendLeft, h));
+        var p = new Point(w / 2, h / 2);
+        var r = Diameter / 2;
+        var hole = (Look is { } look ? BodyDisc.OuterRadius(look, r) : r) + Gap;
+        Geometry withHole = new CombinedGeometry(GeometryCombineMode.Exclude, area,
+            new EllipseGeometry(new Rect(p.X - hole, p.Y - hole, hole * 2, hole * 2)));
+        var pen = new Pen(Stroke ?? Brushes.Gray, 1);
+        foreach (var ring in rings)
+            using (ctx.PushGeometryClip(ring.Hole ? withHole : area))
+                ctx.DrawGeometry(null, pen, Ring(new Point(ring.Left + ring.Width / 2, h / 2), ring.Width / 2, h * ring.Height));
+    }
+
+    /// <summary>
+    /// A squarish ellipse (a superellipse), so that the line runs nearly straight into the middle of each body
+    /// instead of curving round its edge.
+    /// </summary>
+    internal static StreamGeometry Ring(Point c, double rx, double ry)
+    {
+        const double n = 3;
+        var g = new StreamGeometry();
+        using var gc = g.Open();
+        for (var i = 0; i <= 180; i++)
+        {
+            var t = i * Math.PI / 90;
+            double Pow(double v) => Math.Sign(v) * Math.Pow(Math.Abs(v), 2 / n);
+            var pt = new Point(c.X + rx * Pow(Math.Cos(t)), c.Y + ry * Pow(Math.Sin(t)));
+            if (i == 0) gc.BeginFigure(pt, false);
+            else gc.LineTo(pt);
+        }
+        gc.EndFigure(true);
+        return g;
+    }
+}
+
+/// <summary>
+/// The rings down the side of the rows view: from one row's star to another's, for stars that circle each other.
+/// Drawn under the rows; it reads where the rows ended up from <see cref="Rows"/>.
+/// </summary>
+public sealed class StarRowRings : Avalonia.Controls.Control
+{
+    public static readonly StyledProperty<ItemsControl?> RowsProperty = AvaloniaProperty.Register<StarRowRings, ItemsControl?>(nameof(Rows));
+    public static readonly StyledProperty<IReadOnlyList<EdVektor.App.ViewModels.RowRing>?> RingsProperty =
+        AvaloniaProperty.Register<StarRowRings, IReadOnlyList<EdVektor.App.ViewModels.RowRing>?>(nameof(Rings));
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<StarRowRings, IBrush?>(nameof(Stroke));
+
+    /// <summary>Where a star's disc sits in its row: the middle of the star slot, half way down the disc button.</summary>
+    public static readonly StyledProperty<Point> StarCentreProperty = AvaloniaProperty.Register<StarRowRings, Point>(nameof(StarCentre));
+
+    /// <summary>The line stops this far short of a star's edge.</summary>
+    private const double Gap = 5;
+
+    static StarRowRings()
+    {
+        AffectsRender<StarRowRings>(RingsProperty, StrokeProperty, StarCentreProperty);
+        RowsProperty.Changed.AddClassHandler<StarRowRings>((c, e) =>
+        {
+            if (e.OldValue is ItemsControl old) old.LayoutUpdated -= c.OnRowsLaidOut;
+            if (e.NewValue is ItemsControl now) now.LayoutUpdated += c.OnRowsLaidOut;
+        });
+    }
+
+    public ItemsControl? Rows { get => GetValue(RowsProperty); set => SetValue(RowsProperty, value); }
+    public IReadOnlyList<EdVektor.App.ViewModels.RowRing>? Rings { get => GetValue(RingsProperty); set => SetValue(RingsProperty, value); }
+    public IBrush? Stroke { get => GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
+    public Point StarCentre { get => GetValue(StarCentreProperty); set => SetValue(StarCentreProperty, value); }
+
+    private void OnRowsLaidOut(object? sender, EventArgs e) => InvalidateVisual();
+
+    public override void Render(DrawingContext ctx)
+    {
+        if (Rings is not { Count: > 0 } rings || Rows is not { } items) return;
+        var pen = new Pen(Stroke ?? Brushes.Gray, 1);
+        foreach (var ring in rings)
+        {
+            if (Centre(items, ring.From) is not { } top || Centre(items, ring.To) is not { } bottom) continue;
+            Geometry clip = new RectangleGeometry(new Rect(Bounds.Size));
+            foreach (var i in new[] { ring.From, ring.To })
+                if (Centre(items, i) is { } p && items.ContainerFromIndex(i)?.DataContext is EdVektor.App.ViewModels.StripRow { Star: { } star })
+                {
+                    var r = star.StripDiameter / 2;
+                    var hole = BodyDisc.OuterRadius(star.Look, r) + Gap;
+                    clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip,
+                        new EllipseGeometry(new Rect(p.X - hole, p.Y - hole, hole * 2, hole * 2)));
+                }
+            var c = new Point(top.X, (top.Y + bottom.Y) / 2);
+            using (ctx.PushGeometryClip(clip))
+                ctx.DrawGeometry(null, pen, OrbitRings.Ring(c, ring.Width * 100, (bottom.Y - top.Y) / 2));
+        }
+    }
+
+    private Point? Centre(ItemsControl items, int index) =>
+        items.ContainerFromIndex(index) is { } row ? row.TranslatePoint(StarCentre, this) : null;
 }

@@ -21,6 +21,9 @@ public sealed class AppSettings
     /// <summary>How a section's own pages are shown: Bar, Heading, Switch or Side (see PageTabStyle).</summary>
     public string? PageTabStyle { get; set; }
 
+    /// <summary>How a system's bodies are drawn: Strip or Rows (see SystemViewStyle).</summary>
+    public string? SystemView { get; set; }
+
     /// <summary>The open page of each section that has pages (section id -> page key).</summary>
     public Dictionary<string, string> SectionPages { get; set; } = [];
 
