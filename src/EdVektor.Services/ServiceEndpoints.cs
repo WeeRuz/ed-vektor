@@ -42,6 +42,10 @@ public static class ServiceEndpoints
         public const string Api = "https://spansh.co.uk/api";
         /// <summary>POST {"filters": {...}, "sort": [], "size": n, "page": 0}; answers {"results": [...], "count": n}.</summary>
         public const string SystemSearch = "https://spansh.co.uk/api/systems/search";
+        /// <summary>Bodies search, the same shape as <see cref="SystemSearch"/>; at most 500 results a page.</summary>
+        public const string BodySearch = "https://spansh.co.uk/api/bodies/search";
+        /// <summary>Exobiology planner (bodies with species on record): POST a form, get a job, like the others.</summary>
+        public const string ExobiologyRoute = "https://spansh.co.uk/api/exobiology/route";
         /// <summary>Galaxy ("exact") plotter: POST a form, get a job; then GET <see cref="Results"/>/{job} until it is done.</summary>
         public const string GalaxyRoute = "https://spansh.co.uk/api/generic/route";
         /// <summary>Neutron plotter: POST a form, get a job, like the galaxy plotter.</summary>

@@ -2,9 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:exo="using:EdVektor.Services.Exobiology"
              x:Class="EdVektor.App.Views.ExobiologyView"
              x:DataType="vm:ExobiologyViewModel">
-  <!-- Exobiology. Tabs: Prediction, Statistics and Codex. -->
+  <!-- Exobiology. Tabs: Prediction, Find planets, Statistics and Codex. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.stat">
       <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
@@ -240,6 +241,203 @@
       </StackPanel>
     </ScrollViewer>
    </Panel>
+   </Panel>
+
+   <!-- ==================================== Find planets ==================================== -->
+   <Panel IsVisible="{Binding IsFindTab}">
+   <Grid DataContext="{Binding Find}" x:DataType="vm:FindPlanetsViewModel" RowDefinitions="Auto,Auto,Auto,*" Margin="0,0,16,0">
+
+     <Border Classes="card">
+       <StackPanel Spacing="14">
+         <Grid ColumnDefinitions="Auto,*,Auto">
+           <ui:Glyph Data="{StaticResource Icon.Search}" Foreground="{StaticResource GoodBrush}" VerticalAlignment="Center" />
+           <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
+             <TextBlock Classes="headline" Text="Find planets" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding Mode.Description}" />
+           </StackPanel>
+           <ComboBox Grid.Column="2" Width="170" Margin="12,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" />
+         </Grid>
+
+         <WrapPanel>
+           <StackPanel Classes="statBlock" Margin="0,0,20,10">
+             <TextBlock Classes="th" Text="From" />
+             <StackPanel Orientation="Horizontal" Spacing="6">
+               <TextBox Width="260" Text="{Binding From}" PlaceholderText="System" />
+               <Button Classes="flat outline small" Content="Here" Command="{Binding UseHereCommand}" ToolTip.Tip="{Binding HereText}" />
+             </StackPanel>
+           </StackPanel>
+
+           <!-- Bonus hunt -->
+           <StackPanel Classes="statBlock" Margin="0,0,20,10" IsVisible="{Binding IsBonusHunt}">
+             <TextBlock Classes="th" Text="Species" ToolTip.Tip="Species worth 10 M cr or more; the value is with the first footfall bonus" />
+             <ComboBox Width="340" ItemsSource="{Binding Species}" SelectedItem="{Binding SelectedSpecies}">
+               <ComboBox.ItemTemplate>
+                 <DataTemplate x:DataType="exo:FinderTarget">
+                   <Grid ColumnDefinitions="*,Auto">
+                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                     <TextBlock Grid.Column="1" Margin="12,0,0,0" Classes="gold" FontFamily="{StaticResource MonoFont}"
+                                Text="{Binding FirstLoggedValue, StringFormat='{}{0:N0}'}" />
+                   </Grid>
+                 </DataTemplate>
+               </ComboBox.ItemTemplate>
+             </ComboBox>
+           </StackPanel>
+           <StackPanel Classes="statBlock" Margin="0,0,20,10" IsVisible="{Binding IsBonusHunt}">
+             <TextBlock Classes="th" Text="Radius, ly" ToolTip.Tip="How far from the start to look (nearest first)" />
+             <TextBox Width="90" Text="{Binding Radius}" FontFamily="{StaticResource MonoFont}" />
+           </StackPanel>
+
+           <!-- Sure value -->
+           <StackPanel Classes="statBlock" Margin="0,0,20,10" IsVisible="{Binding IsSureValue}">
+             <TextBlock Classes="th" Text="Jump range, ly" ToolTip.Tip="The ship's range with a full tank" />
+             <StackPanel Orientation="Horizontal" Spacing="6">
+               <TextBox Width="100" Text="{Binding Range}" FontFamily="{StaticResource MonoFont}" />
+               <Button Classes="flat outline small" Content="Ship" Command="{Binding ShipRangeCommand}" ToolTip.Tip="Use the range of the ship you fly (full tank)" />
+             </StackPanel>
+           </StackPanel>
+           <StackPanel Classes="statBlock" Margin="0,0,20,10" IsVisible="{Binding IsSureValue}">
+             <TextBlock Classes="th" Text="Radius, ly" />
+             <TextBox Width="80" Text="{Binding SureRadius}" FontFamily="{StaticResource MonoFont}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock" Margin="0,0,20,10" IsVisible="{Binding IsSureValue}">
+             <TextBlock Classes="th" Text="Systems" ToolTip.Tip="At most this many systems" />
+             <TextBox Width="80" Text="{Binding MaxSystems}" FontFamily="{StaticResource MonoFont}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock" Margin="0,0,20,10" IsVisible="{Binding IsSureValue}">
+             <TextBlock Classes="th" Text="Min value, cr" ToolTip.Tip="Leave out bodies worth less than this" />
+             <TextBox Width="120" Text="{Binding MinValue}" FontFamily="{StaticResource MonoFont}" />
+           </StackPanel>
+         </WrapPanel>
+         <CheckBox IsVisible="{Binding IsSureValue}" Margin="0,-6,0,0" IsChecked="{Binding AvoidThargoids}" Content="Avoid Thargoid space" />
+
+         <Grid ColumnDefinitions="*,Auto">
+           <StackPanel Spacing="3" VerticalAlignment="Center">
+             <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasShip}">
+               <TextBlock Classes="th" VerticalAlignment="Center" Text="Ship" />
+               <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding ShipText}" />
+             </StackPanel>
+             <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding SpanshOff}">
+               <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center" Text="Spansh is switched off in Connections." />
+               <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
+             </StackPanel>
+           </StackPanel>
+           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+             <Button Classes="flat outline" IsVisible="{Binding IsRunning}" Command="{Binding CancelCommand}" Content="Stop" />
+             <Button Classes="primary" IsEnabled="{Binding CanFind}" Command="{Binding FindCommand}" Content="{Binding FindText}" />
+           </StackPanel>
+         </Grid>
+       </StackPanel>
+     </Border>
+
+     <StackPanel Grid.Row="1" Spacing="8" Margin="0,12,0,0">
+       <StackPanel Spacing="6" IsVisible="{Binding IsRunning}">
+         <ProgressBar IsIndeterminate="True" Foreground="{StaticResource AccentBrush}" />
+         <TextBlock Classes="caption dim" Text="{Binding ProgressText}" />
+       </StackPanel>
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasError}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
+       </StackPanel>
+     </StackPanel>
+
+     <!-- Bonus hunt: the planets -->
+     <StackPanel Grid.Row="2" Spacing="8" IsVisible="{Binding IsBonusHunt}">
+       <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasPlanets}" Margin="12,6,12,0">
+         <StackPanel Spacing="2">
+           <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding PlanetsTitle}" />
+           <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding PlanetsSummary}" />
+           <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasLeftOut}" Text="{Binding LeftOutText}" />
+         </StackPanel>
+         <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center" IsEnabled="{Binding CanTour}" Command="{Binding TourCommand}"
+                 Content="{Binding TourText}" ToolTip.Tip="Show the systems of the best planets under Current route, nearest first" />
+       </Grid>
+       <WrapPanel IsVisible="{Binding HasPlanets}" Margin="12,0,12,0">
+         <StackPanel Classes="statBlock" Margin="0,0,20,6">
+           <TextBlock Classes="th" Text="Chance" />
+           <ComboBox Width="150" ItemsSource="{Binding Chances}" SelectedItem="{Binding Chance}" />
+         </StackPanel>
+         <StackPanel Classes="statBlock" Margin="0,0,20,6">
+           <TextBlock Classes="th" Text="Max distance, ls" ToolTip.Tip="From the arrival star; empty for any" />
+           <TextBox Width="100" Text="{Binding MaxLs}" FontFamily="{StaticResource MonoFont}" />
+         </StackPanel>
+         <StackPanel Classes="statBlock" Margin="0,0,20,6">
+           <TextBlock Classes="th" Text="Max gravity, g" ToolTip.Tip="Empty for any" />
+           <TextBox Width="80" Text="{Binding MaxGravity}" FontFamily="{StaticResource MonoFont}" />
+         </StackPanel>
+         <CheckBox VerticalAlignment="Bottom" Margin="0,0,0,8" IsChecked="{Binding NoRecordOnly}" Content="Only planets nobody has mapped" />
+       </WrapPanel>
+       <Border Classes="card" IsVisible="{Binding HasNoPlanets}">
+         <TextBlock Classes="dim" TextWrapping="Wrap" Text="No planet left with these filters. Try a bigger radius, another species or looser filters." />
+       </Border>
+       <Grid Margin="12,6,12,4" ColumnDefinitions="36,2*,70,2.2*,110,90,90,120" IsVisible="{Binding CanTour}">
+         <TextBlock Classes="th" Text="#" />
+         <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a row to copy the system's name" />
+         <TextBlock Grid.Column="2" Classes="th" Text="Body" />
+         <TextBlock Grid.Column="3" Classes="th" Text="Conditions" />
+         <TextBlock Grid.Column="4" Classes="th" Text="Chance" />
+         <TextBlock Grid.Column="5" Classes="th" Text="Away" HorizontalAlignment="Right" Margin="0,0,10,0" />
+         <TextBlock Grid.Column="6" Classes="th" Text="Arrival" HorizontalAlignment="Right" Margin="0,0,10,0" />
+         <TextBlock Grid.Column="7" Classes="th" Text="Value" HorizontalAlignment="Right" />
+       </Grid>
+     </StackPanel>
+     <ListBox Grid.Row="3" Classes="rows" ItemsSource="{Binding Planets}" IsVisible="{Binding IsBonusHunt}">
+       <ListBox.ItemTemplate>
+         <DataTemplate DataType="vm:FindPlanetRow">
+           <Grid ColumnDefinitions="36,2*,70,2.2*,110,90,90,120" Background="Transparent" Cursor="Hand"
+                 PointerPressed="OnFindRowPressed" ToolTip.Tip="Click to copy the system's name">
+             <TextBlock Classes="cell mono" Text="{Binding RankText}" />
+             <TextBlock Grid.Column="1" Classes="cell mono" Margin="0,0,10,0" Foreground="{StaticResource TextBrush}" Text="{Binding System}" />
+             <TextBlock Grid.Column="2" Classes="cell mono" Margin="0,0,10,0" Text="{Binding BodyText}" ToolTip.Tip="{Binding FullName}" />
+             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+               <Border Classes="chip foot" IsVisible="{Binding IsNoRecord}" ToolTip.Tip="{Binding EvidenceTip}"><TextBlock Text="NO RECORD" /></Border>
+               <Border Classes="chip colour" IsVisible="{Binding IsMapped}" ToolTip.Tip="{Binding EvidenceTip}"><TextBlock Text="MAPPED" /></Border>
+               <TextBlock Classes="cell" Margin="4,0,0,0" TextTrimming="CharacterEllipsis" Text="{Binding ConditionsText}" />
+             </StackPanel>
+             <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+               <Border Classes="chanceTrack"><Border Classes="chanceBar" Width="{Binding BarWidth}" /></Border>
+               <TextBlock Classes="cell mono" Text="{Binding ChanceText}" />
+             </StackPanel>
+             <TextBlock Grid.Column="5" Classes="cell mono" HorizontalAlignment="Right" Margin="0,0,10,0" Text="{Binding DistanceText}" />
+             <TextBlock Grid.Column="6" Classes="cell mono" HorizontalAlignment="Right" Margin="0,0,10,0" Text="{Binding ArrivalText}" />
+             <TextBlock Grid.Column="7" Classes="cell mono gold" HorizontalAlignment="Right" Text="{Binding ValueText}" ToolTip.Tip="{Binding ValueTip}" />
+           </Grid>
+         </DataTemplate>
+       </ListBox.ItemTemplate>
+     </ListBox>
+
+     <!-- Sure value: Spansh's route -->
+     <Grid Grid.Row="2" ColumnDefinitions="*,Auto" IsVisible="{Binding IsSureValue}" Margin="12,6,12,0">
+       <StackPanel Spacing="2" IsVisible="{Binding HasRoute}">
+         <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding RouteTitle}" />
+         <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding RouteSummary}" />
+       </StackPanel>
+       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="{Binding HasRoute}">
+         <Button Classes="link" Content="Open on Spansh ↗" Tag="{Binding WebUrl}" Click="OnLink" />
+         <Button Classes="primary" Command="{Binding FlyCommand}" Content="Fly this route" ToolTip.Tip="Show the systems under Current route instead of the game's route" />
+       </StackPanel>
+     </Grid>
+     <ListBox Grid.Row="3" Classes="rows" ItemsSource="{Binding RouteRows}" IsVisible="{Binding IsSureValue}" Margin="0,10,0,0">
+       <ListBox.DataTemplates>
+         <DataTemplate DataType="vm:SureSystemRow">
+           <Grid ColumnDefinitions="40,2*,110,110,140" Background="Transparent" Cursor="Hand" PointerPressed="OnFindRowPressed" Margin="0,6,0,0">
+             <TextBlock Classes="cell mono" Text="{Binding NumberText}" />
+             <TextBlock Grid.Column="1" Classes="cell" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Text="{Binding Name}" />
+             <TextBlock Grid.Column="2" Classes="cell" Text="{Binding JumpsText}" />
+             <TextBlock Grid.Column="3" Classes="cell" Text="{Binding BodiesText}" />
+             <TextBlock Grid.Column="4" Classes="cell mono gold" HorizontalAlignment="Right" Text="{Binding ValueText}" />
+           </Grid>
+         </DataTemplate>
+         <DataTemplate DataType="vm:SureBodyRow">
+           <Grid ColumnDefinitions="40,24,*,2*,110,140" Background="Transparent" Cursor="Hand" PointerPressed="OnFindRowPressed">
+             <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Name}" ToolTip.Tip="{Binding FullName}" />
+             <TextBlock Grid.Column="3" Classes="cell" Foreground="{StaticResource GoodBrush}" TextTrimming="CharacterEllipsis" Text="{Binding SpeciesText}" />
+             <TextBlock Grid.Column="4" Classes="cell mono" HorizontalAlignment="Right" Margin="0,0,16,0" Text="{Binding DistanceText}" />
+             <TextBlock Grid.Column="5" Classes="cell mono" HorizontalAlignment="Right" Text="{Binding ValueText}" />
+           </Grid>
+         </DataTemplate>
+       </ListBox.DataTemplates>
+     </ListBox>
+   </Grid>
    </Panel>
 
    <!-- ==================================== Statistics ==================================== -->
