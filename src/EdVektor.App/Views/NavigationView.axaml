@@ -275,6 +275,503 @@
      </ListBox>
    </Grid>
    </Panel>
+   <!-- Neutron router -->
+   <Panel IsVisible="{Binding IsNeutronTab}">
+   <Grid DataContext="{Binding Neutron}" x:DataType="vm:NeutronRouterViewModel" RowDefinitions="Auto,Auto,Auto,*">
+
+     <Border Classes="card">
+       <StackPanel Spacing="14">
+         <Grid ColumnDefinitions="Auto,*">
+           <ui:Glyph Data="{StaticResource Icon.GalaxyMap}" Foreground="{StaticResource InfoBrush}" VerticalAlignment="Center" />
+           <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
+             <TextBlock Classes="headline" Text="Neutron router" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                        Text="Waypoints along the neutron highway. Plot to each one in the galaxy map and boost at the neutron stars." />
+           </StackPanel>
+         </Grid>
+
+         <!-- Folded after a plot -->
+         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !ShowForm}">
+           <TextBlock Classes="dim" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding QuestionText}" />
+           <Button Grid.Column="1" Classes="flat outline small" Margin="12,0,0,0" Content="Change" Command="{Binding EditCommand}" />
+         </Grid>
+
+         <StackPanel Spacing="14" IsVisible="{Binding ShowForm}">
+           <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
+             <TextBlock Classes="th" Text="From" Margin="0,0,0,4" />
+             <TextBlock Grid.Column="2" Classes="th" Text="To" Margin="0,0,0,4" />
+             <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+               <TextBox Text="{Binding From}" PlaceholderText="Start system" />
+               <Button Grid.Column="1" Classes="flat outline small" Margin="6,0,0,0" Content="Here"
+                       Command="{Binding UseHereCommand}" ToolTip.Tip="{Binding HereText}" />
+             </Grid>
+             <Button Grid.Row="1" Grid.Column="1" Classes="flat small" Margin="8,0" Content="⇄"
+                     Command="{Binding SwapCommand}" ToolTip.Tip="Swap start and destination" />
+             <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Destination system" />
+           </Grid>
+
+           <!-- Via -->
+           <StackPanel Spacing="6">
+             <TextBlock Classes="th" Text="Via" ToolTip.Tip="Systems to pass on the way, in order" />
+             <ItemsControl ItemsSource="{Binding Via}" IsVisible="{Binding HasVia}">
+               <ItemsControl.ItemsPanel>
+                 <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+               </ItemsControl.ItemsPanel>
+               <ItemsControl.ItemTemplate>
+                 <DataTemplate DataType="vm:ViaItem">
+                   <Border Classes="chip source" Margin="0,0,8,6" Padding="8,2,2,2">
+                     <StackPanel Orientation="Horizontal" Spacing="4">
+                       <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                       <Button Classes="flat small" Padding="4,0" Content="✕" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove" />
+                     </StackPanel>
+                   </Border>
+                 </DataTemplate>
+               </ItemsControl.ItemTemplate>
+             </ItemsControl>
+             <Grid ColumnDefinitions="*,Auto" MaxWidth="560" HorizontalAlignment="Left">
+               <TextBox Text="{Binding ViaInput}" PlaceholderText="Add a system to pass" MinWidth="320" KeyDown="ViaKeyDown" />
+               <Button Grid.Column="1" Classes="flat outline small" Margin="6,0,0,0" Content="Add" Command="{Binding AddViaCommand}" />
+             </Grid>
+           </StackPanel>
+
+           <WrapPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,20,10">
+               <TextBlock Classes="th" Text="Jump range, ly" ToolTip.Tip="Laden range: a full tank and the cargo" />
+               <StackPanel Orientation="Horizontal" Spacing="6">
+                 <TextBox Width="100" Text="{Binding Range}" FontFamily="{StaticResource MonoFont}" />
+                 <Button Classes="flat outline small" Content="Ship" Command="{Binding ShipRangeCommand}"
+                         ToolTip.Tip="Use the range of the ship you fly (full tank, the cargo)" />
+               </StackPanel>
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,20,10">
+               <TextBlock Classes="th" Text="Cargo, t" />
+               <TextBox Width="90" Text="{Binding Cargo}" FontFamily="{StaticResource MonoFont}" />
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,20,10" Width="320">
+               <Grid ColumnDefinitions="*,Auto">
+                 <TextBlock Classes="th" Text="Efficiency" ToolTip.Tip="How closely to keep to the straight line. 100 never detours for a neutron star." />
+                 <TextBlock Grid.Column="1" Classes="caption dim" FontFamily="{StaticResource MonoFont}" Text="{Binding EfficiencyText}" />
+               </Grid>
+               <Slider Minimum="1" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Efficiency}">
+                 <Slider.Resources>
+                   <StaticResource x:Key="SliderTrackValueFill" ResourceKey="AccentBrush" />
+                   <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="AccentBrush" />
+                   <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="AccentBrush" />
+                   <StaticResource x:Key="SliderThumbBackground" ResourceKey="AccentBrush" />
+                   <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="AccentSoftBrush" />
+                   <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="AccentSoftBrush" />
+                 </Slider.Resources>
+               </Slider>
+             </StackPanel>
+           </WrapPanel>
+         </StackPanel>
+       </StackPanel>
+     </Border>
+
+     <!-- The ship, and the plot button -->
+     <Border Grid.Row="1" Classes="card" Margin="0,12,0,0">
+       <Grid ColumnDefinitions="*,Auto">
+         <StackPanel Spacing="3" VerticalAlignment="Center">
+           <StackPanel Orientation="Horizontal" Spacing="10">
+             <TextBlock Classes="th" VerticalAlignment="Center" Text="Ship" />
+             <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding ShipText}" />
+           </StackPanel>
+           <TextBlock Classes="caption dim" IsVisible="{Binding HasShip}" Text="{Binding FsdText}" />
+           <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasShipProblem}"
+                      Text="{Binding ShipProblem}" />
+           <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding SpanshOff}">
+             <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center"
+                        Text="Spansh is switched off in Accounts &amp; sync." />
+             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Accounts &amp; sync" />
+           </StackPanel>
+         </StackPanel>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+           <Button Classes="flat outline" IsVisible="{Binding IsPlotting}" Command="{Binding CancelCommand}" Content="Stop" />
+           <Button Classes="primary" IsEnabled="{Binding CanPlot}" Command="{Binding PlotCommand}" Content="Plot route" />
+         </StackPanel>
+       </Grid>
+     </Border>
+
+     <StackPanel Grid.Row="2" Spacing="8" Margin="0,12,0,0">
+       <StackPanel Spacing="6" IsVisible="{Binding IsPlotting}">
+         <ProgressBar IsIndeterminate="True" Foreground="{StaticResource AccentBrush}" />
+         <TextBlock Classes="caption dim" Text="{Binding ProgressText}" />
+       </StackPanel>
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasError}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
+       </StackPanel>
+       <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
+         <StackPanel Spacing="2">
+           <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding RouteTitle}" />
+           <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding SummaryText}" />
+         </StackPanel>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+           <Button Classes="link" Content="Open on Spansh ↗" Tag="{Binding WebUrl}" Click="OnLink" />
+           <Button Classes="primary" Command="{Binding FlyCommand}" Content="Fly this route"
+                   ToolTip.Tip="Show it under Current route instead of the game's route" />
+         </StackPanel>
+       </Grid>
+       <Grid Margin="12,10,12,0" IsVisible="{Binding HasRoute}" ColumnDefinitions="40,2*,120,80,110,110">
+         <TextBlock Classes="th" Text="#" />
+         <TextBlock Grid.Column="1" Classes="th" Text="Waypoint" />
+         <TextBlock Grid.Column="2" Classes="th" Text="Star" />
+         <TextBlock Grid.Column="3" Classes="th" Text="Jumps" HorizontalAlignment="Right" Margin="0,0,16,0" ToolTip.Tip="About this many jumps from the previous waypoint" />
+         <TextBlock Grid.Column="4" Classes="th" Text="Distance" HorizontalAlignment="Right" Margin="0,0,16,0" />
+         <TextBlock Grid.Column="5" Classes="th" Text="Left" HorizontalAlignment="Right" ToolTip.Tip="Distance left to the destination" />
+       </Grid>
+     </StackPanel>
+
+     <ListBox Grid.Row="3" Classes="rows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRoute}">
+       <ListBox.ItemTemplate>
+         <DataTemplate DataType="vm:NeutronStopRow">
+           <Grid ColumnDefinitions="40,2*,120,80,110,110" Background="Transparent" Cursor="Hand" Tapped="CopyWaypointName">
+             <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding NumberText}" />
+             <TextBlock Grid.Column="1" Classes="sys" Text="{Binding Name}" />
+             <Border Grid.Column="2" Classes="chip boost" IsVisible="{Binding IsNeutron}" ToolTip.Tip="Neutron star: boost here. Mind the exclusion zone.">
+               <TextBlock Text="NEUTRON" />
+             </Border>
+             <TextBlock Grid.Column="3" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding JumpsText}" />
+             <TextBlock Grid.Column="4" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding DistanceText}" />
+             <TextBlock Grid.Column="5" Classes="cell" HorizontalAlignment="Right"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding RemainingText}" />
+           </Grid>
+         </DataTemplate>
+       </ListBox.ItemTemplate>
+     </ListBox>
+   </Grid>
+   </Panel>
+
+   <!-- Carrier plotter -->
+   <Panel IsVisible="{Binding IsCarrierTab}">
+   <Grid DataContext="{Binding Carrier}" x:DataType="vm:CarrierPlotterViewModel" RowDefinitions="Auto,Auto,Auto,*">
+
+     <Border Classes="card">
+       <StackPanel Spacing="14">
+         <Grid ColumnDefinitions="Auto,*">
+           <ui:Glyph Data="{StaticResource Icon.Carrier}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+           <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
+             <TextBlock Classes="headline" Text="Carrier plotter" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                        Text="Fleet carrier jumps of up to 500 ly, the tritium each one burns, and where to restock or mine more." />
+           </StackPanel>
+         </Grid>
+
+         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !ShowForm}">
+           <TextBlock Classes="dim" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding QuestionText}" />
+           <Button Grid.Column="1" Classes="flat outline small" Margin="12,0,0,0" Content="Change" Command="{Binding EditCommand}" />
+         </Grid>
+
+         <StackPanel Spacing="14" IsVisible="{Binding ShowForm}">
+           <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
+             <TextBlock Classes="th" Text="From" Margin="0,0,0,4" />
+             <TextBlock Grid.Column="2" Classes="th" Text="To" Margin="0,0,0,4" />
+             <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+               <TextBox Text="{Binding From}" PlaceholderText="Where the carrier is" />
+               <Button Grid.Column="1" Classes="flat outline small" Margin="6,0,0,0" Content="Here"
+                       Command="{Binding UseHereCommand}" ToolTip.Tip="{Binding HereText}" />
+             </Grid>
+             <Button Grid.Row="1" Grid.Column="1" Classes="flat small" Margin="8,0" Content="⇄"
+                     Command="{Binding SwapCommand}" ToolTip.Tip="Swap start and destination" />
+             <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Final destination" />
+           </Grid>
+
+           <StackPanel Spacing="6">
+             <TextBlock Classes="th" Text="Stops on the way" ToolTip.Tip="Destinations to stop at before the last, in order" />
+             <ItemsControl ItemsSource="{Binding Via}" IsVisible="{Binding HasVia}">
+               <ItemsControl.ItemsPanel>
+                 <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+               </ItemsControl.ItemsPanel>
+               <ItemsControl.ItemTemplate>
+                 <DataTemplate DataType="vm:ViaItem">
+                   <Border Classes="chip source" Margin="0,0,8,6" Padding="8,2,2,2">
+                     <StackPanel Orientation="Horizontal" Spacing="4">
+                       <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                       <Button Classes="flat small" Padding="4,0" Content="✕" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove" />
+                     </StackPanel>
+                   </Border>
+                 </DataTemplate>
+               </ItemsControl.ItemTemplate>
+             </ItemsControl>
+             <Grid ColumnDefinitions="*,Auto" MaxWidth="560" HorizontalAlignment="Left">
+               <TextBox Text="{Binding ViaInput}" PlaceholderText="Add a stop" MinWidth="320" KeyDown="CarrierViaKeyDown" />
+               <Button Grid.Column="1" Classes="flat outline small" Margin="6,0,0,0" Content="Add" Command="{Binding AddViaCommand}" />
+             </Grid>
+           </StackPanel>
+
+           <WrapPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,24,10">
+               <TextBlock Classes="th" Text="Carrier" />
+               <Border Classes="segmented" HorizontalAlignment="Left">
+                 <StackPanel Orientation="Horizontal">
+                   <Button Classes="segment" Classes.active="{Binding IsFleet}" Command="{Binding FleetCommand}" Content="Fleet carrier" />
+                   <Button Classes="segment" Classes.active="{Binding Squadron}" Command="{Binding SquadronCommand}" Content="Squadron carrier" />
+                 </StackPanel>
+               </Border>
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,24,10">
+               <TextBlock Classes="th" Text="In use, t" ToolTip.Tip="Market and services, as the carrier management screen shows" />
+               <TextBox Width="110" Text="{Binding CapacityUsed}" FontFamily="{StaticResource MonoFont}" />
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,24,10">
+               <TextBlock Classes="th" Text="Tritium" />
+               <Border Classes="segmented" HorizontalAlignment="Left">
+                 <StackPanel Orientation="Horizontal">
+                   <Button Classes="segment" Classes.active="{Binding FuelCalculated}" Command="{Binding CalculateCommand}" Content="Work it out"
+                           ToolTip.Tip="Spansh works out how much tritium the route needs" />
+                   <Button Classes="segment" Classes.active="{Binding FuelAboard}" Command="{Binding AboardCommand}" Content="What I have"
+                           ToolTip.Tip="Plan with the tritium in the tank and the market" />
+                 </StackPanel>
+               </Border>
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,24,10" IsVisible="{Binding FuelAboard}">
+               <TextBlock Classes="th" Text="Tank, t" />
+               <TextBox Width="90" Text="{Binding FuelLoaded}" FontFamily="{StaticResource MonoFont}" />
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,24,10" IsVisible="{Binding FuelAboard}">
+               <TextBlock Classes="th" Text="Market, t" />
+               <TextBox Width="100" Text="{Binding TritiumStored}" FontFamily="{StaticResource MonoFont}" />
+             </StackPanel>
+           </WrapPanel>
+         </StackPanel>
+       </StackPanel>
+     </Border>
+
+     <Border Grid.Row="1" Classes="card" Margin="0,12,0,0">
+       <Grid ColumnDefinitions="*,Auto">
+         <StackPanel Spacing="3" VerticalAlignment="Center">
+           <StackPanel Orientation="Horizontal" Spacing="10">
+             <TextBlock Classes="th" VerticalAlignment="Center" Text="Carrier" />
+             <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding HasCarrier}" Text="{Binding CarrierText}" />
+             <TextBlock Classes="caption faint" VerticalAlignment="Center" IsVisible="{Binding !HasCarrier}"
+                        Text="Open carrier management in the game and your carrier's tritium and space show up here." />
+             <Button Classes="flat outline small" IsVisible="{Binding HasCarrier}" Command="{Binding UseCarrierCommand}" Content="Use these"
+                     ToolTip.Tip="Fill in the carrier type, the space in use and the tritium in the tank" />
+           </StackPanel>
+           <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding SpanshOff}">
+             <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center"
+                        Text="Spansh is switched off in Accounts &amp; sync." />
+             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Accounts &amp; sync" />
+           </StackPanel>
+         </StackPanel>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+           <Button Classes="flat outline" IsVisible="{Binding IsPlotting}" Command="{Binding CancelCommand}" Content="Stop" />
+           <Button Classes="primary" IsEnabled="{Binding CanPlot}" Command="{Binding PlotCommand}" Content="Plot route" />
+         </StackPanel>
+       </Grid>
+     </Border>
+
+     <StackPanel Grid.Row="2" Spacing="8" Margin="0,12,0,0">
+       <StackPanel Spacing="6" IsVisible="{Binding IsPlotting}">
+         <ProgressBar IsIndeterminate="True" Foreground="{StaticResource AccentBrush}" />
+         <TextBlock Classes="caption dim" Text="{Binding ProgressText}" />
+       </StackPanel>
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasError}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
+       </StackPanel>
+       <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
+         <StackPanel Spacing="2">
+           <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding RouteTitle}" />
+           <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding SummaryText}" />
+         </StackPanel>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+           <Button Classes="link" Content="Open on Spansh ↗" Tag="{Binding WebUrl}" Click="OnLink" />
+           <Button Classes="primary" Command="{Binding FlyCommand}" Content="Fly this route"
+                   ToolTip.Tip="Show it under Current route instead of the game's route" />
+         </StackPanel>
+       </Grid>
+       <Grid Margin="12,10,12,0" IsVisible="{Binding HasRoute}" ColumnDefinitions="40,2*,260,90,80,90,100">
+         <TextBlock Classes="th" Text="#" />
+         <TextBlock Grid.Column="1" Classes="th" Text="System" />
+         <TextBlock Grid.Column="2" Classes="th" Text="Note" />
+         <TextBlock Grid.Column="3" Classes="th" Text="Jump" HorizontalAlignment="Right" Margin="0,0,16,0" />
+         <TextBlock Grid.Column="4" Classes="th" Text="Burns" HorizontalAlignment="Right" Margin="0,0,16,0" ToolTip.Tip="Tritium the jump into the system burns" />
+         <TextBlock Grid.Column="5" Classes="th" Text="Tank" HorizontalAlignment="Right" Margin="0,0,16,0" ToolTip.Tip="Tritium in the tank on arrival" />
+         <TextBlock Grid.Column="6" Classes="th" Text="Market" HorizontalAlignment="Right" ToolTip.Tip="Tritium left in the carrier market" />
+       </Grid>
+     </StackPanel>
+
+     <ListBox Grid.Row="3" Classes="rows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRoute}">
+       <ListBox.ItemTemplate>
+         <DataTemplate DataType="vm:CarrierJumpRow">
+           <Grid ColumnDefinitions="40,2*,260,90,80,90,100" Background="Transparent" Cursor="Hand" Tapped="CopyCarrierName">
+             <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding NumberText}" />
+             <TextBlock Grid.Column="1" Classes="sys" Classes.next="{Binding IsDestination}" Text="{Binding Name}" />
+             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+               <Border Classes="chip source" IsVisible="{Binding IsDestination}" ToolTip.Tip="One of your destinations">
+                 <TextBlock Text="STOP" />
+               </Border>
+               <Border Classes="chip refuel" IsVisible="{Binding IsRestock}" ToolTip.Tip="Move tritium from the market to the tank here">
+                 <TextBlock Text="{Binding RestockText}" />
+               </Border>
+               <Border Classes="chip scoop" IsVisible="{Binding HasIcyRing}" ToolTip.Tip="Somewhere to mine tritium">
+                 <TextBlock Text="{Binding RingText}" />
+               </Border>
+             </StackPanel>
+             <TextBlock Grid.Column="3" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding DistanceText}" />
+             <TextBlock Grid.Column="4" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding UsedText}" />
+             <TextBlock Grid.Column="5" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding FuelText}" />
+             <TextBlock Grid.Column="6" Classes="cell" HorizontalAlignment="Right"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding MarketText}" />
+           </Grid>
+         </DataTemplate>
+       </ListBox.ItemTemplate>
+     </ListBox>
+   </Grid>
+   </Panel>
+
+   <!-- Road to Riches -->
+   <Panel IsVisible="{Binding IsRichesTab}">
+   <Grid DataContext="{Binding Riches}" x:DataType="vm:RichesViewModel" RowDefinitions="Auto,Auto,Auto,*">
+
+     <Border Classes="card">
+       <StackPanel Spacing="14">
+         <Grid ColumnDefinitions="Auto,*">
+           <ui:Glyph Data="{StaticResource Icon.Credits}" Foreground="{StaticResource GoldBrush}" VerticalAlignment="Center" />
+           <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
+             <TextBlock Classes="headline" Text="Road to Riches" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                        Text="Nearby systems with bodies worth scanning, in a sensible order. Without a destination the route loops back to the start." />
+           </StackPanel>
+         </Grid>
+
+         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !ShowForm}">
+           <TextBlock Classes="dim" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding QuestionText}" />
+           <Button Grid.Column="1" Classes="flat outline small" Margin="12,0,0,0" Content="Change" Command="{Binding EditCommand}" />
+         </Grid>
+
+         <StackPanel Spacing="14" IsVisible="{Binding ShowForm}">
+           <Grid ColumnDefinitions="*,24,*" RowDefinitions="Auto,Auto">
+             <TextBlock Classes="th" Text="From" Margin="0,0,0,4" />
+             <TextBlock Grid.Column="2" Classes="th" Text="To (optional)" Margin="0,0,0,4" />
+             <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+               <TextBox Text="{Binding From}" PlaceholderText="Start system" />
+               <Button Grid.Column="1" Classes="flat outline small" Margin="6,0,0,0" Content="Here"
+                       Command="{Binding UseHereCommand}" ToolTip.Tip="{Binding HereText}" />
+             </Grid>
+             <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Empty: back to the start" />
+           </Grid>
+
+           <WrapPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,20,10">
+               <TextBlock Classes="th" Text="Look for" />
+               <ComboBox Width="220" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" />
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,20,10">
+               <TextBlock Classes="th" Text="Jump range, ly" ToolTip.Tip="The ship's range with a full tank" />
+               <StackPanel Orientation="Horizontal" Spacing="6">
+                 <TextBox Width="100" Text="{Binding Range}" FontFamily="{StaticResource MonoFont}" />
+                 <Button Classes="flat outline small" Content="Ship" Command="{Binding ShipRangeCommand}"
+                         ToolTip.Tip="Use the range of the ship you fly (full tank)" />
+               </StackPanel>
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,20,10">
+               <TextBlock Classes="th" Text="Radius, ly" ToolTip.Tip="How far from the line (or the start) to look" />
+               <TextBox Width="80" Text="{Binding Radius}" FontFamily="{StaticResource MonoFont}" />
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,20,10">
+               <TextBlock Classes="th" Text="Systems" ToolTip.Tip="At most this many systems" />
+               <TextBox Width="80" Text="{Binding MaxSystems}" FontFamily="{StaticResource MonoFont}" />
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,20,10">
+               <TextBlock Classes="th" Text="Max distance, ls" ToolTip.Tip="Leave out bodies further than this from the arrival star" />
+               <TextBox Width="100" Text="{Binding MaxDistance}" FontFamily="{StaticResource MonoFont}" />
+             </StackPanel>
+             <StackPanel Classes="statBlock" Margin="0,0,20,10" IsVisible="{Binding IsValuable}">
+               <TextBlock Classes="th" Text="Min value, cr" ToolTip.Tip="Leave out bodies worth less than this" />
+               <TextBox Width="120" Text="{Binding MinValue}" FontFamily="{StaticResource MonoFont}" />
+             </StackPanel>
+           </WrapPanel>
+           <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,-6,0,0" Text="{Binding Kind.Description}" />
+           <WrapPanel>
+             <CheckBox Margin="0,0,24,0" IsChecked="{Binding UseMappingValue}" Content="Count surface scans (DSS)"
+                       ToolTip.Tip="Rank bodies by what they pay when you map them too" />
+             <CheckBox IsChecked="{Binding AvoidThargoids}" Content="Avoid Thargoid space" />
+           </WrapPanel>
+         </StackPanel>
+       </StackPanel>
+     </Border>
+
+     <Border Grid.Row="1" Classes="card" Margin="0,12,0,0">
+       <Grid ColumnDefinitions="*,Auto">
+         <StackPanel Spacing="3" VerticalAlignment="Center">
+           <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasShip}">
+             <TextBlock Classes="th" VerticalAlignment="Center" Text="Ship" />
+             <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding ShipText}" />
+           </StackPanel>
+           <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding SpanshOff}">
+             <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center"
+                        Text="Spansh is switched off in Accounts &amp; sync." />
+             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Accounts &amp; sync" />
+           </StackPanel>
+         </StackPanel>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+           <Button Classes="flat outline" IsVisible="{Binding IsPlotting}" Command="{Binding CancelCommand}" Content="Stop" />
+           <Button Classes="primary" IsEnabled="{Binding CanPlot}" Command="{Binding PlotCommand}" Content="Find systems" />
+         </StackPanel>
+       </Grid>
+     </Border>
+
+     <StackPanel Grid.Row="2" Spacing="8" Margin="0,12,0,0">
+       <StackPanel Spacing="6" IsVisible="{Binding IsPlotting}">
+         <ProgressBar IsIndeterminate="True" Foreground="{StaticResource AccentBrush}" />
+         <TextBlock Classes="caption dim" Text="{Binding ProgressText}" />
+       </StackPanel>
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasError}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
+       </StackPanel>
+       <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
+         <StackPanel Spacing="2">
+           <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding RouteTitle}" />
+           <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding SummaryText}" />
+         </StackPanel>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+           <Button Classes="link" Content="Open on Spansh ↗" Tag="{Binding WebUrl}" Click="OnLink" />
+           <Button Classes="primary" Command="{Binding FlyCommand}" Content="Fly this route"
+                   ToolTip.Tip="Show the systems under Current route instead of the game's route" />
+         </StackPanel>
+       </Grid>
+     </StackPanel>
+
+     <ListBox Grid.Row="3" Classes="rows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRoute}" Margin="0,10,0,0">
+       <ListBox.DataTemplates>
+         <DataTemplate DataType="vm:RichesSystemRow">
+           <Grid ColumnDefinitions="40,2*,110,110,140" Background="Transparent" Cursor="Hand" Tapped="CopyRichesName" Margin="0,6,0,0">
+             <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding NumberText}" />
+             <TextBlock Grid.Column="1" Classes="sys" FontWeight="SemiBold" Text="{Binding Name}" />
+             <TextBlock Grid.Column="2" Classes="cell" Text="{Binding JumpsText}" />
+             <TextBlock Grid.Column="3" Classes="cell" Text="{Binding BodiesText}" />
+             <TextBlock Grid.Column="4" Classes="cell" HorizontalAlignment="Right" Foreground="{StaticResource GoldBrush}"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding ValueText}" />
+           </Grid>
+         </DataTemplate>
+         <DataTemplate DataType="vm:RichesBodyRow">
+           <Grid ColumnDefinitions="40,24,*,240,110,140" Background="Transparent" Cursor="Hand" Tapped="CopyRichesName">
+             <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Name}" ToolTip.Tip="{Binding FullName}" />
+             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
+               <TextBlock Classes="cell" Text="{Binding TypeText}" />
+               <Border Classes="chip scoop" IsVisible="{Binding IsTerraformable}" ToolTip.Tip="Terraformable">
+                 <TextBlock Text="TF" />
+               </Border>
+             </StackPanel>
+             <TextBlock Grid.Column="4" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding DistanceText}" />
+             <TextBlock Grid.Column="5" Classes="cell" HorizontalAlignment="Right"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding ValueText}" ToolTip.Tip="{Binding ValueTip}" />
+           </Grid>
+         </DataTemplate>
+       </ListBox.DataTemplates>
+     </ListBox>
+   </Grid>
+   </Panel>
+
    <Panel IsVisible="{Binding IsRouteTab}">
     <!-- Reading the history -->
     <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">

@@ -26,6 +26,48 @@ public partial class NavigationView : UserControl
             await clipboard.SetTextAsync(row.Name);
     }
 
+    /// <summary>Same for a neutron waypoint.</summary>
+    private async void CopyWaypointName(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: NeutronStopRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(row.Name);
+    }
+
+    /// <summary>Enter in the via box adds the system.</summary>
+    private void ViaKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Enter || sender is not Control { DataContext: NeutronRouterViewModel vm }) return;
+        vm.AddViaCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    /// <summary>Same for a carrier jump.</summary>
+    private async void CopyCarrierName(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: CarrierJumpRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(row.Name);
+    }
+
+    /// <summary>Enter in the carrier's stop box adds the system.</summary>
+    private void CarrierViaKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Enter || sender is not Control { DataContext: CarrierPlotterViewModel vm }) return;
+        vm.AddViaCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    /// <summary>A Road to Riches row copies the system's name, or the body's full name.</summary>
+    private async void CopyRichesName(object? sender, RoutedEventArgs e)
+    {
+        var name = (sender as Control)?.DataContext switch
+        {
+            RichesSystemRow s => s.Name,
+            RichesBodyRow b => b.FullName,
+            _ => null,
+        };
+        if (name is not null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(name);
+    }
+
     /// <summary>Opens the button's Tag (a web address) in the browser.</summary>
     private async void OnLink(object? sender, RoutedEventArgs e)
     {
