@@ -1,0 +1,353 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using EdVektor.Journal;
+
+namespace EdVektor.App.Controls;
+
+public enum DiscKind { Planet, Star, WhiteDwarf, Neutron, BlackHole }
+
+/// <summary>
+/// How a body is drawn: a picture made from the scan (kind, class colour, bands for gas giants, a halo for an
+/// atmosphere, rings), not a photo.
+/// </summary>
+public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, bool Bands, bool Rings, Color RingColor, int Seed)
+{
+    public static BodyLook For(ScannedBody b)
+    {
+        var seed = b.BodyId * 7919 + (int)(b.Mass * 1000 % 997);
+        var rings = b.Rings.Any(r => !r.IsBelt);
+        var ringColor = b.Rings.FirstOrDefault(r => !r.IsBelt)?.Class switch
+        {
+            "Icy" => Color.Parse("#C8DCEB"),
+            "Rocky" => Color.Parse("#A8957F"),
+            "Metal rich" => Color.Parse("#8C7B70"),
+            "Metallic" => Color.Parse("#B9A98A"),
+            _ => Color.Parse("#A0A8B0"),
+        };
+        if (b.IsStar)
+        {
+            var t = b.StarType!;
+            var kind = t switch
+            {
+                "H" or "SupermassiveBlackHole" => DiscKind.BlackHole,
+                "N" => DiscKind.Neutron,
+                _ when t.StartsWith('D') => DiscKind.WhiteDwarf,
+                _ => DiscKind.Star,
+            };
+            return new BodyLook(kind, StarColor(t), null, false, rings, ringColor, seed);
+        }
+        var c = (b.PlanetClass ?? "").ToLowerInvariant();
+        var gas = c.Contains("giant");
+        Color? atmo = b.Atmosphere.Length > 0 && !gas ? AtmosphereColor(b.Atmosphere) : null;
+        return new BodyLook(DiscKind.Planet, PlanetColor(c), atmo, gas, rings, ringColor, seed);
+    }
+
+    /// <summary>Colour of a planet class (lower case, as the journal names it).</summary>
+    public static Color PlanetColor(string c) => Color.Parse(c switch
+    {
+        _ when c.Contains("earthlike") => "#3C88C2",
+        _ when c.Contains("water world") => "#2A5FC4",
+        _ when c.Contains("ammonia world") => "#B49A5E",
+        _ when c.Contains("water giant") => "#4C80AE",
+        _ when c.Contains("water based life") => "#9DBBD2",
+        _ when c.Contains("ammonia based life") => "#C7AE80",
+        _ when c.Contains("class i gas") => "#D6C29A",
+        _ when c.Contains("class ii gas") => "#EAE0C6",
+        _ when c.Contains("class iii gas") => "#6C9CD4",
+        _ when c.Contains("class iv gas") => "#B27846",
+        _ when c.Contains("class v gas") => "#867868",
+        _ when c.Contains("helium") => "#D8E1E7",
+        _ when c.Contains("rocky ice") => "#AEBAC3",
+        _ when c.Contains("icy") => "#D3E6F3",
+        _ when c.Contains("high metal") => "#8B694B",
+        _ when c.Contains("metal rich") => "#6A5C54",
+        _ when c.Contains("rocky") => "#9A8470",
+        _ => "#8E959C",
+    });
+
+    /// <summary>Colour of a star type (the journal's StarType).</summary>
+    public static Color StarColor(string t) => Color.Parse(t switch
+    {
+        "H" or "SupermassiveBlackHole" => "#FF9A3C",
+        "N" => "#BDF3FF",
+        "TTS" or "AeBe" => "#FFB072",
+        "MS" or "S" => "#FF8848",
+        "C" or "CN" or "CJ" or "CH" or "CHd" or "CS" => "#FF5A38",
+        "L" => "#D94E38",
+        "T" => "#B0306A",
+        "Y" => "#73305E",
+        _ when t.StartsWith('D') => "#E6F2FF",
+        _ when t.StartsWith('W') => "#9EC6FF",
+        _ => t[0] switch
+        {
+            'O' => "#9BB2FF",
+            'B' => "#AEC2FF",
+            'A' => "#D2DEFF",
+            'F' => "#FBF8FF",
+            'G' => "#FFEFAE",
+            'K' => "#FFBE68",
+            'M' => "#FF7E4E",
+            _ => "#FFE6B0",
+        },
+    });
+
+    private static Color AtmosphereColor(string a)
+    {
+        a = a.ToLowerInvariant();
+        return Color.Parse(
+            a.Contains("oxygen") || a.Contains("nitrogen") || a.Contains("water") ? "#8FD0FF"
+            : a.Contains("sulphur") ? "#E8D36A"
+            : a.Contains("ammonia") ? "#D9C27A"
+            : a.Contains("methane") ? "#7FE0C8"
+            : a.Contains("carbon dioxide") ? "#E8B88A"
+            : a.Contains("neon") ? "#FF9FB8"
+            : a.Contains("argon") ? "#B9A6FF"
+            : a.Contains("helium") ? "#E6ECF0"
+            : "#C8D4DC");
+    }
+}
+
+/// <summary>
+/// Draws one body: a lit sphere in the colours of its kind, with a glow for stars, bands for gas giants, a halo for an
+/// atmosphere and its rings; a target frame when <see cref="IsSelected"/>. <see cref="Diameter"/> is the body's own
+/// size; the control is a little larger to leave room for rings and glow.
+/// </summary>
+public sealed class BodyDisc : Avalonia.Controls.Control
+{
+    public static readonly StyledProperty<BodyLook?> LookProperty =
+        AvaloniaProperty.Register<BodyDisc, BodyLook?>(nameof(Look));
+
+    public static readonly StyledProperty<double> DiameterProperty =
+        AvaloniaProperty.Register<BodyDisc, double>(nameof(Diameter), 24);
+
+    public static readonly StyledProperty<bool> IsSelectedProperty =
+        AvaloniaProperty.Register<BodyDisc, bool>(nameof(IsSelected));
+
+    /// <summary>Room around the body, as a multiple of its diameter.</summary>
+    public static readonly StyledProperty<double> FrameProperty =
+        AvaloniaProperty.Register<BodyDisc, double>(nameof(Frame), 1.9);
+
+    static BodyDisc()
+    {
+        AffectsRender<BodyDisc>(LookProperty, DiameterProperty, IsSelectedProperty);
+        AffectsMeasure<BodyDisc>(DiameterProperty, FrameProperty);
+    }
+
+    public BodyLook? Look { get => GetValue(LookProperty); set => SetValue(LookProperty, value); }
+    public double Diameter { get => GetValue(DiameterProperty); set => SetValue(DiameterProperty, value); }
+    public bool IsSelected { get => GetValue(IsSelectedProperty); set => SetValue(IsSelectedProperty, value); }
+    public double Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var s = Diameter * Frame;
+        return new Size(s, s);
+    }
+
+    public override void Render(DrawingContext ctx)
+    {
+        if (Look is not { } look) return;
+        var c = new Point(Bounds.Width / 2, Bounds.Height / 2);
+        var r = Math.Min(Diameter / 2, Math.Min(Bounds.Width, Bounds.Height) / 2);
+        if (r <= 0) return;
+
+        switch (look.Kind)
+        {
+            case DiscKind.BlackHole: DrawBlackHole(ctx, c, r, look); break;
+            case DiscKind.Neutron: DrawNeutron(ctx, c, r, look); break;
+            case DiscKind.Star or DiscKind.WhiteDwarf: DrawStar(ctx, c, r, look); break;
+            default: DrawPlanet(ctx, c, r, look); break;
+        }
+
+        if (IsSelected) DrawTargetFrame(ctx, c, Math.Min(Bounds.Width, Bounds.Height) / 2 - 1);
+    }
+
+    // ---- Stars ------------------------------------------------------------------------------
+
+    private static void DrawStar(DrawingContext ctx, Point c, double r, BodyLook look)
+    {
+        // Corona, then the photosphere: white-hot in the middle, the star's colour at the limb.
+        var glow = look.Kind == DiscKind.WhiteDwarf ? 2.4 : 1.75;
+        ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0, WithA(look.Color, 0)), (1 / glow, WithA(look.Color, 150)),
+                (0.62, WithA(look.Color, 60)), (1, WithA(look.Color, 0))),
+            null, c, r * glow, r * glow);
+        if (look.Rings) DrawRings(ctx, c, r, look.RingColor, front: false);
+        ctx.DrawEllipse(Radial(0.45, 0.42, 0.62, (0, Colors.White), (0.45, Mix(look.Color, Colors.White, 0.55)),
+                (1, Shade(look.Color, 0.82))),
+            null, c, r, r);
+        if (look.Rings) DrawRings(ctx, c, r, look.RingColor, front: true);
+    }
+
+    private static void DrawNeutron(DrawingContext ctx, Point c, double r, BodyLook look)
+    {
+        // A small, fierce point with its two jets.
+        var core = r * 0.55;
+        var jet = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0.5, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0.5, 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(WithA(look.Color, 0), 0), new GradientStop(WithA(look.Color, 200), 0.5),
+                new GradientStop(WithA(look.Color, 0), 1),
+            },
+        };
+        var m = Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(Math.PI / 9) * Matrix.CreateTranslation(c.X, c.Y);
+        using (ctx.PushTransform(m))
+            ctx.DrawRectangle(jet, null, new Rect(c.X - core * 0.18, c.Y - r * 1.8, core * 0.36, r * 3.6));
+        ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0, WithA(look.Color, 230)), (0.35, WithA(look.Color, 90)), (1, WithA(look.Color, 0))),
+            null, c, r * 1.4, r * 1.4);
+        ctx.DrawEllipse(Radial(0.45, 0.45, 0.6, (0, Colors.White), (1, look.Color)), null, c, core, core);
+    }
+
+    private static void DrawBlackHole(DrawingContext ctx, Point c, double r, BodyLook look)
+    {
+        // Accretion disc, flattened and tilted, the shadow on top, and the thin bright photon ring.
+        var m = Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(-Math.PI / 14) * Matrix.CreateTranslation(c.X, c.Y);
+        var disc = Radial(0.5, 0.5, 0.5, (0, WithA(look.Color, 0)), (0.42, WithA(look.Color, 0)), (0.55, WithA(Colors.White, 230)),
+            (0.7, WithA(look.Color, 200)), (1, WithA(look.Color, 0)));
+        using (ctx.PushTransform(m)) ctx.DrawEllipse(disc, null, c, r * 1.85, r * 0.55);
+        ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0.6, WithA(look.Color, 0)), (0.78, WithA(look.Color, 120)), (1, WithA(look.Color, 0))),
+            null, c, r * 1.25, r * 1.25);
+        ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#020304")), new Pen(new SolidColorBrush(WithA(Colors.White, 200)), Math.Max(1, r * 0.06)),
+            c, r * 0.82, r * 0.82);
+        // The near side of the disc passes in front of the shadow.
+        using (ctx.PushTransform(m))
+        using (ctx.PushClip(new Rect(c.X - r * 2, c.Y, r * 4, r)))
+            ctx.DrawEllipse(disc, null, c, r * 1.85, r * 0.55);
+    }
+
+    // ---- Planets ----------------------------------------------------------------------------
+
+    private static void DrawPlanet(DrawingContext ctx, Point c, double r, BodyLook look)
+    {
+        if (look.Atmosphere is { } atmo)
+            ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0.78, WithA(atmo, 0)), (0.84, WithA(atmo, 140)), (1, WithA(atmo, 0))),
+                null, c, r * 1.22, r * 1.22);
+
+        if (look.Rings) DrawRings(ctx, c, r, look.RingColor, front: false);
+
+        var disc = new EllipseGeometry(new Rect(c.X - r, c.Y - r, r * 2, r * 2));
+        using (ctx.PushGeometryClip(disc))
+        {
+            ctx.DrawEllipse(new SolidColorBrush(look.Color), null, c, r, r);
+            if (look.Bands) DrawBands(ctx, c, r, look);
+            else DrawSurface(ctx, c, r, look);
+            // Light from the upper left; the night side falls off to near black.
+            ctx.DrawEllipse(Radial(0.32, 0.28, 0.95, (0, WithA(Colors.White, 70)), (0.35, WithA(Colors.White, 0)),
+                    (0.7, WithA(Colors.Black, 90)), (1, WithA(Colors.Black, 230))),
+                null, c, r, r);
+        }
+
+        if (look.Atmosphere is { } a2)
+            ctx.DrawEllipse(null, new Pen(new SolidColorBrush(WithA(a2, 110)), Math.Max(0.8, r * 0.05)), c, r, r);
+
+        if (look.Rings) DrawRings(ctx, c, r, look.RingColor, front: true);
+    }
+
+    /// <summary>Gas giants: soft horizontal bands, slightly different for every body.</summary>
+    private static void DrawBands(DrawingContext ctx, Point c, double r, BodyLook look)
+    {
+        var rnd = new Random(look.Seed);
+        var y = c.Y - r;
+        while (y < c.Y + r)
+        {
+            var h = r * (0.08 + rnd.NextDouble() * 0.22);
+            var tone = rnd.NextDouble() < 0.5 ? Shade(look.Color, 0.78 + rnd.NextDouble() * 0.12) : Mix(look.Color, Colors.White, 0.12 + rnd.NextDouble() * 0.2);
+            ctx.DrawRectangle(new SolidColorBrush(WithA(tone, 150)), null, new Rect(c.X - r, y, r * 2, h));
+            y += h + r * rnd.NextDouble() * 0.12;
+        }
+    }
+
+    /// <summary>Solid bodies: a few soft patches so they do not look like flat discs.</summary>
+    private static void DrawSurface(DrawingContext ctx, Point c, double r, BodyLook look)
+    {
+        var rnd = new Random(look.Seed);
+        for (var i = 0; i < 5; i++)
+        {
+            var px = c.X + (rnd.NextDouble() - 0.5) * r * 1.6;
+            var py = c.Y + (rnd.NextDouble() - 0.5) * r * 1.6;
+            var pr = r * (0.2 + rnd.NextDouble() * 0.35);
+            var tone = rnd.NextDouble() < 0.6 ? Shade(look.Color, 0.75) : Mix(look.Color, Colors.White, 0.25);
+            ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0, WithA(tone, 120)), (1, WithA(tone, 0))), null, new Point(px, py), pr, pr * 0.8);
+        }
+    }
+
+    /// <summary>The ring system, tilted. The back half is drawn before the body, the front half after.</summary>
+    private static void DrawRings(DrawingContext ctx, Point c, double r, Color color, bool front)
+    {
+        var m = Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(-Math.PI / 10) * Matrix.CreateTranslation(c.X, c.Y);
+        using var t = ctx.PushTransform(m);
+        using var clip = ctx.PushClip(front
+            ? new Rect(c.X - r * 3, c.Y, r * 6, r * 3)
+            : new Rect(c.X - r * 3, c.Y - r * 3, r * 6, r * 3));
+        ctx.DrawEllipse(null, new Pen(new SolidColorBrush(WithA(color, 120)), r * 0.28), c, r * 1.62, r * 0.42);
+        ctx.DrawEllipse(null, new Pen(new SolidColorBrush(WithA(color, 200)), Math.Max(0.7, r * 0.06)), c, r * 1.78, r * 0.47);
+        ctx.DrawEllipse(null, new Pen(new SolidColorBrush(WithA(color, 90)), Math.Max(0.5, r * 0.04)), c, r * 1.42, r * 0.36);
+    }
+
+    // ---- Selection --------------------------------------------------------------------------
+
+    /// <summary>Four corner brackets, like the app's logo.</summary>
+    private void DrawTargetFrame(DrawingContext ctx, Point c, double h)
+    {
+        IBrush brush = this.TryFindResource("AccentBrush", out var b) && b is IBrush ib ? ib : Brushes.Cyan;
+        var pen = new Pen(brush, 1.4, lineCap: PenLineCap.Square);
+        var k = Math.Max(5, h * 0.32);
+        foreach (var (sx, sy) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
+        {
+            var corner = new Point(c.X + sx * h, c.Y + sy * h);
+            ctx.DrawLine(pen, corner, new Point(corner.X - sx * k, corner.Y));
+            ctx.DrawLine(pen, corner, new Point(corner.X, corner.Y - sy * k));
+        }
+    }
+
+    // ---- Helpers ----------------------------------------------------------------------------
+
+    private static RadialGradientBrush Radial(double cx, double cy, double radius, params (double Offset, Color Color)[] stops)
+    {
+        var brush = new RadialGradientBrush
+        {
+            Center = new RelativePoint(cx, cy, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(cx, cy, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(radius, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(radius, RelativeUnit.Relative),
+        };
+        foreach (var (o, col) in stops) brush.GradientStops.Add(new GradientStop(col, o));
+        return brush;
+    }
+
+    private static Color WithA(Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);
+    private static Color WithA(Color c, int a) => WithA(c, (byte)Math.Clamp(a, 0, 255));
+
+    private static Color Shade(Color c, double k) =>
+        Color.FromRgb((byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k));
+
+    private static Color Mix(Color a, Color b, double t) =>
+        Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+}
+
+/// <summary>A sparse field of faint stars behind a body picture. The same field every time for the same seed.</summary>
+public sealed class StarField : Avalonia.Controls.Control
+{
+    public static readonly StyledProperty<int> SeedProperty = AvaloniaProperty.Register<StarField, int>(nameof(Seed), 7);
+
+    static StarField() => AffectsRender<StarField>(SeedProperty);
+
+    public int Seed { get => GetValue(SeedProperty); set => SetValue(SeedProperty, value); }
+
+    public override void Render(DrawingContext ctx)
+    {
+        var rnd = new Random(Seed);
+        var n = (int)(Bounds.Width * Bounds.Height / 900);
+        for (var i = 0; i < n; i++)
+        {
+            var x = rnd.NextDouble() * Bounds.Width;
+            var y = rnd.NextDouble() * Bounds.Height;
+            var a = (byte)(40 + rnd.Next(150));
+            var s = rnd.NextDouble() < 0.08 ? 1.3 : 0.7;
+            ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(a, 220, 235, 255)), null, new Point(x, y), s, s);
+        }
+    }
+}

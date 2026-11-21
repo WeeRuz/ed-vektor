@@ -1,0 +1,374 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.ExplorationView"
+             x:DataType="vm:ExplorationViewModel">
+  <!-- Exploration. Tab 1: Current system. The strip draws the system, the list has the numbers, the card the body. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="StackPanel.statBlock">
+      <Setter Property="Spacing" Value="3" />
+      <Setter Property="Margin" Value="0,0,36,8" />
+      <Setter Property="MinWidth" Value="170" />
+    </Style>
+
+    <!-- Chips -->
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Border.chip.first">
+      <Setter Property="Background" Value="#26E8C25A" />
+    </Style>
+    <Style Selector="Border.chip.first TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="Border.chip.mapped">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip.mapped TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.chip.map">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.chip.map TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.chip.bio">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.bio TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.bio.done">
+      <Setter Property="Background" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.bio.done TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="Border.chip.geo">
+      <Setter Property="Background" Value="#1AFF7A1A" />
+    </Style>
+    <Style Selector="Border.chip.geo TextBlock">
+      <Setter Property="Foreground" Value="#FFB27A" />
+    </Style>
+    <Style Selector="Border.chip.plain">
+      <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+    </Style>
+    <Style Selector="Border.chip.plain TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="Border.chip.foot">
+      <Setter Property="Background" Value="#1A7AA7FF" />
+    </Style>
+    <Style Selector="Border.chip.foot TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
+    </Style>
+
+    <!-- The strip -->
+    <Style Selector="Button.disc">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+      <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <Style Selector="Button.disc:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <Style Selector="Button.disc:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+    </Style>
+    <Style Selector="StackPanel.column.group">
+      <Setter Property="Margin" Value="22,0,0,0" />
+    </Style>
+    <Style Selector="TextBlock.bodyName">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.bodyName.selected">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.valuable">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+
+    <!-- The list -->
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="0,0,14,0" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="TextBlock.th.num">
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+   <!-- ==================================== Current system ==================================== -->
+   <Panel IsVisible="{Binding IsCurrentTab}">
+   <Panel DataContext="{Binding Current}" x:DataType="vm:CurrentSystemViewModel">
+
+    <!-- Reading the history -->
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+
+    <!-- No journal -->
+    <Border Classes="card" IsVisible="{Binding IsNotFound}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
+      <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <ui:Glyph Data="{StaticResource Icon.Warning}" Foreground="{StaticResource WarnBrush}" Width="22" Height="22" />
+          <TextBlock Classes="headline" VerticalAlignment="Center" Text="No journal files found" />
+        </StackPanel>
+        <TextBlock Classes="dim" TextWrapping="Wrap" Text="The system comes from the game's journal. Choose the journal folder in Settings." />
+      </StackPanel>
+    </Border>
+
+    <!-- Journal read, but it never said where you are -->
+    <Border Classes="card" IsVisible="{Binding HasNoSystem}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
+      <TextBlock Classes="dim" TextWrapping="Wrap" Text="The journal has not said which system you are in yet. Jump, or load the game, and it shows up here." />
+    </Border>
+
+    <Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding HasSystem}">
+
+      <!-- Summary -->
+      <Border Classes="card">
+        <Grid ColumnDefinitions="Auto,Auto,*">
+          <ui:Glyph Data="{StaticResource Icon.Exploration}" Foreground="{StaticResource AccentBrush}" Width="26" Height="26" VerticalAlignment="Top" Margin="0,4,0,0" />
+          <StackPanel Grid.Column="1" Margin="12,0,40,0" Spacing="2" MaxWidth="460">
+            <SelectableTextBlock Classes="title display" TextWrapping="Wrap" Text="{Binding SystemName}" />
+            <TextBlock Classes="caption dim" TextTrimming="CharacterEllipsis" Text="{Binding MainStarText}" />
+            <TextBlock Classes="caption faint" TextTrimming="CharacterEllipsis" Text="{Binding ArrivedText}" />
+          </StackPanel>
+          <WrapPanel Grid.Column="2" Margin="0,4,0,-8">
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="Bodies" />
+              <TextBlock Classes="stat" Classes.valuable="{Binding AllFound}" Text="{Binding BodiesText}" />
+              <ProgressBar Width="170" Height="3" MinHeight="3" HorizontalAlignment="Left" Value="{Binding BodiesProgress}"
+                           Foreground="{StaticResource AccentBrush}" Background="{StaticResource SeparatorBrush}" />
+              <TextBlock Classes="caption faint" Text="{Binding BodiesCaption}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="Data value" ToolTip.Tip="Estimated from the scans; the game does not write values to the journal" />
+              <TextBlock Classes="stat" Text="{Binding ValueText}" />
+              <TextBlock Classes="caption faint" Text="{Binding ValueCaption}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="First discovered" ToolTip.Tip="Bodies nobody had scanned before you" />
+              <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" IsVisible="{Binding HasFirsts}" Text="{Binding FirstText}" />
+              <TextBlock Classes="stat" IsVisible="{Binding !HasFirsts}" Text="{Binding FirstText}" />
+              <TextBlock Classes="caption faint" Text="{Binding FirstCaption}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="Signals" />
+              <TextBlock Classes="stat" Text="{Binding SignalsText}" />
+              <TextBlock Classes="caption faint" Text="{Binding SignalsCaption}" />
+            </StackPanel>
+          </WrapPanel>
+        </Grid>
+      </Border>
+
+      <!-- The system, drawn -->
+      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" Padding="0" ClipToBounds="True" IsVisible="{Binding HasBodies}">
+        <Panel>
+          <ui:StarField Seed="11" Opacity="0.6" />
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="250">
+            <Grid Margin="16,10,16,10">
+              <!-- The orbit line through the middle of the discs -->
+              <Border Height="1" VerticalAlignment="Top" Margin="0,46,0,0" Background="{StaticResource SeparatorBrush}" />
+              <StackPanel Orientation="Horizontal">
+                <ItemsControl ItemsSource="{Binding Strip}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:StripColumn">
+                      <StackPanel Classes="column" Classes.group="{Binding StartsGroup}" Width="104" Spacing="1">
+                        <Button Classes="disc" Height="92" Command="{Binding Top.SelectCommand}" ToolTip.Tip="{Binding Top.FullName}">
+                          <ui:BodyDisc Look="{Binding Top.Look}" Diameter="{Binding Top.StripDiameter}" Frame="1.6"
+                                       IsSelected="{Binding Top.IsSelected}" />
+                        </Button>
+                        <TextBlock Classes="bodyName" Classes.selected="{Binding Top.IsSelected}" HorizontalAlignment="Center"
+                                   Text="{Binding Top.ShortName}" />
+                        <TextBlock Classes="caption faint" Classes.valuable="{Binding Top.IsValuableType}" HorizontalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="100" Text="{Binding Top.TypeText}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="4,3,0,0">
+                          <Border Classes="chip first" IsVisible="{Binding Top.IsFirstDiscovery}" ToolTip.Tip="First discovered by you">
+                            <TextBlock Text="1ST" />
+                          </Border>
+                          <Border Classes="chip bio" Classes.done="{Binding Top.IsBioDone}" IsVisible="{Binding Top.HasBio}" ToolTip.Tip="{Binding Top.BioTip}">
+                            <TextBlock Text="{Binding Top.BioText}" />
+                          </Border>
+                          <Border Classes="chip map" IsVisible="{Binding Top.IsWorthMapping}" ToolTip.Tip="Worth mapping">
+                            <TextBlock Text="MAP" />
+                          </Border>
+                        </StackPanel>
+                        <!-- Moons -->
+                        <ItemsControl ItemsSource="{Binding Moons}" Margin="0,6,0,0">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:BodyRowViewModel">
+                              <Button Classes="disc" HorizontalContentAlignment="Left" Command="{Binding SelectCommand}" ToolTip.Tip="{Binding FullName}">
+                                <Grid ColumnDefinitions="30,*" Height="24" Margin="{Binding MoonIndent}">
+                                  <ui:BodyDisc Look="{Binding Look}" Diameter="{Binding StripDiameter}" Frame="1.5" IsSelected="{Binding IsSelected}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="3">
+                                    <TextBlock Classes="bodyName caption" Classes.selected="{Binding IsSelected}" Text="{Binding ShortName}" />
+                                    <Ellipse Width="5" Height="5" Fill="{StaticResource GoodBrush}" IsVisible="{Binding HasBio}" />
+                                    <Ellipse Width="5" Height="5" Fill="{StaticResource GoldBrush}" IsVisible="{Binding IsFirstDiscovery}" />
+                                  </StackPanel>
+                                </Grid>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <!-- Bodies the discovery scan counted, not scanned yet -->
+                <Border IsVisible="{Binding HasUnscanned}" Margin="22,31,0,0" VerticalAlignment="Top" Height="30" Padding="12,0"
+                        BorderBrush="{StaticResource FaintBrush}" BorderThickness="1" Background="{StaticResource CardBrush}">
+                  <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="{Binding UnscannedText}" />
+                </Border>
+              </StackPanel>
+            </Grid>
+          </ScrollViewer>
+        </Panel>
+      </Border>
+
+      <!-- No bodies yet -->
+      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" IsVisible="{Binding HasNoBodies}">
+        <TextBlock Classes="dim" TextWrapping="Wrap"
+                   Text="No bodies scanned in this system yet. Honk with the discovery scanner and the stars and planets show up here as you scan them." />
+      </Border>
+
+      <!-- The list, and the selected body -->
+      <Grid Grid.Row="2" ColumnDefinitions="*,16,340" Margin="0,12,0,0" IsVisible="{Binding HasBodies}">
+        <Grid RowDefinitions="Auto,*">
+          <Grid Margin="12,6,12,4" ColumnDefinitions="1.6*,1.7*,90,86,86,70,76,2.4*">
+            <TextBlock Classes="th" Text="Body" />
+            <TextBlock Grid.Column="1" Classes="th" Text="Type" />
+            <TextBlock Grid.Column="2" Classes="th num" Text="Distance" />
+            <TextBlock Grid.Column="3" Classes="th num" Text="Value" ToolTip.Tip="Estimated value of the data now" />
+            <TextBlock Grid.Column="4" Classes="th num" Text="Mapped" ToolTip.Tip="Estimated value once mapped with probes" />
+            <TextBlock Grid.Column="5" Classes="th num" Text="Gravity" />
+            <TextBlock Grid.Column="6" Classes="th num" Text="Temp" />
+            <TextBlock Grid.Column="7" Classes="th" Text="Notes" />
+          </Grid>
+          <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="vm:BodyRowViewModel">
+                <Grid ColumnDefinitions="1.6*,1.7*,90,86,86,70,76,2.4*" Background="Transparent">
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="{Binding Indent}">
+                    <ui:BodyDisc Look="{Binding Look}" Diameter="12" Frame="1.6" VerticalAlignment="Center" />
+                    <TextBlock Classes="bodyName" VerticalAlignment="Center" Text="{Binding ShortName}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Classes="cell" Classes.valuable="{Binding IsValuableType}" Text="{Binding TypeText}" />
+                  <TextBlock Grid.Column="2" Classes="cell num" Text="{Binding DistanceText}" />
+                  <TextBlock Grid.Column="3" Classes="cell num" Foreground="{StaticResource TextBrush}" Text="{Binding ValueText}" />
+                  <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding MappedText}" />
+                  <TextBlock Grid.Column="5" Classes="cell num" Text="{Binding GravityText}" />
+                  <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding TemperatureText}" />
+                  <StackPanel Grid.Column="7" Orientation="Horizontal" ClipToBounds="True">
+                    <Border Classes="chip first" IsVisible="{Binding IsFirstDiscovery}" ToolTip.Tip="First discovered by you"><TextBlock Text="1ST" /></Border>
+                    <Border Classes="chip mapped" IsVisible="{Binding IsMapped}" ToolTip.Tip="{Binding MappedTip}"><TextBlock Text="MAPPED" /></Border>
+                    <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}" ToolTip.Tip="Worth mapping"><TextBlock Text="MAP" /></Border>
+                    <Border Classes="chip bio" Classes.done="{Binding IsBioDone}" IsVisible="{Binding HasBio}" ToolTip.Tip="{Binding BioTip}"><TextBlock Text="{Binding BioText}" /></Border>
+                    <Border Classes="chip geo" IsVisible="{Binding HasGeo}" ToolTip.Tip="Geological signals"><TextBlock Text="{Binding GeoText}" /></Border>
+                    <Border Classes="chip plain" IsVisible="{Binding IsTerraformable}" ToolTip.Tip="Terraformable"><TextBlock Text="TF" /></Border>
+                    <Border Classes="chip plain" IsVisible="{Binding IsLandable}" ToolTip.Tip="Landable"><TextBlock Text="LAND" /></Border>
+                    <Border Classes="chip foot" IsVisible="{Binding IsFirstFootfall}" ToolTip.Tip="Nobody has set foot here yet"><TextBlock Text="FOOTFALL" /></Border>
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+
+        <!-- The selected body -->
+        <Border Grid.Column="2" Classes="card" Padding="0" VerticalAlignment="Stretch" IsVisible="{Binding HasSelected}">
+          <ScrollViewer DataContext="{Binding Selected}" x:DataType="vm:BodyRowViewModel">
+            <StackPanel Spacing="12" Margin="0,0,0,18">
+              <Panel Height="190" ClipToBounds="True" Background="{StaticResource FieldBrush}">
+                <ui:StarField Seed="{Binding Body.BodyId}" />
+                <ui:BodyDisc Look="{Binding Look}" Diameter="96" Frame="1.9" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Panel>
+              <StackPanel Margin="18,0" Spacing="3">
+                <SelectableTextBlock Classes="headline" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Text="{Binding FullName}" />
+                <TextBlock Classes="dim" Classes.valuable="{Binding IsValuableType}" Text="{Binding TypeText}" />
+                <TextBlock Classes="caption" Foreground="{StaticResource GoldBrush}" IsVisible="{Binding IsFirstDiscovery}" Text="{Binding DiscoveryText}" />
+                <TextBlock Classes="caption faint" IsVisible="{Binding !IsFirstDiscovery}" Text="{Binding DiscoveryText}" />
+                <TextBlock Classes="caption" Foreground="{StaticResource AccentSoftBrush}" Text="{Binding MappingText}" />
+                <WrapPanel Margin="0,6,0,0">
+                  <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}"><TextBlock Text="WORTH MAPPING" /></Border>
+                  <Border Classes="chip bio" Classes.done="{Binding IsBioDone}" IsVisible="{Binding HasBio}"><TextBlock Text="{Binding BioText}" /></Border>
+                  <Border Classes="chip geo" IsVisible="{Binding HasGeo}"><TextBlock Text="{Binding GeoText}" /></Border>
+                  <Border Classes="chip plain" IsVisible="{Binding IsTerraformable}"><TextBlock Text="TERRAFORMABLE" /></Border>
+                  <Border Classes="chip foot" IsVisible="{Binding IsFirstFootfall}"><TextBlock Text="FIRST FOOTFALL" /></Border>
+                </WrapPanel>
+              </StackPanel>
+
+              <ItemsControl Margin="18,0" ItemsSource="{Binding Facts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:Fact">
+                    <Grid ColumnDefinitions="104,*" Margin="0,2">
+                      <TextBlock Classes="caption faint" Text="{Binding Label}" />
+                      <TextBlock Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{Binding Value}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <StackPanel Margin="18,0" Spacing="4" IsVisible="{Binding HasSignals}">
+                <TextBlock Classes="th" Text="Signals" />
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding SignalsText}" />
+              </StackPanel>
+
+              <StackPanel Margin="18,0" Spacing="4" IsVisible="{Binding HasBiology}">
+                <TextBlock Classes="th" Text="Biology" />
+                <ItemsControl ItemsSource="{Binding Biology}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:Fact">
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                        <TextBlock Classes="caption" Foreground="{StaticResource GoodBrush}" TextTrimming="CharacterEllipsis" Text="{Binding Label}" />
+                        <TextBlock Grid.Column="1" Classes="caption faint" Margin="8,0,0,0" Text="{Binding Value}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Grid>
+   </Panel>
+   </Panel>
+  </Panel>
+</UserControl>

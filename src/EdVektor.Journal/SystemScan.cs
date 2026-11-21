@@ -1,0 +1,407 @@
+using System.Text.Json;
+
+namespace EdVektor.Journal;
+
+/// <summary>A ring or belt of a body, from its Scan.</summary>
+/// <param name="Class">"Icy", "Rocky", "Metal rich" or "Metallic".</param>
+/// <param name="InnerKm">Inner radius, km.</param>
+/// <param name="OuterKm">Outer radius, km.</param>
+public sealed record BodyRing(string Name, string Class, double InnerKm, double OuterKm)
+{
+    /// <summary>A belt (around a star) rather than a ring (around a planet).</summary>
+    public bool IsBelt => Name.EndsWith(" Belt", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>A signal on a body (biological, geological, …), from FSSBodySignals or SAASignalsFound.</summary>
+/// <param name="Type">Short name: "Biological", "Geological", "Human", "Thargoid", "Guardian", "Other" or the game's own.</param>
+public sealed record BodySignal(string Type, int Count);
+
+/// <summary>Where you are with one species on a body: logged (1 of 3), sampled (2 of 3) or analysed (done).</summary>
+public sealed record OrganicProgress(string Genus, string Species, int Stage);
+
+/// <summary>A signal in the system that is not a body: a station, a carrier, a USS, a megaship…</summary>
+public sealed record SystemSignal(string Name, string Type);
+
+/// <summary>One body of the current system as the journal tells it. Filled in by Scan, signals and mapping.</summary>
+public sealed class ScannedBody
+{
+    public ScannedBody(int bodyId, string name)
+    {
+        BodyId = bodyId;
+        Name = name;
+    }
+
+    public int BodyId { get; }
+    public string Name { get; internal set; }
+
+    /// <summary>True once a Scan for the body has been seen (signals alone come in before it).</summary>
+    public bool IsScanned { get; internal set; }
+
+    /// <summary>
+    /// What the body orbits, nearest first, as (kind, body id) where kind is "Star", "Planet", "Ring" or "Null"
+    /// (a barycentre). Empty for the main star.
+    /// </summary>
+    public IReadOnlyList<(string Kind, int Id)> Parents { get; internal set; } = [];
+
+    public string? StarType { get; internal set; }
+    public int? Subclass { get; internal set; }
+    public string? Luminosity { get; internal set; }
+    public string? PlanetClass { get; internal set; }
+    public bool IsStar => StarType is not null;
+    public bool IsPlanet => PlanetClass is not null;
+
+    /// <summary>Solar masses for a star, Earth masses for a planet.</summary>
+    public double Mass { get; internal set; }
+    public double RadiusKm { get; internal set; }
+    /// <summary>Surface gravity in g.</summary>
+    public double? Gravity { get; internal set; }
+    public double? TemperatureK { get; internal set; }
+    /// <summary>Surface pressure in atmospheres.</summary>
+    public double? PressureAtm { get; internal set; }
+    public double DistanceLs { get; internal set; }
+    /// <summary>Size of the orbit (semi-major axis) in light seconds, around what it orbits.</summary>
+    public double? SemiMajorAxisLs { get; internal set; }
+    public double? OrbitalPeriodDays { get; internal set; }
+    public double? RotationDays { get; internal set; }
+    public bool TidalLock { get; internal set; }
+    public bool Landable { get; internal set; }
+    /// <summary>e.g. "thin sulphur dioxide atmosphere"; empty when there is none.</summary>
+    public string Atmosphere { get; internal set; } = "";
+    public IReadOnlyList<(string Name, double Percent)> AtmosphereComposition { get; internal set; } = [];
+    public string Volcanism { get; internal set; } = "";
+    public string TerraformState { get; internal set; } = "";
+    public bool Terraformable => TerraformState is "Terraformable" or "Terraforming" or "Terraformed";
+    public IReadOnlyList<BodyRing> Rings { get; internal set; } = [];
+    public IReadOnlyList<(string Name, double Percent)> Materials { get; internal set; } = [];
+    /// <summary>Ice, rock and metal, in percent.</summary>
+    public IReadOnlyList<(string Name, double Percent)> Composition { get; internal set; } = [];
+    public double? AgeMillionYears { get; internal set; }
+    public double? AbsoluteMagnitude { get; internal set; }
+
+    /// <summary>Somebody had scanned it before (at your first scan of it).</summary>
+    public bool WasDiscovered { get; internal set; } = true;
+    /// <summary>Somebody had mapped it before (at your first scan of it).</summary>
+    public bool WasMapped { get; internal set; } = true;
+    /// <summary>Somebody has set foot on it; null when the game did not say.</summary>
+    public bool? WasFootfalled { get; internal set; }
+
+    /// <summary>You mapped it with probes (SAAScanComplete).</summary>
+    public bool Mapped { get; internal set; }
+    public int? ProbesUsed { get; internal set; }
+    public int? EfficiencyTarget { get; internal set; }
+    public bool MappedEfficiently => Mapped && ProbesUsed <= EfficiencyTarget;
+
+    public IReadOnlyList<BodySignal> Signals { get; internal set; } = [];
+    /// <summary>Genera on the body, known after mapping it (SAASignalsFound).</summary>
+    public IReadOnlyList<string> Genuses { get; internal set; } = [];
+    /// <summary>Species you have scanned with the genetic sampler, by species.</summary>
+    public Dictionary<string, OrganicProgress> Organics { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public int BioSignals => Signals.FirstOrDefault(s => s.Type == "Biological")?.Count ?? 0;
+    public int GeoSignals => Signals.FirstOrDefault(s => s.Type == "Geological")?.Count ?? 0;
+
+    /// <summary>You are the first to scan it.</summary>
+    public bool FirstDiscovery => IsScanned && !WasDiscovered;
+
+    /// <summary>
+    /// A mapping counts as first when nobody had mapped it before. A Scan written after your own mapping already
+    /// says WasMapped, so the first scan's answer is kept; nobody maps an undiscovered body first.
+    /// </summary>
+    public bool FirstMapping => !WasMapped || !WasDiscovered;
+
+    /// <summary>Estimated value of the data as it is now (scanned, and mapped if you did).</summary>
+    public long Value => !IsScanned ? 0
+        : IsStar ? ExplorationValue.Star(StarType!, Mass, FirstDiscovery)
+        : IsPlanet ? ExplorationValue.Planet(PlanetClass!, Terraformable, Mass, FirstDiscovery, Mapped, FirstMapping, MappedEfficiently)
+        : 0;
+
+    /// <summary>Estimated value once mapped efficiently (what it is worth going to); null for stars and belts.</summary>
+    public long? MappedValue => IsScanned && IsPlanet
+        ? ExplorationValue.Planet(PlanetClass!, Terraformable, Mass, FirstDiscovery, true, FirstMapping, Mapped ? MappedEfficiently : true)
+        : null;
+
+    /// <summary>The body this one orbits directly, if that is a star or planet.</summary>
+    public int? ParentBodyId => Parents.Count > 0 && Parents[0].Kind is "Star" or "Planet" ? Parents[0].Id : null;
+
+    /// <summary>A moon: it orbits a planet.</summary>
+    public bool IsMoon => Parents.Count > 0 && Parents[0].Kind == "Planet";
+}
+
+/// <summary>The system you are in, with every body and signal the journal has told about since you arrived.</summary>
+public sealed class SystemScan
+{
+    public SystemScan(string name, long? address, DateTimeOffset arrived)
+    {
+        Name = name;
+        Address = address;
+        Arrived = arrived;
+    }
+
+    public string Name { get; }
+    public long? Address { get; }
+    public DateTimeOffset Arrived { get; }
+    public (double X, double Y, double Z)? Position { get; internal set; }
+
+    /// <summary>Bodies in the system, from the discovery scan (honk); null until then.</summary>
+    public int? BodyCount { get; internal set; }
+    /// <summary>Signals that are not bodies, from the discovery scan.</summary>
+    public int? NonBodyCount { get; internal set; }
+    /// <summary>How much of the system the honk revealed, 0 to 1.</summary>
+    public double? HonkProgress { get; internal set; }
+    /// <summary>Every body has been found (FSSAllBodiesFound).</summary>
+    public bool AllBodiesFound { get; internal set; }
+
+    public Dictionary<int, ScannedBody> Bodies { get; } = [];
+    public List<SystemSignal> Signals { get; } = [];
+
+    public IEnumerable<ScannedBody> Scanned => Bodies.Values.Where(b => b.IsScanned);
+
+    /// <summary>Bodies scanned that count towards the FSS total (stars and planets, not belt clusters).</summary>
+    public int ScannedCount => Scanned.Count(b => b.IsStar || b.IsPlanet);
+
+    /// <summary>The system's data as it is now, plus the bonus for finding every body.</summary>
+    public long Value => Scanned.Sum(b => b.Value) + (AllBodiesFound && BodyCount is { } n ? 1000L * n : 0);
+
+    /// <summary>What it would be worth with every scanned planet mapped.</summary>
+    public long ValueIfMapped => Scanned.Sum(b => b.MappedValue ?? b.Value) + (AllBodiesFound && BodyCount is { } n ? 1000L * n : 0);
+}
+
+/// <summary>
+/// Follows the system you are in through the journal: arrival, the discovery scan, body scans, signals, mapping and
+/// organic samples. Arriving in another system starts a fresh <see cref="SystemScan"/>.
+/// </summary>
+/// <remarks>Not thread-safe. Feed it events oldest first.</remarks>
+public sealed class SystemScanTracker : IJournalObserver
+{
+    /// <summary>The events it reads.</summary>
+    public static readonly HashSet<string> Events = new(StringComparer.Ordinal)
+    {
+        "Location", "FSDJump", "CarrierJump", "FSSDiscoveryScan", "FSSAllBodiesFound", "Scan", "FSSBodySignals",
+        "SAASignalsFound", "SAAScanComplete", "FSSSignalDiscovered", "ScanOrganic",
+    };
+
+    /// <summary>Events that move you to another system: reading history can start at the last of these.</summary>
+    public static readonly HashSet<string> ArrivalEvents = new(StringComparer.Ordinal) { "Location", "FSDJump", "CarrierJump" };
+
+    public SystemScan? Current { get; private set; }
+
+    public bool Wants(string eventName) => Events.Contains(eventName);
+
+    void IJournalObserver.Observe(string eventName, DateTimeOffset timestamp, JsonElement data) => Observe(eventName, timestamp, data);
+
+    /// <summary>Applies one event; true when the current system changed.</summary>
+    public bool Observe(string eventName, DateTimeOffset timestamp, JsonElement e)
+    {
+        switch (eventName)
+        {
+            case "Location" or "FSDJump" or "CarrierJump":
+                return Arrive(e, timestamp);
+        }
+
+        var sys = Current;
+        if (sys is null) return false;
+        // Events of another system (a scan of somewhere else, late lines) are left out.
+        if (Long(e, "SystemAddress") is { } address && sys.Address is { } here && address != here) return false;
+
+        switch (eventName)
+        {
+            case "FSSDiscoveryScan":
+                sys.BodyCount = Int(e, "BodyCount") ?? sys.BodyCount;
+                sys.NonBodyCount = Int(e, "NonBodyCount") ?? sys.NonBodyCount;
+                sys.HonkProgress = Double(e, "Progress") ?? sys.HonkProgress;
+                return true;
+
+            case "FSSAllBodiesFound":
+                sys.AllBodiesFound = true;
+                if (Int(e, "Count") is { } count) sys.BodyCount = count;
+                return true;
+
+            case "Scan":
+                return OnScan(sys, e);
+
+            case "FSSBodySignals" or "SAASignalsFound":
+            {
+                if (BodyOf(sys, e) is not { } body) return false;
+                if (e.TryGetProperty("Signals", out var signals) && signals.ValueKind == JsonValueKind.Array)
+                    body.Signals = signals.EnumerateArray()
+                        .Select(s => new BodySignal(SignalType(Str(s, "Type"), Str(s, "Type_Localised")), Int(s, "Count") ?? 0))
+                        .ToList();
+                if (e.TryGetProperty("Genuses", out var genuses) && genuses.ValueKind == JsonValueKind.Array)
+                {
+                    var names = genuses.EnumerateArray()
+                        .Select(g => Str(g, "Genus_Localised") ?? Str(g, "Genus") ?? "")
+                        .Where(n => n.Length > 0)
+                        .ToList();
+                    if (names.Count > 0) body.Genuses = names;
+                }
+                return true;
+            }
+
+            case "SAAScanComplete":
+            {
+                if (BodyOf(sys, e) is not { } body) return false;
+                body.Mapped = true;
+                body.ProbesUsed = Int(e, "ProbesUsed");
+                body.EfficiencyTarget = Int(e, "EfficiencyTarget");
+                return true;
+            }
+
+            case "FSSSignalDiscovered":
+            {
+                var name = Str(e, "SignalName_Localised") ?? Str(e, "SignalName");
+                if (name is null) return false;
+                var type = Str(e, "SignalType") ?? (Bool(e, "IsStation") == true ? "Station" : Str(e, "USSType") is not null ? "USS" : "Other");
+                // The same signal can be written again (re-scans, after loading the game).
+                if (sys.Signals.Any(s => s.Name == name && s.Type == type)) return false;
+                sys.Signals.Add(new SystemSignal(name, type));
+                return true;
+            }
+
+            case "ScanOrganic":
+            {
+                if (Int(e, "Body") is not { } id || !sys.Bodies.TryGetValue(id, out var body)) return false;
+                var species = Str(e, "Species_Localised") ?? Str(e, "Species");
+                if (species is null) return false;
+                var stage = Str(e, "ScanType") switch { "Log" => 1, "Sample" => 2, "Analyse" => 3, _ => 0 };
+                var genus = Str(e, "Genus_Localised") ?? Str(e, "Genus") ?? "";
+                body.Organics[species] = new OrganicProgress(genus, species, stage);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private bool Arrive(JsonElement e, DateTimeOffset timestamp)
+    {
+        var name = Str(e, "StarSystem");
+        if (name is null) return false;
+        var address = Long(e, "SystemAddress");
+        // Location after loading the game, or a carrier jump with you not aboard: same system, keep what is known.
+        if (Current is { } now && (address is not null && now.Address == address || address is null && now.Name == name))
+            return false;
+        Current = new SystemScan(name, address, timestamp) { Position = Position(e) };
+        return true;
+    }
+
+    private static bool OnScan(SystemScan sys, JsonElement e)
+    {
+        if (Int(e, "BodyID") is not { } id || Str(e, "BodyName") is not { } name) return false;
+        if (!sys.Bodies.TryGetValue(id, out var b)) sys.Bodies[id] = b = new ScannedBody(id, name);
+        var first = !b.IsScanned;
+        b.Name = name;
+        b.IsScanned = true;
+
+        if (e.TryGetProperty("Parents", out var parents) && parents.ValueKind == JsonValueKind.Array)
+        {
+            var list = new List<(string, int)>();
+            foreach (var p in parents.EnumerateArray())
+                if (p.ValueKind == JsonValueKind.Object)
+                    foreach (var prop in p.EnumerateObject())
+                        if (prop.Value.ValueKind == JsonValueKind.Number) list.Add((prop.Name, prop.Value.GetInt32()));
+            b.Parents = list;
+        }
+
+        b.StarType = Str(e, "StarType") ?? b.StarType;
+        b.Subclass = Int(e, "Subclass") ?? b.Subclass;
+        b.Luminosity = Str(e, "Luminosity") ?? b.Luminosity;
+        b.PlanetClass = Str(e, "PlanetClass") ?? b.PlanetClass;
+        b.Mass = Double(e, b.IsStar ? "StellarMass" : "MassEM") ?? b.Mass;
+        if (Double(e, "Radius") is { } r) b.RadiusKm = r / 1000;
+        if (Double(e, "SurfaceGravity") is { } g) b.Gravity = g / 9.80665;
+        b.TemperatureK = Double(e, "SurfaceTemperature") ?? b.TemperatureK;
+        if (Double(e, "SurfacePressure") is { } pa) b.PressureAtm = pa / 101325;
+        b.DistanceLs = Double(e, "DistanceFromArrivalLS") ?? b.DistanceLs;
+        if (Double(e, "SemiMajorAxis") is { } sma) b.SemiMajorAxisLs = sma / 299_792_458;
+        if (Double(e, "OrbitalPeriod") is { } op) b.OrbitalPeriodDays = op / 86400;
+        if (Double(e, "RotationPeriod") is { } rp) b.RotationDays = rp / 86400;
+        b.TidalLock = Bool(e, "TidalLock") ?? b.TidalLock;
+        b.Landable = Bool(e, "Landable") ?? b.Landable;
+        b.Atmosphere = Str(e, "Atmosphere") ?? b.Atmosphere;
+        b.Volcanism = Str(e, "Volcanism") ?? b.Volcanism;
+        b.TerraformState = Str(e, "TerraformState") ?? b.TerraformState;
+        b.AgeMillionYears = Double(e, "Age_MY") ?? b.AgeMillionYears;
+        b.AbsoluteMagnitude = Double(e, "AbsoluteMagnitude") ?? b.AbsoluteMagnitude;
+        if (Shares(e, "AtmosphereComposition", "Name", "Percent") is { Count: > 0 } atmo) b.AtmosphereComposition = atmo;
+        if (Shares(e, "Materials", "Name", "Percent") is { Count: > 0 } mats) b.Materials = mats;
+        if (e.TryGetProperty("Composition", out var comp) && comp.ValueKind == JsonValueKind.Object)
+            b.Composition = comp.EnumerateObject()
+                .Where(p => p.Value.ValueKind == JsonValueKind.Number)
+                .Select(p => (p.Name, p.Value.GetDouble() * 100))
+                .ToList();
+        if (e.TryGetProperty("Rings", out var rings) && rings.ValueKind == JsonValueKind.Array)
+            b.Rings = rings.EnumerateArray()
+                .Select(x => new BodyRing(Str(x, "Name") ?? "", RingClass(Str(x, "RingClass")),
+                    (Double(x, "InnerRad") ?? 0) / 1000, (Double(x, "OuterRad") ?? 0) / 1000))
+                .ToList();
+
+        // WasDiscovered and WasMapped as they were at your first scan (a later scan can already count yours).
+        if (first)
+        {
+            b.WasDiscovered = Bool(e, "WasDiscovered") ?? true;
+            b.WasMapped = Bool(e, "WasMapped") ?? true;
+        }
+        b.WasFootfalled = Bool(e, "WasFootfalled") ?? b.WasFootfalled;
+        return true;
+    }
+
+    /// <summary>The body an event is about; a stub when it has not been scanned yet (signals come first).</summary>
+    private static ScannedBody? BodyOf(SystemScan sys, JsonElement e)
+    {
+        if (Int(e, "BodyID") is not { } id) return null;
+        if (sys.Bodies.TryGetValue(id, out var body)) return body;
+        var name = Str(e, "BodyName");
+        if (name is null) return null;
+        return sys.Bodies[id] = new ScannedBody(id, name);
+    }
+
+    internal static string SignalType(string? type, string? localised) => type switch
+    {
+        "$SAA_SignalType_Biological;" => "Biological",
+        "$SAA_SignalType_Geological;" => "Geological",
+        "$SAA_SignalType_Human;" => "Human",
+        "$SAA_SignalType_Thargoid;" => "Thargoid",
+        "$SAA_SignalType_Guardian;" => "Guardian",
+        "$SAA_SignalType_Other;" => "Other",
+        _ => localised ?? type ?? "Other",
+    };
+
+    private static string RingClass(string? c) => c switch
+    {
+        "eRingClass_Icy" => "Icy",
+        "eRingClass_Rocky" => "Rocky",
+        "eRingClass_MetalRich" => "Metal rich",
+        "eRingClass_Metalic" => "Metallic",
+        _ => c ?? "",
+    };
+
+    private static List<(string, double)>? Shares(JsonElement e, string key, string nameKey, string valueKey)
+    {
+        if (!e.TryGetProperty(key, out var arr) || arr.ValueKind != JsonValueKind.Array) return null;
+        return arr.EnumerateArray()
+            .Select(x => (Str(x, nameKey + "_Localised") ?? Str(x, nameKey) ?? "", Double(x, valueKey) ?? 0))
+            .Where(x => x.Item1.Length > 0)
+            .ToList();
+    }
+
+    private static (double, double, double)? Position(JsonElement e)
+    {
+        if (!e.TryGetProperty("StarPos", out var p) || p.ValueKind != JsonValueKind.Array || p.GetArrayLength() != 3) return null;
+        return (p[0].GetDouble(), p[1].GetDouble(), p[2].GetDouble());
+    }
+
+    private static string? Str(JsonElement e, string key) =>
+        e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static long? Long(JsonElement e, string key) =>
+        e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number
+            ? v.TryGetInt64(out var l) ? l : (long)v.GetDouble()
+            : null;
+
+    private static int? Int(JsonElement e, string key) => Long(e, key) is { } l ? (int)l : null;
+
+    private static double? Double(JsonElement e, string key) =>
+        e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+
+    private static bool? Bool(JsonElement e, string key) =>
+        e.TryGetProperty(key, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
+}
