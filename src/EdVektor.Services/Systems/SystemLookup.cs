@@ -79,6 +79,7 @@ public sealed class SystemLookup : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Task? _loop;
     private IReadOnlyList<RouteStop> _wanted = [];
+    private RouteStop? _here;
     private bool _dirty;
 
     /// <param name="cacheFile">Where answers are kept between runs; null keeps them in memory only.</param>
@@ -122,6 +123,44 @@ public sealed class SystemLookup : IAsyncDisposable
     {
         lock (_lock) _wanted = [.. stops];
         _wake.Release();
+    }
+
+    /// <summary>The system you are in: looked up before the route's systems. Null: none.</summary>
+    public void WantHere(RouteStop? stop)
+    {
+        lock (_lock) _here = stop;
+        _wake.Release();
+    }
+
+    /// <summary>
+    /// Forgets what EDSM and Spansh said about a system (and earlier failures), so it is asked again: after scanning
+    /// and uploading, to see whether the databases have it now.
+    /// </summary>
+    public void Refresh(RouteStop stop)
+    {
+        lock (_lock)
+        {
+            var e = EdsmKey(stop);
+            _edsmCache.Remove(e);
+            _edsm.Failed.Remove(e);
+            _edsm.RetryAt.Remove(e);
+            if (stop.SystemAddress is { } id)
+            {
+                var s = SpanshKey(id);
+                _spanshCache.Remove(s);
+                _spansh.Failed.Remove(s);
+                _spansh.RetryAt.Remove(s);
+            }
+            _dirty = true;
+        }
+        _wake.Release();
+        Changed?.Invoke();
+    }
+
+    /// <summary>When EDSM's answer for a system was received; null when there is none.</summary>
+    public DateTimeOffset? EdsmAsked(RouteStop stop)
+    {
+        lock (_lock) return _edsmCache.TryGetValue(EdsmKey(stop), out var c) ? c.Asked : null;
     }
 
     /// <summary>What EDSM said about a system; null when it has not been asked (or the answer went stale).</summary>
@@ -194,7 +233,7 @@ public sealed class SystemLookup : IAsyncDisposable
             if (now < service.NextAllowed) return null;
             while (service.Sent.Count > 0 && now - service.Sent.Peek() >= TimeSpan.FromHours(1)) service.Sent.Dequeue();
             if (service.Sent.Count >= PerHour) return null;
-            foreach (var stop in _wanted)
+            foreach (var stop in _here is { } here ? [here, .. _wanted] : _wanted)
             {
                 if (missingKey(stop) is not { } key) continue;
                 if (service.Failed.GetValueOrDefault(key) >= GiveUpAfter) continue;

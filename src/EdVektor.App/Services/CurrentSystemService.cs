@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Avalonia.Threading;
 using EdVektor.Journal;
+using EdVektor.Services.Systems;
 
 namespace EdVektor.App.Services;
 
@@ -15,9 +16,11 @@ public sealed class CurrentSystemService : IDisposable
     private SystemScanTracker _tracker = new();
     private int _generation;
 
-    public CurrentSystemService(JournalService journal)
+    public CurrentSystemService(JournalService journal, SystemLookup? lookup = null)
     {
         _journal = journal;
+        Lookup = lookup;
+        if (lookup is not null) lookup.Changed += () => Dispatcher.UIThread.Post(() => LookupsChanged?.Invoke());
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -25,6 +28,21 @@ public sealed class CurrentSystemService : IDisposable
 
     /// <summary>The system, its bodies or signals changed (or the history was read).</summary>
     public event Action? Changed;
+
+    /// <summary>EDSM and Spansh lookups; null in tests without them.</summary>
+    public SystemLookup? Lookup { get; }
+
+    /// <summary>An EDSM or Spansh answer came in (or a lookup started).</summary>
+    public event Action? LookupsChanged;
+
+    /// <summary>The system you are in, as the lookups know systems.</summary>
+    public RouteStop? Here => Current is { } s ? new RouteStop(s.Name, s.Address, null, s.Position) : null;
+
+    /// <summary>Asks EDSM and Spansh again about the system you are in.</summary>
+    public void RefreshLookups()
+    {
+        if (Here is { } here) Lookup?.Refresh(here);
+    }
 
     /// <summary>False until the journal history has been read.</summary>
     public bool IsReady { get; private set; }
@@ -47,7 +65,7 @@ public sealed class CurrentSystemService : IDisposable
                 if (generation != _generation) return;
                 _tracker = tracker;
                 IsReady = true;
-                Changed?.Invoke();
+                Updated();
             });
         });
     }
@@ -79,7 +97,13 @@ public sealed class CurrentSystemService : IDisposable
         if (!IsReady) return;
         var changed = false;
         foreach (var e in entries) changed |= Apply(_tracker, e);
-        if (changed) Changed?.Invoke();
+        if (changed) Updated();
+    }
+
+    private void Updated()
+    {
+        Lookup?.WantHere(Here);
+        Changed?.Invoke();
     }
 
     private static bool Apply(SystemScanTracker tracker, JournalEntry entry)
