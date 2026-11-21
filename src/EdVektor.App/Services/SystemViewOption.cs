@@ -33,9 +33,6 @@ public sealed class SystemViewOption : ObservableObject
 
     public const long DefaultHighValue = 1_000_000;
 
-    /// <summary>The thresholds Settings offers.</summary>
-    public static IReadOnlyList<long> HighValueChoices { get; } = [500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000];
-
     /// <summary>A body worth this much in all (scan, mapping, exobiology) is high value: a gold ring, a gold name.</summary>
     public long HighValue
     {

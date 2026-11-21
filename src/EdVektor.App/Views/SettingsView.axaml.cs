@@ -16,6 +16,14 @@ public partial class SettingsView : UserControl
         {
             if (e.Key == Key.Enter && DataContext is SettingsViewModel vm) vm.ApplyCommand.Execute(null);
         };
+        // Enter applies the high value amount at once (otherwise it applies when the field loses focus).
+        HighValueBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter || DataContext is not SettingsViewModel vm) return;
+            vm.HighValueText = HighValueBox.Text ?? "";
+            HighValueBox.Text = vm.HighValueText;
+            e.Handled = true;
+        };
     }
 
     private async void OnBrowse(object? sender, RoutedEventArgs e)
