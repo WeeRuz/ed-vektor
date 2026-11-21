@@ -26,8 +26,11 @@ public sealed class SettingsViewModel : ObservableObject
         UseSystemStripCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Strip);
         UseSystemRowsCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Rows);
         UseSystemOrreryCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Orrery);
+        HighValueChoices = SystemViewOption.HighValueChoices
+            .Select(v => new HighValueChoice(Format.CreditsShort(v), v, shell.SystemView)).ToList();
         shell.SystemView.PropertyChanged += (_, _) =>
         {
+            foreach (var c in HighValueChoices) c.Refresh();
             OnPropertyChanged(nameof(IsSystemStrip));
             OnPropertyChanged(nameof(IsSystemRows));
             OnPropertyChanged(nameof(IsSystemOrrery));
@@ -79,6 +82,9 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand UseSystemOrreryCommand { get; }
     public bool IsSystemRows => _shell.SystemView.IsRows;
     public bool IsSystemOrrery => _shell.SystemView.IsOrrery;
+
+    // ---- High value ----
+    public IReadOnlyList<HighValueChoice> HighValueChoices { get; }
 
     // ---- Page tabs ----
     public RelayCommand UsePageBarCommand { get; }
@@ -190,4 +196,13 @@ public sealed class SettingsViewModel : ObservableObject
     private static bool SamePath(string a, string b) =>
         string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+}
+
+/// <summary>One of the high value thresholds in Settings.</summary>
+public sealed class HighValueChoice(string label, long value, SystemViewOption option) : ObservableObject
+{
+    public string Label { get; } = label;
+    public bool IsActive => option.HighValue == value;
+    public RelayCommand SelectCommand { get; } = new(() => option.HighValue = value);
+    public void Refresh() => OnPropertyChanged(nameof(IsActive));
 }

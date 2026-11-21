@@ -151,6 +151,24 @@ public class SystemScanTests
     }
 
     [Fact]
+    public void Total_value_adds_mapping_and_exobiology()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, Planet(9, Sys + " AB 3", "High metal content body", """[{"Null":2}]"""));
+        var b = t.Current!.Bodies[9];
+        // Not mapped yet: worth what it will be once mapped.
+        Assert.Equal(b.MappedValue, b.TotalValue);
+        Assert.Equal(0, b.BioValue);
+
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:50:00Z", "event":"ScanOrganic", "ScanType":"Log", "Genus_Localised":"Bacterium", "Species_Localised":"Bacterium Acies", "SystemAddress":{{Address}}, "Body":9 }""");
+        // Nobody had set foot there: the first footfall bonus, five times the base value.
+        Assert.Equal(5 * 1_000_000, b.BioValue);
+        b.BioEstimate = 2_000_000;
+        Assert.Equal(b.MappedValue + 5_000_000 + 2_000_000, b.TotalValue);
+    }
+
+    [Fact]
     public void Leaves_out_events_of_another_system_and_keeps_signals_once()
     {
         var t = new SystemScanTracker();

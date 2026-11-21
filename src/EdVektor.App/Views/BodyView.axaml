@@ -86,6 +86,18 @@
     <Style Selector="TextBlock.factLabel">
       <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
     </Style>
+    <!-- High value bodies: a gold name (last, so it wins over selected) -->
+    <Style Selector="TextBlock.bodyName.high, SelectableTextBlock.high">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="Border.chip.high">
+      <Setter Property="Background" Value="#33E8C25A" />
+      <Setter Property="BorderBrush" Value="{StaticResource GoldBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.chip.high TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <Panel>
@@ -118,12 +130,13 @@
                 <ui:BodyDisc Look="{Binding Look}" Diameter="160" Frame="1.9" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Panel>
               <StackPanel Margin="20,0" Spacing="3">
-                <SelectableTextBlock Classes="title" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Text="{Binding FullName}" />
+                <SelectableTextBlock Classes="title" Classes.high="{Binding IsHighValue}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Text="{Binding FullName}" />
                 <TextBlock Classes="dim" Classes.valuable="{Binding IsValuableType}" Text="{Binding TypeText}" />
                 <TextBlock Classes="caption" Foreground="{StaticResource GoldBrush}" IsVisible="{Binding IsFirstDiscovery}" Text="{Binding DiscoveryText}" />
                 <TextBlock Classes="caption faint" IsVisible="{Binding !IsFirstDiscovery}" Text="{Binding DiscoveryText}" />
                 <TextBlock Classes="caption" Foreground="{StaticResource AccentSoftBrush}" Text="{Binding MappingText}" />
                 <WrapPanel Margin="0,6,0,0">
+                  <Border Classes="chip high" IsVisible="{Binding IsHighValue}" ToolTip.Tip="{Binding TotalTip}"><TextBlock Text="HIGH-VALUE" /></Border>
                   <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}"><TextBlock Text="WORTH MAPPING" /></Border>
                   <Border Classes="chip bio" Classes.done="{Binding IsBioDone}" IsVisible="{Binding HasBio}"><TextBlock Text="{Binding BioText}" /></Border>
                   <Border Classes="chip geo" IsVisible="{Binding HasGeo}"><TextBlock Text="{Binding GeoText}" /></Border>

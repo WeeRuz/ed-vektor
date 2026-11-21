@@ -128,6 +128,18 @@
       <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
       <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
     </Style>
+    <!-- High value bodies: a gold name (last, so it wins over selected) -->
+    <Style Selector="TextBlock.bodyName.high, TextBlock.value.high, SelectableTextBlock.high">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="Border.chip.high">
+      <Setter Property="Background" Value="#33E8C25A" />
+      <Setter Property="BorderBrush" Value="{StaticResource GoldBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.chip.high TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <UserControl.Resources>
@@ -141,7 +153,7 @@
                          IsSelected="{Binding Top.IsSelected}" />
           </Button>
         </Panel>
-        <TextBlock Classes="bodyName" Classes.selected="{Binding Top.IsSelected}" HorizontalAlignment="Center"
+        <TextBlock Classes="bodyName" Classes.selected="{Binding Top.IsSelected}" Classes.high="{Binding Top.IsHighValue}" HorizontalAlignment="Center"
                    Text="{Binding Top.ShortName}" />
         <TextBlock Classes="caption faint" Classes.valuable="{Binding Top.IsValuableType}" HorizontalAlignment="Center"
                    TextTrimming="CharacterEllipsis" MaxWidth="100" Text="{Binding Top.TypeText}" />
@@ -170,7 +182,7 @@
                   <ui:BodyDisc Grid.Column="1" Look="{Binding Look}" Diameter="{Binding StripDiameter}" Frame="1.5" IsSelected="{Binding IsSelected}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                   <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="3">
-                    <TextBlock Classes="bodyName caption" Classes.selected="{Binding IsSelected}" Text="{Binding ShortName}" />
+                    <TextBlock Classes="bodyName caption" Classes.selected="{Binding IsSelected}" Classes.high="{Binding IsHighValue}" Text="{Binding ShortName}" />
                     <TextBlock Classes="caption" Foreground="{StaticResource AccentSoftBrush}" Text="⇄" IsVisible="{Binding IsTwin}" ToolTip.Tip="{Binding TwinTip}" />
                     <Ellipse Width="5" Height="5" Fill="{StaticResource GoodBrush}" IsVisible="{Binding HasBio}" />
                     <Ellipse Width="5" Height="5" Fill="{StaticResource GoldBrush}" IsVisible="{Binding IsFirstDiscovery}" />
@@ -279,7 +291,7 @@
                   <Ellipse Fill="{StaticResource SignalBrush}" IsVisible="{Binding Row.HasOtherSignals}" ToolTip.Tip="{Binding Row.OtherSignalsTip}" />
                 </StackPanel>
               </Grid>
-              <TextBlock Classes="bodyName caption" Classes.selected="{Binding Row.IsSelected}" Classes.moon="{Binding IsMoonName}"
+              <TextBlock Classes="bodyName caption" Classes.selected="{Binding Row.IsSelected}" Classes.moon="{Binding IsMoonName}" Classes.high="{Binding Row.IsHighValue}"
                          HorizontalAlignment="Center" Text="{Binding Row.ShortName}" />
             </StackPanel>
           </DataTemplate>
@@ -312,7 +324,7 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <ui:BodyDisc Look="{Binding Look}" Diameter="36" Frame="1.8" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                  <TextBlock Classes="bodyName" FontSize="20" Text="{Binding ShortName}" ToolTip.Tip="{Binding FullName}" />
+                  <TextBlock Classes="bodyName" Classes.high="{Binding IsHighValue}" FontSize="20" Text="{Binding ShortName}" ToolTip.Tip="{Binding FullName}" />
                   <TextBlock Classes="dim" FontSize="14" Classes.valuable="{Binding IsValuableType}" TextTrimming="CharacterEllipsis" Text="{Binding TypeText}" />
                 </StackPanel>
                 <Button Grid.Column="2" Classes="flat small" Padding="6" VerticalAlignment="Center" Command="{Binding OpenBodyCommand}"
@@ -336,8 +348,8 @@
                 </Grid.Styles>
                 <TextBlock Classes="label" Text="Distance" />
                 <TextBlock Grid.Column="1" Classes="value" Text="{Binding DistanceText}" />
-                <TextBlock Grid.Row="1" Classes="label" Text="Value" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding ValueText}" />
+                <TextBlock Grid.Row="1" Classes="label" Text="Worth in all" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Classes.high="{Binding IsHighValue}" Text="{Binding TotalText}" ToolTip.Tip="{Binding TotalTip}" />
                 <TextBlock Grid.Row="2" Classes="label" Text="Mapped" IsVisible="{Binding MappedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding MappedText}"
                            IsVisible="{Binding MappedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -353,6 +365,7 @@
                   <Style Selector="Border.chip"><Setter Property="Padding" Value="7,2" /><Setter Property="Margin" Value="0,0,6,6" /></Style>
                   <Style Selector="Border.chip TextBlock"><Setter Property="FontSize" Value="13" /></Style>
                 </WrapPanel.Styles>
+                <Border Classes="chip high" IsVisible="{Binding IsHighValue}" ToolTip.Tip="{Binding TotalTip}"><TextBlock Text="HIGH-VALUE" /></Border>
                 <Border Classes="chip first" IsVisible="{Binding IsFirstDiscovery}" ToolTip.Tip="First discovered by you"><TextBlock Text="1ST" /></Border>
                 <Border Classes="chip mapped" IsVisible="{Binding IsMapped}"><TextBlock Text="MAPPED" /></Border>
                 <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}" ToolTip.Tip="Worth mapping"><TextBlock Text="MAP" /></Border>

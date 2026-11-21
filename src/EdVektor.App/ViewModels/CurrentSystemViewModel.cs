@@ -32,8 +32,9 @@ public sealed class CurrentSystemViewModel : ObservableObject, ISystemStrip
         SystemViewOption? view = null)
     {
         View = view ?? new SystemViewOption();
-        View.PropertyChanged += (_, _) =>
+        View.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(SystemViewOption.HighValue)) { Rebuild(); return; }
             OnPropertyChanged(nameof(HasList));
             OnPropertyChanged(nameof(StripRowSpan));
         };
