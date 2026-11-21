@@ -255,28 +255,28 @@
       <Border Classes="infoCard" IsVisible="{Binding View.IsOrrery}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
         <Border IsVisible="{Binding !$parent[views:SystemStripView].Floating}">
           <Border DataContext="{Binding Selected}" x:DataType="vm:BodyRowViewModel" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
-                  Width="280" Padding="14,12" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="1">
-            <StackPanel Spacing="6">
+                  Width="400" Padding="20,16" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="1">
+            <StackPanel Spacing="10">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <ui:BodyDisc Look="{Binding Look}" Diameter="18" Frame="1.6" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                  <TextBlock Classes="bodyName" Text="{Binding ShortName}" ToolTip.Tip="{Binding FullName}" />
-                  <TextBlock Classes="caption dim" Classes.valuable="{Binding IsValuableType}" TextTrimming="CharacterEllipsis" Text="{Binding TypeText}" />
+                <ui:BodyDisc Look="{Binding Look}" Diameter="36" Frame="1.8" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Classes="bodyName" FontSize="20" Text="{Binding ShortName}" ToolTip.Tip="{Binding FullName}" />
+                  <TextBlock Classes="dim" FontSize="14" Classes.valuable="{Binding IsValuableType}" TextTrimming="CharacterEllipsis" Text="{Binding TypeText}" />
                 </StackPanel>
-                <Button Grid.Column="2" Classes="flat small" Padding="4" VerticalAlignment="Center" Command="{Binding OpenBodyCommand}"
+                <Button Grid.Column="2" Classes="flat small" Padding="6" VerticalAlignment="Center" Command="{Binding OpenBodyCommand}"
                         IsVisible="{Binding CanOpenBody}" ToolTip.Tip="Open on the Body page">
-                  <ui:Glyph Data="{StaticResource Icon.Body}" Width="16" Height="16" Foreground="{StaticResource AccentBrush}" />
+                  <ui:Glyph Data="{StaticResource Icon.Body}" Width="22" Height="22" Foreground="{StaticResource AccentBrush}" />
                 </Button>
               </Grid>
               <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,2,0,0">
                 <Grid.Styles>
                   <Style Selector="TextBlock">
-                    <Setter Property="FontSize" Value="12" />
-                    <Setter Property="Margin" Value="0,1" />
+                    <Setter Property="FontSize" Value="15" />
+                    <Setter Property="Margin" Value="0,2" />
                   </Style>
                   <Style Selector="TextBlock.label">
                     <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
-                    <Setter Property="Margin" Value="0,1,14,1" />
+                    <Setter Property="Margin" Value="0,2,18,2" />
                   </Style>
                   <Style Selector="TextBlock.value">
                     <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
@@ -297,6 +297,10 @@
                            IsVisible="{Binding TemperatureText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </Grid>
               <WrapPanel>
+                <WrapPanel.Styles>
+                  <Style Selector="Border.chip"><Setter Property="Padding" Value="7,2" /><Setter Property="Margin" Value="0,0,6,6" /></Style>
+                  <Style Selector="Border.chip TextBlock"><Setter Property="FontSize" Value="13" /></Style>
+                </WrapPanel.Styles>
                 <Border Classes="chip first" IsVisible="{Binding IsFirstDiscovery}" ToolTip.Tip="First discovered by you"><TextBlock Text="1ST" /></Border>
                 <Border Classes="chip mapped" IsVisible="{Binding IsMapped}"><TextBlock Text="MAPPED" /></Border>
                 <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}" ToolTip.Tip="Worth mapping"><TextBlock Text="MAP" /></Border>
