@@ -189,7 +189,7 @@ public sealed class GalaxyPlotterViewModel : ObservableObject
     public string ShipProblem => _shipProblem ?? "";
     public bool HasShipProblem => _shipProblem is not null;
 
-    /// <summary>"Spansh lookups" is switched off in Accounts &amp; sync.</summary>
+    /// <summary>"Spansh lookups" is switched off in Connections.</summary>
     public bool SpanshOff => !_connections.Config.SpanshLookups;
 
     // ---- Plotting ----

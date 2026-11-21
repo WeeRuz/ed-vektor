@@ -39,7 +39,7 @@
             <TextBlock Classes="headline" VerticalAlignment="Center" Text="Page tabs" />
           </StackPanel>
           <TextBlock Classes="dim" TextWrapping="Wrap"
-                     Text="Sections with pages of their own (Navigation: Current route, Galaxy plotter...). The change applies at once." />
+                     Text="Sections with pages of their own (Route: Current route, Galaxy plotter...). The change applies at once." />
           <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,6,0,0">
             <StackPanel Orientation="Horizontal">
               <Button Classes="flat segment" Classes.active="{Binding IsPageBar}" Command="{Binding UsePageBarCommand}" Content="Bar" />

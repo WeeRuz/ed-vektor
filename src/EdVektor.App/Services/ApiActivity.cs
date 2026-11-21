@@ -32,7 +32,7 @@ public enum ActivityKind
     Info,
 }
 
-/// <summary>One line of a service's recent activity (Accounts &amp; sync shows them).</summary>
+/// <summary>One line of a service's recent activity (Connections shows them).</summary>
 public sealed class ActivityEntry(DateTimeOffset time, ActivityKind kind, string text, int count) : ObservableObject
 {
     private DateTimeOffset _time = time;
@@ -56,7 +56,7 @@ public sealed class ActivityEntry(DateTimeOffset time, ActivityKind kind, string
 }
 
 /// <summary>
-/// One outside service (EDDN, EDSM, Spansh, Inara...) as the status bar and Accounts &amp; sync show it:
+/// One outside service (EDDN, EDSM, Spansh, Inara...) as the status bar and Connections show it:
 /// what it is doing, how much has gone out and come in, and what went wrong. A client for the service
 /// reports here; the views only read it. Every method may be called from any thread. Counts are for this
 /// session only.
@@ -75,7 +75,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
     private bool _sendPulse, _receivePulse;
     private string? _lastProblem;
     private DateTimeOffset? _lastProblemAt, _lastAccepted, _lastReceived;
-    private ServiceState _setup = new(ServiceReadiness.Off, "Turned off in Accounts & sync");
+    private ServiceState _setup = new(ServiceReadiness.Off, "Turned off in Connections");
     private readonly DispatcherTimer _sendTimer, _receiveTimer;
 
     public ApiChannel(string name, string description, bool canPause = false)
@@ -145,7 +145,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
     /// <summary>Newest first, at most 50 lines.</summary>
     public ObservableCollection<ActivityEntry> Log { get; } = [];
 
-    /// <summary>What the user has set up in Accounts &amp; sync (on, off, missing a key).</summary>
+    /// <summary>What the user has set up in Connections (on, off, missing a key).</summary>
     public ServiceState Setup
     {
         get => _setup;
@@ -162,7 +162,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
     /// <summary>The status bar's pause button works: the service is switched on, or traffic is running.</summary>
     public bool CanTogglePause => CanPause && (!IsTurnedOff || !IsOff);
 
-    /// <summary>Switched off in Accounts &amp; sync (the bar draws it dimmer than "not connected").</summary>
+    /// <summary>Switched off in Connections (the bar draws it dimmer than "not connected").</summary>
     public bool IsTurnedOff => Setup.Readiness == ServiceReadiness.Off;
 
     public string StateText => State switch
@@ -232,7 +232,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
     /// <summary>The settings for the service changed (see <see cref="ServiceHub"/>).</summary>
     public void Configured(ServiceState state) => Ui(() => Setup = state);
 
-    /// <summary>Paused or resumed from Accounts &amp; sync (the status bar's button raises <see cref="PauseChanged"/> instead).</summary>
+    /// <summary>Paused or resumed from Connections (the status bar's button raises <see cref="PauseChanged"/> instead).</summary>
     public void SetPaused(bool paused) => Ui(() =>
     {
         if (!CanPause || paused == IsPaused) return;
@@ -371,7 +371,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
 }
 
 /// <summary>
-/// The outside services the status bar shows. Each channel shows what is set up in Accounts &amp; sync
+/// The outside services the status bar shows. Each channel shows what is set up in Connections
 /// ("Turned off", "Needs setup", "Not connected") until its client calls <see cref="ApiChannel.Connected"/>.
 /// </summary>
 public sealed class ApiActivity

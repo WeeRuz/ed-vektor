@@ -1,6 +1,6 @@
 namespace EdVektor.App.Navigation;
 
-/// <summary>How a section's own pages (Navigation: Current route, Galaxy plotter...) are shown. Chosen in Settings.</summary>
+/// <summary>How a section's own pages (Route: Current route, Galaxy plotter...) are shown. Chosen in Settings.</summary>
 public enum PageTabStyle
 {
     /// <summary>A third bar under the menu, with an accent line along its whole width.</summary>
