@@ -32,6 +32,11 @@ public sealed class CurrentSystemViewModel : ObservableObject, ISystemStrip
         SystemViewOption? view = null)
     {
         View = view ?? new SystemViewOption();
+        View.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasList));
+            OnPropertyChanged(nameof(StripRowSpan));
+        };
         _system = system;
         _journal = journal;
         _openBody = openBody is null ? null : row => openBody(row.Body.BodyId);
@@ -59,6 +64,10 @@ public sealed class CurrentSystemViewModel : ObservableObject, ISystemStrip
     public bool HasSystem => _system.IsReady && _system.Current is not null;
     public bool HasNoSystem => _system.IsReady && _system.Current is null && !IsNotFound;
     public bool HasBodies => Rows.Count > 0;
+
+    /// <summary>The body list under the system view; the orrery goes without it and takes its room.</summary>
+    public bool HasList => HasBodies && !View.IsOrrery;
+    public int StripRowSpan => View.IsOrrery ? 2 : 1;
     public bool HasNoBodies => HasSystem && Rows.Count == 0;
 
     private SystemScan? Sys => _system.Current;
@@ -334,7 +343,7 @@ public sealed class CurrentSystemViewModel : ObservableObject, ISystemStrip
     {
         foreach (var name in new[]
                  {
-                     nameof(IsLoading), nameof(IsNotFound), nameof(HasSystem), nameof(HasNoSystem), nameof(HasBodies), nameof(HasNoBodies),
+                     nameof(IsLoading), nameof(IsNotFound), nameof(HasSystem), nameof(HasNoSystem), nameof(HasBodies), nameof(HasNoBodies), nameof(HasList),
                      nameof(SystemName), nameof(ArrivedText), nameof(MainStarText), nameof(BodiesText), nameof(BodiesCaption),
                      nameof(BodiesProgress), nameof(AllFound), nameof(ValueText), nameof(ValueCaption), nameof(FirstText),
                      nameof(HasFirsts), nameof(FirstCaption), nameof(SignalsText), nameof(SignalsCaption), nameof(UnscannedText),
