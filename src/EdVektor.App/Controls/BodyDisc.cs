@@ -11,7 +11,8 @@ public enum DiscKind { Planet, Star, WhiteDwarf, Neutron, BlackHole }
 /// How a body is drawn: a picture made from the scan (kind, class colour, bands for gas giants, a halo for an
 /// atmosphere, rings), not a photo.
 /// </summary>
-public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, bool Bands, bool Rings, Color RingColor, int Seed)
+/// <param name="Landable">You can land on it: drawn with a blue ring around it.</param>
+public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, bool Bands, bool Rings, Color RingColor, int Seed, bool Landable = false)
 {
     public static BodyLook For(ScannedBody b)
     {
@@ -40,7 +41,7 @@ public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, boo
         var c = (b.PlanetClass ?? "").ToLowerInvariant();
         var gas = c.Contains("giant");
         Color? atmo = b.Atmosphere.Length > 0 && !gas ? AtmosphereColor(b.Atmosphere) : null;
-        return new BodyLook(DiscKind.Planet, PlanetColor(c), atmo, gas, rings, ringColor, seed);
+        return new BodyLook(DiscKind.Planet, PlanetColor(c), atmo, gas, rings, ringColor, seed, b.Landable);
     }
 
     /// <summary>Colour of a planet class (lower case, as the journal names it).</summary>
@@ -244,6 +245,13 @@ public sealed class BodyDisc : Avalonia.Controls.Control
             ctx.DrawEllipse(null, new Pen(new SolidColorBrush(WithA(a2, 110)), Math.Max(0.8, r * 0.05)), c, r, r);
 
         if (look.Rings) DrawRings(ctx, c, r, look.RingColor, front: true);
+
+        // Landable: a clear blue ring just outside the body (and its air).
+        if (look.Landable)
+        {
+            var gap = look.Atmosphere is null ? Math.Max(2.5, r * 0.2) : Math.Max(3.5, r * 0.3);
+            ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#E64DA6FF")), Math.Clamp(r * 0.09, 1.3, 3)), c, r + gap, r + gap);
+        }
     }
 
     /// <summary>Gas giants: soft horizontal bands, slightly different for every body.</summary>

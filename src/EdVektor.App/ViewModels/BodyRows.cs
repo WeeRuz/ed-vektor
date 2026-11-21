@@ -18,8 +18,16 @@ public interface ISystemStrip
 public static class SystemBodies
 {
     /// <summary>Bodies in the order of the system map: each star, its planets, each planet followed by its moons.</summary>
-    public static List<BodyRowViewModel> Rows(SystemScan sys, Action<BodyRowViewModel> select, Action<BodyRowViewModel>? openBody = null) =>
-        BodyOrder.Of(sys).Select(o => new BodyRowViewModel(o.Body, o.Designation, sys, o.Depth, select, openBody)).ToList();
+    public static List<BodyRowViewModel> Rows(SystemScan sys, Action<BodyRowViewModel> select, Action<BodyRowViewModel>? openBody = null)
+    {
+        var rows = BodyOrder.Of(sys).Select(o => new BodyRowViewModel(o.Body, o.Designation, sys, o.Depth, select, openBody)).ToList();
+        // Twins: planets or moons that circle each other (the same barycentre right above them).
+        foreach (var pair in rows.Where(r => !r.Body.IsStar && r.Body.Parents.Count > 0 && r.Body.Parents[0].Kind == "Null")
+                     .GroupBy(r => r.Body.Parents[0].Id).Where(g => g.Count() > 1))
+            foreach (var row in pair)
+                row.Twins = pair.Where(o => o != row).Select(o => o.ShortName).ToList();
+        return rows;
+    }
 
     /// <summary>
     /// The strip: a column for every star, and for every planet with its moons below it. A gap before each star, and
@@ -87,6 +95,11 @@ public sealed class BodyRowViewModel : ObservableObject
     public string FullName => Body.Name;
     public BodyLook Look { get; }
     public RelayCommand SelectCommand { get; }
+
+    /// <summary>The bodies it circles with around a shared barycentre (binary planets or moons).</summary>
+    public IReadOnlyList<string> Twins { get; internal set; } = [];
+    public bool IsTwin => Twins.Count > 0;
+    public string TwinTip => IsTwin ? "Circles with " + string.Join(", ", Twins) + " around a shared point (a binary pair)" : "";
 
     /// <summary>Opens the Body page with this body.</summary>
     public RelayCommand OpenBodyCommand { get; }
@@ -217,6 +230,7 @@ public sealed class BodyRowViewModel : ObservableObject
             }
             if (b.OrbitalPeriodDays is { } op) f.Add(new("Orbit", Days(op)));
             if (b.RotationDays is { } rd) f.Add(new("Day", Days(Math.Abs(rd)) + (b.TidalLock ? " · tidally locked" : "")));
+            if (IsTwin) f.Add(new("Binary with", string.Join(", ", Twins)));
             if (b.Rings.Count > 0)
                 f.Add(new(b.Rings.All(r => r.IsBelt) ? "Belts" : "Rings", string.Join(", ", b.Rings.Select(r => r.Class))));
             return f;

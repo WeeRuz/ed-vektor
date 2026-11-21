@@ -103,7 +103,7 @@
       <Border Classes="card" Padding="0" ClipToBounds="True">
         <Panel>
           <ui:StarField Seed="11" Opacity="0.6" />
-          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="250">
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="340">
             <Grid Margin="16,10,16,10">
               <!-- The orbit line through the middle of the discs -->
               <Border Height="1" VerticalAlignment="Top" Margin="0,46,0,0" Background="{StaticResource SeparatorBrush}" />
@@ -132,6 +132,9 @@
                           <Border Classes="chip bio" Classes.done="{Binding Top.IsBioDone}" IsVisible="{Binding Top.HasBio}" ToolTip.Tip="{Binding Top.BioTip}">
                             <TextBlock Text="{Binding Top.BioText}" />
                           </Border>
+                          <Border Classes="chip plain" IsVisible="{Binding Top.IsTwin}" ToolTip.Tip="{Binding Top.TwinTip}">
+                            <TextBlock Text="TWIN" />
+                          </Border>
                           <Border Classes="chip map" IsVisible="{Binding Top.IsWorthMapping}" ToolTip.Tip="Worth mapping">
                             <TextBlock Text="MAP" />
                           </Border>
@@ -141,11 +144,12 @@
                           <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="vm:BodyRowViewModel">
                               <Button Classes="disc" HorizontalContentAlignment="Left" Command="{Binding SelectCommand}" ToolTip.Tip="{Binding FullName}">
-                                <Grid ColumnDefinitions="30,*" Height="24" Margin="{Binding MoonIndent}">
+                                <Grid ColumnDefinitions="28,*" Height="22" Margin="{Binding MoonIndent}">
                                   <ui:BodyDisc Look="{Binding Look}" Diameter="{Binding StripDiameter}" Frame="1.5" IsSelected="{Binding IsSelected}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                   <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="3">
                                     <TextBlock Classes="bodyName caption" Classes.selected="{Binding IsSelected}" Text="{Binding ShortName}" />
+                                    <TextBlock Classes="caption" Foreground="{StaticResource AccentSoftBrush}" Text="⇄" IsVisible="{Binding IsTwin}" ToolTip.Tip="{Binding TwinTip}" />
                                     <Ellipse Width="5" Height="5" Fill="{StaticResource GoodBrush}" IsVisible="{Binding HasBio}" />
                                     <Ellipse Width="5" Height="5" Fill="{StaticResource GoldBrush}" IsVisible="{Binding IsFirstDiscovery}" />
                                   </StackPanel>

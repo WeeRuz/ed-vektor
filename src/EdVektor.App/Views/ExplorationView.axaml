@@ -256,6 +256,7 @@
                     <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}" ToolTip.Tip="Worth mapping"><TextBlock Text="MAP" /></Border>
                     <Border Classes="chip bio" Classes.done="{Binding IsBioDone}" IsVisible="{Binding HasBio}" ToolTip.Tip="{Binding BioTip}"><TextBlock Text="{Binding BioText}" /></Border>
                     <Border Classes="chip geo" IsVisible="{Binding HasGeo}" ToolTip.Tip="Geological signals"><TextBlock Text="{Binding GeoText}" /></Border>
+                    <Border Classes="chip plain" IsVisible="{Binding IsTwin}" ToolTip.Tip="{Binding TwinTip}"><TextBlock Text="TWIN" /></Border>
                     <Border Classes="chip plain" IsVisible="{Binding IsTerraformable}" ToolTip.Tip="Terraformable"><TextBlock Text="TF" /></Border>
                     <Border Classes="chip plain" IsVisible="{Binding IsLandable}" ToolTip.Tip="Landable"><TextBlock Text="LAND" /></Border>
                     <Border Classes="chip foot" IsVisible="{Binding IsFirstFootfall}" ToolTip.Tip="Nobody has set foot here yet"><TextBlock Text="FOOTFALL" /></Border>
