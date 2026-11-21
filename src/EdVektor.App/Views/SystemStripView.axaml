@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:views="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.SystemStripView"
              x:DataType="vm:ISystemStrip">
   <!-- The system drawn as a narrow strip: a column per star and per planet, moons under their planet. Click a body to pick it. -->
@@ -98,85 +99,138 @@
       <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
     </Style>
 
+    <Style Selector="TextBlock.groupLabel">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    </Style>
   </UserControl.Styles>
-      <!-- The system, drawn -->
-      <Border Classes="card" Padding="0" ClipToBounds="True">
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="StripColumnTemplate" DataType="vm:StripColumn">
+      <StackPanel Classes="column" Classes.group="{Binding StartsGroup}" Width="104" Spacing="1">
         <Panel>
-          <ui:StarField Seed="11" Opacity="0.6" />
-          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="340">
-            <Grid Margin="16,10,16,10">
-              <!-- The orbit line through the middle of the discs -->
-              <Border Height="1" VerticalAlignment="Top" Margin="0,46,0,0" Background="{StaticResource SeparatorBrush}" />
-              <StackPanel Orientation="Horizontal">
-                <ItemsControl ItemsSource="{Binding Strip}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <StackPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="vm:StripColumn">
-                      <StackPanel Classes="column" Classes.group="{Binding StartsGroup}" Width="104" Spacing="1">
-                        <Panel>
-                          <ui:OrbitRings Rings="{Binding Rings}" ExtendLeft="{Binding GapBefore}" Look="{Binding Top.Look}" Diameter="{Binding Top.StripDiameter}"
-                                         Stroke="{StaticResource SeparatorBrush}" />
-                          <Button Classes="disc" Height="92" Command="{Binding Top.SelectCommand}" ToolTip.Tip="{Binding Top.FullName}">
-                            <ui:BodyDisc Look="{Binding Top.Look}" Diameter="{Binding Top.StripDiameter}" Frame="1.6"
-                                         IsSelected="{Binding Top.IsSelected}" />
-                          </Button>
-                        </Panel>
-                        <TextBlock Classes="bodyName" Classes.selected="{Binding Top.IsSelected}" HorizontalAlignment="Center"
-                                   Text="{Binding Top.ShortName}" />
-                        <TextBlock Classes="caption faint" Classes.valuable="{Binding Top.IsValuableType}" HorizontalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" MaxWidth="100" Text="{Binding Top.TypeText}" />
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="4,3,0,0">
-                          <Border Classes="chip first" IsVisible="{Binding Top.IsFirstDiscovery}" ToolTip.Tip="First discovered by you">
-                            <TextBlock Text="1ST" />
-                          </Border>
-                          <Border Classes="chip bio" Classes.done="{Binding Top.IsBioDone}" IsVisible="{Binding Top.HasBio}" ToolTip.Tip="{Binding Top.BioTip}">
-                            <TextBlock Text="{Binding Top.BioText}" />
-                          </Border>
-                          <Border Classes="chip plain" IsVisible="{Binding Top.IsTwin}" ToolTip.Tip="{Binding Top.TwinTip}">
-                            <TextBlock Text="TWIN" />
-                          </Border>
-                          <Border Classes="chip map" IsVisible="{Binding Top.IsWorthMapping}" ToolTip.Tip="Worth mapping">
-                            <TextBlock Text="MAP" />
-                          </Border>
-                        </StackPanel>
-                        <!-- Moons -->
-                        <ItemsControl ItemsSource="{Binding Moons}" Margin="0,6,0,0">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="vm:BodyRowViewModel">
-                              <Button Classes="disc" HorizontalContentAlignment="Left" Command="{Binding SelectCommand}" ToolTip.Tip="{Binding FullName}">
-                                <Grid ColumnDefinitions="Auto,28,*" Height="22" Margin="{Binding MoonIndent}">
-                                  <TextBlock Classes="caption" Foreground="{StaticResource FaintBrush}" Text="↳" Margin="12,-6,-5,0"
-                                             VerticalAlignment="Center" IsVisible="{Binding IsSubMoon}" />
-                                  <ui:BodyDisc Grid.Column="1" Look="{Binding Look}" Diameter="{Binding StripDiameter}" Frame="1.5" IsSelected="{Binding IsSelected}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                  <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="3">
-                                    <TextBlock Classes="bodyName caption" Classes.selected="{Binding IsSelected}" Text="{Binding ShortName}" />
-                                    <TextBlock Classes="caption" Foreground="{StaticResource AccentSoftBrush}" Text="⇄" IsVisible="{Binding IsTwin}" ToolTip.Tip="{Binding TwinTip}" />
-                                    <Ellipse Width="5" Height="5" Fill="{StaticResource GoodBrush}" IsVisible="{Binding HasBio}" />
-                                    <Ellipse Width="5" Height="5" Fill="{StaticResource GoldBrush}" IsVisible="{Binding IsFirstDiscovery}" />
-                                  </StackPanel>
-                                </Grid>
-                              </Button>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <!-- Bodies the discovery scan counted, not scanned yet -->
-                <Border IsVisible="{Binding HasUnscanned}" Margin="22,31,0,0" VerticalAlignment="Top" Height="30" Padding="12,0"
-                        BorderBrush="{StaticResource FaintBrush}" BorderThickness="1" Background="{StaticResource CardBrush}">
-                  <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="{Binding UnscannedText}" />
-                </Border>
-              </StackPanel>
-            </Grid>
-          </ScrollViewer>
+          <ui:OrbitRings Rings="{Binding Rings}" ExtendLeft="{Binding GapBefore}" Look="{Binding Top.Look}" Diameter="{Binding Top.StripDiameter}"
+                         Stroke="{StaticResource SeparatorBrush}" />
+          <Button Classes="disc" Height="92" Command="{Binding Top.SelectCommand}" ToolTip.Tip="{Binding Top.FullName}">
+            <ui:BodyDisc Look="{Binding Top.Look}" Diameter="{Binding Top.StripDiameter}" Frame="1.6"
+                         IsSelected="{Binding Top.IsSelected}" />
+          </Button>
         </Panel>
-      </Border>
+        <TextBlock Classes="bodyName" Classes.selected="{Binding Top.IsSelected}" HorizontalAlignment="Center"
+                   Text="{Binding Top.ShortName}" />
+        <TextBlock Classes="caption faint" Classes.valuable="{Binding Top.IsValuableType}" HorizontalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" MaxWidth="100" Text="{Binding Top.TypeText}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="4,3,0,0">
+          <Border Classes="chip first" IsVisible="{Binding Top.IsFirstDiscovery}" ToolTip.Tip="First discovered by you">
+            <TextBlock Text="1ST" />
+          </Border>
+          <Border Classes="chip bio" Classes.done="{Binding Top.IsBioDone}" IsVisible="{Binding Top.HasBio}" ToolTip.Tip="{Binding Top.BioTip}">
+            <TextBlock Text="{Binding Top.BioText}" />
+          </Border>
+          <Border Classes="chip plain" IsVisible="{Binding Top.IsTwin}" ToolTip.Tip="{Binding Top.TwinTip}">
+            <TextBlock Text="BINARY" />
+          </Border>
+          <Border Classes="chip map" IsVisible="{Binding Top.IsWorthMapping}" ToolTip.Tip="Worth mapping">
+            <TextBlock Text="MAP" />
+          </Border>
+        </StackPanel>
+        <!-- Moons -->
+        <ItemsControl ItemsSource="{Binding Moons}" Margin="0,6,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:BodyRowViewModel">
+              <Button Classes="disc" HorizontalContentAlignment="Left" Command="{Binding SelectCommand}" ToolTip.Tip="{Binding FullName}">
+                <Grid ColumnDefinitions="Auto,28,*" Height="22" Margin="{Binding MoonIndent}">
+                  <TextBlock Classes="caption" Foreground="{StaticResource FaintBrush}" Text="↳" Margin="12,-6,-5,0"
+                             VerticalAlignment="Center" IsVisible="{Binding IsSubMoon}" />
+                  <ui:BodyDisc Grid.Column="1" Look="{Binding Look}" Diameter="{Binding StripDiameter}" Frame="1.5" IsSelected="{Binding IsSelected}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="3">
+                    <TextBlock Classes="bodyName caption" Classes.selected="{Binding IsSelected}" Text="{Binding ShortName}" />
+                    <TextBlock Classes="caption" Foreground="{StaticResource AccentSoftBrush}" Text="⇄" IsVisible="{Binding IsTwin}" ToolTip.Tip="{Binding TwinTip}" />
+                    <Ellipse Width="5" Height="5" Fill="{StaticResource GoodBrush}" IsVisible="{Binding HasBio}" />
+                    <Ellipse Width="5" Height="5" Fill="{StaticResource GoldBrush}" IsVisible="{Binding IsFirstDiscovery}" />
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- The system, drawn -->
+  <Border Classes="card" Padding="0" ClipToBounds="True">
+    <Panel>
+      <ui:StarField Seed="11" Opacity="0.6" />
+
+      <!-- Strip: one line of columns -->
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="340" IsVisible="{Binding View.IsStrip}">
+        <Grid Margin="16,10,16,10">
+          <!-- The orbit line through the middle of the discs -->
+          <Border Height="1" VerticalAlignment="Top" Margin="0,46,0,0" Background="{StaticResource SeparatorBrush}" />
+          <StackPanel Orientation="Horizontal">
+            <ItemsControl ItemsSource="{Binding Strip}" ItemTemplate="{StaticResource StripColumnTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <!-- Bodies the discovery scan counted, not scanned yet -->
+            <Border IsVisible="{Binding HasUnscanned}" Margin="22,31,0,0" VerticalAlignment="Top" Height="30" Padding="12,0"
+                    BorderBrush="{StaticResource FaintBrush}" BorderThickness="1" Background="{StaticResource CardBrush}">
+              <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="{Binding UnscannedText}" />
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
+      <!-- Rows: a star with its planets on every row; scrolls on Exploration, grows and wraps where Floating -->
+      <ScrollViewer x:Name="RowsScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" IsVisible="{Binding View.IsRows}">
+        <StackPanel Margin="16,10,16,10" Spacing="6">
+          <Grid>
+            <ui:StarRowRings Rows="{Binding #StarRows}" Rings="{Binding RowRings}" StarCentre="60,46" Stroke="{StaticResource SeparatorBrush}" />
+            <ItemsControl x:Name="StarRows" ItemsSource="{Binding StripRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:StripRow">
+                  <Grid ColumnDefinitions="120,*" Margin="0,0,0,8">
+                    <!-- The orbit line along the row -->
+                    <Border Grid.ColumnSpan="2" Height="1" VerticalAlignment="Top" Margin="60,46,0,0" Background="{StaticResource SeparatorBrush}" />
+                    <ContentControl Width="104" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding HasStar}"
+                                    Content="{Binding StarColumn}" ContentTemplate="{StaticResource StripColumnTemplate}" />
+                    <Border IsVisible="{Binding !HasStar}" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,36,0,0"
+                            Padding="6,1" Background="{StaticResource CardBrush}" ToolTip.Tip="Planets that circle these stars together">
+                      <TextBlock Classes="groupLabel caption" Text="{Binding Label}" />
+                    </Border>
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Planets}" ItemTemplate="{StaticResource StripColumnTemplate}"
+                                  IsVisible="{Binding !$parent[views:SystemStripView].Floating}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Planets}" ItemTemplate="{StaticResource StripColumnTemplate}"
+                                  IsVisible="{Binding $parent[views:SystemStripView].Floating}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+          <Border IsVisible="{Binding HasUnscanned}" HorizontalAlignment="Left" Margin="120,0,0,0" Height="30" Padding="12,0"
+                  BorderBrush="{StaticResource FaintBrush}" BorderThickness="1" Background="{StaticResource CardBrush}">
+            <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="{Binding UnscannedText}" />
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Panel>
+  </Border>
 
 </UserControl>
