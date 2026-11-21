@@ -11,9 +11,10 @@ namespace EdVektor.App.ViewModels;
 public sealed record DoneBoxel(int Size, DateTimeOffset When);
 
 /// <summary>
-/// Scanners › Boxel › Boxel finder: the boxels with systems logged within a radius of you, nearest first, how big each
-/// is and how much of it you have visited (<see cref="BoxelFinder"/>). Slow on purpose, stoppable, one search at a
-/// time; the form, the search (so a stopped one can go on), the sizes and the boxels you completed are saved.
+/// Scanners › Boxel › Boxel finder: the boxels with systems logged within a radius of you, nearest first, how many
+/// systems each holds at least and how much of it you have visited (<see cref="BoxelFinder"/>). It only reads the
+/// radius list; a boxel's whole size comes from the Boxel tab once it is opened there. Stoppable, one search at a time;
+/// the form, the search (so a stopped one can go on) and the boxels you completed are saved.
 /// </summary>
 public sealed class BoxelFinderViewModel : ObservableObject
 {
@@ -25,13 +26,13 @@ public sealed class BoxelFinderViewModel : ObservableObject
     private readonly CurrentSystemService _system;
     private readonly ExplorationHistoryService _history;
     private readonly Action<string> _open;
+    private readonly Func<string, int?> _knownSize;
     private CancellationTokenSource? _running;
     private string _radius = "100";
     private string _minSystems = "100";
     private string _limit = "25";
     private bool _hideDone = true;
     private FinderSearch? _search;
-    private Dictionary<string, FinderSize> _sizes = [];
     private Dictionary<string, DoneBoxel> _done = [];
     private Dictionary<string, HashSet<int>> _visited = [];
     private string _progress = "";
@@ -39,8 +40,9 @@ public sealed class BoxelFinderViewModel : ObservableObject
     private bool _restoring;
 
     public BoxelFinderViewModel(Connections connections, CurrentSystemService system, ExplorationHistoryService history,
-        Action<string> open, Action openAccounts)
+        Action<string> open, Action openAccounts, Func<string, int?>? knownSize = null)
     {
+        _knownSize = knownSize ?? (_ => null);
         _connections = connections;
         _system = system;
         _history = history;
@@ -133,7 +135,7 @@ public sealed class BoxelFinderViewModel : ObservableObject
         RaiseRunning();
         try
         {
-            await _connections.BoxelFinder.RunAsync(search, _sizes, Counts, LimitValue, step =>
+            await _connections.BoxelFinder.RunAsync(search, step =>
             {
                 ProgressText = step;
                 MarkDone();
@@ -206,8 +208,6 @@ public sealed class BoxelFinderViewModel : ObservableObject
 
     private bool Visible(FinderBoxel b) => b.Size >= MinValue && !(HideDone && StatusOf(b) == BoxelStatus.Complete);
 
-    private bool Counts(FinderBoxel b) => Visible(b);
-
     // ---- The answer ----
 
     public ObservableCollection<FinderBoxelRow> Rows { get; } = [];
@@ -220,13 +220,18 @@ public sealed class BoxelFinderViewModel : ObservableObject
         : "";
 
     public string SearchSummary => _search is { } s
-        ? $"{Rows.Count} shown · {s.CheckedCount} of {s.Boxels.Count} boxels checked · {s.SystemsRead:#,0} systems read · {s.Checks} size requests · searched {Format.Ago(s.Started)}"
+        ? $"{Rows.Count} shown of {s.Boxels.Count} boxels · {s.CheckedCount} with their whole size known · {s.SystemsRead:#,0} systems read · searched {Format.Ago(s.Started)}"
         : "";
 
-    private void Refresh()
+    /// <summary>Shows the list again, with the whole sizes the Boxel tab has looked up since.</summary>
+    public void Refresh()
     {
         if (_restoring) return;
         if (_visited.Count == 0) ReadVisits();
+        if (_search is { } found)
+            foreach (var b in found.Boxels)
+                if (_knownSize(b.Name) is { } size and > 0) BoxelFinder.Known(b, size);
+        MarkDone();
         Rows.Clear();
         if (_search is { } s)
             foreach (var b in s.Boxels.Where(Visible).Take(LimitValue))
@@ -242,14 +247,12 @@ public sealed class BoxelFinderViewModel : ObservableObject
     // ---- Saved ----
 
     public sealed record State(string Radius, string MinSystems, string Limit, bool HideDone, FinderSearch? Search,
-        Dictionary<string, FinderSize>? Sizes, Dictionary<string, DoneBoxel>? Done);
+        Dictionary<string, DoneBoxel>? Done);
 
     private void Save()
     {
         if (_restoring) return;
-        var now = DateTimeOffset.UtcNow;
-        var fresh = _sizes.Where(kv => now - kv.Value.Asked < BoxelFinder.SizeTtl).ToDictionary(kv => kv.Key, kv => kv.Value);
-        SavedState.Save(StateFile, new State(Radius, MinSystems, Limit, HideDone, _search, fresh, _done));
+        SavedState.Save(StateFile, new State(Radius, MinSystems, Limit, HideDone, _search, _done));
     }
 
     private void Restore()
@@ -261,8 +264,6 @@ public sealed class BoxelFinderViewModel : ObservableObject
         _limit = s.Limit ?? "25";
         _hideDone = s.HideDone;
         _search = s.Search;
-        var now = DateTimeOffset.UtcNow;
-        _sizes = (s.Sizes ?? []).Where(kv => now - kv.Value.Asked < BoxelFinder.SizeTtl).ToDictionary(kv => kv.Key, kv => kv.Value);
         _done = s.Done ?? [];
         _restoring = false;
     }
@@ -285,8 +286,8 @@ public sealed class FinderBoxelRow(FinderBoxel b, int visited, BoxelStatus statu
     public string DistanceText => b.Distance.ToString("0.0", Inv) + " ly";
     public string SizeText => b.Exact ? b.Size.ToString("#,0", Inv) : "≥ " + b.Size.ToString("#,0", Inv);
     public string SizeTip => b.Exact
-        ? "The highest number logged on Spansh plus one: at least this many systems exist, and there may be more."
-        : "Not checked yet: the highest number seen inside the radius plus one.";
+        ? "The highest number logged in the whole boxel plus one (looked up on the Boxel tab): at least this many systems exist."
+        : "The highest number logged inside the radius plus one. Open the boxel for its whole size: it may hold more.";
     public string VisitedText => $"{visited.ToString("#,0", Inv)}/{b.Size.ToString("#,0", Inv)}";
     public bool IsComplete => status == BoxelStatus.Complete;
     public bool IsStarted => status == BoxelStatus.Started;
