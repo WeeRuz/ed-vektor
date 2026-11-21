@@ -26,7 +26,7 @@ public sealed class BoxelViewModel : ObservableObject, IPageTabs
         {
             Select(Tabs[0]);
             Expedition.OpenFromFinder(name);
-        }, openAccounts);
+        }, openAccounts, Expedition.SizeOf);
         var saved = settings?.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Boxel));
         _tab = Tabs.FirstOrDefault(t => t.Key == saved) ?? Tabs[0];
         _tab.IsSelected = true;
@@ -47,6 +47,7 @@ public sealed class BoxelViewModel : ObservableObject, IPageTabs
         tab.IsSelected = true;
         OnPropertyChanged(nameof(IsExpeditionTab));
         OnPropertyChanged(nameof(IsFinderTab));
+        if (IsFinderTab) Finder.Refresh();
         if (_settings is null) return;
         _settings.Current.SectionPages[nameof(SectionId.Boxel)] = tab.Key;
         _settings.Save();

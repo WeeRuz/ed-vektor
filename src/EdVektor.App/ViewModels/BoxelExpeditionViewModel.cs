@@ -155,6 +155,10 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         return known && BoxelName.Split(name) is { } system ? system.Boxel : BoxelName.Parse(name);
     }
 
+    /// <summary>The whole size of an open boxel that has been looked up (null: not open, or not looked up).</summary>
+    public int? SizeOf(string name) =>
+        BoxelName.Parse(name) is { } b && _works.FirstOrDefault(w => w.Boxel == b) is { Known: not null, Size: > 0 } w ? w.Size : null;
+
     /// <summary>A boxel picked in the finder.</summary>
     public void OpenFromFinder(string name)
     {
