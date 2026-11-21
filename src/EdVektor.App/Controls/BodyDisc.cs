@@ -410,6 +410,27 @@ public sealed class TwinOrbit : Avalonia.Controls.Control
         var clip = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(Bounds.Size)),
             new EllipseGeometry(new Rect(p.X - hole, p.Y - hole, hole * 2, hole * 2)));
         using (ctx.PushGeometryClip(clip))
-            ctx.DrawEllipse(null, new Pen(Stroke ?? Brushes.Gray, 1), c, rx, ry);
+            ctx.DrawGeometry(null, new Pen(Stroke ?? Brushes.Gray, 1), Ring(c, rx, ry));
+    }
+
+    /// <summary>
+    /// A squarish ellipse (a superellipse), so that the line runs nearly straight into the middle of each planet
+    /// instead of curving round its edge.
+    /// </summary>
+    private static StreamGeometry Ring(Point c, double rx, double ry)
+    {
+        const double n = 3;
+        var g = new StreamGeometry();
+        using var gc = g.Open();
+        for (var i = 0; i <= 180; i++)
+        {
+            var t = i * Math.PI / 90;
+            double Pow(double v) => Math.Sign(v) * Math.Pow(Math.Abs(v), 2 / n);
+            var pt = new Point(c.X + rx * Pow(Math.Cos(t)), c.Y + ry * Pow(Math.Sin(t)));
+            if (i == 0) gc.BeginFigure(pt, false);
+            else gc.LineTo(pt);
+        }
+        gc.EndFigure(true);
+        return g;
     }
 }
