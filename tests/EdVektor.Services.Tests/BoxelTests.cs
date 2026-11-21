@@ -68,7 +68,6 @@ public class BoxelTests
         k.Add(zero, "Eord Ploe BW-C d769", null, true);
         k.Add(zero, "Eord Ploe BW-C d4-1000", null, true);
         Assert.Equal(770, k.SizeGuess);
-        Assert.Equal(770, BoxelFinder.SizeFrom(zero, ["Eord Ploe BW-C d769", "Eord Ploe BW-C d4-1000"], 900));
     }
 
     [Theory]
@@ -308,53 +307,43 @@ public class BoxelTests
         return (new BoxelFinder(lookup, clock) { Delay = (_, c) => { c.ThrowIfCancellationRequested(); return Task.CompletedTask; } }, http);
     }
 
-    private static HttpResponseMessage FinderAnswer(string body)
+    /// <summary>The radius list: page 0 is full (500 rows) when <paramref name="pages"/> is 2, so a second page is read.</summary>
+    private static HttpResponseMessage FinderAnswer(string body, int pages = 1)
     {
         var q = JsonNode.Parse(body)!;
-        if (q["reference_coords"] is not null) return Json(Systems(5, Near));
-        var prefix = ((string)q["filters"]!["name"]!["value"]!).TrimEnd('*');
-        return prefix switch
-        {
-            "Dryeia Prao DB-U d4-" => Json(Systems(19, "Dryeia Prao DB-U d4-0", "Dryeia Prao DB-U d4-18")),
-            "Dryeia Prao AA-A h7-" => Json(Systems(1, "Dryeia Prao AA-A h7-2")),
-            _ => Json(Systems(400, "Dryeia Prao XY-Z c3-120")),
-        };
+        Assert.NotNull(q["reference_coords"]); // only ever the radius list, never a boxel's own list
+        var page = (int)q["page"]!;
+        if (pages == 2 && page == 0)
+            return Json(Systems(600, [.. Near, .. Enumerable.Range(0, 495).Select(i => $"Filler {i}")]));
+        return Json(Systems(pages == 2 ? 600 : 5, page == 0 ? Near : ["Dryeia Prao DB-U d4-40"]));
     }
 
     [Fact]
-    public async Task The_finder_reads_the_radius_then_checks_each_boxel_nearest_first()
+    public async Task The_finder_only_reads_the_radius_list_nearest_first()
     {
         var (finder, http) = Finder((_, body) => FinderAnswer(body));
         var search = BoxelFinder.NewSearch((1, 2, 3), "Here", 100, DateTimeOffset.UtcNow);
-        var sizes = new Dictionary<string, FinderSize>();
-        await finder.RunAsync(search, sizes, _ => true, 25);
+        await finder.RunAsync(search);
         Assert.True(search.Finished);
         Assert.Equal(["Dryeia Prao DB-U d4", "Dryeia Prao AA-A h7", "Dryeia Prao XY-Z c3"], search.Boxels.Select(b => b.Name));
+        // What is seen inside the radius: a lower bound, not the whole boxel.
         Assert.Equal([19, 3, 121], search.Boxels.Select(b => b.Size));
-        Assert.All(search.Boxels, b => Assert.True(b.Exact));
+        Assert.All(search.Boxels, b => Assert.False(b.Exact));
         Assert.Equal(10, search.Boxels[0].Distance); // its nearest system
-        Assert.Equal(4, http.Requests.Count);
+        Assert.Single(http.Requests);
         var radius = JsonNode.Parse(http.Requests[0].Body)!;
         Assert.Equal("100", (string)radius["filters"]!["distance"]!["max"]!);
         Assert.Equal("asc", (string)radius["sort"]![0]!["distance"]!["direction"]!);
-        Assert.Equal(3, sizes.Count);
-
-        // Again within a day: the sizes are kept, only the radius is asked.
-        var again = BoxelFinder.NewSearch((1, 2, 3), "Here", 100, DateTimeOffset.UtcNow);
-        await finder.RunAsync(again, sizes, _ => true, 25);
-        Assert.Equal(5, http.Requests.Count);
-        Assert.Equal([19, 3, 121], again.Boxels.Select(b => b.Size));
     }
 
     [Fact]
-    public async Task The_finder_stops_when_enough_boxels_fit()
+    public void A_whole_size_from_the_boxel_tab_only_raises_the_size()
     {
-        var (finder, http) = Finder((_, body) => FinderAnswer(body));
-        var search = BoxelFinder.NewSearch((1, 2, 3), "Here", 100, DateTimeOffset.UtcNow);
-        await finder.RunAsync(search, new Dictionary<string, FinderSize>(), b => b.Size >= 10, 1);
-        Assert.True(search.Finished);
-        Assert.Equal(2, http.Requests.Count); // the radius and the first boxel
-        Assert.False(search.Boxels[2].Exact);
+        var b = new FinderBoxel { Name = "Dryeia Prao DB-U d4", Size = 19 };
+        BoxelFinder.Known(b, 41);
+        Assert.Equal((41, true), (b.Size, b.Exact));
+        BoxelFinder.Known(b, 20);
+        Assert.Equal(41, b.Size);
     }
 
     [Fact]
@@ -363,22 +352,21 @@ public class BoxelTests
         using var stop = new CancellationTokenSource();
         var (finder, http) = Finder((_, body) =>
         {
-            if (JsonNode.Parse(body)!["reference_coords"] is null) stop.Cancel(); // stop during the first size check
-            return FinderAnswer(body);
+            stop.Cancel(); // stop after the first page
+            return FinderAnswer(body, pages: 2);
         });
         var search = BoxelFinder.NewSearch((1, 2, 3), "Here", 100, DateTimeOffset.UtcNow);
-        var sizes = new Dictionary<string, FinderSize>();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => finder.RunAsync(search, sizes, _ => true, 25, cancel: stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => finder.RunAsync(search, cancel: stop.Token));
         Assert.False(finder.IsRunning);
         Assert.False(search.Finished);
-        Assert.Null(search.NextPage);
+        Assert.Equal(1, search.NextPage);
         Assert.Equal(3, search.Boxels.Count);
-        var before = http.Requests.Count;
 
-        await finder.RunAsync(search, sizes, _ => true, 25);
+        await finder.RunAsync(search);
         Assert.True(search.Finished);
-        Assert.All(search.Boxels, b => Assert.True(b.Exact));
-        Assert.DoesNotContain(http.Requests.Skip(before), r => JsonNode.Parse(r.Body)!["reference_coords"] is not null);
+        Assert.Equal(2, http.Requests.Count);
+        Assert.Equal(1, (int)JsonNode.Parse(http.Requests[1].Body)!["page"]!);
+        Assert.Equal(41, search.Boxels[0].Size);
     }
 
     [Fact]
@@ -387,12 +375,12 @@ public class BoxelTests
         var fail = true;
         var (finder, http) = Finder((_, body) => fail ? Json("", HttpStatusCode.ServiceUnavailable) : FinderAnswer(body));
         var search = BoxelFinder.NewSearch((1, 2, 3), "Here", 100, DateTimeOffset.UtcNow);
-        var ex = await Assert.ThrowsAsync<PlotException>(() => finder.RunAsync(search, new Dictionary<string, FinderSize>(), _ => true, 25));
+        var ex = await Assert.ThrowsAsync<PlotException>(() => finder.RunAsync(search));
         Assert.Contains("paused", ex.Message);
         Assert.Equal(1 + BoxelFinder.RetryWaits.Length, http.Requests.Count);
         Assert.Equal(0, search.NextPage);
         fail = false;
-        await finder.RunAsync(search, new Dictionary<string, FinderSize>(), _ => true, 25);
+        await finder.RunAsync(search);
         Assert.True(search.Finished);
     }
 
@@ -400,15 +388,14 @@ public class BoxelTests
     public async Task Only_one_search_runs_at_a_time()
     {
         var gate = new TaskCompletionSource();
-        var (lookup, _, _, _) = Fake((_, body) => FinderAnswer(body));
+        var (lookup, _, _, _) = Fake((_, body) => FinderAnswer(body, pages: 2));
         var finder = new BoxelFinder(lookup) { Delay = async (_, c) => await gate.Task.WaitAsync(c) };
         var search = BoxelFinder.NewSearch((1, 2, 3), "Here", 100, DateTimeOffset.UtcNow);
-        var sizes = new Dictionary<string, FinderSize>();
-        var first = finder.RunAsync(search, sizes, _ => true, 25);
-        // The first request goes out at once; the second waits for the pause, which the test holds.
+        var first = finder.RunAsync(search);
+        // The first page goes out at once; the second waits for the pause, which the test holds.
         await Task.Delay(50);
         Assert.True(finder.IsRunning);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => finder.RunAsync(BoxelFinder.NewSearch((0, 0, 0), "", 10, DateTimeOffset.UtcNow), sizes, _ => true, 25));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => finder.RunAsync(BoxelFinder.NewSearch((0, 0, 0), "", 10, DateTimeOffset.UtcNow)));
         gate.SetResult();
         await first;
         Assert.False(finder.IsRunning);

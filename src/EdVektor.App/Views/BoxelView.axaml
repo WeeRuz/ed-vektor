@@ -234,7 +234,7 @@
             <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
               <TextBlock Classes="headline" Text="Boxel finder" />
               <TextBlock Classes="caption faint" TextWrapping="Wrap"
-                         Text="Boxels with systems logged within a radius of you, nearest first: how many systems each holds at least (the highest logged number plus one) and how many you have visited. It asks Spansh slowly, one request at a time, and keeps the sizes a day." />
+                         Text="Boxels with systems logged within a radius of you, nearest first: how many systems each holds at least (the highest number logged inside the radius plus one) and how many you have visited. It only reads Spansh's list of nearby systems, slowly; open a boxel for its whole size." />
             </StackPanel>
           </Grid>
           <WrapPanel>
@@ -247,7 +247,7 @@
               <TextBox Width="90" Text="{Binding MinSystems}" FontFamily="{StaticResource MonoFont}" />
             </StackPanel>
             <StackPanel Classes="field">
-              <TextBlock Classes="th" Text="Show up to" ToolTip.Tip="The search stops when this many boxels fit" />
+              <TextBlock Classes="th" Text="Show up to" ToolTip.Tip="How many boxels to list" />
               <TextBox Width="80" Text="{Binding Limit}" FontFamily="{StaticResource MonoFont}" />
             </StackPanel>
             <CheckBox VerticalAlignment="Bottom" Margin="0,0,0,10" IsChecked="{Binding HideDone}" Content="Hide boxels I have completed" />
