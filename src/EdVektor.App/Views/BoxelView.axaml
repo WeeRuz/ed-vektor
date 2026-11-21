@@ -138,8 +138,10 @@
               <TextBox Width="90" Text="{Binding BatchText}" FontFamily="{StaticResource MonoFont}" />
             </StackPanel>
             <StackPanel Classes="field">
-              <TextBlock Classes="th" Text="Boxel size" ToolTip.Tip="How many systems the boxel holds at least. It starts from what Spansh and EDSM have logged (the highest number plus one) and grows when the game shows a higher one. Raise it if you know there are more; 0 means no limit." />
-              <TextBox Width="100" Text="{Binding SizeText}" FontFamily="{StaticResource MonoFont}" />
+              <TextBlock Classes="th" Text="Systems" ToolTip.Tip="{Binding SizeTip}" />
+              <Border Classes="field" Width="100" ToolTip.Tip="{Binding SizeTip}">
+                <TextBlock VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource TextBrush}" Text="{Binding SizeText}" />
+              </Border>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="0,0,18,8">
               <Button Classes="flat outline" IsEnabled="{Binding CanPrevious}" Command="{Binding PreviousCommand}" Content="‹ Previous" />
@@ -167,7 +169,7 @@
             <StackPanel Spacing="10">
               <TextBlock Classes="headline" Text="Find the end in the game" />
               <TextBlock TextWrapping="Wrap" Classes="dim"
-                         Text="1. Copy a name below and paste it into the galaxy map's search.&#10;2. Found it? Set it as target or plot a route to it: the journal tells the app, and the boxel grows to it and every number below.&#10;3. Not found? The system does not exist, so the end is lower. The app halves its way there with the buttons below." />
+                         Text="1. Copy a name below and paste it into the galaxy map's search.&#10;2. Found it? Press Found in the map to look further out. Set the highest one you find as target or plot a route to it: only the journal makes the boxel grow (to it and every number below).&#10;3. Not found? The system does not exist, so the end is lower. The app halves its way there with the buttons below." />
               <WrapPanel>
                 <Button Classes="flat outline small" Margin="0,0,8,6" Content="Copy prefix" Tag="{Binding Prefix}" Click="OnCopy" ToolTip.Tip="{Binding Prefix}" />
                 <Button Classes="flat outline small" Margin="0,0,16,6" Content="{Binding FirstPastEndText}" Tag="{Binding FirstPastEnd}" Click="OnCopy"
@@ -176,7 +178,7 @@
                 <TextBox Width="90" Margin="0,0,8,6" Text="{Binding ProbeText}" FontFamily="{StaticResource MonoFont}" />
                 <Button Classes="primary small" Margin="0,0,8,6" Content="{Binding ProbeName, StringFormat='Copy {0}'}" Tag="{Binding ProbeName}" Click="OnCopy" />
                 <Button Classes="flat outline small" Margin="0,0,8,6" Command="{Binding ProbeFoundCommand}" Content="Found in the map"
-                        ToolTip.Tip="The galaxy map found it: the boxel reaches that far. (Setting it as target does this too.)" />
+                        ToolTip.Tip="The galaxy map found it: look further out. It counts once you set it as target or plot to it." />
                 <Button Classes="flat outline small" Margin="0,0,8,6" Command="{Binding ProbeMissingCommand}" Content="Not found"
                         ToolTip.Tip="The galaxy map found nothing: the end is below this number" />
               </WrapPanel>

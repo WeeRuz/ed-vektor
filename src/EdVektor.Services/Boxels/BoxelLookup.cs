@@ -17,14 +17,12 @@ public sealed class BoxelKnown
     public Dictionary<int, double[]?> Systems { get; set; } = [];
     public bool SpanshOk { get; set; }
     public bool EdsmOk { get; set; }
-    /// <summary>Rows of Spansh's list read so far, and how many hits Spansh says there are.</summary>
+    /// <summary>Rows of Spansh's list read so far, and how many hits Spansh says there are (its name search is loose, so
+    /// the hits can be of other systems too: only the names say what is in the boxel).</summary>
     public long SpanshRows { get; set; }
     public long SpanshTotal { get; set; }
-    /// <summary>
-    /// Spansh's count is of more than this boxel (number 0: "… d*" finds "… d4-18" too), so only the names say how
-    /// big it is.
-    /// </summary>
-    public bool LooseCount { get; set; }
+    /// <summary>The highest number Spansh knows in the boxel (null: none).</summary>
+    public int? SpanshHighest { get; set; }
     /// <summary>When it was asked.</summary>
     public DateTimeOffset Asked { get; set; }
 
@@ -40,24 +38,19 @@ public sealed class BoxelKnown
     public int? HighestLogged => Systems.Count == 0 ? null : Systems.Keys.Max();
 
     /// <summary>
-    /// How many systems the boxel holds at least: one more than the highest logged number, or the number of logged
-    /// systems if that is higher (Spansh counts to about 10 000). 0 when nothing is known.
+    /// How many systems the boxel holds by Spansh and EDSM: the highest number either has logged plus one (numbers
+    /// start at 0). 0 when neither knows one. Spansh's hit count is never used: its name search also counts other systems.
     /// </summary>
-    public int SizeGuess
-    {
-        get
-        {
-            var highest = HighestLogged is { } h ? h + 1 : 0;
-            var logged = LooseCount ? 0 : (int)Math.Min(SpanshTotal, BoxelLookup.SpanshWindow);
-            return Math.Min(BoxelLookup.MaxIndex, Math.Max(highest, Math.Max(logged, Systems.Count)));
-        }
-    }
+    public int SizeGuess => HighestLogged is { } h ? Math.Min(BoxelLookup.MaxIndex, h + 1) : 0;
 
-    public void Add(BoxelName boxel, string? name, double[]? position)
+    /// <summary>A system a database knows; <paramref name="spansh"/> when it came from Spansh.</summary>
+    public void Add(BoxelName boxel, string? name, double[]? position, bool spansh)
     {
         if (boxel.IndexOf(name) is not { } i) return;
         if (!Systems.TryGetValue(i, out var had) || had is null) Systems[i] = position;
+        if (spansh && (SpanshHighest is not { } h || i > h)) SpanshHighest = i;
     }
+
 }
 
 /// <summary>Asks Spansh (systems search) and EDSM (name prefix) which systems of a boxel they have logged.</summary>
@@ -67,6 +60,12 @@ public sealed class BoxelLookup(SpanshPlotter spansh, HttpClient http, IServiceR
     public const int PageSize = 500;
     /// <summary>Spansh will not page past its first 10 000 hits.</summary>
     public const int SpanshWindow = 10_000;
+    /// <summary>The most pages of Spansh's list one lookup reads by itself.</summary>
+    public const int MaxPages = 20;
+
+    /// <summary>The pause between two pages; tests skip it.</summary>
+    public Func<CancellationToken, Task> PagePause { get; init; } = c => Task.Delay(TimeSpan.FromSeconds(1), c);
+
     /// <summary>The highest system number the app works with.</summary>
     public const int MaxIndex = 1_000_000;
 
@@ -106,12 +105,12 @@ public sealed class BoxelLookup(SpanshPlotter spansh, HttpClient http, IServiceR
     }
 
     /// <summary>
-    /// The first page of Spansh's list and EDSM's list. One of them failing is fine; when both fail (or are off),
+    /// Spansh's list (every page, up to <see cref="MaxPages"/>) and EDSM's list. Only Spansh sets the size. One of them failing is fine; when both fail (or are off),
     /// <see cref="PlotException"/> says why.
     /// </summary>
     public async Task<BoxelKnown> FetchAsync(BoxelName boxel, bool useSpansh, bool useEdsm, CancellationToken cancel = default)
     {
-        var known = new BoxelKnown { Asked = DateTimeOffset.UtcNow, LooseCount = boxel.IsZero };
+        var known = new BoxelKnown { Asked = DateTimeOffset.UtcNow };
         var errors = new List<string>();
         if (useSpansh)
             try
@@ -120,13 +119,22 @@ public sealed class BoxelLookup(SpanshPlotter spansh, HttpClient http, IServiceR
                 known.SpanshOk = true;
                 known.SpanshRows = rows.Count;
                 known.SpanshTotal = total;
-                foreach (var (name, pos) in rows) known.Add(boxel, name, pos);
+                foreach (var (name, pos) in rows) known.Add(boxel, name, pos, spansh: true);
+                // Every page Spansh has (a few at most), a pause between: the highest number can be on any of them.
+                for (var page = 1; page < MaxPages && rows.Count == PageSize && known.MoreToLoad; page++)
+                {
+                    await PagePause(cancel);
+                    (rows, _) = await SpanshPageAsync(boxel, page, cancel);
+                    known.SpanshRows += rows.Count;
+                    foreach (var (name, pos) in rows) known.Add(boxel, name, pos, spansh: true);
+                }
             }
-            catch (PlotException ex) { errors.Add(ex.Message); }
+            catch (PlotException ex) when (!known.SpanshOk) { errors.Add(ex.Message); }
+            catch (PlotException) { /* the pages read so far stand; Load more goes on */ }
         if (useEdsm)
             try
             {
-                foreach (var (name, pos) in await EdsmAsync(boxel, cancel)) known.Add(boxel, name, pos);
+                foreach (var (name, pos) in await EdsmAsync(boxel, cancel)) known.Add(boxel, name, pos, spansh: false);
                 known.EdsmOk = true;
             }
             catch (PlotException ex) { errors.Add(ex.Message); }
@@ -143,7 +151,7 @@ public sealed class BoxelLookup(SpanshPlotter spansh, HttpClient http, IServiceR
         var (rows, _) = await SpanshPageAsync(boxel, page, cancel);
         if (rows.Count == 0) known.SpanshTotal = known.SpanshRows; // nothing more to give
         known.SpanshRows += rows.Count;
-        foreach (var (name, pos) in rows) known.Add(boxel, name, pos);
+        foreach (var (name, pos) in rows) known.Add(boxel, name, pos, spansh: true);
     }
 
     /// <summary>EDSM's systems whose names start with the boxel's prefix.</summary>
