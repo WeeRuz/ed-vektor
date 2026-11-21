@@ -18,7 +18,10 @@ public sealed class BoxelWork
     /// <summary>The first system number of the batch, and how many systems it holds.</summary>
     public int Start { get; set; }
     public int Batch { get; set; } = DefaultBatch;
-    /// <summary>How many systems the boxel holds at least (0: not known). Only ever raised, by lookups and the game.</summary>
+    /// <summary>
+    /// How many systems the boxel holds (0: not known): Spansh's highest number plus one, raised only when the game
+    /// shows a higher number (a target, a jump or a plotted route). Never set by hand.
+    /// </summary>
     public int Size { get; set; }
     /// <summary>Leave the fully scanned systems out of the route.</summary>
     public bool SkipScanned { get; set; }
@@ -26,8 +29,10 @@ public sealed class BoxelWork
     public int[]? LastSent { get; set; }
     /// <summary>The highest number the game showed to exist, when that grew the boxel.</summary>
     public int? LastFound { get; set; }
-    /// <summary>Find end: the probe searched for, and the highest number known not to exist (null: none yet).</summary>
+    /// <summary>Find end: the probe searched for, the highest number found in the galaxy map (not yet proven by the
+    /// journal) and the lowest number known not to exist (null: none yet).</summary>
     public int Probe { get; set; }
+    public int? Seen { get; set; }
     public int? Missing { get; set; }
     /// <summary>Never looked up: the first lookup sets the batch and the size.</summary>
     public bool Fresh { get; set; } = true;
@@ -54,7 +59,21 @@ public sealed class BoxelWork
         Size = Math.Min(BoxelLookup.MaxIndex, i + 1);
         LastFound = i;
         if (Missing is { } m && m <= i) Missing = null;
+        if (Seen is { } v && v < Size) Seen = null;
         return true;
+    }
+
+    /// <summary>
+    /// Works the size out again from Spansh's highest number and the highest number the game has shown (never by
+    /// hand, never from a count).
+    /// </summary>
+    public void Recompute(int? proven)
+    {
+        Size = Known?.SizeGuess ?? 0;
+        LastFound = null;
+        Grow(proven);
+        if (Missing is { } m && m < Size) Missing = null;
+        if (Seen is { } v && v < Size) Seen = null;
     }
 
     /// <summary>
@@ -66,29 +85,25 @@ public sealed class BoxelWork
         var guess = known.SizeGuess;
         if (Fresh)
         {
-            // Nobody has logged anything: one system (number 0) to probe, not a batch of made-up numbers.
-            var nothing = known.NothingLogged;
+            // Spansh knows nothing: one system (number 0) to probe, not a batch of made-up numbers.
             Start = 0;
-            Batch = nothing ? 1 : DefaultBatchFor(known);
+            Batch = guess == 0 ? 1 : DefaultBatchFor(known);
             LastSent = null;
-            Size = Math.Max(Size, nothing ? 1 : guess);
             Fresh = false;
         }
-        else
-        {
-            Size = Math.Max(Size, guess);
-        }
         Known = known;
+        Size = Math.Max(Size, guess);
     }
 
     /// <summary>Another page of Spansh's list came in.</summary>
     public void MoreLoaded() => Size = Math.Max(Size, Known?.SizeGuess ?? 0);
 
+
     /// <summary>
     /// The batch a new boxel starts with: when every logged system is loaded, the whole boxel (up to a route's most);
     /// otherwise the usual batch, or less when the highest logged number is lower.
     /// </summary>
-    public static int DefaultBatchFor(BoxelKnown known) => known.HighestLogged switch
+    public static int DefaultBatchFor(BoxelKnown known) => known.SpanshHighest switch
     {
         { } h when known.Complete => Math.Clamp(h + 1, 1, MaxBatch),
         { } h => Math.Clamp(h + 1, 1, DefaultBatch),
@@ -126,24 +141,36 @@ public sealed class BoxelWork
 
     // ---- Find end ----
 
+    /// <summary>The lowest number not yet known to exist: past the proven size and past what was found in the map.</summary>
+    private int Low => Math.Max(Size, (Seen ?? -1) + 1);
+
     /// <summary>The number to look for next in the galaxy map: past the known end, halving towards a known gap.</summary>
-    public int NextProbe => Missing is { } m && m > Size ? Size + (m - Size) / 2 : Size + Math.Max(10, Size / 2);
+    public int NextProbe => Missing is { } m && m > Low ? Low + (m - Low) / 2 : Low + Math.Max(10, Low / 2);
 
     /// <summary>The probe is not in the galaxy map: the end is lower.</summary>
     public void ProbeMissing(int probe)
     {
-        if (probe < Size) return; // the game has shown it exists
+        if (probe < Low) return; // known to exist
         Missing = Missing is { } m ? Math.Min(m, probe) : probe;
         Probe = NextProbe;
     }
 
-    /// <summary>The probe is in the galaxy map: the boxel reaches that far.</summary>
+    /// <summary>
+    /// The probe is in the galaxy map: the search goes on past it. It only counts towards the size once the game
+    /// writes it to the journal (set it as target, or plot to it).
+    /// </summary>
     public void ProbeFound(int probe)
     {
-        Grow(probe);
+        if (probe >= Low) Seen = probe;
         Probe = NextProbe;
     }
 
-    /// <summary>Find end is done: the number past the end is known not to exist.</summary>
-    public bool EndFound => Size > 0 && Missing == Size;
+    /// <summary>Find end is done: the last system is found (<see cref="EndSystem"/>), the one after it is not there.</summary>
+    public bool EndFound => Missing is { } m && m == Low && m > 0;
+
+    /// <summary>The number of the last system once <see cref="EndFound"/>.</summary>
+    public int EndSystem => Low - 1;
+
+    /// <summary>The end is found in the map but the journal has not confirmed it yet.</summary>
+    public bool EndNeedsTarget => EndFound && Seen is { } v && v >= Size;
 }
