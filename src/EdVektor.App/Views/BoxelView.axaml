@@ -1,0 +1,329 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.BoxelView"
+             x:DataType="vm:BoxelViewModel">
+  <!-- Boxel. Tabs: Boxel (fly through one, find its end) and Boxel finder (which are near you). One column: long lists. -->
+  <UserControl.Styles>
+    <Style Selector="StackPanel.field">
+      <Setter Property="Spacing" Value="3" />
+      <Setter Property="Margin" Value="0,0,18,8" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Border.chip.good">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.good TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.accent">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip.accent TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.chip.warn">
+      <Setter Property="Background" Value="#26E8C25A" />
+    </Style>
+    <Style Selector="Border.chip.warn TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="Border.chip.plain TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    </Style>
+    <!-- The open boxels -->
+    <Style Selector="Button.boxelChip">
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Border.steps">
+      <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+      <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+      <Setter Property="Padding" Value="14,12" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <!-- ============ Boxel ============ -->
+    <Panel IsVisible="{Binding IsExpeditionTab}">
+    <Grid DataContext="{Binding Expedition}" x:DataType="vm:BoxelExpeditionViewModel" RowDefinitions="Auto,Auto,Auto,*" Margin="0,0,16,0">
+
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="Auto,*">
+            <ui:Glyph Data="{StaticResource Icon.Boxel}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
+              <TextBlock Classes="headline" Text="Boxel" />
+              <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                         Text="A boxel's systems by number, a batch at a time, as a route for Navigation. Write the boxel or a system in it. Spansh and EDSM say what is logged; a target or a plotted route in the game proves every lower number exists." />
+            </StackPanel>
+          </Grid>
+          <WrapPanel>
+            <TextBox Width="320" Margin="0,0,8,6" Text="{Binding Input}" PlaceholderText="Dryeia Prao DB-U d4" FontFamily="{StaticResource MonoFont}" />
+            <Button Classes="primary" Margin="0,0,8,6" IsEnabled="{Binding CanLookUp}" Command="{Binding OpenCommand}" Content="Open" IsDefault="True" />
+            <Button Classes="flat outline" Margin="0,0,8,6" Command="{Binding HereCommand}" Content="This boxel" ToolTip.Tip="{Binding HereText}" />
+          </WrapPanel>
+          <ItemsControl ItemsSource="{Binding Chips}" IsVisible="{Binding HasChips}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:BoxelChip">
+                <Panel>
+                  <Button Classes="boxelChip flat outline" IsVisible="{Binding !IsCurrent}" Command="{Binding SelectCommand}" Content="{Binding Name}" ToolTip.Tip="Open this boxel" />
+                  <Button Classes="boxelChip primary" IsVisible="{Binding IsCurrent}" Content="{Binding Name}" />
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasError}">
+            <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+            <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding LookupsOff}">
+            <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center" Text="Spansh and EDSM lookups are switched off in Connections." />
+            <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- The open boxel -->
+      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" IsVisible="{Binding HasWork}">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="3">
+              <TextBlock Classes="title" FontFamily="{StaticResource MonoFont}" Text="{Binding Title}" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding LoggedText}" />
+              <TextBlock Classes="accent" TextWrapping="Wrap" Text="{Binding ProgressText}" />
+              <TextBlock Classes="caption" Foreground="{StaticResource GoodBrush}" TextWrapping="Wrap" IsVisible="{Binding HasSizeNote}" Text="{Binding SizeNote}" />
+              <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasSourcesNote}" Text="{Binding SourcesNote}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+              <ProgressBar IsIndeterminate="True" Width="60" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" Foreground="{StaticResource AccentBrush}" />
+              <Button Classes="flat outline small" IsEnabled="{Binding CanLookUp}" Command="{Binding RefreshCommand}" Content="Refresh"
+                      ToolTip.Tip="Ask Spansh and EDSM again what they have logged" />
+              <Button Classes="flat outline small" IsEnabled="{Binding CanLoadMore}" IsVisible="{Binding CanLoadMore}" Command="{Binding LoadMoreCommand}"
+                      Content="Load more logged" ToolTip.Tip="{Binding LoadMoreTip}" />
+              <Button Classes="flat outline small" Command="{Binding ForgetCommand}" Content="Forget" ToolTip.Tip="Removes this boxel from the list, with your place in it" />
+            </StackPanel>
+          </Grid>
+
+          <WrapPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="th" Text="From number" />
+              <TextBox Width="100" Text="{Binding StartText}" FontFamily="{StaticResource MonoFont}" />
+            </StackPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="th" Text="Batch" ToolTip.Tip="How many systems the route holds (at most 2 000)" />
+              <TextBox Width="90" Text="{Binding BatchText}" FontFamily="{StaticResource MonoFont}" />
+            </StackPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="th" Text="Boxel size" ToolTip.Tip="How many systems the boxel holds at least. It starts from what Spansh and EDSM have logged (the highest number plus one) and grows when the game shows a higher one. Raise it if you know there are more; 0 means no limit." />
+              <TextBox Width="100" Text="{Binding SizeText}" FontFamily="{StaticResource MonoFont}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="0,0,18,8">
+              <Button Classes="flat outline" IsEnabled="{Binding CanPrevious}" Command="{Binding PreviousCommand}" Content="‹ Previous" />
+              <Button Classes="flat outline" IsEnabled="{Binding CanNext}" Command="{Binding NextCommand}" Content="Next batch ›" />
+              <Button Classes="flat outline" IsEnabled="{Binding CanFirstUnvisited}" Command="{Binding FirstUnvisitedCommand}" Content="First unvisited"
+                      ToolTip.Tip="Moves to the lowest number you have not visited" />
+            </StackPanel>
+          </WrapPanel>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4" VerticalAlignment="Center">
+              <CheckBox IsChecked="{Binding SkipScanned}" Content="Leave out systems I have fully scanned" />
+              <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding BatchNote}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="flat outline" Command="{Binding ToggleFindEndCommand}" Content="{Binding FindEndText}"
+                      ToolTip.Tip="Spansh and EDSM only know logged systems. Probe the galaxy map for the real end of the boxel." />
+              <Button Classes="primary" IsEnabled="{Binding CanFly}" Command="{Binding FlyCommand}" Content="{Binding FlyText}"
+                      ToolTip.Tip="Show the batch under Current route in Navigation, in number order (not shortest path)" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Find end -->
+          <Border Classes="steps" IsVisible="{Binding FindEnd}">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="headline" Text="Find the end in the game" />
+              <TextBlock TextWrapping="Wrap" Classes="dim"
+                         Text="1. Copy a name below and paste it into the galaxy map's search.&#10;2. Found it? Set it as target or plot a route to it: the journal tells the app, and the boxel grows to it and every number below.&#10;3. Not found? The system does not exist, so the end is lower. The app halves its way there with the buttons below." />
+              <WrapPanel>
+                <Button Classes="flat outline small" Margin="0,0,8,6" Content="Copy prefix" Tag="{Binding Prefix}" Click="OnCopy" ToolTip.Tip="{Binding Prefix}" />
+                <Button Classes="flat outline small" Margin="0,0,16,6" Content="{Binding FirstPastEndText}" Tag="{Binding FirstPastEnd}" Click="OnCopy"
+                        ToolTip.Tip="{Binding FirstPastEnd, StringFormat='Copies {0}, the first number past the known end'}" />
+                <TextBlock Classes="th" VerticalAlignment="Center" Margin="0,0,8,6" Text="Probe" />
+                <TextBox Width="90" Margin="0,0,8,6" Text="{Binding ProbeText}" FontFamily="{StaticResource MonoFont}" />
+                <Button Classes="primary small" Margin="0,0,8,6" Content="{Binding ProbeName, StringFormat='Copy {0}'}" Tag="{Binding ProbeName}" Click="OnCopy" />
+                <Button Classes="flat outline small" Margin="0,0,8,6" Command="{Binding ProbeFoundCommand}" Content="Found in the map"
+                        ToolTip.Tip="The galaxy map found it: the boxel reaches that far. (Setting it as target does this too.)" />
+                <Button Classes="flat outline small" Margin="0,0,8,6" Command="{Binding ProbeMissingCommand}" Content="Not found"
+                        ToolTip.Tip="The galaxy map found nothing: the end is below this number" />
+              </WrapPanel>
+              <TextBlock Classes="caption accent" TextWrapping="Wrap" Text="{Binding ProbeStatus}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" IsVisible="{Binding HasNoWork}">
+        <TextBlock Classes="dim" TextWrapping="Wrap"
+                   Text="No boxel open. Write one above, press This boxel when you are in one, or pick one on the Boxel finder tab." />
+      </Border>
+
+      <Grid Grid.Row="2" Margin="12,14,12,4" ColumnDefinitions="70,2.4*,90,120,90" IsVisible="{Binding HasRows}">
+        <TextBlock Classes="th" Text="#" />
+        <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a row to copy the system's name" />
+        <TextBlock Grid.Column="2" Classes="th" Text="Logged" />
+        <TextBlock Grid.Column="3" Classes="th" Text="Visited" />
+        <TextBlock Grid.Column="4" Classes="th" Text="Scanned" />
+      </Grid>
+      <ListBox Grid.Row="3" Classes="rows" ItemsSource="{Binding Rows}">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="vm:BoxelSystemRow">
+            <Grid ColumnDefinitions="70,2.4*,90,120,90" Background="Transparent" Cursor="Hand" PointerPressed="OnRowPressed"
+                  ToolTip.Tip="Click to copy the system's name">
+              <TextBlock Classes="cell mono" Text="{Binding NumberText}" Foreground="{StaticResource FaintBrush}" />
+              <TextBlock Grid.Column="1" Classes="cell mono" Margin="0,0,10,0" Foreground="{StaticResource TextBrush}" Text="{Binding Name}" />
+              <Panel Grid.Column="2" ToolTip.Tip="{Binding LoggedTip}" Background="Transparent">
+                <Border Classes="chip good" IsVisible="{Binding IsLogged}"><TextBlock Text="LOGGED" /></Border>
+                <Border Classes="chip warn" IsVisible="{Binding IsNotLogged}"><TextBlock Text="NOT LOGGED" /></Border>
+                <TextBlock Classes="cell mono" IsVisible="{Binding IsUnknown}" Foreground="{StaticResource FaintBrush}" Text="?" />
+              </Panel>
+              <TextBlock Grid.Column="3" Classes="cell mono accent" Text="{Binding VisitedText}" ToolTip.Tip="{Binding VisitedTip}" />
+              <Panel Grid.Column="4" ToolTip.Tip="{Binding ScannedTip}" Background="Transparent">
+                <TextBlock Classes="cell mono" IsVisible="{Binding IsFullyScanned}" Foreground="{StaticResource GoodBrush}" Text="{Binding ScannedText}" />
+                <TextBlock Classes="cell mono" IsVisible="{Binding !IsFullyScanned}" Foreground="{StaticResource WarnBrush}" Text="{Binding ScannedText}" />
+              </Panel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+    </Panel>
+
+    <!-- ============ Boxel finder ============ -->
+    <Panel IsVisible="{Binding IsFinderTab}">
+    <Grid DataContext="{Binding Finder}" x:DataType="vm:BoxelFinderViewModel" RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="0,0,16,0">
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="Auto,*">
+            <ui:Glyph Data="{StaticResource Icon.Search}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
+              <TextBlock Classes="headline" Text="Boxel finder" />
+              <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                         Text="Boxels with systems logged within a radius of you, nearest first: how many systems each holds at least (the highest logged number plus one) and how many you have visited. It asks Spansh slowly, one request at a time, and keeps the sizes a day." />
+            </StackPanel>
+          </Grid>
+          <WrapPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="th" Text="Radius, ly" ToolTip.Tip="How far from you to look (at most 1 000 ly). Spansh lists at most 10 000 systems, nearest first." />
+              <TextBox Width="90" Text="{Binding Radius}" FontFamily="{StaticResource MonoFont}" />
+            </StackPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="th" Text="At least, systems" ToolTip.Tip="Only boxels known to hold at least this many systems; 0 lists every one" />
+              <TextBox Width="90" Text="{Binding MinSystems}" FontFamily="{StaticResource MonoFont}" />
+            </StackPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="th" Text="Show up to" ToolTip.Tip="The search stops when this many boxels fit" />
+              <TextBox Width="80" Text="{Binding Limit}" FontFamily="{StaticResource MonoFont}" />
+            </StackPanel>
+            <CheckBox VerticalAlignment="Bottom" Margin="0,0,0,10" IsChecked="{Binding HideDone}" Content="Hide boxels I have completed" />
+          </WrapPanel>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
+              <TextBlock Classes="caption dim" Text="{Binding HereText}" />
+              <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding SpanshOff}">
+                <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center" Text="Spansh is switched off in Connections." />
+                <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="flat outline" IsVisible="{Binding IsRunning}" Command="{Binding StopCommand}" Content="Stop"
+                      ToolTip.Tip="Stops the search; what has been found stays, and Continue goes on" />
+              <Button Classes="flat outline" IsVisible="{Binding CanContinue}" Command="{Binding ContinueCommand}" Content="Continue"
+                      ToolTip.Tip="Goes on with the search where it stopped" />
+              <Button Classes="primary" IsEnabled="{Binding CanSearch}" Command="{Binding SearchCommand}" Content="Search" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <StackPanel Grid.Row="1" Spacing="8" Margin="0,12,0,0">
+        <StackPanel Spacing="6" IsVisible="{Binding IsRunning}">
+          <ProgressBar IsIndeterminate="True" Foreground="{StaticResource AccentBrush}" />
+          <TextBlock Classes="caption dim" Text="{Binding ProgressText}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasError}">
+          <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+          <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Grid.Row="2" Spacing="2" Margin="12,6,12,0" IsVisible="{Binding HasSearch}">
+        <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding SearchTitle}" />
+        <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding SearchSummary}" />
+        <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding StatusText}" />
+      </StackPanel>
+      <Border Grid.Row="2" Classes="card" IsVisible="{Binding !HasSearch}">
+        <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding StatusText}" />
+      </Border>
+
+      <StackPanel Grid.Row="3" Margin="0,10,0,0">
+        <Border Classes="card" IsVisible="{Binding HasNoneShown}">
+          <TextBlock Classes="dim" TextWrapping="Wrap" Text="No boxel found fits the filters. Lower the number of systems, show the completed ones or widen the radius." />
+        </Border>
+        <Grid Margin="12,4,12,4" ColumnDefinitions="2.4*,90,100,110,120,80" IsVisible="{Binding HasRows}">
+          <TextBlock Classes="th" Text="Boxel" ToolTip.Tip="Click a row to copy the boxel's name" />
+          <TextBlock Grid.Column="1" Classes="th" Text="Away" HorizontalAlignment="Right" Margin="0,0,14,0" ToolTip.Tip="To its nearest logged system inside the radius" />
+          <TextBlock Grid.Column="2" Classes="th" Text="Systems" HorizontalAlignment="Right" Margin="0,0,14,0" />
+          <TextBlock Grid.Column="3" Classes="th" Text="Visited" />
+          <TextBlock Grid.Column="4" Classes="th" Text="Status" />
+        </Grid>
+      </StackPanel>
+      <ListBox Grid.Row="4" Classes="rows" ItemsSource="{Binding Rows}">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="vm:FinderBoxelRow">
+            <Grid ColumnDefinitions="2.4*,90,100,110,120,80" Background="Transparent" Cursor="Hand" PointerPressed="OnRowPressed"
+                  ToolTip.Tip="Click to copy the boxel's name">
+              <TextBlock Classes="cell mono" Margin="0,0,10,0" Foreground="{StaticResource TextBrush}" Text="{Binding Name}" />
+              <TextBlock Grid.Column="1" Classes="cell mono" HorizontalAlignment="Right" Margin="0,0,14,0" Text="{Binding DistanceText}" />
+              <TextBlock Grid.Column="2" Classes="cell mono" HorizontalAlignment="Right" Margin="0,0,14,0" Foreground="{StaticResource TextBrush}"
+                         Text="{Binding SizeText}" ToolTip.Tip="{Binding SizeTip}" />
+              <TextBlock Grid.Column="3" Classes="cell mono accent" Text="{Binding VisitedText}" ToolTip.Tip="Systems you have visited of the numbers below the size" />
+              <Panel Grid.Column="4" ToolTip.Tip="{Binding StatusTip}" Background="Transparent">
+                <Border Classes="chip good" IsVisible="{Binding IsComplete}"><TextBlock Text="{Binding StatusText}" /></Border>
+                <Border Classes="chip accent" IsVisible="{Binding IsStarted}"><TextBlock Text="{Binding StatusText}" /></Border>
+                <Border Classes="chip plain" IsVisible="{Binding IsNew}"><TextBlock Text="{Binding StatusText}" /></Border>
+                <Border Classes="chip warn" IsVisible="{Binding IsGrown}"><TextBlock Text="{Binding StatusText}" /></Border>
+              </Panel>
+              <Button Grid.Column="5" Classes="flat outline small" HorizontalAlignment="Right" Command="{Binding OpenCommand}" Content="Open"
+                      ToolTip.Tip="Opens this boxel on the Boxel tab, to fly through its systems" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+    </Panel>
+  </Panel>
+</UserControl>
