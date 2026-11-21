@@ -323,7 +323,7 @@ public sealed class MainViewModel : ObservableObject
             {
                 SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory),
-                SectionId.Exobiology => new ExobiologyViewModel(Exobiology, _settings),
+                SectionId.Exobiology => new ExobiologyViewModel(Exobiology, CurrentSystem, _settings, OpenBody),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),

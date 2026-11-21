@@ -54,6 +54,9 @@ jobs:
         run: |
           $zip = "$env:APP_NAME-$env:TAG-win-x64.zip"
           Remove-Item publish/*.pdb -ErrorAction SilentlyContinue  # native debug symbols from packages
+          # Licences of the third-party code and data that ship inside the exe (EDEXO's prediction model).
+          Copy-Item THIRD-PARTY-NOTICES.md publish/
+          Copy-Item -Recurse licenses publish/licenses
           Compress-Archive -Path publish/* -DestinationPath $zip
           "zip=$zip" >> $env:GITHUB_OUTPUT
 

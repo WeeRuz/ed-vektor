@@ -4,7 +4,7 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.ExobiologyView"
              x:DataType="vm:ExobiologyViewModel">
-  <!-- Exobiology. Tabs: Statistics and Codex. -->
+  <!-- Exobiology. Tabs: Prediction, Statistics and Codex. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.stat">
       <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
@@ -113,9 +113,135 @@
     <Style Selector="TextBlock.gold">
       <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
     </Style>
+    <!-- Prediction: the chance bar -->
+    <Style Selector="Border.chanceTrack">
+      <Setter Property="Width" Value="60" />
+      <Setter Property="Height" Value="4" />
+      <Setter Property="Background" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.chanceBar">
+      <Setter Property="Height" Value="4" />
+      <Setter Property="Background" Value="{StaticResource GoodBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Grid.unlikely">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Border.chip.colour">
+      <Setter Property="Background" Value="#14FFFFFF" />
+    </Style>
+    <Style Selector="Border.chip.colour TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <Panel>
+   <!-- ==================================== Prediction ==================================== -->
+   <Panel IsVisible="{Binding IsPredictionTab}">
+   <Panel DataContext="{Binding Prediction}" x:DataType="vm:BioPredictionViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding !IsLoading}">
+      <StackPanel Spacing="16" Margin="0,0,16,0" MaxWidth="1760" HorizontalAlignment="Stretch">
+        <!-- The system -->
+        <Border Classes="card">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ui:Glyph Data="{StaticResource Icon.Exobiology}" Foreground="{StaticResource GoodBrush}" Width="26" Height="26" VerticalAlignment="Top" Margin="0,4,24,0" />
+            <WrapPanel Grid.Column="1" Margin="0,0,0,-8">
+              <StackPanel Classes="statBlock">
+                <TextBlock Classes="th" Text="System" />
+                <TextBlock Classes="stat" Text="{Binding SystemText}" />
+              </StackPanel>
+              <StackPanel Classes="statBlock">
+                <TextBlock Classes="th" Text="Bodies with life" />
+                <TextBlock Classes="stat" Foreground="{StaticResource GoodBrush}" Text="{Binding BodiesText}" />
+              </StackPanel>
+              <StackPanel Classes="statBlock">
+                <TextBlock Classes="th" Text="Biological signals" />
+                <TextBlock Classes="stat" Text="{Binding SignalsText}" />
+              </StackPanel>
+              <StackPanel Classes="statBlock" ToolTip.Tip="{Binding EstimateTip}">
+                <TextBlock Classes="th" Text="Likely worth" />
+                <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" Text="{Binding EstimateText}" />
+              </StackPanel>
+            </WrapPanel>
+            <Border Grid.Column="2" Classes="segmented" VerticalAlignment="Top">
+              <Button Classes="flat segment" Classes.active="{Binding ShowUnlikely}" Command="{Binding ToggleUnlikelyCommand}" Content="Show unlikely"
+                      ToolTip.Tip="Also list the species the model finds unlikely here, dimmed" />
+            </Border>
+          </Grid>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasNone}" HorizontalAlignment="Left" MaxWidth="640">
+          <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoneText}" />
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Bodies}" IsVisible="{Binding HasBodies}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><ui:CardColumns /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:BioBodyCard">
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                      <TextBlock Classes="headline" Text="{Binding Name}" ToolTip.Tip="{Binding FullName}" />
+                      <Border Classes="chip foot" IsVisible="{Binding IsFirstFootfall}" ToolTip.Tip="Nobody has set foot on the body: five times the base value">
+                        <TextBlock Text="×5" />
+                      </Border>
+                      <TextBlock Classes="dim" VerticalAlignment="Center" Text="{Binding SignalsText}" />
+                      <TextBlock Classes="caption" Foreground="{StaticResource GoodBrush}" VerticalAlignment="Center" IsVisible="{Binding HasProgress}" Text="{Binding ProgressText}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="stat" FontSize="18" Foreground="{StaticResource GoldBrush}" VerticalAlignment="Center"
+                               Text="{Binding EstimateText}" ToolTip.Tip="{Binding EstimateTip}" />
+                    <Button Grid.Column="2" Classes="flat small" Margin="10,0,0,0" IsVisible="{Binding CanOpen}" Command="{Binding OpenCommand}"
+                            Content="Body" ToolTip.Tip="Open the body page" />
+                  </Grid>
+                  <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding FactsText}" />
+                  <TextBlock Classes="dim" IsVisible="{Binding !HasSpecies}" Text="{Binding NoPredictionText}" />
+                  <ItemsControl ItemsSource="{Binding Species}" IsVisible="{Binding HasSpecies}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:BioSpeciesRow">
+                        <Grid ColumnDefinitions="64,56,*,Auto,70,84" Margin="0,3" Classes.unlikely="{Binding IsUnlikely}" Background="Transparent"
+                              ToolTip.Tip="{Binding ChanceTip}">
+                          <Border Classes="chanceTrack">
+                            <Border Classes="chanceBar" Width="{Binding BarWidth}" />
+                          </Border>
+                          <TextBlock Grid.Column="1" Classes="cell mono" Text="{Binding ChanceText}" />
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Classes="name" Foreground="{StaticResource GoodBrush}" IsVisible="{Binding IsAnalysed}" Text="{Binding Species}" />
+                            <TextBlock Classes="name" IsVisible="{Binding !IsAnalysed}" Text="{Binding Species}" />
+                            <Border Classes="chip unsold" IsVisible="{Binding IsInProgress}"><TextBlock Text="{Binding StageChip}" /></Border>
+                          </StackPanel>
+                          <Border Grid.Column="3" Classes="chip colour" IsVisible="{Binding HasColour}" ToolTip.Tip="The colour it shows here">
+                            <TextBlock Text="{Binding Colour}" />
+                          </Border>
+                          <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding RangeText}" ToolTip.Tip="How far apart the samples must be" />
+                          <TextBlock Grid.Column="5" Classes="cell num gold" Text="{Binding ValueText}" ToolTip.Tip="{Binding ValueTip}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding GeneraText}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="2,0,0,8"
+                   Text="Prediction model: EDEXO by bahuckel (bahuckel.com/projects/edexo-compare), PolyForm Noncommercial 1.0.0. Data: EDEXO, EDAstro (CMDR Orvidius), Spansh, EDSM and EDDN, under CC BY-NC-SA 3.0. Chances are estimates; the DSS makes them sharper." />
+      </StackPanel>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+
    <!-- ==================================== Statistics ==================================== -->
    <Panel IsVisible="{Binding IsStatisticsTab}">
    <Panel DataContext="{Binding Statistics}" x:DataType="vm:BioStatisticsViewModel">
