@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using EdVektor.App.ViewModels;
 
@@ -48,6 +49,7 @@ public sealed class OrreryPanel : Panel
         // The orbits, under the bodies (a Panel draws nothing of its own but its background).
         _orbits = new OrbitLayer(this) { IsHitTestVisible = false, ZIndex = -1 };
         VisualChildren.Insert(0, _orbits);
+        AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
     }
 
     public Orrery? Orrery { get => GetValue(OrreryProperty); set => SetValue(OrreryProperty, value); }
@@ -230,13 +232,17 @@ public sealed class OrreryPanel : Panel
         public override void Render(DrawingContext context) => owner.DrawOrbits(context);
     }
 
-    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    /// <summary>
+    /// The wheel zooms. Taken on the way in (tunnelling), so a page or list that scrolls around the orrery never
+    /// gets it first.
+    /// </summary>
+    private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
-        base.OnPointerWheelChanged(e);
+        if (e.Handled) return;
         var view = Bounds.Size;
-        var old = Scale(view);
+        var old = Scale(view) * Shrink;
         _zoom = Math.Clamp(_zoom * Math.Pow(1.25, e.Delta.Y), 1, MaxZoom);
-        var now = Scale(view);
+        var now = Scale(view) * Shrink;
         // Keep the point under the pointer where it is.
         var p = e.GetPosition(this);
         var centre = new Point(view.Width / 2, view.Height / 2);

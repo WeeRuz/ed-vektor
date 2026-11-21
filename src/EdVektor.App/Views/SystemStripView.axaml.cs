@@ -13,6 +13,11 @@ public partial class SystemStripView : UserControl
     /// </summary>
     public static readonly StyledProperty<bool> FloatingProperty = AvaloniaProperty.Register<SystemStripView, bool>(nameof(Floating));
 
+    /// <summary>The orrery fills the room the page gives it (Exploration, where it replaces the list).</summary>
+    public static readonly StyledProperty<bool> FillProperty = AvaloniaProperty.Register<SystemStripView, bool>(nameof(Fill));
+
+    public bool Fill { get => GetValue(FillProperty); set => SetValue(FillProperty, value); }
+
     /// <summary>The height of the rows box when not floating.</summary>
     public const double RowsMaxHeight = 520;
 
@@ -49,12 +54,12 @@ public partial class SystemStripView : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == FloatingProperty) Apply();
+        if (change.Property == FloatingProperty || change.Property == FillProperty) Apply();
     }
 
     private void Apply()
     {
-        if (OrreryBox is { } box) box.Height = Floating ? 680 : 560;
+        if (OrreryBox is { } box) box.Height = Fill ? double.NaN : Floating ? 680 : 560;
         if (RowsScroller is not { } s) return;
         s.MaxHeight = Floating ? double.PositiveInfinity : RowsMaxHeight;
         s.HorizontalScrollBarVisibility = Floating ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
