@@ -26,8 +26,13 @@ public sealed class SettingsViewModel : ObservableObject
         UseSystemStripCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Strip);
         UseSystemRowsCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Rows);
         UseSystemOrreryCommand = new RelayCommand(() => shell.SystemView.Style = SystemViewStyle.Orrery);
-        shell.SystemView.PropertyChanged += (_, _) =>
+        shell.SystemView.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(SystemViewOption.HighValue))
+            {
+                OnPropertyChanged(nameof(HighValueText));
+                OnPropertyChanged(nameof(HighValueSlider));
+            }
             OnPropertyChanged(nameof(IsSystemStrip));
             OnPropertyChanged(nameof(IsSystemRows));
             OnPropertyChanged(nameof(IsSystemOrrery));
@@ -79,6 +84,50 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand UseSystemOrreryCommand { get; }
     public bool IsSystemRows => _shell.SystemView.IsRows;
     public bool IsSystemOrrery => _shell.SystemView.IsOrrery;
+
+    // ---- High value ----
+
+    private const double SliderMin = 100_000, SliderMax = 100_000_000;
+
+    /// <summary>The threshold as typed: digits, with or without separators; "2.5M" and "800k" work too.</summary>
+    public string HighValueText
+    {
+        get => _shell.SystemView.HighValue.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);
+        set
+        {
+            if (ParseCredits(value) is { } v) _shell.SystemView.HighValue = v;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>The slider, 0 to 1 on a log scale from 100k to 100M, rounded to two significant digits.</summary>
+    public double HighValueSlider
+    {
+        get => Math.Clamp(Math.Log(_shell.SystemView.HighValue / SliderMin) / Math.Log(SliderMax / SliderMin), 0, 1);
+        set
+        {
+            var raw = SliderMin * Math.Pow(SliderMax / SliderMin, Math.Clamp(value, 0, 1));
+            var step = Math.Pow(10, Math.Floor(Math.Log10(raw)) - 1);
+            _shell.SystemView.HighValue = (long)(Math.Round(raw / step) * step);
+        }
+    }
+
+    public RelayCommand ResetHighValueCommand => new(() => _shell.SystemView.HighValue = SystemViewOption.DefaultHighValue);
+
+    internal static long? ParseCredits(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var t = text.Trim().ToUpperInvariant().Replace("CR", "").Replace(" ", "").Replace("\u00A0", "").Replace("_", "").Trim();
+        double mult = 1;
+        if (t.EndsWith('K')) { mult = 1e3; t = t[..^1]; }
+        else if (t.EndsWith('M')) { mult = 1e6; t = t[..^1]; }
+        else if (t.EndsWith('B')) { mult = 1e9; t = t[..^1]; }
+        // With a suffix a comma is a decimal point ("2,5M"); without one, commas and dots group thousands.
+        t = mult > 1 ? t.Replace(',', '.') : t.Replace(",", "").Replace(".", "");
+        if (!double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) return null;
+        var credits = (long)Math.Round(v * mult);
+        return credits > 0 ? credits : null;
+    }
 
     // ---- Page tabs ----
     public RelayCommand UsePageBarCommand { get; }

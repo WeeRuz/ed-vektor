@@ -28,6 +28,10 @@
   <Color x:Key="BadColor">#FF5A6A</Color>
   <Color x:Key="InfoColor">#7AA7FF</Color>
   <Color x:Key="GoldColor">#E8C25A</Color>
+  <!-- Bodies nobody has mapped yet. -->
+  <Color x:Key="UnmappedColor">#C792FF</Color>
+  <!-- Signals other than biological (geological, human, Thargoid, Guardian). -->
+  <Color x:Key="SignalColor">#FFB27A</Color>
   <!-- The game's HUD orange, used only to point at things that belong to the game (other commanders). -->
   <Color x:Key="EliteOrangeColor">#FF7A1A</Color>
 
@@ -49,6 +53,8 @@
   <SolidColorBrush x:Key="BadBrush" Color="{StaticResource BadColor}" />
   <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
   <SolidColorBrush x:Key="GoldBrush" Color="{StaticResource GoldColor}" />
+  <SolidColorBrush x:Key="UnmappedBrush" Color="{StaticResource UnmappedColor}" />
+  <SolidColorBrush x:Key="SignalBrush" Color="{StaticResource SignalColor}" />
   <SolidColorBrush x:Key="EliteOrangeBrush" Color="{StaticResource EliteOrangeColor}" />
 
   <!-- Overlays for hover, selection, alternate rows and dialogs -->

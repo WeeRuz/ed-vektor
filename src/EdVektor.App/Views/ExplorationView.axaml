@@ -79,6 +79,18 @@
     <Style Selector="Border.chip.foot TextBlock">
       <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
     </Style>
+    <Style Selector="Border.chip.unmapped">
+      <Setter Property="Background" Value="#1AC792FF" />
+    </Style>
+    <Style Selector="Border.chip.unmapped TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource UnmappedBrush}" />
+    </Style>
+    <Style Selector="Border.chip.signal">
+      <Setter Property="Background" Value="#1AFF7A1A" />
+    </Style>
+    <Style Selector="Border.chip.signal TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource SignalBrush}" />
+    </Style>
 
     <Style Selector="TextBlock.bodyName">
       <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
@@ -120,6 +132,18 @@
     </Style>
     <Style Selector="TextBlock.th.num">
       <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    </Style>
+    <!-- High value bodies: a gold name (last, so it wins over selected) -->
+    <Style Selector="TextBlock.bodyName.high, TextBlock.cell.high, SelectableTextBlock.high">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="Border.chip.high">
+      <Setter Property="Background" Value="#33E8C25A" />
+      <Setter Property="BorderBrush" Value="{StaticResource GoldBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.chip.high TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -223,20 +247,22 @@
       <!-- The list -->
       <Grid Grid.Row="2" Margin="0,12,0,0" IsVisible="{Binding HasList}">
         <Grid RowDefinitions="Auto,*">
-          <Grid Margin="12,6,12,4" ColumnDefinitions="32,1.6*,1.7*,90,86,86,70,76,2.4*">
+          <Grid Margin="12,6,12,4" ColumnDefinitions="32,1.6*,1.7*,90,86,86,86,70,76,1.3*,2.2*">
             <TextBlock Grid.Column="1" Classes="th" Text="Body" />
             <TextBlock Grid.Column="2" Classes="th" Text="Type" />
             <TextBlock Grid.Column="3" Classes="th num" Text="Distance" />
             <TextBlock Grid.Column="4" Classes="th num" Text="Value" ToolTip.Tip="Estimated value of the data now" />
             <TextBlock Grid.Column="5" Classes="th num" Text="Mapped" ToolTip.Tip="Estimated value once mapped with probes" />
-            <TextBlock Grid.Column="6" Classes="th num" Text="Gravity" />
-            <TextBlock Grid.Column="7" Classes="th num" Text="Temp" />
-            <TextBlock Grid.Column="8" Classes="th" Text="Notes" />
+            <TextBlock Grid.Column="6" Classes="th num" Text="Total" ToolTip.Tip="Everything the body is worth: the scan, mapping it and its exobiology" />
+            <TextBlock Grid.Column="7" Classes="th num" Text="Gravity" />
+            <TextBlock Grid.Column="8" Classes="th num" Text="Temp" />
+            <TextBlock Grid.Column="9" Classes="th" Text="Signals" />
+            <TextBlock Grid.Column="10" Classes="th" Text="Notes" />
           </Grid>
           <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:BodyRowViewModel">
-                <Grid ColumnDefinitions="32,1.6*,1.7*,90,86,86,70,76,2.4*" Background="Transparent">
+                <Grid ColumnDefinitions="32,1.6*,1.7*,90,86,86,86,70,76,1.3*,2.2*" Background="Transparent">
                   <Button Classes="flat small" Padding="4" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Command="{Binding OpenBodyCommand}" IsVisible="{Binding CanOpenBody}" ToolTip.Tip="Open on the Body page">
                     <ui:Glyph Data="{StaticResource Icon.Body}" Width="16" Height="16" Foreground="{StaticResource AccentBrush}" />
@@ -244,20 +270,31 @@
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="{Binding Indent}">
                     <TextBlock Classes="cell" Foreground="{StaticResource FaintBrush}" Text="↳" Margin="-6,0,-2,0" IsVisible="{Binding IsSubMoon}" />
                     <ui:BodyDisc Look="{Binding Look}" Diameter="12" Frame="1.6" VerticalAlignment="Center" />
-                    <TextBlock Classes="bodyName" VerticalAlignment="Center" Text="{Binding ShortName}" />
+                    <TextBlock Classes="bodyName" Classes.high="{Binding IsHighValue}" VerticalAlignment="Center" Text="{Binding ShortName}" />
                   </StackPanel>
                   <TextBlock Grid.Column="2" Classes="cell" Classes.valuable="{Binding IsValuableType}" Text="{Binding TypeText}" />
                   <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding DistanceText}" />
                   <TextBlock Grid.Column="4" Classes="cell num" Foreground="{StaticResource TextBrush}" Text="{Binding ValueText}" />
                   <TextBlock Grid.Column="5" Classes="cell num" Text="{Binding MappedText}" />
-                  <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding GravityText}" />
-                  <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding TemperatureText}" />
-                  <StackPanel Grid.Column="8" Orientation="Horizontal" ClipToBounds="True">
+                  <TextBlock Grid.Column="6" Classes="cell num" Classes.high="{Binding IsHighValue}" Text="{Binding TotalText}" ToolTip.Tip="{Binding TotalTip}" />
+                  <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding GravityText}" />
+                  <TextBlock Grid.Column="8" Classes="cell num" Text="{Binding TemperatureText}" />
+                  <StackPanel Grid.Column="9" Orientation="Horizontal" ClipToBounds="True">
+                    <Border Classes="chip bio" Classes.done="{Binding IsBioDone}" IsVisible="{Binding HasBio}" ToolTip.Tip="{Binding BioTip}"><TextBlock Text="{Binding BioText}" /></Border>
+                    <Border Classes="chip geo" IsVisible="{Binding HasGeo}" ToolTip.Tip="Geological signals"><TextBlock Text="{Binding GeoText}" /></Border>
+                    <ItemsControl ItemsSource="{Binding RareSignals}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String"><Border Classes="chip signal"><TextBlock Text="{Binding}" /></Border></DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                  <StackPanel Grid.Column="10" Orientation="Horizontal" ClipToBounds="True">
+                    <Border Classes="chip high" IsVisible="{Binding IsHighValue}" ToolTip.Tip="{Binding TotalTip}"><TextBlock Text="HIGH-VALUE" /></Border>
                     <Border Classes="chip first" IsVisible="{Binding IsFirstDiscovery}" ToolTip.Tip="First discovered by you"><TextBlock Text="1ST" /></Border>
                     <Border Classes="chip mapped" IsVisible="{Binding IsMapped}" ToolTip.Tip="{Binding MappedTip}"><TextBlock Text="MAPPED" /></Border>
                     <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}" ToolTip.Tip="Worth mapping"><TextBlock Text="MAP" /></Border>
-                    <Border Classes="chip bio" Classes.done="{Binding IsBioDone}" IsVisible="{Binding HasBio}" ToolTip.Tip="{Binding BioTip}"><TextBlock Text="{Binding BioText}" /></Border>
-                    <Border Classes="chip geo" IsVisible="{Binding HasGeo}" ToolTip.Tip="Geological signals"><TextBlock Text="{Binding GeoText}" /></Border>
+                    <Border Classes="chip unmapped" IsVisible="{Binding IsUnmapped}" ToolTip.Tip="Not mapped by anyone yet"><TextBlock Text="UNMAPPED" /></Border>
                     <Border Classes="chip plain" IsVisible="{Binding IsTwin}" ToolTip.Tip="{Binding TwinTip}"><TextBlock Text="BINARY" /></Border>
                     <Border Classes="chip plain" IsVisible="{Binding IsTerraformable}" ToolTip.Tip="Terraformable"><TextBlock Text="TF" /></Border>
                     <Border Classes="chip plain" IsVisible="{Binding IsLandable}" ToolTip.Tip="Landable"><TextBlock Text="LAND" /></Border>

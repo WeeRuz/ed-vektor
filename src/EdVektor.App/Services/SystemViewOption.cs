@@ -25,6 +25,27 @@ public sealed class SystemViewOption : ObservableObject
     {
         _settings = settings;
         _style = Enum.TryParse<SystemViewStyle>(settings?.Current.SystemView, out var s) ? s : SystemViewStyle.Strip;
+        if (settings?.Current.HighValue is > 0 and var v) HighValueAt = v;
+    }
+
+    /// <summary>The threshold every system view reads (one for the whole app, like the setting).</summary>
+    public static long HighValueAt { get; private set; } = DefaultHighValue;
+
+    public const long DefaultHighValue = 1_000_000;
+
+    /// <summary>A body worth this much in all (scan, mapping, exobiology) is high value: a gold ring, a gold name.</summary>
+    public long HighValue
+    {
+        get => HighValueAt;
+        set
+        {
+            if (value <= 0 || value == HighValueAt) return;
+            HighValueAt = value;
+            OnPropertyChanged();
+            if (_settings is null) return;
+            _settings.Current.HighValue = value;
+            _settings.Save();
+        }
     }
 
     public SystemViewStyle Style
