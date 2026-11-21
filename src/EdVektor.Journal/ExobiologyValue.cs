@@ -13,6 +13,29 @@ public static class ExobiologyValue
     public static long? Of(string? species) =>
         species is not null && Values.TryGetValue(species.Trim(), out var v) ? v : null;
 
+    /// <summary>Every species in the table (Thargoid and Guardian life left out), in the table's order.</summary>
+    public static IReadOnlyList<string> AllSpecies => _order ??= [.. Values.Keys];
+
+    private static List<string>? _order;
+
+    /// <summary>
+    /// The genus a species belongs to: the first word ("Stratum" for "Stratum Tectonicas"); the anemones are one
+    /// genus, and the other Horizons-era kinds are each a genus of their own.
+    /// </summary>
+    public static string GenusOf(string species)
+    {
+        species = species.Trim();
+        if (species.EndsWith("Anemone", StringComparison.OrdinalIgnoreCase)) return "Anemone";
+        if (OwnGenus.Contains(species)) return species;
+        var space = species.IndexOf(' ');
+        return space < 0 ? species : species[..space];
+    }
+
+    private static readonly HashSet<string> OwnGenus = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Amphora Plant", "Bark Mound", "Brain Tree", "Crystalline Shards", "Sinuous Tubers",
+    };
+
     private static readonly Dictionary<string, long> Values = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Aleoida Arcus"] = 7_252_500, ["Aleoida Coronamus"] = 6_284_600, ["Aleoida Gravis"] = 12_934_900,
