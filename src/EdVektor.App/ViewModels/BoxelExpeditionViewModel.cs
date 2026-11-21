@@ -257,7 +257,7 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         {
             if (_work is not { } w) return "";
             if (w.Known is not { } k) return IsBusy ? "Looking up what Spansh and EDSM have logged…" : "Not looked up on Spansh or EDSM yet.";
-            var reach = k.SpanshHighest is { } h ? $", the highest number on Spansh is {h}" : k.SpanshOk ? ", Spansh knows none of them" : "";
+            var reach = k.HighestLogged is { } h ? $", the highest number is {h}" : "";
             var count = $"{k.Systems.Count:#,0} systems logged on Spansh or EDSM";
             return $"{count}{reach} · asked {Format.Ago(k.Asked)}";
         }
@@ -279,9 +279,9 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
 
     public string SizeNote => _work switch
     {
-        { LastFound: { } i } w when i > (w.Known?.SpanshHighest ?? -1) && i == w.Size - 1 =>
+        { LastFound: { } i } w when i > (w.Known?.HighestLogged ?? -1) && i == w.Size - 1 =>
             $"The game showed that {w.Boxel?.SystemName(i)} exists (a target, a jump or a plotted route), so the boxel holds at least {w.Size:#,0} systems.",
-        { Size: 0, Known.SpanshOk: true } => "Spansh knows no system in this boxel, so it may not exist. Probe number 0 with Find end.",
+        { Size: 0, Known.NothingLogged: true } => "Spansh and EDSM know no system in this boxel, so it may not exist. Probe number 0 with Find end.",
         _ => "",
     };
     public bool HasSizeNote => SizeNote.Length > 0;
@@ -322,11 +322,11 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         }
     }
 
-    /// <summary>How many systems the boxel holds: Spansh's highest number plus one, raised only by the game's journal.</summary>
+    /// <summary>How many systems the boxel holds: the highest number Spansh or EDSM has logged plus one, raised only by the game's journal.</summary>
     public string SizeText => _work is { Size: > 0 } w ? w.Size.ToString("#,0", Inv) : "unknown";
 
     public string SizeTip => _work is not { } w ? "" :
-        $"From Spansh's highest number ({(w.Known?.SpanshHighest is { } h ? h.ToString(Inv) : "none")}) plus one. It grows only when the game shows a higher number: set it as target or plot a route to it in the galaxy map.";
+        $"From the highest number Spansh or EDSM has logged ({(w.Known?.HighestLogged is { } h ? h.ToString(Inv) : "none")}) plus one. It grows only when the game shows a higher number: set it as target or plot a route to it in the galaxy map.";
 
     public bool SkipScanned
     {
@@ -522,8 +522,6 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         foreach (var w in works.Where(w => w.Boxel is not null).Take(MaxBoxels))
         {
             w.Clamp();
-            // Saved before the size came from Spansh's highest number alone: ask again.
-            if (w.Known is { SpanshOk: true, SpanshHighest: null, Systems.Count: > 0 } old) old.Asked = default;
             w.Recompute(_proofs.HighestIn(w.Boxel!));
             _works.Add(w);
         }

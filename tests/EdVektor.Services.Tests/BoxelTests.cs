@@ -115,7 +115,7 @@ public class BoxelTests
     // ---- What is logged ----
 
     [Fact]
-    public void The_size_is_spanshs_highest_number_plus_one_and_nothing_else()
+    public void The_size_is_the_highest_logged_number_plus_one_and_nothing_else()
     {
         var b = B("Dryeia Prao DB-U d4");
         Assert.Equal(0, new BoxelKnown().SizeGuess);
@@ -125,7 +125,7 @@ public class BoxelTests
         k.Add(b, "Dryeia Prao DB-U d4-3", [1, 2, 3], true);
         k.Add(b, "Dryeia Prao DB-U d44-900", null, true);
         k.Add(b, "Dryeia Prao DB-U d4-19", null, false);
-        Assert.Equal(19, k.SizeGuess);
+        Assert.Equal(20, k.SizeGuess); // EDSM's 19 counts too
         Assert.Equal(18, k.SpanshHighest);
         Assert.Contains(19, k.Systems.Keys); // still marked as logged
         // Hit counts never set the size.
@@ -144,7 +144,7 @@ public class BoxelTests
         var b = B("Dryeia Prao DB-U d4");
         var k = await lookup.FetchAsync(b, true, true);
         Assert.True(k.SpanshOk && k.EdsmOk);
-        Assert.Equal(19, k.SizeGuess); // Spansh's 18, not EDSM's 25
+        Assert.Equal(26, k.SizeGuess); // EDSM's 25 is higher than Spansh's 18
         Assert.Equal([0, 2, 18, 25], k.Systems.Keys.Order());
         // The Spansh search asks for every name with the boxel's prefix.
         var sent = JsonNode.Parse(http.Requests.First(r => r.Request.RequestUri!.Host.Contains("spansh")).Body)!;
@@ -161,7 +161,7 @@ public class BoxelTests
         Assert.Equal(6, half.SizeGuess);
         var (edsmOnly, _, _, _) = Fake((r, _) => r.RequestUri!.Host.Contains("edsm") ? Json("""[{"name":"Dryeia Prao DB-U d4-25"}]""") : Json("", HttpStatusCode.BadGateway));
         var e = await edsmOnly.FetchAsync(b, true, true);
-        Assert.Equal(0, e.SizeGuess);
+        Assert.Equal(26, e.SizeGuess);
 
         var (dead, _, _, _) = Fake((_, _) => Json("oops", HttpStatusCode.BadGateway));
         await Assert.ThrowsAsync<PlotException>(() => dead.FetchAsync(b, true, true));

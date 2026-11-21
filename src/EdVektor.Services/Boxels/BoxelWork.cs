@@ -19,7 +19,7 @@ public sealed class BoxelWork
     public int Start { get; set; }
     public int Batch { get; set; } = DefaultBatch;
     /// <summary>
-    /// How many systems the boxel holds (0: not known): Spansh's highest number plus one, raised only when the game
+    /// How many systems the boxel holds (0: not known): the highest number Spansh or EDSM has logged plus one, raised only when the game
     /// shows a higher number (a target, a jump or a plotted route). Never set by hand.
     /// </summary>
     public int Size { get; set; }
@@ -64,7 +64,7 @@ public sealed class BoxelWork
     }
 
     /// <summary>
-    /// Works the size out again from Spansh's highest number and the highest number the game has shown (never by
+    /// Works the size out again from the highest number Spansh or EDSM has logged and the highest number the game has shown (never by
     /// hand, never from a count).
     /// </summary>
     public void Recompute(int? proven)
@@ -85,7 +85,7 @@ public sealed class BoxelWork
         var guess = known.SizeGuess;
         if (Fresh)
         {
-            // Spansh knows nothing: one system (number 0) to probe, not a batch of made-up numbers.
+            // Neither Spansh nor EDSM knows one: one system (number 0) to probe, not a batch of made-up numbers.
             Start = 0;
             Batch = guess == 0 ? 1 : DefaultBatchFor(known);
             LastSent = null;
@@ -103,7 +103,7 @@ public sealed class BoxelWork
     /// The batch a new boxel starts with: when every logged system is loaded, the whole boxel (up to a route's most);
     /// otherwise the usual batch, or less when the highest logged number is lower.
     /// </summary>
-    public static int DefaultBatchFor(BoxelKnown known) => known.SpanshHighest switch
+    public static int DefaultBatchFor(BoxelKnown known) => known.HighestLogged switch
     {
         { } h when known.Complete => Math.Clamp(h + 1, 1, MaxBatch),
         { } h => Math.Clamp(h + 1, 1, DefaultBatch),
