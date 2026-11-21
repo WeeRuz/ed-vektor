@@ -359,3 +359,32 @@ public sealed class StarField : Avalonia.Controls.Control
         }
     }
 }
+
+public enum OrbitSide { None, Left, Right }
+
+/// <summary>
+/// Half of an orbit ring shared by twin planets in neighbouring strip columns. The ring's centre is the point between
+/// the two columns and it runs through both discs, behind them.
+/// </summary>
+public sealed class TwinOrbit : Avalonia.Controls.Control
+{
+    public static readonly StyledProperty<OrbitSide> SideProperty = AvaloniaProperty.Register<TwinOrbit, OrbitSide>(nameof(Side));
+
+    static TwinOrbit() => AffectsRender<TwinOrbit>(SideProperty);
+
+    public OrbitSide Side { get => GetValue(SideProperty); set => SetValue(SideProperty, value); }
+
+    public override void Render(DrawingContext ctx)
+    {
+        if (Side == OrbitSide.None) return;
+        var w = Bounds.Width;
+        var c = new Point(Side == OrbitSide.Left ? w : 0, Bounds.Height / 2);
+        var rx = w / 2;
+        var ry = Math.Min(16, Bounds.Height / 4);
+        using (ctx.PushClip(new Rect(Bounds.Size)))
+        {
+            ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#3348D8E8")), 5), c, rx, ry);
+            ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#9948D8E8")), 1.2), c, rx, ry);
+        }
+    }
+}
