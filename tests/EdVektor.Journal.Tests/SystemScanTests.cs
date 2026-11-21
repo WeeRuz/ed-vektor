@@ -151,6 +151,37 @@ public class SystemScanTests
     }
 
     [Fact]
+    public void History_keeps_every_system_and_what_became_of_its_data()
+    {
+        var t = new SystemScanTracker { Known = [] };
+        Feed(t, Jump());
+        Feed(t, Star(1, Sys + " A", "K"));
+        Assert.Equal(DataStatus.Unsold, t.Current!.Status);
+
+        // Somewhere else, then back: the first system keeps its scans.
+        Feed(t, Jump("Elsewhere", 99));
+        Feed(t, """{ "timestamp":"2026-10-27T23:00:00Z", "event":"Scan", "ScanType":"AutoScan", "BodyName":"Elsewhere", "BodyID":0, "StarSystem":"Elsewhere", "SystemAddress":99, "DistanceFromArrivalLS":0, "StarType":"M", "StellarMass":0.4, "Radius":300000000.0, "WasDiscovered":true, "WasMapped":false }""");
+        Feed(t, Jump());
+        Assert.Single(t.Current.Bodies);
+        Assert.Equal(2, t.Known.Count);
+
+        // Selling one system's data, then dying with the other unsold.
+        Feed(t, $$"""{ "timestamp":"2026-10-28T10:00:00Z", "event":"SellExplorationData", "Systems":[ "{{Sys}}" ], "Discovered":[], "BaseValue":1000, "Bonus":0, "TotalEarnings":1000 }""");
+        Assert.Equal(DataStatus.Sold, t.Known[Address].Status);
+        Assert.Equal(DataStatus.Unsold, t.Known[99].Status);
+        Feed(t, """{ "timestamp":"2026-10-28T11:00:00Z", "event":"Died" }""");
+        Assert.Equal(DataStatus.Lost, t.Known[99].Status);
+        Assert.Equal(DataStatus.Sold, t.Known[Address].Status);
+
+        // The multi-sell lists systems by name.
+        Feed(t, Jump("Elsewhere", 99));
+        Feed(t, """{ "timestamp":"2026-10-28T12:00:00Z", "event":"Scan", "ScanType":"Detailed", "BodyName":"Elsewhere 1", "BodyID":1, "StarSystem":"Elsewhere", "SystemAddress":99, "DistanceFromArrivalLS":20, "PlanetClass":"Icy body", "MassEM":0.1, "WasDiscovered":true, "WasMapped":false }""");
+        Assert.Equal(DataStatus.Unsold, t.Known[99].Status);
+        Feed(t, """{ "timestamp":"2026-10-28T13:00:00Z", "event":"MultiSellExplorationData", "Discovered":[ { "SystemName":"Elsewhere", "NumBodies":2 } ], "BaseValue":500, "Bonus":0, "TotalEarnings":500 }""");
+        Assert.Equal(DataStatus.Sold, t.Known[99].Status);
+    }
+
+    [Fact]
     public void Follows_the_ship_from_body_to_body()
     {
         var t = new SystemScanTracker();
