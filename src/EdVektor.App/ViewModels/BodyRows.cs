@@ -17,6 +17,9 @@ public interface ISystemStrip
     /// <summary>Rings down the rows view's stars, for stars that circle each other.</summary>
     IReadOnlyList<RowRing> RowRings { get; }
 
+    /// <summary>The body picked.</summary>
+    BodyRowViewModel? Selected { get; }
+
     /// <summary>The same bodies seen from above.</summary>
     Orrery Orrery { get; }
 

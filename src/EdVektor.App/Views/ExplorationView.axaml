@@ -211,7 +211,8 @@
       </Border>
 
       <!-- The system, drawn -->
-      <views:SystemStripView Grid.Row="1" Margin="0,12,0,0" IsVisible="{Binding HasBodies}" />
+      <views:SystemStripView Grid.Row="1" Grid.RowSpan="{Binding StripRowSpan}" Margin="0,12,0,0" Fill="{Binding View.IsOrrery}"
+                             IsVisible="{Binding HasBodies}" />
 
       <!-- No bodies yet -->
       <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" IsVisible="{Binding HasNoBodies}">
@@ -220,7 +221,7 @@
       </Border>
 
       <!-- The list -->
-      <Grid Grid.Row="2" Margin="0,12,0,0" IsVisible="{Binding HasBodies}">
+      <Grid Grid.Row="2" Margin="0,12,0,0" IsVisible="{Binding HasList}">
         <Grid RowDefinitions="Auto,*">
           <Grid Margin="12,6,12,4" ColumnDefinitions="32,1.6*,1.7*,90,86,86,70,76,2.4*">
             <TextBlock Grid.Column="1" Classes="th" Text="Body" />
