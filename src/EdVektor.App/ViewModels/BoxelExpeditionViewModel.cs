@@ -37,7 +37,6 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
     private bool _findEnd;
     private string _startText = "0";
     private string _batchText = "";
-    private string _sizeText = "";
     private string _probeText = "";
     private bool _restoring;
 
@@ -189,7 +188,7 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         {
             var known = await _connections.Boxels.FetchAsync(boxel, _connections.Config.SpanshLookups, _connections.Config.EdsmLookups);
             work.LookupDone(known);
-            work.Grow(_proofs.HighestIn(boxel));
+            work.Recompute(_proofs.HighestIn(boxel));
             if (work.Probe <= work.Size) work.Probe = work.NextProbe;
             Save();
         }
@@ -258,12 +257,8 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         {
             if (_work is not { } w) return "";
             if (w.Known is not { } k) return IsBusy ? "Looking up what Spansh and EDSM have logged…" : "Not looked up on Spansh or EDSM yet.";
-            var reach = k.HighestLogged is { } h ? $", the highest number is {h}" : "";
-            var count = k.LooseCount
-                ? $"{k.Systems.Count:#,0} logged systems found in {k.SpanshRows:#,0} of Spansh's names that start with \"{w.Boxel?.Prefix}\""
-                : k.SpanshTotal > k.SpanshRows
-                ? $"{k.Systems.Count:#,0} logged systems read of about {k.SpanshTotal:#,0} on Spansh"
-                : $"{k.Systems.Count:#,0} systems logged on Spansh or EDSM";
+            var reach = k.SpanshHighest is { } h ? $", the highest number on Spansh is {h}" : k.SpanshOk ? ", Spansh knows none of them" : "";
+            var count = $"{k.Systems.Count:#,0} systems logged on Spansh or EDSM";
             return $"{count}{reach} · asked {Format.Ago(k.Asked)}";
         }
     }
@@ -284,8 +279,9 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
 
     public string SizeNote => _work switch
     {
-        { LastFound: { } i } w => $"The game showed that {w.Boxel?.SystemName(i)} exists, so the boxel holds at least {w.Size:#,0} systems.",
-        { Known.NothingLogged: true } => "Neither Spansh nor EDSM knows any system in this boxel, so it may not exist. Probe number 0 with Find end.",
+        { LastFound: { } i } w when i > (w.Known?.SpanshHighest ?? -1) && i == w.Size - 1 =>
+            $"The game showed that {w.Boxel?.SystemName(i)} exists (a target, a jump or a plotted route), so the boxel holds at least {w.Size:#,0} systems.",
+        { Size: 0, Known.SpanshOk: true } => "Spansh knows no system in this boxel, so it may not exist. Probe number 0 with Find end.",
         _ => "",
     };
     public bool HasSizeNote => SizeNote.Length > 0;
@@ -326,15 +322,11 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         }
     }
 
-    public string SizeText
-    {
-        get => _sizeText;
-        set
-        {
-            if (!Set(ref _sizeText, value ?? "") || _restoring || _work is null) return;
-            if (ParseInt(value) is { } v) Move(w => w.Size = Math.Clamp(v, 0, BoxelLookup.MaxIndex), keepText: true);
-        }
-    }
+    /// <summary>How many systems the boxel holds: Spansh's highest number plus one, raised only by the game's journal.</summary>
+    public string SizeText => _work is { Size: > 0 } w ? w.Size.ToString("#,0", Inv) : "unknown";
+
+    public string SizeTip => _work is not { } w ? "" :
+        $"From Spansh's highest number ({(w.Known?.SpanshHighest is { } h ? h.ToString(Inv) : "none")}) plus one. It grows only when the game shows a higher number: set it as target or plot a route to it in the galaxy map.";
 
     public bool SkipScanned
     {
@@ -429,11 +421,14 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
     {
         get
         {
-            if (_work is not { } w) return "";
-            if (w.EndFound) return $"The end is found: {w.Boxel?.SystemName(w.Size - 1)} is the last system. Set it as target (or plot to it) so the journal confirms it.";
-            var known = w.Size > 0 ? $"Known to exist: 0–{w.Size - 1}." : "Nothing is known to exist yet.";
-            var gap = w.Missing is { } m ? $" Not in the galaxy map: {m} (so the end is below it)." : "";
-            return known + gap;
+            if (_work is not { Boxel: { } b } w) return "";
+            if (w.EndNeedsTarget)
+                return $"The end is found: {b.SystemName(w.EndSystem)} is the last system. Set it as target (or plot to it) in the galaxy map, so the journal confirms it and the boxel grows to it.";
+            if (w.EndFound) return $"The end is found: {b.SystemName(w.EndSystem)} is the last system.";
+            var known = w.Size > 0 ? $"Proven to exist: 0–{w.Size - 1}." : "Nothing is proven to exist yet.";
+            var seen = w.Seen is { } v && v >= w.Size ? $" Found in the map: {v} (target it to make it count)." : "";
+            var gap = w.Missing is { } m ? $" Not in the map: {m}, so the end is below it." : "";
+            return known + seen + gap;
         }
     }
 
@@ -481,7 +476,6 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         {
             _startText = w.Start.ToString(Inv);
             _batchText = w.Batch.ToString(Inv);
-            _sizeText = w.Size.ToString(Inv);
         }
         if (_work is { } p) _probeText = p.Probe.ToString(Inv);
         _restoring = false;
@@ -502,7 +496,7 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         {
             nameof(HasChips), nameof(HasWork), nameof(HasNoWork), nameof(Title), nameof(LoggedText), nameof(ProgressText), nameof(SizeNote),
             nameof(HasSizeNote), nameof(SourcesNote), nameof(HasSourcesNote), nameof(CanLoadMore), nameof(LoadMoreTip), nameof(StartText),
-            nameof(BatchText), nameof(SizeText), nameof(SkipScanned), nameof(CanPrevious), nameof(CanNext), nameof(CanFirstUnvisited),
+            nameof(BatchText), nameof(SizeText), nameof(SizeTip), nameof(SkipScanned), nameof(CanPrevious), nameof(CanNext), nameof(CanFirstUnvisited),
             nameof(FlyText), nameof(CanFly), nameof(BatchNote), nameof(Prefix), nameof(FirstPastEnd), nameof(FirstPastEndText),
             nameof(ProbeText), nameof(HasRows),
         })
@@ -528,6 +522,9 @@ public sealed class BoxelExpeditionViewModel : ObservableObject
         foreach (var w in works.Where(w => w.Boxel is not null).Take(MaxBoxels))
         {
             w.Clamp();
+            // Saved before the size came from Spansh's highest number alone: ask again.
+            if (w.Known is { SpanshOk: true, SpanshHighest: null, Systems.Count: > 0 } old) old.Asked = default;
+            w.Recompute(_proofs.HighestIn(w.Boxel!));
             _works.Add(w);
         }
         _work = _works.FirstOrDefault(w => string.Equals(w.Name, s.Current, StringComparison.OrdinalIgnoreCase)) ?? _works.FirstOrDefault();
