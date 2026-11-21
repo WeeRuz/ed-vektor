@@ -368,53 +368,65 @@ public sealed class StarField : Avalonia.Controls.Control
     }
 }
 
-public enum OrbitSide { None, Left, Right }
+/// <summary>
+/// The part of an orbit ring that one strip column draws. The ring runs from the middle of one column to the middle of
+/// another (twin planets, or stars that circle each other) and passes behind the columns between them.
+/// </summary>
+/// <param name="Left">Where the ring's left end is, measured from this column's left edge (negative: further left).</param>
+/// <param name="Width">From the left end to the right end.</param>
+/// <param name="Height">Half the ring's height, as a part of the column's drawing height.</param>
+/// <param name="Hole">This column's body is an end of the ring: leave a gap round it.</param>
+public sealed record RingSlice(double Left, double Width, double Height, bool Hole);
 
 /// <summary>
-/// Half of an orbit ring shared by twin planets in neighbouring strip columns. The ring's centre is the point between
-/// the two columns and it runs through both discs, behind them.
+/// Orbit rings behind a strip column: twin planets, and stars that circle each other. The line stops 5 px short of
+/// the bodies at its ends and passes behind the ones between.
 /// </summary>
-public sealed class TwinOrbit : Avalonia.Controls.Control
+public sealed class OrbitRings : Avalonia.Controls.Control
 {
-    public static readonly StyledProperty<OrbitSide> SideProperty = AvaloniaProperty.Register<TwinOrbit, OrbitSide>(nameof(Side));
+    public static readonly StyledProperty<IReadOnlyList<RingSlice>?> RingsProperty =
+        AvaloniaProperty.Register<OrbitRings, IReadOnlyList<RingSlice>?>(nameof(Rings));
+    public static readonly StyledProperty<double> ExtendLeftProperty = AvaloniaProperty.Register<OrbitRings, double>(nameof(ExtendLeft));
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<OrbitRings, IBrush?>(nameof(Stroke));
+    public static readonly StyledProperty<BodyLook?> LookProperty = AvaloniaProperty.Register<OrbitRings, BodyLook?>(nameof(Look));
+    public static readonly StyledProperty<double> DiameterProperty = AvaloniaProperty.Register<OrbitRings, double>(nameof(Diameter));
 
-    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<TwinOrbit, IBrush?>(nameof(Stroke));
-    public static readonly StyledProperty<BodyLook?> LookProperty = AvaloniaProperty.Register<TwinOrbit, BodyLook?>(nameof(Look));
-    public static readonly StyledProperty<double> DiameterProperty = AvaloniaProperty.Register<TwinOrbit, double>(nameof(Diameter));
-
-    /// <summary>The line stops this far short of the planet's edge.</summary>
+    /// <summary>The line stops this far short of a body's edge.</summary>
     private const double Gap = 5;
 
-    static TwinOrbit() => AffectsRender<TwinOrbit>(SideProperty, StrokeProperty, LookProperty, DiameterProperty);
+    static OrbitRings() => AffectsRender<OrbitRings>(RingsProperty, ExtendLeftProperty, StrokeProperty, LookProperty, DiameterProperty);
 
-    /// <summary>The planet in this column, so the line breaks off before it.</summary>
-    public BodyLook? Look { get => GetValue(LookProperty); set => SetValue(LookProperty, value); }
-    public double Diameter { get => GetValue(DiameterProperty); set => SetValue(DiameterProperty, value); }
+    public IReadOnlyList<RingSlice>? Rings { get => GetValue(RingsProperty); set => SetValue(RingsProperty, value); }
 
-    public OrbitSide Side { get => GetValue(SideProperty); set => SetValue(SideProperty, value); }
+    /// <summary>The gap before this column (left margin) that the ring also has to cross.</summary>
+    public double ExtendLeft { get => GetValue(ExtendLeftProperty); set => SetValue(ExtendLeftProperty, value); }
 
     /// <summary>The line's brush: the same as the orbit line through the strip.</summary>
     public IBrush? Stroke { get => GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
 
+    /// <summary>The body in this column, so the line breaks off before it.</summary>
+    public BodyLook? Look { get => GetValue(LookProperty); set => SetValue(LookProperty, value); }
+    public double Diameter { get => GetValue(DiameterProperty); set => SetValue(DiameterProperty, value); }
+
     public override void Render(DrawingContext ctx)
     {
-        if (Side == OrbitSide.None) return;
+        if (Rings is not { Count: > 0 } rings) return;
         var w = Bounds.Width;
-        var c = new Point(Side == OrbitSide.Left ? w : 0, Bounds.Height / 2);
-        var rx = w / 2;
-        var ry = Bounds.Height * 0.36;
-        // The planet sits at this column's centre: leave a gap around it.
-        var p = new Point(w / 2, Bounds.Height / 2);
+        var h = Bounds.Height;
+        var area = new RectangleGeometry(new Rect(-ExtendLeft, 0, w + ExtendLeft, h));
+        var p = new Point(w / 2, h / 2);
         var r = Diameter / 2;
         var hole = (Look is { } look ? BodyDisc.OuterRadius(look, r) : r) + Gap;
-        var clip = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(Bounds.Size)),
+        Geometry withHole = new CombinedGeometry(GeometryCombineMode.Exclude, area,
             new EllipseGeometry(new Rect(p.X - hole, p.Y - hole, hole * 2, hole * 2)));
-        using (ctx.PushGeometryClip(clip))
-            ctx.DrawGeometry(null, new Pen(Stroke ?? Brushes.Gray, 1), Ring(c, rx, ry));
+        var pen = new Pen(Stroke ?? Brushes.Gray, 1);
+        foreach (var ring in rings)
+            using (ctx.PushGeometryClip(ring.Hole ? withHole : area))
+                ctx.DrawGeometry(null, pen, Ring(new Point(ring.Left + ring.Width / 2, h / 2), ring.Width / 2, h * ring.Height));
     }
 
     /// <summary>
-    /// A squarish ellipse (a superellipse), so that the line runs nearly straight into the middle of each planet
+    /// A squarish ellipse (a superellipse), so that the line runs nearly straight into the middle of each body
     /// instead of curving round its edge.
     /// </summary>
     private static StreamGeometry Ring(Point c, double rx, double ry)

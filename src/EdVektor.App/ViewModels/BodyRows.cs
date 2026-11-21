@@ -39,16 +39,44 @@ public static class SystemBodies
     /// </summary>
     public static IEnumerable<StripColumn> Columns(IEnumerable<BodyRowViewModel> all)
     {
-        // Twin planets side by side share an orbit ring: the left one draws its left half, the right one the other.
         var cols = BuildColumns(all).ToList();
+        // Where each column sits, so a ring can run across several of them.
+        var left = new double[cols.Count];
+        var x = 0.0;
+        for (var i = 0; i < cols.Count; i++)
+        {
+            x += cols[i].StartsGroup ? StripColumn.GroupGap : 0;
+            left[i] = x;
+            x += StripColumn.Width;
+        }
+        var rings = cols.Select(_ => new List<RingSlice>()).ToList();
+        void Ring(int from, int to, double height)
+        {
+            var start = left[from] + StripColumn.Width / 2;
+            var width = left[to] + StripColumn.Width / 2 - start;
+            for (var i = from; i <= to; i++) rings[i].Add(new RingSlice(start - left[i], width, height, i == from || i == to));
+        }
+
+        // Stars that circle each other: a ring from the first to the last of them, taller for three. Bigger
+        // groups (the whole of a large system) get none, it would only cover everything.
+        var stars = cols.Select((c, i) => (c, i)).Where(t => t.c.IsStar).ToList();
+        var barycentres = stars.SelectMany(t => t.c.Top.Body.Parents).Where(p => p.Kind == "Null").Select(p => p.Id).Distinct();
+        foreach (var id in barycentres)
+        {
+            var members = stars.Where(t => t.c.Top.Body.Parents.Any(p => p.Kind == "Null" && p.Id == id)).Select(t => t.i).ToList();
+            if (members.Count is 2 or 3) Ring(members.Min(), members.Max(), members.Count == 2 ? 0.43 : 0.49);
+        }
+
+        // Twin planets side by side.
         for (var i = 0; i + 1 < cols.Count; i++)
         {
             var (a, b) = (cols[i].Top, cols[i + 1].Top);
             if (cols[i].IsStar || cols[i + 1].IsStar || a.Twins.Count != 1 || b.Twins.Count != 1) continue;
-            if (a.Twins[0] != b.ShortName || b.Twins[0] != a.ShortName) continue;
-            cols[i] = cols[i] with { TwinOrbit = OrbitSide.Left };
-            cols[i + 1] = cols[i + 1] with { TwinOrbit = OrbitSide.Right };
+            if (a.Twins[0] == b.ShortName && b.Twins[0] == a.ShortName) Ring(i, i + 1, 0.36);
         }
+
+        for (var i = 0; i < cols.Count; i++)
+            if (rings[i].Count > 0) cols[i] = cols[i] with { Rings = rings[i] };
         return cols;
     }
 
@@ -85,8 +113,14 @@ public sealed record StripColumn(BodyRowViewModel Top, IReadOnlyList<BodyRowView
 {
     public bool HasMoons => Moons.Count > 0;
 
-    /// <summary>Which half of a shared orbit ring this column draws behind its planet, for twin planets.</summary>
-    public OrbitSide TwinOrbit { get; init; }
+    /// <summary>A column's width in the strip, and the gap before a new star.</summary>
+    public const double Width = 104, GroupGap = 22;
+
+    /// <summary>The orbit rings this column draws behind its body: twin planets, and stars circling each other.</summary>
+    public IReadOnlyList<RingSlice> Rings { get; init; } = [];
+
+    /// <summary>The gap before this column, which a ring passing through has to cross too.</summary>
+    public double GapBefore => StartsGroup ? GroupGap : 0;
 }
 
 /// <summary>One body: a row in the list, a disc in the strip and, when selected, the details.</summary>
