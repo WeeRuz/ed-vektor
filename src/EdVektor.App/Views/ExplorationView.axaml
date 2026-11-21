@@ -222,31 +222,35 @@
       <!-- The list -->
       <Grid Grid.Row="2" Margin="0,12,0,0" IsVisible="{Binding HasBodies}">
         <Grid RowDefinitions="Auto,*">
-          <Grid Margin="12,6,12,4" ColumnDefinitions="1.6*,1.7*,90,86,86,70,76,2.4*,36">
-            <TextBlock Classes="th" Text="Body" />
-            <TextBlock Grid.Column="1" Classes="th" Text="Type" />
-            <TextBlock Grid.Column="2" Classes="th num" Text="Distance" />
-            <TextBlock Grid.Column="3" Classes="th num" Text="Value" ToolTip.Tip="Estimated value of the data now" />
-            <TextBlock Grid.Column="4" Classes="th num" Text="Mapped" ToolTip.Tip="Estimated value once mapped with probes" />
-            <TextBlock Grid.Column="5" Classes="th num" Text="Gravity" />
-            <TextBlock Grid.Column="6" Classes="th num" Text="Temp" />
-            <TextBlock Grid.Column="7" Classes="th" Text="Notes" />
+          <Grid Margin="12,6,12,4" ColumnDefinitions="32,1.6*,1.7*,90,86,86,70,76,2.4*">
+            <TextBlock Grid.Column="1" Classes="th" Text="Body" />
+            <TextBlock Grid.Column="2" Classes="th" Text="Type" />
+            <TextBlock Grid.Column="3" Classes="th num" Text="Distance" />
+            <TextBlock Grid.Column="4" Classes="th num" Text="Value" ToolTip.Tip="Estimated value of the data now" />
+            <TextBlock Grid.Column="5" Classes="th num" Text="Mapped" ToolTip.Tip="Estimated value once mapped with probes" />
+            <TextBlock Grid.Column="6" Classes="th num" Text="Gravity" />
+            <TextBlock Grid.Column="7" Classes="th num" Text="Temp" />
+            <TextBlock Grid.Column="8" Classes="th" Text="Notes" />
           </Grid>
           <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:BodyRowViewModel">
-                <Grid ColumnDefinitions="1.6*,1.7*,90,86,86,70,76,2.4*,36" Background="Transparent">
-                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="{Binding Indent}">
+                <Grid ColumnDefinitions="32,1.6*,1.7*,90,86,86,70,76,2.4*" Background="Transparent">
+                  <Button Classes="flat small" Padding="4" HorizontalAlignment="Left" VerticalAlignment="Center"
+                          Command="{Binding OpenBodyCommand}" IsVisible="{Binding CanOpenBody}" ToolTip.Tip="Open on the Body page">
+                    <ui:Glyph Data="{StaticResource Icon.Body}" Width="16" Height="16" Foreground="{StaticResource AccentBrush}" />
+                  </Button>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="{Binding Indent}">
                     <ui:BodyDisc Look="{Binding Look}" Diameter="12" Frame="1.6" VerticalAlignment="Center" />
                     <TextBlock Classes="bodyName" VerticalAlignment="Center" Text="{Binding ShortName}" />
                   </StackPanel>
-                  <TextBlock Grid.Column="1" Classes="cell" Classes.valuable="{Binding IsValuableType}" Text="{Binding TypeText}" />
-                  <TextBlock Grid.Column="2" Classes="cell num" Text="{Binding DistanceText}" />
-                  <TextBlock Grid.Column="3" Classes="cell num" Foreground="{StaticResource TextBrush}" Text="{Binding ValueText}" />
-                  <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding MappedText}" />
-                  <TextBlock Grid.Column="5" Classes="cell num" Text="{Binding GravityText}" />
-                  <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding TemperatureText}" />
-                  <StackPanel Grid.Column="7" Orientation="Horizontal" ClipToBounds="True">
+                  <TextBlock Grid.Column="2" Classes="cell" Classes.valuable="{Binding IsValuableType}" Text="{Binding TypeText}" />
+                  <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding DistanceText}" />
+                  <TextBlock Grid.Column="4" Classes="cell num" Foreground="{StaticResource TextBrush}" Text="{Binding ValueText}" />
+                  <TextBlock Grid.Column="5" Classes="cell num" Text="{Binding MappedText}" />
+                  <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding GravityText}" />
+                  <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding TemperatureText}" />
+                  <StackPanel Grid.Column="8" Orientation="Horizontal" ClipToBounds="True">
                     <Border Classes="chip first" IsVisible="{Binding IsFirstDiscovery}" ToolTip.Tip="First discovered by you"><TextBlock Text="1ST" /></Border>
                     <Border Classes="chip mapped" IsVisible="{Binding IsMapped}" ToolTip.Tip="{Binding MappedTip}"><TextBlock Text="MAPPED" /></Border>
                     <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}" ToolTip.Tip="Worth mapping"><TextBlock Text="MAP" /></Border>
@@ -256,10 +260,6 @@
                     <Border Classes="chip plain" IsVisible="{Binding IsLandable}" ToolTip.Tip="Landable"><TextBlock Text="LAND" /></Border>
                     <Border Classes="chip foot" IsVisible="{Binding IsFirstFootfall}" ToolTip.Tip="Nobody has set foot here yet"><TextBlock Text="FOOTFALL" /></Border>
                   </StackPanel>
-                  <Button Grid.Column="8" Classes="flat small" Padding="4" HorizontalAlignment="Right" VerticalAlignment="Center"
-                          Command="{Binding OpenBodyCommand}" IsVisible="{Binding CanOpenBody}" ToolTip.Tip="Open on the Body page">
-                    <ui:Glyph Data="{StaticResource Icon.Body}" Width="16" Height="16" Foreground="{StaticResource AccentBrush}" />
-                  </Button>
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
