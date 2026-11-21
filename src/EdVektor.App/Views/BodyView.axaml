@@ -5,7 +5,7 @@
              xmlns:views="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.BodyView"
              x:DataType="vm:BodyViewModel">
-  <!-- Body: the strip picks a body of the system you are in; below it the body drawn large and everything known about it. -->
+  <!-- Body: the body drawn large and everything known about it; below it the system view picks another body of the system you are in. -->
   <UserControl.Styles>
     <!-- Chips -->
     <Style Selector="Border.chip">
@@ -115,12 +115,10 @@
       <TextBlock Classes="dim" TextWrapping="Wrap" Text="No bodies scanned in this system yet. Scan them in the FSS and pick one here." />
     </Border>
 
-    <!-- The whole page scrolls, so the system view above can grow with the system -->
+    <!-- The whole page scrolls, so the system view below can grow with the system -->
     <ScrollViewer IsVisible="{Binding HasBodies}">
       <StackPanel>
-      <views:SystemStripView Floating="True" />
-
-        <Panel Margin="0,12,0,0" IsVisible="{Binding HasSelected}">
+        <Panel Margin="0,0,0,12" IsVisible="{Binding HasSelected}">
         <Grid DataContext="{Binding Selected}" x:DataType="vm:BodyRowViewModel" ColumnDefinitions="420,16,*">
           <!-- The body, large -->
           <Border Classes="card" Padding="0" VerticalAlignment="Top">
@@ -190,6 +188,9 @@
           </StackPanel>
         </Grid>
         </Panel>
+
+        <!-- The system view, to pick another body -->
+        <views:SystemStripView Floating="True" />
       </StackPanel>
     </ScrollViewer>
   </Panel>
