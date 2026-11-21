@@ -33,6 +33,7 @@ public sealed class MainViewModel : ObservableObject
         StatusBar = new StatusBarViewModel(journal, api);
         Routes = new RouteService(journal, connections.Lookup);
         CurrentSystem = new CurrentSystemService(journal, connections.Lookup);
+        ExplorationHistory = new ExplorationHistoryService(journal);
         SystemView = new SystemViewOption(settings);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
@@ -70,6 +71,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>The system you are in, its bodies and signals.</summary>
     public CurrentSystemService CurrentSystem { get; }
+
+    /// <summary>Every system scanned, from the whole journal (Exploration › History).</summary>
+    public ExplorationHistoryService ExplorationHistory { get; }
 
     /// <summary>Where the status bar is; saved with the settings and applied at once.</summary>
     public StatusBarPlacement StatusBarPlacement
@@ -314,7 +318,7 @@ public sealed class MainViewModel : ObservableObject
             page = item.Section.Id switch
             {
                 SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings),
-                SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView),
+                SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),

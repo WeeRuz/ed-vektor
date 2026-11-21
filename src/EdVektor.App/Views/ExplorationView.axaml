@@ -145,6 +145,18 @@
     <Style Selector="Border.chip.high TextBlock">
       <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
     </Style>
+    <Style Selector="TextBlock.warn">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.good">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.lost">
+      <Setter Property="Background" Value="#1AFF5A6A" />
+    </Style>
+    <Style Selector="Border.chip.lost TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <Panel>
@@ -306,6 +318,158 @@
           </ListBox>
         </Grid>
 
+      </Grid>
+    </Grid>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== To-do ==================================== -->
+   <Panel IsVisible="{Binding IsTodoTab}">
+   <Panel DataContext="{Binding Todo}" x:DataType="vm:TodoViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+    <Border Classes="card" IsVisible="{Binding HasNoSystem}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
+      <TextBlock Classes="dim" TextWrapping="Wrap" Text="Jump into a system, and what is left to do there shows up here." />
+    </Border>
+
+    <Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding HasSystem}">
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4" VerticalAlignment="Center">
+            <TextBlock Classes="headline" Text="{Binding SystemName}" />
+            <TextBlock Classes="dim" Classes.warn="{Binding IsFssLeft}" Text="{Binding FssText}" />
+            <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" Margin="0,6,0,0" IsVisible="{Binding HasTasks}" Text="{Binding SummaryText}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <TextBlock Classes="th" Text="Order" />
+            <Border Classes="segmented">
+              <StackPanel Orientation="Horizontal">
+                <Button Classes="flat segment" Classes.active="{Binding IsNearest}" Command="{Binding SortNearestCommand}" Content="Nearest"
+                        ToolTip.Tip="Shortest trip from where your ship is" />
+                <Button Classes="flat segment" Classes.active="{Binding IsDistance}" Command="{Binding SortDistanceCommand}" Content="From the star" />
+                <Button Classes="flat segment" Classes.active="{Binding IsValue}" Command="{Binding SortValueCommand}" Content="Value left" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" IsVisible="{Binding HasNoTasks}">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="headline" Text="{Binding NothingTitle}" />
+          <TextBlock Classes="dim" TextWrapping="Wrap" Text="Planets not mapped yet and biology not sampled yet show up here once the FSS has found them." />
+        </StackPanel>
+      </Border>
+
+      <Grid Grid.Row="2" Margin="0,12,0,0" RowDefinitions="Auto,*,Auto" IsVisible="{Binding HasTasks}">
+        <Grid Margin="12,6,12,4" ColumnDefinitions="32,2*,1.6*,100,90,1.2*">
+          <TextBlock Grid.Column="1" Classes="th" Text="Body" />
+          <TextBlock Grid.Column="2" Classes="th" Text="To do" />
+          <TextBlock Grid.Column="3" Classes="th num" Text="Distance" />
+          <TextBlock Grid.Column="4" Classes="th num" Text="Trip" ToolTip.Tip="Rough supercruise time from where your ship is" />
+          <TextBlock Grid.Column="5" Classes="th num" Text="Worth left" />
+        </Grid>
+        <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Tasks}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="vm:TodoTask">
+              <Grid ColumnDefinitions="32,2*,1.6*,100,90,1.2*" Background="Transparent">
+                <Button Classes="flat small" Padding="4" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Command="{Binding Row.OpenBodyCommand}" IsVisible="{Binding Row.CanOpenBody}" ToolTip.Tip="Open on the Body page">
+                  <ui:Glyph Data="{StaticResource Icon.Body}" Width="16" Height="16" Foreground="{StaticResource AccentBrush}" />
+                </Button>
+                <Button Grid.Column="1" Classes="flat" Padding="0" HorizontalAlignment="Left" Command="{Binding ShowCommand}"
+                        ToolTip.Tip="Show it under Current system">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ui:BodyDisc Look="{Binding Row.Look}" Diameter="14" Frame="1.6" VerticalAlignment="Center" />
+                    <TextBlock Classes="bodyName" Classes.high="{Binding Row.IsHighValue}" VerticalAlignment="Center" Text="{Binding Row.ShortName}" />
+                  </StackPanel>
+                </Button>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Border Classes="chip map" IsVisible="{Binding IsMap}" ToolTip.Tip="Map it with probes"><TextBlock Text="MAP" /></Border>
+                  <Border Classes="chip bio" IsVisible="{Binding HasBio}" ToolTip.Tip="{Binding Row.BioTip}"><TextBlock Text="{Binding BioText}" /></Border>
+                  <Border Classes="chip high" IsVisible="{Binding Row.IsHighValue}" ToolTip.Tip="{Binding Row.TotalTip}"><TextBlock Text="HIGH-VALUE" /></Border>
+                </StackPanel>
+                <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding DistanceText}" />
+                <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding TravelText}" />
+                <TextBlock Grid.Column="5" Classes="cell num" Foreground="{StaticResource GoldBrush}" Text="{Binding WorthText}" ToolTip.Tip="{Binding WorthTip}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Grid.Row="2" Classes="caption faint" TextWrapping="Wrap" Margin="12,8,12,0"
+                   Text="The trip is a rough supercruise time from the body your ship is at, from the difference in distance from the arrival star: a body on the other side of the star is further than that." />
+      </Grid>
+    </Grid>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== History ==================================== -->
+   <Panel IsVisible="{Binding IsHistoryTab}">
+   <Panel DataContext="{Binding History}" x:DataType="vm:HistoryViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
+    </StackPanel>
+
+    <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsLoading}">
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <WrapPanel>
+            <TextBlock Classes="stat" Margin="0,0,24,0" Text="{Binding SummaryText}" />
+            <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" Text="{Binding UnsoldText}" />
+          </WrapPanel>
+          <Border Classes="segmented" HorizontalAlignment="Left">
+            <ItemsControl ItemsSource="{Binding Filters}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:HistoryFilterChoice">
+                  <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" VerticalAlignment="Top" IsVisible="{Binding HasNone}">
+        <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoneText}" />
+      </Border>
+
+      <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,*" IsVisible="{Binding HasSystems}">
+        <Grid Margin="12,6,12,4" ColumnDefinitions="2.4*,140,90,100,70,80,100">
+          <TextBlock Classes="th" Text="System" ToolTip.Tip="Click a row to copy the system's name" />
+          <TextBlock Grid.Column="1" Classes="th" Text="Last visit" />
+          <TextBlock Grid.Column="2" Classes="th num" Text="Bodies" ToolTip.Tip="Scanned / in the system (from the discovery scan)" />
+          <TextBlock Grid.Column="3" Classes="th num" Text="Value" ToolTip.Tip="Estimated value of the data you have from the system" />
+          <TextBlock Grid.Column="4" Classes="th num" Text="1st" ToolTip.Tip="Bodies you discovered first" />
+          <TextBlock Grid.Column="5" Classes="th num" Text="High value" ToolTip.Tip="Planets worth at least the high value threshold (Settings)" />
+          <TextBlock Grid.Column="6" Classes="th" Margin="16,0,0,0" Text="Data" />
+        </Grid>
+        <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Systems}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="vm:HistoryRow">
+              <Grid ColumnDefinitions="2.4*,140,90,100,70,80,100" Background="Transparent" Cursor="Hand"
+                    PointerPressed="OnHistoryRowPressed" ToolTip.Tip="Click to copy the system's name">
+                <TextBlock Classes="bodyName" VerticalAlignment="Center" Text="{Binding Name}" />
+                <TextBlock Grid.Column="1" Classes="cell" Text="{Binding VisitedText}" />
+                <TextBlock Grid.Column="2" Classes="cell num" Classes.good="{Binding IsComplete}" Text="{Binding BodiesText}" />
+                <TextBlock Grid.Column="3" Classes="cell num" Foreground="{StaticResource TextBrush}" Text="{Binding ValueText}" />
+                <TextBlock Grid.Column="4" Classes="cell num" Foreground="{StaticResource GoldBrush}" Text="{Binding FirstText}" />
+                <TextBlock Grid.Column="5" Classes="cell num" Foreground="{StaticResource GoldBrush}" Text="{Binding HighValueText}"
+                           ToolTip.Tip="{Binding HighValueTip}" />
+                <StackPanel Grid.Column="6" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                  <Border Classes="chip unmapped" IsVisible="{Binding IsUnsold}" ToolTip.Tip="{Binding StatusTip}"><TextBlock Text="UNSOLD" /></Border>
+                  <Border Classes="chip mapped" IsVisible="{Binding IsSold}" ToolTip.Tip="{Binding StatusTip}"><TextBlock Text="SOLD" /></Border>
+                  <Border Classes="chip lost" IsVisible="{Binding IsLost}" ToolTip.Tip="{Binding StatusTip}"><TextBlock Text="LOST" /></Border>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
       </Grid>
     </Grid>
    </Panel>
