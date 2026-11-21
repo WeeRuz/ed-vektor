@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Avalonia.Threading;
 using EdVektor.Journal;
 
@@ -53,60 +52,13 @@ public sealed class ExplorationHistoryService : IDisposable
     internal static SystemScanTracker Replay(IReadOnlyList<JournalEntry> entries)
     {
         var tracker = new SystemScanTracker { Known = [] };
-        string? file = null;
-        byte[]? bytes = null;
-        foreach (var entry in entries)
-        {
-            if (!SystemScanTracker.HistoryEvents.Contains(entry.Event)) continue;
-            if (entry.File != file)
-            {
-                file = entry.File;
-                bytes = ReadAll(file);
-            }
-            if (bytes is null || entry.Offset + entry.Length > bytes.Length) continue;
-            Apply(tracker, entry, bytes.AsMemory((int)entry.Offset, entry.Length));
-        }
+        JournalReplay.History(entries, SystemScanTracker.HistoryEvents, tracker.Observe);
         return tracker;
-    }
-
-    private static byte[]? ReadAll(string file)
-    {
-        try
-        {
-            using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var ms = new MemoryStream();
-            fs.CopyTo(ms);
-            return ms.ToArray();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
     }
 
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
-        if (!IsReady) return;
-        var changed = false;
-        foreach (var e in entries)
-        {
-            if (!SystemScanTracker.HistoryEvents.Contains(e.Event) || JournalFiles.ReadLine(e) is not { } line) continue;
-            changed |= Apply(_tracker, e, System.Text.Encoding.UTF8.GetBytes(line));
-        }
-        if (changed) Changed?.Invoke();
-    }
-
-    private static bool Apply(SystemScanTracker tracker, JournalEntry entry, ReadOnlyMemory<byte> line)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(line);
-            return tracker.Observe(entry.Event, entry.Timestamp, doc.RootElement);
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
+        if (IsReady && JournalReplay.Live(entries, SystemScanTracker.HistoryEvents, _tracker.Observe)) Changed?.Invoke();
     }
 
     public void Dispose()
