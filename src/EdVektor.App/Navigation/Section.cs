@@ -43,15 +43,15 @@ public static class Sections
         new(SectionId.Navigation, "Route", "Cockpit", "Icon.Navigation",
             "Plotted route, jumps left, fuel and scoopable stars.", "navigation route jump plotter neutron fuel"),
 
-        new(SectionId.Exploration, "Exploration", "Exploration", "Icon.Exploration",
+        new(SectionId.Exploration, "Exploration", "Scanners", "Icon.Exploration",
             "Systems scanned, bodies found and what the data is worth.", "scan fss dss cartographics value"),
-        new(SectionId.Body, "Body", "Exploration", "Icon.Body",
+        new(SectionId.Body, "Body", "Scanners", "Icon.Body",
             "The body you are at: atmosphere, gravity, rings and signals.", "planet moon star landable gravity"),
-        new(SectionId.Exobiology, "Exobiology", "Exploration", "Icon.Exobiology",
+        new(SectionId.Exobiology, "Exobiology", "Scanners", "Icon.Exobiology",
             "Species on nearby bodies, samples taken and payouts.", "bio organics genus species sample vista"),
-        new(SectionId.GalaxyMap, "Galaxy map", "Exploration", "Icon.GalaxyMap",
+        new(SectionId.GalaxyMap, "Galaxy map", "Scanners", "Icon.GalaxyMap",
             "Where you have been, drawn on the galaxy.", "map travel history"),
-        new(SectionId.Discoveries, "Discoveries", "Exploration", "Icon.Cartographic",
+        new(SectionId.Discoveries, "Discoveries", "Scanners", "Icon.Cartographic",
             "Bodies you discovered or mapped first, and your first footfalls.", "first discovered mapped footfall tags"),
 
         new(SectionId.Market, "Trade", "Economy", "Icon.Market",
@@ -91,7 +91,7 @@ public static class Sections
     public static string GroupIconKey(string group) => group switch
     {
         "Cockpit" => "Icon.Dashboard",
-        "Exploration" => "Icon.Exploration",
+        "Scanners" => "Icon.Exploration",
         "Economy" => "Icon.Market",
         "Commander" => "Icon.Fleet",
         "Records" => "Icon.Logbook",
