@@ -151,6 +151,24 @@ public class SystemScanTests
     }
 
     [Fact]
+    public void Follows_the_ship_from_body_to_body()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:21:42Z", "event":"FSDJump", "StarSystem":"{{Sys}}", "SystemAddress":{{Address}}, "StarPos":[1,2,3], "Body":"{{Sys}} A", "BodyID":1, "BodyType":"Star" }""");
+        Assert.Equal(1, t.Current!.ShipBodyId);
+        Assert.True(Feed(t, $$"""{ "timestamp":"2026-10-27T21:30:00Z", "event":"SupercruiseExit", "StarSystem":"{{Sys}}", "SystemAddress":{{Address}}, "Body":"{{Sys}} AB 3", "BodyID":9, "BodyType":"Planet" }"""));
+        Assert.Equal(9, t.Current.ShipBodyId);
+        // A station is not drawn: the ship stays at the last body.
+        Assert.False(Feed(t, $$"""{ "timestamp":"2026-10-27T21:40:00Z", "event":"SupercruiseExit", "StarSystem":"{{Sys}}", "SystemAddress":{{Address}}, "Body":"Some Port", "BodyID":40, "BodyType":"Station" }"""));
+        Assert.Equal(9, t.Current.ShipBodyId);
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:50:00Z", "event":"Touchdown", "SystemAddress":{{Address}}, "Body":"{{Sys}} AB 4", "BodyID":10, "Latitude":1, "Longitude":2 }""");
+        Assert.Equal(10, t.Current.ShipBodyId);
+        // Loading the game where you are moves it too.
+        Assert.True(Feed(t, $$"""{ "timestamp":"2026-10-27T22:00:00Z", "event":"Location", "StarSystem":"{{Sys}}", "SystemAddress":{{Address}}, "StarPos":[1,2,3], "Body":"{{Sys}} A", "BodyID":1, "BodyType":"Star" }"""));
+        Assert.Equal(1, t.Current.ShipBodyId);
+    }
+
+    [Fact]
     public void Total_value_adds_mapping_and_exobiology()
     {
         var t = new SystemScanTracker();

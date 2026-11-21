@@ -33,6 +33,9 @@ public sealed class Orrery
     /// <summary>Every orbit (bodies and barycentres that circle something).</summary>
     public IReadOnlyList<OrreryItem> Orbits { get; }
 
+    /// <summary>The body your ship is at, drawn with a little blue ship beside it; null when not known.</summary>
+    public OrreryItem? Ship { get; private init; }
+
     /// <summary>Width and height of the drawing.</summary>
     public double Size { get; }
 
@@ -78,7 +81,10 @@ public sealed class Orrery
         Lay(root);
         var bodies = nodes.Values.Where(n => n.Row is not null).Select(n => n.Item).ToList();
         var orbits = nodes.Values.Concat([root]).Distinct().Where(n => n.Radius > 0).Select(n => n.Item).ToList();
-        var orrery = new Orrery(root, bodies, orbits);
+        var orrery = new Orrery(root, bodies, orbits)
+        {
+            Ship = sys.ShipBodyId is { } at && nodes.TryGetValue("B" + at, out var shipNode) && shipNode.Row is not null ? shipNode.Item : null,
+        };
         orrery.Update(DateTimeOffset.UtcNow);
         return orrery;
     }
