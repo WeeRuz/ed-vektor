@@ -28,6 +28,8 @@
   <Color x:Key="BadColor">#FF5A6A</Color>
   <Color x:Key="InfoColor">#7AA7FF</Color>
   <Color x:Key="GoldColor">#E8C25A</Color>
+  <!-- The game's HUD orange, used only to point at things that belong to the game (other commanders). -->
+  <Color x:Key="EliteOrangeColor">#FF7A1A</Color>
 
   <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
   <SolidColorBrush x:Key="SidebarBrush" Color="{StaticResource SidebarColor}" />
@@ -47,6 +49,7 @@
   <SolidColorBrush x:Key="BadBrush" Color="{StaticResource BadColor}" />
   <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
   <SolidColorBrush x:Key="GoldBrush" Color="{StaticResource GoldColor}" />
+  <SolidColorBrush x:Key="EliteOrangeBrush" Color="{StaticResource EliteOrangeColor}" />
 
   <!-- Overlays for hover, selection, alternate rows and dialogs -->
   <SolidColorBrush x:Key="HoverBrush" Color="#123DD9EB" />
