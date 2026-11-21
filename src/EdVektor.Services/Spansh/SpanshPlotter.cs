@@ -195,7 +195,7 @@ public sealed class PlotException(string message) : Exception(message);
 /// Spansh has the route. Spansh keeps improving the route for the whole time it is given, so a plot takes about that
 /// long. Every request is reported on the Spansh channel (status bar counts).
 /// </summary>
-public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, TimeProvider? time = null)
+public sealed partial class SpanshPlotter(HttpClient http, IServiceReporter reporter, TimeProvider? time = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
