@@ -67,6 +67,18 @@
     <Style Selector="Border.chip.foot TextBlock">
       <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
     </Style>
+    <Style Selector="Border.chip.unmapped">
+      <Setter Property="Background" Value="#1AC792FF" />
+    </Style>
+    <Style Selector="Border.chip.unmapped TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource UnmappedBrush}" />
+    </Style>
+    <Style Selector="Border.chip.signal">
+      <Setter Property="Background" Value="#1AFF7A1A" />
+    </Style>
+    <Style Selector="Border.chip.signal TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource SignalBrush}" />
+    </Style>
 
     <Style Selector="TextBlock.valuable">
       <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />

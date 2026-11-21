@@ -67,6 +67,18 @@
     <Style Selector="Border.chip.foot TextBlock">
       <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
     </Style>
+    <Style Selector="Border.chip.unmapped">
+      <Setter Property="Background" Value="#1AC792FF" />
+    </Style>
+    <Style Selector="Border.chip.unmapped TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource UnmappedBrush}" />
+    </Style>
+    <Style Selector="Border.chip.signal">
+      <Setter Property="Background" Value="#1AFF7A1A" />
+    </Style>
+    <Style Selector="Border.chip.signal TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource SignalBrush}" />
+    </Style>
 
     <!-- The strip -->
     <Style Selector="Button.disc">
@@ -97,6 +109,19 @@
     </Style>
     <Style Selector="TextBlock.valuable">
       <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+
+    <!-- The orrery's colour dots beside each body, and its legend -->
+    <Style Selector="StackPanel.flags Ellipse, StackPanel.legend Ellipse">
+      <Setter Property="Width" Value="6" />
+      <Setter Property="Height" Value="6" />
+    </Style>
+    <Style Selector="TextBlock.bodyName.moon">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.bodyName.moon.selected">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
     </Style>
 
     <Style Selector="TextBlock.groupLabel">
@@ -241,15 +266,42 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="vm:OrreryItem">
             <StackPanel Width="90" Spacing="1">
-              <Button Classes="disc" HorizontalAlignment="Center" Command="{Binding Row.SelectCommand}" ToolTip.Tip="{Binding Row.FullName}">
-                <ui:BodyDisc Look="{Binding Row.Look}" Diameter="{Binding Size}" Frame="1.6" IsSelected="{Binding Row.IsSelected}" />
-              </Button>
-              <TextBlock Classes="bodyName caption" Classes.selected="{Binding Row.IsSelected}" HorizontalAlignment="Center"
-                         IsVisible="{Binding ShowName}" Text="{Binding Row.ShortName}" />
+              <Grid ColumnDefinitions="*,Auto,*">
+                <Button Grid.Column="1" Classes="disc" Command="{Binding Row.SelectCommand}" ToolTip.Tip="{Binding Row.FullName}">
+                  <ui:BodyDisc Look="{Binding Row.Look}" Diameter="{Binding Size}" Frame="1.6" IsSelected="{Binding Row.IsSelected}" />
+                </Button>
+                <!-- What an explorer wants to know at a glance; the legend is in the corner -->
+                <StackPanel Grid.Column="2" Classes="flags" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1,0,0,0" Spacing="2">
+                  <Ellipse Fill="{StaticResource GoldBrush}" IsVisible="{Binding Row.IsFirstDiscovery}" ToolTip.Tip="First discovered by you" />
+                  <Ellipse Fill="{StaticResource UnmappedBrush}" IsVisible="{Binding Row.IsUnmapped}" ToolTip.Tip="Not mapped by anyone yet" />
+                  <Ellipse Fill="{StaticResource InfoBrush}" IsVisible="{Binding Row.IsFirstFootfall}" ToolTip.Tip="Nobody has set foot here yet" />
+                  <Ellipse Fill="{StaticResource GoodBrush}" IsVisible="{Binding Row.HasBio}" ToolTip.Tip="{Binding Row.BioText}" />
+                  <Ellipse Fill="{StaticResource SignalBrush}" IsVisible="{Binding Row.HasOtherSignals}" ToolTip.Tip="{Binding Row.OtherSignalsTip}" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="bodyName caption" Classes.selected="{Binding Row.IsSelected}" Classes.moon="{Binding IsMoonName}"
+                         HorizontalAlignment="Center" Text="{Binding Row.ShortName}" />
             </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+
+      <!-- What the orrery's colour dots mean -->
+      <Border IsVisible="{Binding View.IsOrrery}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12" Padding="12,8"
+              Background="{StaticResource CardBrush}" BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="1" IsHitTestVisible="False">
+        <StackPanel Classes="legend" Spacing="4">
+          <StackPanel.Styles>
+            <Style Selector="TextBlock"><Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{StaticResource DimBrush}" /><Setter Property="Margin" Value="8,0,0,0" /></Style>
+            <Style Selector="StackPanel.legend > StackPanel"><Setter Property="Orientation" Value="Horizontal" /></Style>
+            <Style Selector="Ellipse"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+          </StackPanel.Styles>
+          <StackPanel><Ellipse Fill="{StaticResource GoldBrush}" /><TextBlock Text="First discovered by you" /></StackPanel>
+          <StackPanel><Ellipse Fill="{StaticResource UnmappedBrush}" /><TextBlock Text="Not mapped by anyone" /></StackPanel>
+          <StackPanel><Ellipse Fill="{StaticResource InfoBrush}" /><TextBlock Text="No footfall yet" /></StackPanel>
+          <StackPanel><Ellipse Fill="{StaticResource GoodBrush}" /><TextBlock Text="Biological signals" /></StackPanel>
+          <StackPanel><Ellipse Fill="{StaticResource SignalBrush}" /><TextBlock Text="Other signals" /></StackPanel>
+        </StackPanel>
+      </Border>
 
       <!-- The picked body, in short (the orrery has no list beside it); not on the Body page, which shows it all -->
       <Border Classes="infoCard" IsVisible="{Binding View.IsOrrery}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
@@ -304,6 +356,7 @@
                 <Border Classes="chip first" IsVisible="{Binding IsFirstDiscovery}" ToolTip.Tip="First discovered by you"><TextBlock Text="1ST" /></Border>
                 <Border Classes="chip mapped" IsVisible="{Binding IsMapped}"><TextBlock Text="MAPPED" /></Border>
                 <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}" ToolTip.Tip="Worth mapping"><TextBlock Text="MAP" /></Border>
+                <Border Classes="chip unmapped" IsVisible="{Binding IsUnmapped}" ToolTip.Tip="Not mapped by anyone yet"><TextBlock Text="UNMAPPED" /></Border>
                 <Border Classes="chip bio" Classes.done="{Binding IsBioDone}" IsVisible="{Binding HasBio}" ToolTip.Tip="{Binding BioTip}"><TextBlock Text="{Binding BioText}" /></Border>
                 <Border Classes="chip geo" IsVisible="{Binding HasGeo}" ToolTip.Tip="Geological signals"><TextBlock Text="{Binding GeoText}" /></Border>
                 <Border Classes="chip plain" IsVisible="{Binding IsTwin}" ToolTip.Tip="{Binding TwinTip}"><TextBlock Text="BINARY" /></Border>

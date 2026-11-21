@@ -318,6 +318,20 @@ public sealed class BodyRowViewModel : ObservableObject
     public bool HasBio => Body.BioSignals > 0;
     public bool HasGeo => Body.GeoSignals > 0;
 
+    /// <summary>A planet nobody has mapped yet, you included.</summary>
+    public bool IsUnmapped => Body.IsPlanet && Body.IsScanned && !Body.WasMapped && !Body.Mapped;
+
+    /// <summary>Signals other than biological ones (geological, human, Thargoid, Guardian, other).</summary>
+    public bool HasOtherSignals => Body.Signals.Any(s => s.Type != "Biological" && s.Count > 0);
+
+    /// <summary>Signals other than biological and geological, as short chips.</summary>
+    public IReadOnlyList<string> RareSignals => Body.Signals
+        .Where(s => s.Type is not ("Biological" or "Geological") && s.Count > 0)
+        .Select(s => $"{s.Type.ToUpperInvariant()} {s.Count}").ToList();
+
+    public string OtherSignalsTip => string.Join(", ", Body.Signals.Where(s => s.Type != "Biological" && s.Count > 0)
+        .Select(s => $"{s.Count} {s.Type.ToLowerInvariant()}"));
+
     public string BioText
     {
         get

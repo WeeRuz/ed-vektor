@@ -152,8 +152,8 @@ public sealed class OrreryItem(BodyRowViewModel? row)
     /// <summary>The disc's diameter on screen.</summary>
     public double Size { get; } = row is null ? 0 : Orrery.DiscSize(row);
 
-    /// <summary>Stars and planets have their names out; moons show theirs on hover.</summary>
-    public bool ShowName => Row is { Body.IsMoon: false, Designation.IsMoon: false };
+    /// <summary>Moons have their names smaller than stars and planets.</summary>
+    public bool IsMoonName => Row is { } r && (r.Body.IsMoon || r.Designation.IsMoon);
 
     /// <summary>The orbit is a barycentre's (drawn dashed).</summary>
     public bool IsBarycentre => Row is null;
