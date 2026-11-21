@@ -21,7 +21,7 @@ public sealed class AppSettings
     /// <summary>How a section's own pages are shown: Bar, Heading, Switch or Side (see PageTabStyle).</summary>
     public string? PageTabStyle { get; set; }
 
-    /// <summary>How a system's bodies are drawn: Strip or Rows (see SystemViewStyle).</summary>
+    /// <summary>How a system's bodies are drawn: Strip, Rows or Orrery (the default; see SystemViewStyle).</summary>
     public string? SystemView { get; set; }
 
     /// <summary>A body worth this much in all (scan, mapping, exobiology) counts as high value. Null: the default.</summary>
