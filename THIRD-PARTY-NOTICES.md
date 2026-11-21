@@ -1,0 +1,33 @@
+# Third-party notices
+
+ED Vektor is free, non-commercial fan software. It is not affiliated with, endorsed by, or connected to
+Frontier Developments plc. Elite Dangerous, its logos, artwork, game content and the names of its species are
+© Frontier Developments plc.
+
+## EDEXO: the exobiology prediction
+
+The species prediction (`src/EdVektor.Journal/Exo/`) is a port of EDEXO's model, by way of Elite Nexus's port.
+
+Required Notice: Copyright (c) 2026 bahuckel (https://bahuckel.com/projects/edexo-compare)
+
+- **Code**: the ported code is licensed under the PolyForm Noncommercial License 1.0.0 with EDEXO's additional
+  permissions (streams and videos; donations without paywalls). Full text: [licenses/EDEXO-LICENSE.txt](licenses/EDEXO-LICENSE.txt).
+  It may only be used for non-commercial purposes. ED Vektor is and will stay free, with no paid versions or features.
+- **Data**: `src/EdVektor.Journal/Exo/edexo-db.json` is built from EDEXO's data and is licensed under
+  [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)
+  ([licenses/EDEXO-DATA-LICENSE.txt](licenses/EDEXO-DATA-LICENSE.txt)). Anything built from it must carry the same licence.
+- EDEXO's data stands on the work of:
+  - **EDAstro** ([edastro.com](https://edastro.com)) by CMDR Orvidius: region species counts, sector names, nebula and
+    Guardian coordinates, rarity, the genus prior and the genus body split, under CC BY-NC-SA 3.0;
+  - **Spansh** ([spansh.co.uk](https://spansh.co.uk)): the species profiles and the genus chances;
+  - **EDSM** ([edsm.net](https://edsm.net)): body records and codex data, reused with credit for non-commercial use;
+  - **EDDN** ([EDCD](https://github.com/EDCD/EDDN)) and its archive **EDGalaxyData** by CMDR Bravada Cadelanne:
+    the measured temperature ranges, exclusions and colour-star tables;
+  - **ED-DSN** ([ed-dsn.net](https://ed-dsn.net)): the colour-variant tables.
+- No species photographs from EDEXO are included.
+
+## Galaxy region map
+
+The galaxy region data inside `edexo-db.json` is from
+[EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap) by Ben Peddell, under the MIT
+licence: [licenses/region-map-LICENSE.txt](licenses/region-map-LICENSE.txt).
