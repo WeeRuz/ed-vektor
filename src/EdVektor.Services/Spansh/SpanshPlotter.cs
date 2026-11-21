@@ -87,6 +87,43 @@ public sealed record NeutronRoute(string Job, IReadOnlyList<NeutronStop> Stops, 
     public string WebUrl => $"{ServiceEndpoints.Spansh.Site}plotter/results/{Job}";
 }
 
+/// <summary>A fleet carrier plotter question.</summary>
+/// <param name="Destinations">Where to go, in order; the last is the final destination.</param>
+/// <param name="Squadron">A squadron carrier (60 000 t capacity, 15 000 t mass) rather than your own.</param>
+/// <param name="CapacityUsed">Market and services in use, t (the carrier management screen).</param>
+/// <param name="FuelLoaded">Tritium in the tank, t; null lets Spansh work out what you need.</param>
+/// <param name="TritiumStored">Tritium in the carrier market, t (only with <paramref name="FuelLoaded"/>).</param>
+public sealed record CarrierRequest(string From, IReadOnlyList<string> Destinations, bool Squadron = false, int CapacityUsed = 0,
+    int? FuelLoaded = null, int TritiumStored = 0)
+{
+    public int Capacity => Squadron ? 60_000 : 25_000;
+    public int Mass => Squadron ? 15_000 : 25_000;
+}
+
+/// <summary>One system of a carrier route; the first is where it starts.</summary>
+/// <param name="Distance">Length of the jump into this system, ly.</param>
+/// <param name="DistanceToDestination">To the next of your destinations, ly.</param>
+/// <param name="FuelInTank">Tritium in the tank on arrival, t.</param>
+/// <param name="FuelUsed">Tritium the jump into it used, t.</param>
+/// <param name="TritiumInMarket">Tritium left in the carrier market, t.</param>
+/// <param name="RestockAmount">Move this much tritium from the market to the tank here (0: none).</param>
+/// <param name="IsDestination">The start or one of your destinations, not a hop on the way.</param>
+public sealed record CarrierJump(string Name, long? Id64, (double X, double Y, double Z)? Position, double Distance,
+    double DistanceToDestination, int FuelInTank, int FuelUsed, int TritiumInMarket, bool HasIcyRing, bool IsPristine,
+    int RestockAmount, bool IsDestination);
+
+/// <summary>A route from the fleet carrier plotter.</summary>
+public sealed record CarrierRoute(string Job, IReadOnlyList<CarrierJump> Jumps)
+{
+    public int JumpCount => Jumps.Count(j => j.Distance > 0);
+    public double Distance => Jumps.Sum(j => j.Distance);
+    public int TritiumUsed => Jumps.Sum(j => j.FuelUsed);
+    public int Restocks => Jumps.Count(j => j.RestockAmount > 0);
+    /// <summary>About 20 minutes a jump (countdown, jump and cooldown).</summary>
+    public TimeSpan Duration => TimeSpan.FromMinutes(20 * JumpCount);
+    public string WebUrl => $"{ServiceEndpoints.Spansh.Site}fleet-carrier/results/{Job}";
+}
+
 /// <summary>Why a plot failed, in words for the user.</summary>
 public sealed class PlotException(string message) : Exception(message);
 
@@ -167,6 +204,67 @@ public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, Ti
         if (request.Range <= 0) throw new PlotException("The jump range must be more than 0 ly.");
         var (job, result) = await RunJobAsync(ServiceEndpoints.Spansh.NeutronRoute, NeutronForm(request), TimeSpan.FromSeconds(120), progress, cancel);
         return ParseNeutron(job, result);
+    }
+
+    /// <summary>Plots a fleet carrier route. <paramref name="progress"/> gets the time waited so far.</summary>
+    /// <exception cref="PlotException">Spansh said no, or could not be reached.</exception>
+    public async Task<CarrierRoute> PlotAsync(CarrierRequest request, IProgress<TimeSpan>? progress = null, CancellationToken cancel = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.From) || !request.Destinations.Any(d => !string.IsNullOrWhiteSpace(d)))
+            throw new PlotException("Choose where the carrier starts and where it goes.");
+        if (request.FuelLoaded is > 1000) throw new PlotException("A carrier's tank holds at most 1 000 t of tritium.");
+        if (request.CapacityUsed > request.Capacity) throw new PlotException($"The carrier only holds {request.Capacity:#,0} t.");
+        var (job, result) = await RunJobAsync(ServiceEndpoints.Spansh.CarrierRoute, CarrierForm(request), TimeSpan.FromSeconds(180), progress, cancel);
+        return ParseCarrier(job, result);
+    }
+
+    /// <summary>The form Spansh's fleet carrier plotter sends.</summary>
+    public static IReadOnlyList<KeyValuePair<string, string>> CarrierForm(CarrierRequest r)
+    {
+        static string Int(int i) => i.ToString(CultureInfo.InvariantCulture);
+        var form = new List<KeyValuePair<string, string>> { new("source", r.From.Trim()) };
+        foreach (var d in r.Destinations.Where(d => !string.IsNullOrWhiteSpace(d))) form.Add(new("destinations", d.Trim()));
+        form.Add(new("capacity", Int(r.Capacity)));
+        form.Add(new("mass", Int(r.Mass)));
+        form.Add(new("capacity_used", Int(Math.Max(0, r.CapacityUsed))));
+        if (r.FuelLoaded is { } fuel)
+        {
+            form.Add(new("calculate_starting_fuel", "0"));
+            form.Add(new("fuel_loaded", Int(Math.Clamp(fuel, 0, 1000))));
+            form.Add(new("tritium_stored", Int(Math.Max(0, r.TritiumStored))));
+        }
+        else form.Add(new("calculate_starting_fuel", "1"));
+        return form;
+    }
+
+    /// <summary>The rows of a carrier job. Spansh lists each destination on the way twice (arriving, then a 0 ly
+    /// "leaving" row); the two are folded into one.</summary>
+    internal static CarrierRoute ParseCarrier(string job, JsonObject result)
+    {
+        var jumps = new List<CarrierJump>();
+        foreach (var j in (result["jumps"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (Str(j["name"]) is not { Length: > 0 } name) continue;
+            (double, double, double)? pos = Num(j["x"]) is { } x && Num(j["y"]) is { } y && Num(j["z"]) is { } z ? (x, y, z) : null;
+            var restock = Bool(j["must_restock"]) ? Math.Max(1, (int)(Num(j["restock_amount"]) ?? 0)) : 0;
+            var jump = new CarrierJump(name, Long(j["id64"]), pos, Num(j["distance"]) ?? 0, Num(j["distance_to_destination"]) ?? 0,
+                (int)(Num(j["fuel_in_tank"]) ?? 0), (int)(Num(j["fuel_used"]) ?? 0), (int)(Num(j["tritium_in_market"]) ?? 0),
+                Bool(j["has_icy_ring"]), Bool(j["is_system_pristine"]), restock, Bool(j["is_desired_destination"]));
+            if (jumps.Count > 0 && jump.Distance <= 0 && jumps[^1] is var last
+                && (last.Id64 is { } a && jump.Id64 is { } b ? a == b : string.Equals(last.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                jumps[^1] = last with
+                {
+                    FuelInTank = jump.FuelInTank,
+                    TritiumInMarket = jump.TritiumInMarket,
+                    RestockAmount = last.RestockAmount + jump.RestockAmount,
+                };
+                continue;
+            }
+            jumps.Add(jump);
+        }
+        if (jumps.Count == 0) throw new PlotException("Spansh found no route.");
+        return new CarrierRoute(job, jumps);
     }
 
     /// <summary>The form Spansh's neutron plotter sends.</summary>

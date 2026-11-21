@@ -41,6 +41,21 @@ public partial class NavigationView : UserControl
         e.Handled = true;
     }
 
+    /// <summary>Same for a carrier jump.</summary>
+    private async void CopyCarrierName(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: CarrierJumpRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(row.Name);
+    }
+
+    /// <summary>Enter in the carrier's stop box adds the system.</summary>
+    private void CarrierViaKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Enter || sender is not Control { DataContext: CarrierPlotterViewModel vm }) return;
+        vm.AddViaCommand.Execute(null);
+        e.Handled = true;
+    }
+
     /// <summary>Opens the button's Tag (a web address) in the browser.</summary>
     private async void OnLink(object? sender, RoutedEventArgs e)
     {
