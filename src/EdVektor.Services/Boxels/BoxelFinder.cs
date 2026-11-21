@@ -209,11 +209,11 @@ public sealed class BoxelFinder(BoxelLookup lookup, TimeProvider? time = null)
         b.Exact = true;
     }
 
-    /// <summary>One more than the highest number in the names, or the hits if that is more (Spansh counts to 10 000).</summary>
+    /// <summary>One more than the highest number among the names (0 when none is in the boxel).</summary>
     public static int SizeFrom(BoxelName boxel, IEnumerable<string> names, long total)
     {
         var highest = names.Select(boxel.IndexOf).Max() is { } h ? h + 1 : 0;
-        var logged = boxel.IsZero ? 0 : (int)Math.Min(total, BoxelLookup.SpanshWindow); // "… d*" counts the other numbers too
-        return Math.Min(BoxelLookup.MaxIndex, Math.Max(highest, logged));
+        _ = total; // Spansh's hit count also counts other systems: only the names say how big the boxel is
+        return Math.Min(BoxelLookup.MaxIndex, highest);
     }
 }

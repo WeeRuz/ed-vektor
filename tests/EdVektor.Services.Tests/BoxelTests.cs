@@ -64,9 +64,9 @@ public class BoxelTests
         // Written by a person, "… d4" is the boxel, not system 4.
         Assert.False(B("Dryeia Prao DB-U d4").IsZero);
         // Spansh's count for "… d*" is of every number, so it says nothing of the size.
-        var k = new BoxelKnown { SpanshOk = true, SpanshRows = 3, SpanshTotal = 900, LooseCount = true };
-        k.Add(zero, "Eord Ploe BW-C d769", null);
-        k.Add(zero, "Eord Ploe BW-C d4-1000", null);
+        var k = new BoxelKnown { SpanshOk = true, SpanshRows = 3, SpanshTotal = 900 };
+        k.Add(zero, "Eord Ploe BW-C d769", null, true);
+        k.Add(zero, "Eord Ploe BW-C d4-1000", null, true);
         Assert.Equal(770, k.SizeGuess);
         Assert.Equal(770, BoxelFinder.SizeFrom(zero, ["Eord Ploe BW-C d769", "Eord Ploe BW-C d4-1000"], 900));
     }
@@ -115,21 +115,23 @@ public class BoxelTests
     // ---- What is logged ----
 
     [Fact]
-    public void The_size_is_at_least_one_more_than_the_highest_logged_number()
+    public void The_size_is_the_highest_logged_number_plus_one_and_nothing_else()
     {
-        var b = B("Hypio Prao OY-G d11");
+        var b = B("Dryeia Prao DB-U d4");
         Assert.Equal(0, new BoxelKnown().SizeGuess);
-        var k = new BoxelKnown { SpanshOk = true, SpanshRows = 2, SpanshTotal = 2 };
-        k.Add(b, "Hypio Prao OY-G d11-18", null);
-        k.Add(b, "Hypio Prao OY-G d11-3", [1, 2, 3]);
-        k.Add(b, "Hypio Prao OY-G d112-900", null);
-        Assert.Equal(19, k.SizeGuess);
-        Assert.True(k.Complete);
-        // More hits than the highest number says: the count does; Spansh stops counting near 10 000.
-        Assert.Equal(800, new BoxelKnown { SpanshOk = true, SpanshRows = 500, SpanshTotal = 800 }.SizeGuess);
-        Assert.Equal(10_000, new BoxelKnown { SpanshOk = true, SpanshRows = 500, SpanshTotal = 30_000 }.SizeGuess);
+        // Spansh's name search is loose: 200 hits, of which two are in the boxel; EDSM has a higher one.
+        var k = new BoxelKnown { SpanshOk = true, EdsmOk = true, SpanshRows = 200, SpanshTotal = 200 };
+        k.Add(b, "Dryeia Prao DB-U d4-18", null, true);
+        k.Add(b, "Dryeia Prao DB-U d4-3", [1, 2, 3], true);
+        k.Add(b, "Dryeia Prao DB-U d44-900", null, true);
+        k.Add(b, "Dryeia Prao DB-U d4-19", null, false);
+        Assert.Equal(20, k.SizeGuess); // EDSM's 19 counts too
+        Assert.Equal(18, k.SpanshHighest);
+        Assert.Contains(19, k.Systems.Keys); // still marked as logged
+        // Hit counts never set the size.
+        Assert.Equal(0, new BoxelKnown { SpanshOk = true, SpanshRows = 500, SpanshTotal = 800 }.SizeGuess);
         // A later answer with a position fills a gap but never loses one.
-        k.Add(b, "Hypio Prao OY-G d11-3", null);
+        k.Add(b, "Dryeia Prao DB-U d4-3", null, true);
         Assert.Equal([1, 2, 3], k.Systems[3]!);
     }
 
@@ -142,7 +144,7 @@ public class BoxelTests
         var b = B("Dryeia Prao DB-U d4");
         var k = await lookup.FetchAsync(b, true, true);
         Assert.True(k.SpanshOk && k.EdsmOk);
-        Assert.Equal(26, k.SizeGuess);
+        Assert.Equal(26, k.SizeGuess); // EDSM's 25 is higher than Spansh's 18
         Assert.Equal([0, 2, 18, 25], k.Systems.Keys.Order());
         // The Spansh search asks for every name with the boxel's prefix.
         var sent = JsonNode.Parse(http.Requests.First(r => r.Request.RequestUri!.Host.Contains("spansh")).Body)!;
@@ -157,6 +159,9 @@ public class BoxelTests
         Assert.True(half.SpanshOk);
         Assert.False(half.EdsmOk);
         Assert.Equal(6, half.SizeGuess);
+        var (edsmOnly, _, _, _) = Fake((r, _) => r.RequestUri!.Host.Contains("edsm") ? Json("""[{"name":"Dryeia Prao DB-U d4-25"}]""") : Json("", HttpStatusCode.BadGateway));
+        var e = await edsmOnly.FetchAsync(b, true, true);
+        Assert.Equal(26, e.SizeGuess);
 
         var (dead, _, _, _) = Fake((_, _) => Json("oops", HttpStatusCode.BadGateway));
         await Assert.ThrowsAsync<PlotException>(() => dead.FetchAsync(b, true, true));
@@ -200,16 +205,22 @@ public class BoxelTests
     {
         var b = B("Hypio Prao OY-G d11");
         var known = new BoxelKnown { SpanshOk = true, SpanshRows = 483, SpanshTotal = 483 };
-        known.Add(b, b.SystemName(482), null);
+        known.Add(b, b.SystemName(482), null, true);
         var w = BoxelWork.New(b);
         w.LookupDone(known);
         Assert.Equal((0, 483, 483, false), (w.Start, w.Batch, w.Size, w.Fresh));
-        (w.Start, w.Batch, w.Size) = (100, 50, 570);
+        (w.Start, w.Batch) = (100, 50);
+        w.Grow(569); // the game showed 569
         w.LookupDone(known);
         Assert.Equal((100, 50, 570), (w.Start, w.Batch, w.Size));
+        // Worked out again (after a restart): Spansh's 482 and the game's 569.
+        w.Recompute(569);
+        Assert.Equal(570, w.Size);
+        w.Recompute(null);
+        Assert.Equal(483, w.Size);
         // Not all of Spansh's list read: the usual batch.
         var partial = new BoxelKnown { SpanshOk = true, SpanshRows = 500, SpanshTotal = 9000 };
-        partial.Add(b, b.SystemName(7000), null);
+        partial.Add(b, b.SystemName(7000), null, true);
         Assert.Equal(BoxelWork.DefaultBatch, BoxelWork.DefaultBatchFor(partial));
     }
 
@@ -218,7 +229,8 @@ public class BoxelTests
     {
         var w = BoxelWork.New(B("Hypio Prao OY-G d12"));
         w.LookupDone(new BoxelKnown { SpanshOk = true, EdsmOk = true });
-        Assert.Equal((0, 1, 1), (w.Start, w.Batch, w.Size));
+        Assert.Equal((0, 1, 0), (w.Start, w.Batch, w.Size));
+        Assert.Equal(1, w.End);
         w.Grow(40);
         w.LookupDone(new BoxelKnown { SpanshOk = true, EdsmOk = true });
         Assert.Equal(41, w.Size);
@@ -262,7 +274,7 @@ public class BoxelTests
         w.ProbeMissing(29);
         Assert.Equal(24, w.Probe);
         w.ProbeFound(24);
-        Assert.Equal(25, w.Size);
+        Assert.Equal(19, w.Size); // found in the map only: the size waits for the journal
         Assert.Equal(27, w.Probe);
         w.ProbeMissing(27);
         Assert.Equal(26, w.Probe);
@@ -270,6 +282,13 @@ public class BoxelTests
         Assert.Equal(25, w.Probe);
         w.ProbeMissing(25);
         Assert.True(w.EndFound);
+        Assert.True(w.EndNeedsTarget);
+        Assert.Equal(24, w.EndSystem);
+        // Set as target: the journal proves it.
+        w.Grow(24);
+        Assert.Equal(25, w.Size);
+        Assert.True(w.EndFound);
+        Assert.False(w.EndNeedsTarget);
         // The journal shows a higher one later: the end moves on.
         w.Grow(40);
         Assert.False(w.EndFound);
@@ -311,7 +330,7 @@ public class BoxelTests
         await finder.RunAsync(search, sizes, _ => true, 25);
         Assert.True(search.Finished);
         Assert.Equal(["Dryeia Prao DB-U d4", "Dryeia Prao AA-A h7", "Dryeia Prao XY-Z c3"], search.Boxels.Select(b => b.Name));
-        Assert.Equal([19, 3, 400], search.Boxels.Select(b => b.Size));
+        Assert.Equal([19, 3, 121], search.Boxels.Select(b => b.Size));
         Assert.All(search.Boxels, b => Assert.True(b.Exact));
         Assert.Equal(10, search.Boxels[0].Distance); // its nearest system
         Assert.Equal(4, http.Requests.Count);
@@ -324,7 +343,7 @@ public class BoxelTests
         var again = BoxelFinder.NewSearch((1, 2, 3), "Here", 100, DateTimeOffset.UtcNow);
         await finder.RunAsync(again, sizes, _ => true, 25);
         Assert.Equal(5, http.Requests.Count);
-        Assert.Equal([19, 3, 400], again.Boxels.Select(b => b.Size));
+        Assert.Equal([19, 3, 121], again.Boxels.Select(b => b.Size));
     }
 
     [Fact]
@@ -404,7 +423,7 @@ public class BoxelTests
         var back = JsonSerializer.Deserialize<FinderSearch>(JsonSerializer.Serialize(search))!;
         Assert.Equal((250, (int?)null, 19, true), (back.Radius, back.NextPage, back.Boxels[0].Size, back.Boxels[0].Exact));
         var work = BoxelWork.New(B("Dryeia Prao DB-U d4"));
-        work.LookupDone(new BoxelKnown { SpanshOk = true, Systems = { [18] = [1, 2, 3], [2] = null } });
+        work.LookupDone(new BoxelKnown { SpanshOk = true, SpanshHighest = 18, Systems = { [18] = [1, 2, 3], [2] = null } });
         var w2 = JsonSerializer.Deserialize<BoxelWork>(JsonSerializer.Serialize(work))!;
         Assert.Equal((19, false, 2), (w2.Size, w2.Fresh, w2.Known!.Systems.Count));
         Assert.Equal([1, 2, 3], w2.Known.Systems[18]!);
