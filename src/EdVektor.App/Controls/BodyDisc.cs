@@ -370,9 +370,14 @@ public sealed class TwinOrbit : Avalonia.Controls.Control
 {
     public static readonly StyledProperty<OrbitSide> SideProperty = AvaloniaProperty.Register<TwinOrbit, OrbitSide>(nameof(Side));
 
-    static TwinOrbit() => AffectsRender<TwinOrbit>(SideProperty);
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<TwinOrbit, IBrush?>(nameof(Stroke));
+
+    static TwinOrbit() => AffectsRender<TwinOrbit>(SideProperty, StrokeProperty);
 
     public OrbitSide Side { get => GetValue(SideProperty); set => SetValue(SideProperty, value); }
+
+    /// <summary>The line's brush: the same as the orbit line through the strip.</summary>
+    public IBrush? Stroke { get => GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
 
     public override void Render(DrawingContext ctx)
     {
@@ -380,11 +385,8 @@ public sealed class TwinOrbit : Avalonia.Controls.Control
         var w = Bounds.Width;
         var c = new Point(Side == OrbitSide.Left ? w : 0, Bounds.Height / 2);
         var rx = w / 2;
-        var ry = Math.Min(16, Bounds.Height / 4);
+        var ry = Bounds.Height * 0.36;
         using (ctx.PushClip(new Rect(Bounds.Size)))
-        {
-            ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#3348D8E8")), 5), c, rx, ry);
-            ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#9948D8E8")), 1.2), c, rx, ry);
-        }
+            ctx.DrawEllipse(null, new Pen(Stroke ?? Brushes.Gray, 1), c, rx, ry);
     }
 }

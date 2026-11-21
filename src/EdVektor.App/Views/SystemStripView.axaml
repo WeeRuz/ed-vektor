@@ -118,7 +118,7 @@
                     <DataTemplate DataType="vm:StripColumn">
                       <StackPanel Classes="column" Classes.group="{Binding StartsGroup}" Width="104" Spacing="1">
                         <Panel>
-                          <ui:TwinOrbit Side="{Binding TwinOrbit}" />
+                          <ui:TwinOrbit Side="{Binding TwinOrbit}" Stroke="{StaticResource SeparatorBrush}" />
                           <Button Classes="disc" Height="92" Command="{Binding Top.SelectCommand}" ToolTip.Tip="{Binding Top.FullName}">
                             <ui:BodyDisc Look="{Binding Top.Look}" Diameter="{Binding Top.StripDiameter}" Frame="1.6"
                                          IsSelected="{Binding Top.IsSelected}" />
