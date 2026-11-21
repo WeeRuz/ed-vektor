@@ -179,6 +179,9 @@ public sealed record Orbit(double SemiMajorAxisLs, double PeriodDays, double Ecc
 }
 
 /// <summary>The system you are in, with every body and signal the journal has told about since you arrived.</summary>
+/// <summary>What became of a system's exploration data.</summary>
+public enum DataStatus { None, Unsold, Sold, Lost }
+
 public sealed class SystemScan
 {
     public SystemScan(string name, long? address, DateTimeOffset arrived)
@@ -191,6 +194,24 @@ public sealed class SystemScan
     public string Name { get; }
     public long? Address { get; }
     public DateTimeOffset Arrived { get; }
+
+    /// <summary>The last time you arrived here (the history keeps one entry per system).</summary>
+    public DateTimeOffset LastVisit { get; internal set; }
+
+    /// <summary>Scans or mapping here that you have not sold yet.</summary>
+    public bool HasUnsoldData { get; internal set; }
+
+    /// <summary>When Universal Cartographics last bought data from here.</summary>
+    public DateTimeOffset? SoldAt { get; internal set; }
+
+    /// <summary>When data from here was lost (you died before selling it).</summary>
+    public DateTimeOffset? LostAt { get; internal set; }
+
+    /// <summary>What became of the data: unsold, sold or lost (the latest of the two), or nothing scanned.</summary>
+    public DataStatus Status => HasUnsoldData ? DataStatus.Unsold
+        : LostAt is { } lost && (SoldAt is not { } sold || lost > sold) ? DataStatus.Lost
+        : SoldAt is not null ? DataStatus.Sold
+        : DataStatus.None;
     public (double X, double Y, double Z)? Position { get; internal set; }
 
     /// <summary>Bodies in the system, from the discovery scan (honk); null until then.</summary>
@@ -241,6 +262,16 @@ public sealed class SystemScanTracker : IJournalObserver
         "SupercruiseExit", "ApproachBody", "ApproachSettlement", "Touchdown", "Liftoff",
     };
 
+    /// <summary>The events the history reads as well: selling the data, and dying with it unsold.</summary>
+    public static readonly HashSet<string> HistoryEvents = new(Events.Concat(["SellExplorationData", "MultiSellExplorationData", "Died"]),
+        StringComparer.Ordinal);
+
+    /// <summary>
+    /// Every system seen, by address, when the tracker keeps history (null: only the current system is kept).
+    /// Arriving again carries on with what was scanned there before.
+    /// </summary>
+    public Dictionary<long, SystemScan>? Known { get; init; }
+
     /// <summary>Events that move you to another system: reading history can start at the last of these.</summary>
     public static readonly HashSet<string> ArrivalEvents = new(StringComparer.Ordinal) { "Location", "FSDJump", "CarrierJump" };
 
@@ -255,6 +286,20 @@ public sealed class SystemScanTracker : IJournalObserver
     {
         switch (eventName)
         {
+            case "SellExplorationData" or "MultiSellExplorationData":
+                return Sold(e, timestamp);
+
+            case "Died":
+            {
+                if (Known is null) return false;
+                foreach (var s in Known.Values.Where(s => s.HasUnsoldData))
+                {
+                    s.HasUnsoldData = false;
+                    s.LostAt = timestamp;
+                }
+                return true;
+            }
+
             case "Location" or "FSDJump" or "CarrierJump":
             {
                 var arrived = Arrive(e, timestamp);
@@ -281,7 +326,11 @@ public sealed class SystemScanTracker : IJournalObserver
                 return true;
 
             case "Scan":
-                return OnScan(sys, e, timestamp);
+            {
+                var scanned = OnScan(sys, e, timestamp);
+                if (scanned) sys.HasUnsoldData = true;
+                return scanned;
+            }
 
             case "ScanBaryCentre":
             {
@@ -312,6 +361,7 @@ public sealed class SystemScanTracker : IJournalObserver
             {
                 if (BodyOf(sys, e) is not { } body) return false;
                 body.Mapped = true;
+                sys.HasUnsoldData = true;
                 body.ProbesUsed = Int(e, "ProbesUsed");
                 body.EfficiencyTarget = Int(e, "EfficiencyTarget");
                 return true;
@@ -363,8 +413,36 @@ public sealed class SystemScanTracker : IJournalObserver
         // Location after loading the game, or a carrier jump with you not aboard: same system, keep what is known.
         if (Current is { } now && (address is not null && now.Address == address || address is null && now.Name == name))
             return false;
-        Current = new SystemScan(name, address, timestamp) { Position = Position(e) };
+        if (Known is not null && address is { } a && Known.TryGetValue(a, out var again))
+            Current = again;
+        else
+        {
+            Current = new SystemScan(name, address, timestamp) { Position = Position(e) };
+            if (Known is not null && address is { } key) Known[key] = Current;
+        }
+        Current.LastVisit = timestamp;
         return true;
+    }
+
+    /// <summary>Universal Cartographics bought the data of the systems the event names.</summary>
+    private bool Sold(JsonElement e, DateTimeOffset timestamp)
+    {
+        if (Known is null) return false;
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (e.TryGetProperty("Systems", out var systems) && systems.ValueKind == JsonValueKind.Array)
+            foreach (var s in systems.EnumerateArray())
+                if (s.ValueKind == JsonValueKind.String && s.GetString() is { } n) names.Add(n);
+        if (e.TryGetProperty("Discovered", out var discovered) && discovered.ValueKind == JsonValueKind.Array)
+            foreach (var d in discovered.EnumerateArray())
+                if (d.ValueKind == JsonValueKind.Object && Str(d, "SystemName") is { } n) names.Add(n);
+        var any = false;
+        foreach (var s in Known.Values.Where(s => names.Contains(s.Name)))
+        {
+            s.HasUnsoldData = false;
+            s.SoldAt = timestamp;
+            any = true;
+        }
+        return any;
     }
 
     private static bool OnScan(SystemScan sys, JsonElement e, DateTimeOffset timestamp)

@@ -1,0 +1,204 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using EdVektor.App.Services;
+using EdVektor.Journal;
+
+namespace EdVektor.App.ViewModels;
+
+/// <summary>How the to-do list is ordered.</summary>
+public enum TodoSort
+{
+    /// <summary>Shortest trip from where your ship is first.</summary>
+    Nearest,
+
+    /// <summary>Closest to the arrival star first.</summary>
+    Distance,
+
+    /// <summary>Most still to earn first.</summary>
+    Value,
+}
+
+/// <summary>
+/// Exploration › To-do: what is left to do in the system you are in. Bodies the FSS has not found yet (a count), planets
+/// not mapped yet and biology not sampled yet, each with what it is still worth and a rough trip time from your ship.
+/// </summary>
+public sealed class TodoViewModel : ObservableObject
+{
+    private const string StateFile = "exploration-todo.json";
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    private readonly CurrentSystemService _system;
+    private readonly Action<int> _show;
+    private readonly Action<BodyRowViewModel>? _openBody;
+    private TodoSort _sort;
+
+    public TodoViewModel(CurrentSystemService system, Action<int> show, Action<int>? openBody = null)
+    {
+        _system = system;
+        _show = show;
+        _openBody = openBody is null ? null : row => openBody(row.Body.BodyId);
+        _sort = SavedState.Load<Saved>(StateFile)?.Sort ?? TodoSort.Nearest;
+        SortNearestCommand = new RelayCommand(() => Sort = TodoSort.Nearest);
+        SortDistanceCommand = new RelayCommand(() => Sort = TodoSort.Distance);
+        SortValueCommand = new RelayCommand(() => Sort = TodoSort.Value);
+        system.Changed += Rebuild;
+        Rebuild();
+    }
+
+    private sealed record Saved(TodoSort Sort);
+
+    public ObservableCollection<TodoTask> Tasks { get; } = [];
+
+    public RelayCommand SortNearestCommand { get; }
+    public RelayCommand SortDistanceCommand { get; }
+    public RelayCommand SortValueCommand { get; }
+
+    public TodoSort Sort
+    {
+        get => _sort;
+        set
+        {
+            if (!Set(ref _sort, value)) return;
+            OnPropertyChanged(nameof(IsNearest));
+            OnPropertyChanged(nameof(IsDistance));
+            OnPropertyChanged(nameof(IsValue));
+            SavedState.Save(StateFile, new Saved(value));
+            Rebuild();
+        }
+    }
+
+    public bool IsNearest => Sort == TodoSort.Nearest;
+    public bool IsDistance => Sort == TodoSort.Distance;
+    public bool IsValue => Sort == TodoSort.Value;
+
+    public bool IsLoading => !_system.IsReady;
+    public bool HasSystem => _system.IsReady && _system.Current is not null;
+    public bool HasNoSystem => _system.IsReady && _system.Current is null;
+    public bool HasTasks => Tasks.Count > 0;
+    public bool HasNoTasks => HasSystem && Tasks.Count == 0;
+
+    public string SystemName { get; private set; } = "";
+
+    /// <summary>What the FSS still has to find.</summary>
+    public string FssText { get; private set; } = "";
+
+    /// <summary>Bodies are still hidden in the FSS.</summary>
+    public bool IsFssLeft { get; private set; }
+
+    public string SummaryText { get; private set; } = "";
+
+    public string NothingTitle { get; private set; } = "";
+
+    private void Rebuild()
+    {
+        Tasks.Clear();
+        if (_system.Current is { } sys)
+        {
+            SystemName = sys.Name;
+            var left = sys.BodyCount is { } n ? Math.Max(0, n - sys.ScannedCount) : (int?)null;
+            IsFssLeft = left > 0;
+            FssText = left switch
+            {
+                null => "Not honked yet: the discovery scan tells how many bodies there are.",
+                0 => "Every body found in the FSS.",
+                1 => "1 body left to find in the FSS.",
+                var k => $"{k} bodies left to find in the FSS.",
+            };
+            var here = sys.ShipBodyId is { } at && sys.Bodies.TryGetValue(at, out var ship) ? ship.DistanceLs : 0;
+            var rows = SystemBodies.Rows(sys, row => _show(row.Body.BodyId), _openBody);
+            var tasks = rows.Select(r => TodoTask.For(r, here, _show)).OfType<TodoTask>();
+            tasks = Sort switch
+            {
+                TodoSort.Distance => tasks.OrderBy(t => t.Row.Body.DistanceLs),
+                TodoSort.Value => tasks.OrderByDescending(t => t.Worth).ThenBy(t => t.Row.Body.DistanceLs),
+                _ => tasks.OrderBy(t => t.TravelSeconds).ThenBy(t => t.Row.Body.DistanceLs),
+            };
+            foreach (var t in tasks) Tasks.Add(t);
+            var total = Tasks.Sum(t => t.Worth);
+            SummaryText = Tasks.Count == 0 ? ""
+                : $"{Tasks.Count} {(Tasks.Count == 1 ? "body" : "bodies")} · about {Format.CreditsShort(total)} left to earn";
+            NothingTitle = left == 0 ? "Nothing left to do here" : "Nothing to map or sample yet";
+        }
+        OnPropertyChanged(string.Empty);
+    }
+
+    /// <summary>Rough supercruise time for a trip of <paramref name="ls"/> light seconds (a fit to the game's curve).</summary>
+    internal static double TravelSeconds(double ls) => ls <= 1 ? 0 : 7.5 * Math.Pow(ls, 0.39);
+
+    internal static string TravelText(double seconds)
+    {
+        var s = (int)Math.Round(seconds);
+        return s switch
+        {
+            0 => "here",
+            < 90 => $"~{s} s",
+            < 3600 => $"~{(s + 30) / 60} min",
+            _ => $"~{s / 3600} h {s % 3600 / 60:00}",
+        };
+    }
+
+    internal static string Ls(double ls) => ls.ToString("#,0", Inv) + " ls";
+}
+
+/// <summary>One body with something left to do.</summary>
+public sealed class TodoTask
+{
+    private TodoTask(BodyRowViewModel row, bool map, long mapValue, int bioSignals, int bioDone, long bioValue, double travel, Action<int> show)
+    {
+        Row = row;
+        IsMap = map;
+        MapValue = mapValue;
+        BioSignals = bioSignals;
+        BioDone = bioDone;
+        BioValue = bioValue;
+        TravelSeconds = travel;
+        ShowCommand = new RelayCommand(() => show(row.Body.BodyId));
+    }
+
+    /// <summary>The task for a body, or null when nothing is left to do there.</summary>
+    internal static TodoTask? For(BodyRowViewModel row, double here, Action<int> show)
+    {
+        var b = row.Body;
+        if (!b.IsScanned) return null;
+        var map = b.IsPlanet && !b.Mapped;
+        var done = b.Organics.Values.Count(o => o.Stage >= 3);
+        var bio = b.BioSignals > 0 && done < b.BioSignals;
+        if (!map && !bio) return null;
+        var mapValue = map ? Math.Max(0, (b.MappedValue ?? 0) - b.Value) : 0;
+        // The species analysed are paid for already: what is left is the share of the signals left.
+        var bioValue = bio && b.BioSignals > 0 ? b.BioEstimate * (b.BioSignals - done) / b.BioSignals : 0;
+        return new TodoTask(row, map, mapValue, bio ? b.BioSignals : 0, done, bioValue,
+            TodoViewModel.TravelSeconds(Math.Abs(b.DistanceLs - here)), show);
+    }
+
+    public BodyRowViewModel Row { get; }
+    public bool IsMap { get; }
+    public long MapValue { get; }
+    public int BioSignals { get; }
+    public int BioDone { get; }
+    public long BioValue { get; }
+    public double TravelSeconds { get; }
+    public RelayCommand ShowCommand { get; }
+
+    public bool HasBio => BioSignals > 0;
+    public string BioText => $"BIO {BioDone}/{BioSignals}";
+    public long Worth => MapValue + BioValue;
+    public string DistanceText => TodoViewModel.Ls(Row.Body.DistanceLs);
+    public string TravelText => TodoViewModel.TravelText(TravelSeconds);
+
+    public string WorthText => Worth > 0 ? Format.CreditsShort(Worth) : HasBio ? "bio not valued yet" : "";
+
+    public string WorthTip
+    {
+        get
+        {
+            var lines = new List<string>();
+            if (IsMap) lines.Add($"Mapping adds: {Format.Credits(MapValue)}");
+            if (HasBio)
+                lines.Add(BioValue > 0
+                    ? $"Species left: ≈ {Format.Credits(BioValue)}"
+                    : "Species left: not valued yet (the app cannot predict species yet)");
+            return string.Join("\n", lines);
+        }
+    }
+}
