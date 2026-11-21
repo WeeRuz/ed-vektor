@@ -77,6 +77,9 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
     public bool IsCarrierTab => _tab.Key == CarrierTab;
     public bool IsRichesTab => _tab.Key == RichesTab;
 
+    /// <summary>Shows the Current route tab (after another page fed a route).</summary>
+    public void ShowRoute() => Select(Tabs[0]);
+
     private void Select(PageTabViewModel tab)
     {
         if (tab == _tab) return;

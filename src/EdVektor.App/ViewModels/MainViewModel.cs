@@ -215,6 +215,13 @@ public sealed class MainViewModel : ObservableObject
         Navigate(SectionId.Body);
     }
 
+    /// <summary>Opens Navigation on the Current route tab (a page fed it a route).</summary>
+    public void ShowCurrentRoute()
+    {
+        ((NavigationViewModel)PageFor(Item(SectionId.Navigation))).ShowRoute();
+        Navigate(SectionId.Navigation);
+    }
+
     /// <summary>Next (or previous) section in menu order, wrapping around.</summary>
     public void Step(int delta)
     {
@@ -323,7 +330,8 @@ public sealed class MainViewModel : ObservableObject
             {
                 SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory),
-                SectionId.Exobiology => new ExobiologyViewModel(Exobiology, CurrentSystem, _settings, OpenBody),
+                SectionId.Exobiology => new ExobiologyViewModel(Exobiology, CurrentSystem, _settings, OpenBody,
+                    new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory)),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
