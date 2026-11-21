@@ -300,29 +300,13 @@ public sealed class GalaxyPlotterViewModel : ObservableObject
     /// <summary>The last Loadout in the journal: the ship you are flying.</summary>
     private void ReadShip()
     {
-        var entries = _journal.Entries;
-        JournalEntry? last = null;
-        for (var i = entries.Count - 1; i >= 0; i--)
-            if (entries[i].Event == "Loadout") { last = entries[i]; break; }
-
-        ShipProfile? ship = null;
-        string? problem = "No ship loadout in the journal yet. It is written when you load the game or change ships.";
-        if (last is not null && JournalFiles.ReadLine(last) is { } line && JsonNode.Parse(line) is JsonObject o)
-        {
-            var software = _connections.Software;
-            ship = ShipProfile.FromLoadout(o, software.Name, software.Version, out problem);
-        }
-        _ship = ship;
-        _shipProblem = ship is null ? problem : null;
+        _ship = CurrentShip.Read(_journal, _connections, out var problem);
+        _shipProblem = _ship is null ? problem : null;
         foreach (var n in new[] { nameof(HasShip), nameof(ShipText), nameof(FsdText), nameof(RangeText), nameof(ShipProblem), nameof(HasShipProblem), nameof(CanPlot) })
             OnPropertyChanged(n);
     }
 
-    private static string ShipName(ShipProfile s)
-    {
-        var type = Ships.Name(s.Ship);
-        return s.ShipName is { } n ? $"{n} ({type})" : type;
-    }
+    private static string ShipName(ShipProfile s) => CurrentShip.Name(s);
 
     private static int? ParseInt(string s) =>
         int.TryParse(s.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var v) || int.TryParse(s.Trim(), NumberStyles.Integer, Inv, out v) ? v : null;
@@ -351,6 +335,30 @@ public sealed class PlottedJumpRow(GalaxyJump jump, int index)
     public bool IsNeutron => jump.HasNeutron;
     public bool IsScoopable => jump.IsScoopable && !jump.MustRefuel;
     public bool IsInject => jump.MustInject;
+}
+
+/// <summary>The ship you are flying, from the last Loadout in the journal.</summary>
+internal static class CurrentShip
+{
+    public static ShipProfile? Read(JournalService journal, Connections connections, out string? problem)
+    {
+        var entries = journal.Entries;
+        JournalEntry? last = null;
+        for (var i = entries.Count - 1; i >= 0; i--)
+            if (entries[i].Event == "Loadout") { last = entries[i]; break; }
+
+        problem = "No ship loadout in the journal yet. It is written when you load the game or change ships.";
+        if (last is not null && JournalFiles.ReadLine(last) is { } line && JsonNode.Parse(line) is JsonObject o)
+            return ShipProfile.FromLoadout(o, connections.Software.Name, connections.Software.Version, out problem);
+        return null;
+    }
+
+    /// <summary>"Star leaper (Anaconda)", or just the type.</summary>
+    public static string Name(ShipProfile s)
+    {
+        var type = Ships.Name(s.Ship);
+        return s.ShipName is { } n ? $"{n} ({type})" : type;
+    }
 }
 
 /// <summary>Ship names for the journal's ship symbols.</summary>

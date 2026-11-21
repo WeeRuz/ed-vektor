@@ -87,7 +87,7 @@ public class GalaxyPlotterTests
     public void Sends_the_form_spansh_expects()
     {
         var s = Ship("anaconda");
-        var form = GalaxyPlotter.Form(new GalaxyRequest(" Sol ", "Colonia", s, Cargo: 12, ReserveFuel: 2.5, AlreadySupercharged: false,
+        var form = SpanshPlotter.Form(new GalaxyRequest(" Sol ", "Colonia", s, Cargo: 12, ReserveFuel: 2.5, AlreadySupercharged: false,
             Injections: InjectionUse.WhenRequired, ExcludeSecondary: true, Algorithm: GalaxyAlgorithm.Guided, MaxTimeSeconds: 120))
             .ToDictionary(kv => kv.Key, kv => kv.Value);
 
@@ -121,7 +121,7 @@ public class GalaxyPlotterTests
                 : ++polls < 3 ? Answer(HttpStatusCode.Accepted, """{"job":"ABC-123","status":"queued"}""") : Answer(HttpStatusCode.OK, Result),
         };
         var reporter = new TestReporter();
-        var plotter = new GalaxyPlotter(new HttpClient(http), reporter) { FirstPoll = TimeSpan.Zero };
+        var plotter = new SpanshPlotter(new HttpClient(http), reporter) { FirstPoll = TimeSpan.Zero };
 
         var route = await plotter.PlotAsync(new GalaxyRequest("Sol", "Colonia", Ship("mandalay")));
 
@@ -145,7 +145,7 @@ public class GalaxyPlotterTests
     public async Task Says_what_spansh_did_not_like()
     {
         var http = new FakeHttp { Answer = _ => Answer(HttpStatusCode.BadRequest, """{"error":"Could not find starting system \"Nowhere\""}""") };
-        var plotter = new GalaxyPlotter(new HttpClient(http), new TestReporter()) { FirstPoll = TimeSpan.Zero };
+        var plotter = new SpanshPlotter(new HttpClient(http), new TestReporter()) { FirstPoll = TimeSpan.Zero };
 
         var ex = await Assert.ThrowsAsync<PlotException>(() => plotter.PlotAsync(new GalaxyRequest("Nowhere", "Colonia", Ship("mandalay"))));
         Assert.Contains("Nowhere", ex.Message);
@@ -158,7 +158,7 @@ public class GalaxyPlotterTests
         {
             Answer = r => r.Method == HttpMethod.Post ? Answer(HttpStatusCode.Accepted, """{"job":"ABC-123"}""") : Answer(HttpStatusCode.NotFound, ""),
         };
-        var plotter = new GalaxyPlotter(new HttpClient(http), new TestReporter()) { FirstPoll = TimeSpan.Zero };
+        var plotter = new SpanshPlotter(new HttpClient(http), new TestReporter()) { FirstPoll = TimeSpan.Zero };
 
         var ex = await Assert.ThrowsAsync<PlotException>(() => plotter.PlotAsync(new GalaxyRequest("Sol", "Colonia", Ship("mandalay"))));
         Assert.Contains("expired", ex.Message);
@@ -177,7 +177,7 @@ public class GalaxyPlotterTests
                 return Answer(HttpStatusCode.ServiceUnavailable, "");
             },
         };
-        var plotter = new GalaxyPlotter(new HttpClient(http), new TestReporter(), clock) { FirstPoll = TimeSpan.Zero };
+        var plotter = new SpanshPlotter(new HttpClient(http), new TestReporter(), clock) { FirstPoll = TimeSpan.Zero };
 
         var ex = await Assert.ThrowsAsync<PlotException>(() =>
             plotter.PlotAsync(new GalaxyRequest("Sol", "Colonia", Ship("mandalay"), MaxTimeSeconds: 30)));
@@ -190,7 +190,7 @@ public class GalaxyPlotterTests
     {
         var http = new FakeHttp { Answer = _ => throw new HttpRequestException("No such host") };
         var reporter = new TestReporter();
-        var plotter = new GalaxyPlotter(new HttpClient(http), reporter);
+        var plotter = new SpanshPlotter(new HttpClient(http), reporter);
 
         var ex = await Assert.ThrowsAsync<PlotException>(() => plotter.PlotAsync(new GalaxyRequest("Sol", "Colonia", Ship("mandalay"))));
         Assert.Contains("could not be reached", ex.Message);
