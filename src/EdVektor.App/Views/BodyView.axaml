@@ -121,7 +121,8 @@
         <Panel Margin="0,0,0,12" IsVisible="{Binding HasSelected}">
         <Grid DataContext="{Binding Selected}" x:DataType="vm:BodyRowViewModel" ColumnDefinitions="420,16,*">
           <!-- The body, large -->
-          <Border Classes="card" Padding="0" VerticalAlignment="Top">
+          <!-- Both columns stretch to the taller one, so they end level -->
+          <Border Classes="card" Padding="0">
             <StackPanel Spacing="12" Margin="0,0,0,20">
               <Panel Height="330" ClipToBounds="True" Background="{StaticResource FieldBrush}">
                 <ui:StarField Seed="{Binding Body.BodyId}" />
@@ -146,7 +147,31 @@
             </StackPanel>
           </Border>
 
-          <StackPanel Grid.Column="2" Spacing="12">
+          <!-- Signals and Biology sit at the bottom; Facts fills what is left -->
+          <DockPanel Grid.Column="2">
+            <Border Classes="card" DockPanel.Dock="Bottom" Margin="0,12,0,0" IsVisible="{Binding HasBiology}">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="th" Text="Biology" />
+                <ItemsControl ItemsSource="{Binding Biology}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:Fact">
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                        <TextBlock Foreground="{StaticResource GoodBrush}" TextTrimming="CharacterEllipsis" Text="{Binding Label}" />
+                        <TextBlock Grid.Column="1" Classes="dim" Margin="12,0,0,0" Text="{Binding Value}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" DockPanel.Dock="Bottom" Margin="0,12,0,0" IsVisible="{Binding HasSignals}">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="th" Text="Signals" />
+                <TextBlock TextWrapping="Wrap" Text="{Binding SignalsText}" />
+              </StackPanel>
+            </Border>
+
             <Border Classes="card">
               <StackPanel Spacing="8">
                 <TextBlock Classes="th" Text="Facts" />
@@ -162,30 +187,7 @@
                 </ItemsControl>
               </StackPanel>
             </Border>
-
-            <Border Classes="card" IsVisible="{Binding HasSignals}">
-              <StackPanel Spacing="6">
-                <TextBlock Classes="th" Text="Signals" />
-                <TextBlock TextWrapping="Wrap" Text="{Binding SignalsText}" />
-              </StackPanel>
-            </Border>
-
-            <Border Classes="card" IsVisible="{Binding HasBiology}">
-              <StackPanel Spacing="6">
-                <TextBlock Classes="th" Text="Biology" />
-                <ItemsControl ItemsSource="{Binding Biology}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="vm:Fact">
-                      <Grid ColumnDefinitions="*,Auto" Margin="0,3">
-                        <TextBlock Foreground="{StaticResource GoodBrush}" TextTrimming="CharacterEllipsis" Text="{Binding Label}" />
-                        <TextBlock Grid.Column="1" Classes="dim" Margin="12,0,0,0" Text="{Binding Value}" />
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Border>
-          </StackPanel>
+          </DockPanel>
         </Grid>
         </Panel>
 
