@@ -205,6 +205,12 @@ public sealed class SystemScan
     public Dictionary<int, ScannedBody> Bodies { get; } = [];
     public List<SystemSignal> Signals { get; } = [];
 
+    /// <summary>
+    /// The star or planet your ship is at: where you arrived, dropped out of supercruise, came close or landed. The
+    /// journal gives no position in between, so it stays at the last body until you reach another.
+    /// </summary>
+    public int? ShipBodyId { get; internal set; }
+
     /// <summary>Orbits of barycentres (ScanBaryCentre), by barycentre id.</summary>
     public Dictionary<int, Orbit> Barycentres { get; } = [];
 
@@ -232,6 +238,7 @@ public sealed class SystemScanTracker : IJournalObserver
     {
         "Location", "FSDJump", "CarrierJump", "FSSDiscoveryScan", "FSSAllBodiesFound", "Scan", "FSSBodySignals",
         "SAASignalsFound", "SAAScanComplete", "FSSSignalDiscovered", "ScanOrganic", "ScanBaryCentre",
+        "SupercruiseExit", "ApproachBody", "ApproachSettlement", "Touchdown", "Liftoff",
     };
 
     /// <summary>Events that move you to another system: reading history can start at the last of these.</summary>
@@ -249,7 +256,10 @@ public sealed class SystemScanTracker : IJournalObserver
         switch (eventName)
         {
             case "Location" or "FSDJump" or "CarrierJump":
-                return Arrive(e, timestamp);
+            {
+                var arrived = Arrive(e, timestamp);
+                return ShipAt(e) || arrived;
+            }
         }
 
         var sys = Current;
@@ -318,6 +328,9 @@ public sealed class SystemScanTracker : IJournalObserver
                 return true;
             }
 
+            case "SupercruiseExit" or "ApproachBody" or "ApproachSettlement" or "Touchdown" or "Liftoff":
+                return ShipAt(e);
+
             case "ScanOrganic":
             {
                 if (Int(e, "Body") is not { } id || !sys.Bodies.TryGetValue(id, out var body)) return false;
@@ -330,6 +343,16 @@ public sealed class SystemScanTracker : IJournalObserver
             }
         }
         return false;
+    }
+
+    /// <summary>Moves the ship to the body the event names, if it is a star or planet (not a station or a ring).</summary>
+    private bool ShipAt(JsonElement e)
+    {
+        if (Current is not { } sys || Int(e, "BodyID") is not { } id) return false;
+        if (Str(e, "BodyType") is { } type && type is not ("Star" or "Planet")) return false;
+        if (sys.ShipBodyId == id) return false;
+        sys.ShipBodyId = id;
+        return true;
     }
 
     private bool Arrive(JsonElement e, DateTimeOffset timestamp)
