@@ -233,7 +233,10 @@ public sealed class BodyRowViewModel : ObservableObject
         Body = body;
         Designation = designation;
         Depth = depth;
-        ShortName = body.Name.Equals(sys.Name, StringComparison.OrdinalIgnoreCase) ? "Main star"
+        // Stars go by their name in the game: the system's name, with A, B, C… when there are several.
+        // Planets and moons by what follows it, as the game's system map shows them (AB 1, A 2 a).
+        // A word joiner after each hyphen keeps "LM-N" and "d7-12" whole when a long name wraps onto two lines.
+        ShortName = body.IsStar || body.Name.Equals(sys.Name, StringComparison.OrdinalIgnoreCase) ? body.Name.Replace("-", "-\u2060")
             : body.Name.StartsWith(sys.Name + " ", StringComparison.OrdinalIgnoreCase) ? body.Name[(sys.Name.Length + 1)..]
             : body.Name;
         IsHighValue = body.IsScanned && body.IsPlanet && body.TotalValue >= SystemViewOption.HighValueAt;
@@ -331,6 +334,12 @@ public sealed class BodyRowViewModel : ObservableObject
             return string.Join("\n", lines);
         }
     }
+
+    /// <summary>A star you can fuel scoop.</summary>
+    public bool IsScoopable => Body.IsScoopable;
+
+    /// <summary>Puts the strip's scoop drop just above the star (its disc is centred 46 px down).</summary>
+    public Avalonia.Thickness ScoopMargin => new(0, Math.Max(0, 46 - StripDiameter * 0.62 - 17), 0, 0);
 
     public bool IsWorthMapping => !Body.Mapped && Body.MappedValue >= CurrentSystemViewModel.WorthMapping;
     public bool IsMapped => Body.Mapped;

@@ -152,9 +152,12 @@
             <ui:BodyDisc Look="{Binding Top.Look}" Diameter="{Binding Top.StripDiameter}" Frame="1.6"
                          IsSelected="{Binding Top.IsSelected}" />
           </Button>
+          <!-- Scoopable: a green drop above the star -->
+          <ui:Glyph Data="{StaticResource Icon.Scoop}" Width="15" Height="15" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    Margin="{Binding Top.ScoopMargin}" IsHitTestVisible="False" Foreground="{StaticResource GoodBrush}" IsVisible="{Binding Top.IsScoopable}" ToolTip.Tip="Scoopable: you can refuel here" />
         </Panel>
         <TextBlock Classes="bodyName" Classes.selected="{Binding Top.IsSelected}" Classes.high="{Binding Top.IsHighValue}" HorizontalAlignment="Center"
-                   Text="{Binding Top.ShortName}" />
+                   TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" MaxWidth="100" Text="{Binding Top.ShortName}" />
         <TextBlock Classes="caption faint" Classes.valuable="{Binding Top.IsValuableType}" HorizontalAlignment="Center"
                    TextTrimming="CharacterEllipsis" MaxWidth="100" Text="{Binding Top.TypeText}" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="4,3,0,0">
@@ -282,6 +285,10 @@
                 <Button Grid.Column="1" Classes="disc" Command="{Binding Row.SelectCommand}" ToolTip.Tip="{Binding Row.FullName}">
                   <ui:BodyDisc Look="{Binding Row.Look}" Diameter="{Binding Size}" Frame="1.6" IsSelected="{Binding Row.IsSelected}" />
                 </Button>
+                <!-- Scoopable: a green drop above the star -->
+                <ui:Glyph Grid.Column="1" Data="{StaticResource Icon.Scoop}" Width="11" Height="11" StrokeThickness="2" HorizontalAlignment="Center"
+                          VerticalAlignment="Top" Margin="0,-12,0,0" Foreground="{StaticResource GoodBrush}"
+                          IsVisible="{Binding Row.IsScoopable}" ToolTip.Tip="Scoopable: you can refuel here" />
                 <!-- What an explorer wants to know at a glance; the legend is in the corner -->
                 <StackPanel Grid.Column="2" Classes="flags" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1,0,0,0" Spacing="2">
                   <Ellipse Fill="{StaticResource GoldBrush}" IsVisible="{Binding Row.IsFirstDiscovery}" ToolTip.Tip="First discovered by you" />
@@ -292,7 +299,7 @@
                 </StackPanel>
               </Grid>
               <TextBlock Classes="bodyName caption" Classes.selected="{Binding Row.IsSelected}" Classes.moon="{Binding IsMoonName}" Classes.high="{Binding Row.IsHighValue}"
-                         HorizontalAlignment="Center" Text="{Binding Row.ShortName}" />
+                         HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" Text="{Binding Row.ShortName}" />
             </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -307,6 +314,7 @@
             <Style Selector="StackPanel.legend > StackPanel"><Setter Property="Orientation" Value="Horizontal" /></Style>
             <Style Selector="Ellipse"><Setter Property="VerticalAlignment" Value="Center" /></Style>
           </StackPanel.Styles>
+          <StackPanel><ui:Glyph Data="{StaticResource Icon.Scoop}" Width="11" Height="11" Margin="-2,0,-3,0" StrokeThickness="2" Foreground="{StaticResource GoodBrush}" /><TextBlock Text="Scoopable star" /></StackPanel>
           <StackPanel><Ellipse Fill="{StaticResource GoldBrush}" /><TextBlock Text="First discovered by you" /></StackPanel>
           <StackPanel><Ellipse Fill="{StaticResource UnmappedBrush}" /><TextBlock Text="Not mapped by anyone" /></StackPanel>
           <StackPanel><Ellipse Fill="{StaticResource InfoBrush}" /><TextBlock Text="No footfall yet" /></StackPanel>
