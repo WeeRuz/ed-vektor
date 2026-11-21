@@ -338,6 +338,9 @@ public sealed class BodyRowViewModel : ObservableObject
     /// <summary>A star you can fuel scoop.</summary>
     public bool IsScoopable => Body.IsScoopable;
 
+    /// <summary>Puts the strip's scoop drop just above the star (its disc is centred 46 px down).</summary>
+    public Avalonia.Thickness ScoopMargin => new(0, Math.Max(0, 46 - StripDiameter * 0.62 - 17), 0, 0);
+
     public bool IsWorthMapping => !Body.Mapped && Body.MappedValue >= CurrentSystemViewModel.WorthMapping;
     public bool IsMapped => Body.Mapped;
     public bool IsFirstDiscovery => Body.FirstDiscovery;
