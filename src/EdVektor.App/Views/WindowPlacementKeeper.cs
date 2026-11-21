@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using EdVektor.App.Services;
 using EdVektor.Services.Ui;
 
@@ -21,10 +22,21 @@ public sealed class WindowPlacementKeeper
     private bool _haveNormal;
     private bool _maximized;
 
+    // Saves a moment after the window stops moving, so the place is kept even if the app is killed
+    // (Ctrl+C in Git Bash, stopping it from an IDE) and never gets to close normally. The wait also
+    // lets Windows finish maximising before the state is read: it moves the window first.
+    private readonly DispatcherTimer _saveSoon;
+
     private WindowPlacementKeeper(Window window, SettingsStore settings)
     {
         _window = window;
         _settings = settings;
+        _saveSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _saveSoon.Tick += (_, _) =>
+        {
+            _saveSoon.Stop();
+            if (Store()) _settings.Save();
+        };
     }
 
     /// <summary>Call before the window is shown.</summary>
@@ -32,13 +44,23 @@ public sealed class WindowPlacementKeeper
     {
         var keeper = new WindowPlacementKeeper(window, settings);
         keeper.Restore();
-        window.PositionChanged += (_, _) => keeper.Track();
+        window.PositionChanged += (_, _) => keeper.Changed();
         window.PropertyChanged += (_, e) =>
         {
-            if (e.Property == Window.ClientSizeProperty || e.Property == Window.WindowStateProperty) keeper.Track();
+            if (e.Property == Window.ClientSizeProperty || e.Property == Window.WindowStateProperty) keeper.Changed();
         };
-        window.Opened += (_, _) => keeper.Track();
-        window.Closing += (_, _) => keeper.Store();
+        window.Opened += (_, _) => keeper.Changed();
+        window.Closing += (_, _) =>
+        {
+            keeper._saveSoon.Stop();
+            keeper.Store();
+        };
+    }
+
+    private void Changed()
+    {
+        _saveSoon.Stop();
+        _saveSoon.Start();
     }
 
     private void Restore()
@@ -84,10 +106,12 @@ public sealed class WindowPlacementKeeper
         }
     }
 
-    private void Store()
+    /// <summary>Puts the current placement in the settings; true when it changed.</summary>
+    private bool Store()
     {
         Track();
         var saved = _settings.Current.Window ?? new WindowPlacement();
+        var before = (saved.X, saved.Y, saved.Width, saved.Height, saved.Maximized, _settings.Current.Window is null);
         if (_haveNormal)
         {
             saved.X = _normalPosition.X;
@@ -97,5 +121,6 @@ public sealed class WindowPlacementKeeper
         }
         saved.Maximized = _maximized;
         _settings.Current.Window = saved;
+        return before != (saved.X, saved.Y, saved.Width, saved.Height, saved.Maximized, false);
     }
 }

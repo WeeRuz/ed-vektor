@@ -165,8 +165,11 @@ public sealed class TodoTask
         var bio = b.BioSignals > 0 && done < b.BioSignals;
         if (!map && !bio) return null;
         var mapValue = map ? Math.Max(0, (b.MappedValue ?? 0) - b.Value) : 0;
-        // The species analysed are paid for already: what is left is the share of the signals left.
-        var bioValue = bio && b.BioSignals > 0 ? b.BioEstimate * (b.BioSignals - done) / b.BioSignals : 0;
+        // The species analysed are paid for already: what is left is the species not sampled yet (the prediction)
+        // and the ones half sampled.
+        var started = b.Organics.Values.Where(o => o.Stage is > 0 and < 3).Sum(o => ExobiologyValue.Of(o.Species) ?? 0)
+            * (b.WasFootfalled == false ? 5 : 1);
+        var bioValue = bio ? b.BioEstimate + started : 0;
         return new TodoTask(row, map, mapValue, bio ? b.BioSignals : 0, done, bioValue,
             TodoViewModel.TravelSeconds(Math.Abs(b.DistanceLs - here)), show);
     }
