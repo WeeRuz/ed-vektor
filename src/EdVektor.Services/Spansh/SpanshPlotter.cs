@@ -124,6 +124,69 @@ public sealed record CarrierRoute(string Job, IReadOnlyList<CarrierJump> Jumps)
     public string WebUrl => $"{ServiceEndpoints.Spansh.Site}fleet-carrier/results/{Job}";
 }
 
+/// <summary>What a Road to Riches route looks for.</summary>
+public enum RichesKind
+{
+    /// <summary>Any body worth the minimum value (the classic route).</summary>
+    Valuable,
+    EarthLike,
+    Ammonia,
+    /// <summary>Rocky bodies and high metal content worlds (terraformable ones pay well).</summary>
+    RockyMetal,
+}
+
+/// <summary>A Road to Riches question: systems near a line (or around the start) with bodies worth scanning.</summary>
+/// <param name="To">End here; null loops back to the start.</param>
+/// <param name="Range">Jump range, ly.</param>
+/// <param name="Radius">How far from the line to look, ly.</param>
+/// <param name="MaxSystems">At most this many systems.</param>
+/// <param name="MaxDistance">Leave out bodies further than this from the arrival star, ls.</param>
+/// <param name="MinValue">Leave out bodies worth less than this, cr.</param>
+/// <param name="UseMappingValue">Rank by the value with a surface scan (DSS) as well.</param>
+public sealed record RichesRequest(string From, string? To, double Range, RichesKind Kind = RichesKind.Valuable, int Radius = 25,
+    int MaxSystems = 100, int MaxDistance = 50_000, int MinValue = 100_000, bool UseMappingValue = false, bool AvoidThargoids = true)
+{
+    /// <summary>The body sub-types Spansh is asked for (none: any).</summary>
+    public IReadOnlyList<string> BodyTypes => Kind switch
+    {
+        RichesKind.EarthLike => ["Earth-like world"],
+        RichesKind.Ammonia => ["Ammonia world"],
+        RichesKind.RockyMetal => ["Rocky body", "High metal content world"],
+        _ => [],
+    };
+}
+
+/// <summary>A body worth scanning.</summary>
+/// <param name="Distance">From the arrival star, ls.</param>
+/// <param name="ScanValue">Paid for the FSS scan, cr.</param>
+/// <param name="MappingValue">Paid with a surface scan (DSS) as well, cr.</param>
+public sealed record RichesBody(string Name, long? Id64, string? Type, bool IsTerraformable, double Distance, long ScanValue, long MappingValue)
+{
+    public long Value => Math.Max(ScanValue, MappingValue);
+}
+
+/// <summary>A system on a Road to Riches route, with the bodies to scan there.</summary>
+/// <param name="Jumps">Spansh's estimate of the jumps from the previous system.</param>
+public sealed record RichesSystem(string Name, long? Id64, (double X, double Y, double Z)? Position, int Jumps, IReadOnlyList<RichesBody> Bodies)
+{
+    public long Value => Bodies.Sum(b => b.Value);
+}
+
+/// <summary>A Road to Riches route.</summary>
+public sealed record RichesRoute(string Job, IReadOnlyList<RichesSystem> Systems, RichesKind Kind)
+{
+    public int Jumps => Systems.Sum(s => s.Jumps);
+    public int Bodies => Systems.Sum(s => s.Bodies.Count);
+    public long Value => Systems.Sum(s => s.Value);
+    public string WebUrl => $"{ServiceEndpoints.Spansh.Site}{Kind switch
+    {
+        RichesKind.EarthLike => "earth",
+        RichesKind.Ammonia => "ammonia",
+        RichesKind.RockyMetal => "rocky-metal",
+        _ => "riches",
+    }}/results/{Job}";
+}
+
 /// <summary>Why a plot failed, in words for the user.</summary>
 public sealed class PlotException(string message) : Exception(message);
 
@@ -192,7 +255,7 @@ public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, Ti
             throw new PlotException("Choose where the route starts and where it goes.");
         var (job, result) = await RunJobAsync(ServiceEndpoints.Spansh.GalaxyRoute, Form(request),
             TimeSpan.FromSeconds(request.MaxTimeSeconds + 90), progress, cancel);
-        return ParseRoute(job, result);
+        return ParseRoute(job, (JsonObject)result);
     }
 
     /// <summary>Plots a neutron route. <paramref name="progress"/> gets the time waited so far.</summary>
@@ -203,7 +266,7 @@ public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, Ti
             throw new PlotException("Choose where the route starts and where it goes.");
         if (request.Range <= 0) throw new PlotException("The jump range must be more than 0 ly.");
         var (job, result) = await RunJobAsync(ServiceEndpoints.Spansh.NeutronRoute, NeutronForm(request), TimeSpan.FromSeconds(120), progress, cancel);
-        return ParseNeutron(job, result);
+        return ParseNeutron(job, (JsonObject)result);
     }
 
     /// <summary>Plots a fleet carrier route. <paramref name="progress"/> gets the time waited so far.</summary>
@@ -215,7 +278,7 @@ public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, Ti
         if (request.FuelLoaded is > 1000) throw new PlotException("A carrier's tank holds at most 1 000 t of tritium.");
         if (request.CapacityUsed > request.Capacity) throw new PlotException($"The carrier only holds {request.Capacity:#,0} t.");
         var (job, result) = await RunJobAsync(ServiceEndpoints.Spansh.CarrierRoute, CarrierForm(request), TimeSpan.FromSeconds(180), progress, cancel);
-        return ParseCarrier(job, result);
+        return ParseCarrier(job, (JsonObject)result);
     }
 
     /// <summary>The form Spansh's fleet carrier plotter sends.</summary>
@@ -267,6 +330,56 @@ public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, Ti
         return new CarrierRoute(job, jumps);
     }
 
+    /// <summary>Plots a Road to Riches route. <paramref name="progress"/> gets the time waited so far.</summary>
+    /// <exception cref="PlotException">Spansh said no, or could not be reached.</exception>
+    public async Task<RichesRoute> PlotAsync(RichesRequest request, IProgress<TimeSpan>? progress = null, CancellationToken cancel = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.From)) throw new PlotException("Choose where the route starts.");
+        if (request.Range <= 0) throw new PlotException("The jump range must be more than 0 ly.");
+        if (request.Radius <= 0 || request.MaxSystems <= 0) throw new PlotException("The radius and the number of systems must be more than 0.");
+        var (job, result) = await RunJobAsync(ServiceEndpoints.Spansh.RichesRoute, RichesForm(request), TimeSpan.FromSeconds(180), progress, cancel);
+        return ParseRiches(job, result, request.Kind);
+    }
+
+    /// <summary>The form Spansh's Road to Riches sends (the specialised planners only add body types and a minimum of 1 cr).</summary>
+    public static IReadOnlyList<KeyValuePair<string, string>> RichesForm(RichesRequest r)
+    {
+        static string Int(long i) => i.ToString(CultureInfo.InvariantCulture);
+        var form = new List<KeyValuePair<string, string>> { new("from", r.From.Trim()) };
+        var loop = string.IsNullOrWhiteSpace(r.To);
+        if (!loop) form.Add(new("to", r.To!.Trim()));
+        form.Add(new("range", Math.Round(r.Range, 2).ToString("R", CultureInfo.InvariantCulture)));
+        form.Add(new("radius", Int(r.Radius)));
+        form.Add(new("max_results", Int(r.MaxSystems)));
+        form.Add(new("max_distance", Int(r.MaxDistance)));
+        form.Add(new("min_value", Int(r.Kind == RichesKind.Valuable ? Math.Max(1, r.MinValue) : 1)));
+        form.Add(new("use_mapping_value", r.UseMappingValue ? "1" : "0"));
+        form.Add(new("avoid_thargoids", r.AvoidThargoids ? "1" : "0"));
+        form.Add(new("loop", loop ? "1" : "0"));
+        foreach (var t in r.BodyTypes) form.Add(new("body_types", t));
+        return form;
+    }
+
+    internal static RichesRoute ParseRiches(string job, JsonNode result, RichesKind kind)
+    {
+        // The result is the list of systems itself (some answers wrap it in "systems").
+        var list = result as JsonArray ?? result["systems"] as JsonArray ?? [];
+        var systems = new List<RichesSystem>();
+        foreach (var s in list.OfType<JsonObject>())
+        {
+            if (Str(s["name"]) is not { Length: > 0 } name) continue;
+            (double, double, double)? pos = Num(s["x"]) is { } x && Num(s["y"]) is { } y && Num(s["z"]) is { } z ? (x, y, z) : null;
+            var bodies = (s["bodies"] as JsonArray ?? []).OfType<JsonObject>()
+                .Where(b => Str(b["name"]) is { Length: > 0 })
+                .Select(b => new RichesBody(Str(b["name"])!, Long(b["id64"]), Str(b["subtype"]) ?? Str(b["type"]), Bool(b["is_terraformable"]),
+                    Num(b["distance_to_arrival"]) ?? 0, (long)(Num(b["estimated_scan_value"]) ?? 0), (long)(Num(b["estimated_mapping_value"]) ?? 0)))
+                .ToList();
+            systems.Add(new RichesSystem(name, Long(s["id64"]), pos, (int)(Num(s["jumps"]) ?? 0), bodies));
+        }
+        if (systems.Count == 0) throw new PlotException("Spansh found no systems worth the trip. Try a bigger radius or a lower minimum value.");
+        return new RichesRoute(job, systems, kind);
+    }
+
     /// <summary>The form Spansh's neutron plotter sends.</summary>
     public static IReadOnlyList<KeyValuePair<string, string>> NeutronForm(NeutronRequest r)
     {
@@ -283,7 +396,7 @@ public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, Ti
     }
 
     /// <summary>Submits a job and polls until Spansh has the answer; returns the job id and its "result".</summary>
-    private async Task<(string Job, JsonObject Result)> RunJobAsync(string endpoint, IReadOnlyList<KeyValuePair<string, string>> form,
+    private async Task<(string Job, JsonNode Result)> RunJobAsync(string endpoint, IReadOnlyList<KeyValuePair<string, string>> form,
         TimeSpan limit, IProgress<TimeSpan>? progress, CancellationToken cancel)
     {
         var started = _time.GetUtcNow();
@@ -298,7 +411,7 @@ public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, Ti
 
         var job = Str(envelope["job"]) ?? "";
         var delay = FirstPoll;
-        while (envelope["result"] is not JsonObject)
+        while (envelope["result"] is not (JsonObject or JsonArray))
         {
             if (Failure(envelope) is { } failed) throw new PlotException(failed);
             if (job.Length == 0 || !job.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
@@ -321,7 +434,7 @@ public sealed class SpanshPlotter(HttpClient http, IServiceReporter reporter, Ti
             envelope = Parse(body) ?? throw new PlotException("Spansh's answer could not be read.");
         }
         progress?.Report(_time.GetUtcNow() - started);
-        return (job, (JsonObject)envelope["result"]!);
+        return (job, envelope["result"]!);
     }
 
     internal static NeutronRoute ParseNeutron(string job, JsonObject result)

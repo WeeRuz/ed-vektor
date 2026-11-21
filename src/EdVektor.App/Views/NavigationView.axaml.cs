@@ -56,6 +56,18 @@ public partial class NavigationView : UserControl
         e.Handled = true;
     }
 
+    /// <summary>A Road to Riches row copies the system's name, or the body's full name.</summary>
+    private async void CopyRichesName(object? sender, RoutedEventArgs e)
+    {
+        var name = (sender as Control)?.DataContext switch
+        {
+            RichesSystemRow s => s.Name,
+            RichesBodyRow b => b.FullName,
+            _ => null,
+        };
+        if (name is not null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(name);
+    }
+
     /// <summary>Opens the button's Tag (a web address) in the browser.</summary>
     private async void OnLink(object? sender, RoutedEventArgs e)
     {

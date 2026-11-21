@@ -48,6 +48,8 @@ public static class ServiceEndpoints
         public const string NeutronRoute = "https://spansh.co.uk/api/route";
         /// <summary>Fleet carrier plotter: POST a form, get a job, like the others.</summary>
         public const string CarrierRoute = "https://spansh.co.uk/api/fleetcarrier/route";
+        /// <summary>Road to Riches (valuable bodies to scan): POST a form, get a job, like the others.</summary>
+        public const string RichesRoute = "https://spansh.co.uk/api/riches/route";
         public const string Results = "https://spansh.co.uk/api/results";
         /// <summary>System name suggestions: GET ?q=prefix.</summary>
         public const string SystemNames = "https://spansh.co.uk/api/systems/field_values/system_names";
