@@ -38,12 +38,12 @@ public sealed class BoxelKnown
     public int? HighestLogged => Systems.Count == 0 ? null : Systems.Keys.Max();
 
     /// <summary>
-    /// How many systems the boxel holds by Spansh: its highest known number plus one (numbers start at 0). 0 when
-    /// Spansh knows none. Spansh's hit count is never used: its name search also counts other systems.
+    /// How many systems the boxel holds by Spansh and EDSM: the highest number either has logged plus one (numbers
+    /// start at 0). 0 when neither knows one. Spansh's hit count is never used: its name search also counts other systems.
     /// </summary>
-    public int SizeGuess => SpanshHighest is { } h ? Math.Min(BoxelLookup.MaxIndex, h + 1) : 0;
+    public int SizeGuess => HighestLogged is { } h ? Math.Min(BoxelLookup.MaxIndex, h + 1) : 0;
 
-    /// <summary>A system a database knows; <paramref name="spansh"/> when it came from Spansh (only those set the size).</summary>
+    /// <summary>A system a database knows; <paramref name="spansh"/> when it came from Spansh.</summary>
     public void Add(BoxelName boxel, string? name, double[]? position, bool spansh)
     {
         if (boxel.IndexOf(name) is not { } i) return;
