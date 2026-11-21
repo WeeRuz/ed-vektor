@@ -17,7 +17,10 @@ public sealed class OrreryPanel : Panel
     public static readonly StyledProperty<Orrery?> OrreryProperty = AvaloniaProperty.Register<OrreryPanel, Orrery?>(nameof(Orrery));
     public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<OrreryPanel, IBrush?>(nameof(Stroke));
 
-    private const double MaxZoom = 40;
+    /// <summary>Zoom in until the layout is drawn at least this large (its own units are close to pixels).</summary>
+    private const double MaxScale = 4;
+
+    private double MaxZoom => Math.Max(40, MaxScale / Math.Max(_fit?.Scale ?? 1, 1e-6));
     private const double Edge = 24;
     private double _zoom = 1;
     private Vector _pan;
@@ -92,7 +95,9 @@ public sealed class OrreryPanel : Panel
             return over;
         }
         var hi = Math.Max(view.Width, view.Height) / o.Size;
-        var lo = hi / 1000;
+        // The scale at which the orrery's own layout (made so nothing overlaps) fits the box. Going below it only
+        // squeezes the orbits into the pushed-out minimum, and leaves the wheel nothing to zoom.
+        var lo = Math.Min(hi, Math.Max(view.Width / 2, Math.Min(view.Width, view.Height)) / o.Size);
         var fit = hi;
         var shrink = 1.0;
         if (Over(hi) > 1)
@@ -236,17 +241,35 @@ public sealed class OrreryPanel : Panel
     /// The wheel zooms. Taken on the way in (tunnelling), so a page or list that scrolls around the orrery never
     /// gets it first.
     /// </summary>
+    private static double Distance2(Point a, Point b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
+
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
         if (e.Handled) return;
         var view = Bounds.Size;
-        var old = Scale(view) * Shrink;
-        _zoom = Math.Clamp(_zoom * Math.Pow(1.25, e.Delta.Y), 1, MaxZoom);
-        var now = Scale(view) * Shrink;
-        // Keep the point under the pointer where it is.
+        // Keep the body nearest the pointer where it is: the drawing does not grow evenly (crowded planets are
+        // pushed out), so the body is followed rather than worked out.
         var p = e.GetPosition(this);
-        var centre = new Point(view.Width / 2, view.Height / 2);
-        _pan = _zoom <= 1 ? default : p - centre - (p - centre - _pan) * (now / old);
+        OrreryItem? anchor = null;
+        Point before = default;
+        if (Orrery is { } o)
+        {
+            ClearPlaces();
+            foreach (var item in o.Bodies.Concat(o.Orbits))
+            {
+                var (at, hidden) = Place(item, view);
+                if (hidden) continue;
+                if (anchor is null || Distance2(at, p) < Distance2(before, p)) (anchor, before) = (item, at);
+            }
+        }
+        _zoom = Math.Clamp(_zoom * Math.Pow(1.25, e.Delta.Y), 1, MaxZoom);
+        ClearPlaces();
+        if (_zoom <= 1) _pan = default;
+        else if (anchor is not null)
+        {
+            var after = Place(anchor, view).At;
+            _pan += before - after;
+        }
         OnMoved();
         e.Handled = true;
     }
