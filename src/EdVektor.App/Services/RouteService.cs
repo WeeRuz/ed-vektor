@@ -16,6 +16,9 @@ public sealed class RouteService : IDisposable
     /// <summary>How many of the next jumps are looked up.</summary>
     public const int Lookahead = 10;
 
+    /// <summary>The fed route, kept between runs (none: the game's route is shown).</summary>
+    public const string StateFile = "current-route.json";
+
     private readonly JournalService _journal;
     private RouteTracker _tracker = new();
     private int _generation;
@@ -28,6 +31,7 @@ public sealed class RouteService : IDisposable
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
         lookup.Changed += () => Dispatcher.UIThread.Post(() => LookupsChanged?.Invoke());
+        if (SavedState.Load<PlannedRoute>(StateFile) is { Stops.Count: > 0 } saved) _tracker.Feed(saved);
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
     }
 
@@ -57,12 +61,14 @@ public sealed class RouteService : IDisposable
     public void Feed(PlannedRoute route)
     {
         _tracker.Feed(route);
+        SavedState.Save(StateFile, _tracker.FedRoute);
         Updated();
     }
 
     public void BackToGameRoute()
     {
         _tracker.BackToGameRoute();
+        SavedState.Save<PlannedRoute>(StateFile, null);
         Updated();
     }
 

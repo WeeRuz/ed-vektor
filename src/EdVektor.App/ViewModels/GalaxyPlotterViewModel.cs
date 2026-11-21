@@ -72,7 +72,47 @@ public sealed class GalaxyPlotterViewModel : ObservableObject
             OnPropertyChanged(nameof(HereText));
         };
         _from = routes.SystemName ?? "";
+        Restore();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(From) or nameof(To) or nameof(Cargo) or nameof(Reserve) or nameof(UseSupercharge)
+                or nameof(AlreadySupercharged) or nameof(ExcludeSecondary) or nameof(RefuelEveryScoopable) or nameof(Injection)
+                or nameof(Algorithm) or nameof(MaxTime) or nameof(ShowForm))
+                Save();
+        };
         ReadShip();
+    }
+
+    /// <summary>The question and the last answer, kept between runs.</summary>
+    public const string StateFile = "galaxy-plotter.json";
+
+    public sealed record State(string From, string To, string Cargo, string Reserve, bool UseSupercharge, bool AlreadySupercharged,
+        bool ExcludeSecondary, bool RefuelEveryScoopable, InjectionUse Injection, GalaxyAlgorithm Algorithm, int MaxTime,
+        bool ShowForm, GalaxyRoute? Route);
+
+    private void Save() => SavedState.Save(StateFile, new State(From, To, Cargo, Reserve, UseSupercharge, AlreadySupercharged,
+        ExcludeSecondary, RefuelEveryScoopable, Injection.Value, Algorithm.Value, MaxTime.Value, ShowForm, _route));
+
+    private void Restore()
+    {
+        if (SavedState.Load<State>(StateFile) is not { } s) return;
+        _from = s.From ?? _from;
+        _to = s.To ?? "";
+        _cargo = s.Cargo ?? "0";
+        _reserve = s.Reserve ?? "0";
+        _useSupercharge = s.UseSupercharge;
+        _alreadySupercharged = s.AlreadySupercharged;
+        _excludeSecondary = s.ExcludeSecondary;
+        _refuelEveryScoopable = s.RefuelEveryScoopable;
+        _injections = Injections.FirstOrDefault(i => i.Value == s.Injection) ?? Injections[0];
+        _algorithm = Algorithms.FirstOrDefault(a => a.Value == s.Algorithm) ?? Algorithms[0];
+        _maxTime = MaxTimes.FirstOrDefault(m => m.Value == s.MaxTime) ?? MaxTimes[1];
+        if (s.Route is { Jumps.Count: > 0 } route)
+        {
+            _route = route;
+            for (var i = 0; i < route.Jumps.Count; i++) Rows.Add(new PlottedJumpRow(route.Jumps[i], i));
+            _showForm = s.ShowForm;
+        }
     }
 
     public RelayCommand PlotCommand { get; }
@@ -236,6 +276,7 @@ public sealed class GalaxyPlotterViewModel : ObservableObject
         ShowForm = false;
         Rows.Clear();
         for (var i = 0; i < route.Jumps.Count; i++) Rows.Add(new PlottedJumpRow(route.Jumps[i], i));
+        Save();
         foreach (var n in new[] { nameof(HasRoute), nameof(IsIncomplete), nameof(SummaryText), nameof(RouteTitle), nameof(WebUrl) })
             OnPropertyChanged(n);
     }
