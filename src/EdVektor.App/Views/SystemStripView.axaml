@@ -145,7 +145,7 @@
                             <DataTemplate DataType="vm:BodyRowViewModel">
                               <Button Classes="disc" HorizontalContentAlignment="Left" Command="{Binding SelectCommand}" ToolTip.Tip="{Binding FullName}">
                                 <Grid ColumnDefinitions="Auto,28,*" Height="22" Margin="{Binding MoonIndent}">
-                                  <TextBlock Classes="caption" Foreground="{StaticResource FaintBrush}" Text="↳" Margin="2,0,0,0"
+                                  <TextBlock Classes="caption" Foreground="{StaticResource FaintBrush}" Text="↳" Margin="12,-6,-5,0"
                                              VerticalAlignment="Center" IsVisible="{Binding IsSubMoon}" />
                                   <ui:BodyDisc Grid.Column="1" Look="{Binding Look}" Diameter="{Binding StripDiameter}" Frame="1.5" IsSelected="{Binding IsSelected}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
