@@ -1,0 +1,216 @@
+using System.Text.Json;
+
+namespace EdVektor.Journal.Tests;
+
+public class SystemScanTests
+{
+    private const string Sys = "Pro Aec WO-P c19-39";
+    private const long Address = 10807647;
+
+    private static bool Feed(SystemScanTracker t, string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        return t.Observe(root.GetProperty("event").GetString()!, root.GetProperty("timestamp").GetDateTimeOffset(), root);
+    }
+
+    private static string Jump(string name = Sys, long address = Address, string ev = "FSDJump") =>
+        $$"""{ "timestamp":"2026-10-27T21:21:42Z", "event":"{{ev}}", "StarSystem":"{{name}}", "SystemAddress":{{address}}, "StarPos":[1.5,-2,3] }""";
+
+    private static string Star(int id, string name, string type, string parents = """[{"Null":0}]""", double ls = 0, bool discovered = true) =>
+        $$"""{ "timestamp":"2026-10-27T21:22:00Z", "event":"Scan", "ScanType":"AutoScan", "BodyName":"{{name}}", "BodyID":{{id}}, "Parents":{{parents}}, "StarSystem":"{{Sys}}", "SystemAddress":{{Address}}, "DistanceFromArrivalLS":{{ls}}, "StarType":"{{type}}", "Subclass":2, "StellarMass":0.8, "Radius":600000000.0, "SurfaceTemperature":4765.0, "Luminosity":"Va", "WasDiscovered":{{(discovered ? "true" : "false")}}, "WasMapped":false }""";
+
+    private static string Planet(int id, string name, string cls, string parents, double ls = 16, bool discovered = true, bool mapped = false,
+        string terraform = "", bool landable = true) =>
+        $$"""{ "timestamp":"2026-10-27T21:23:00Z", "event":"Scan", "ScanType":"Detailed", "BodyName":"{{name}}", "BodyID":{{id}}, "Parents":{{parents}}, "StarSystem":"{{Sys}}", "SystemAddress":{{Address}}, "DistanceFromArrivalLS":{{ls}}, "TidalLock":true, "TerraformState":"{{terraform}}", "PlanetClass":"{{cls}}", "Atmosphere":"thin sulphur dioxide atmosphere", "Volcanism":"", "MassEM":0.5, "Radius":3500000.0, "SurfaceGravity":5.88399, "SurfaceTemperature":250.0, "SurfacePressure":101325.0, "Landable":{{(landable ? "true" : "false")}}, "SemiMajorAxis":2997924580.0, "OrbitalPeriod":864000.0, "RotationPeriod":-86400.0, "Rings":[ { "Name":"{{name}} A Ring", "RingClass":"eRingClass_Icy", "MassMT":1, "InnerRad":1.0e7, "OuterRad":2.0e7 } ], "WasDiscovered":{{(discovered ? "true" : "false")}}, "WasMapped":{{(mapped ? "true" : "false")}}, "WasFootfalled":false }""";
+
+    [Fact]
+    public void Arrival_starts_a_new_system_and_loading_the_game_keeps_it()
+    {
+        var t = new SystemScanTracker();
+        Assert.Null(t.Current);
+        Assert.True(Feed(t, Jump()));
+        Assert.Equal(Sys, t.Current!.Name);
+        Assert.Equal(Address, t.Current.Address);
+        Assert.Equal((1.5, -2.0, 3.0), t.Current.Position);
+
+        Feed(t, Star(3, Sys + " A", "K"));
+        Assert.False(Feed(t, Jump(ev: "Location")));
+        Assert.Single(t.Current.Bodies);
+
+        Assert.True(Feed(t, Jump("Somewhere Else", 42)));
+        Assert.Empty(t.Current.Bodies);
+    }
+
+    [Fact]
+    public void Counts_bodies_from_the_discovery_scan()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:22:00Z", "event":"FSSDiscoveryScan", "Progress":0.3, "BodyCount":40, "NonBodyCount":6, "SystemName":"{{Sys}}", "SystemAddress":{{Address}} }""");
+        Assert.Equal(40, t.Current!.BodyCount);
+        Assert.Equal(6, t.Current.NonBodyCount);
+        Assert.Equal(0.3, t.Current.HonkProgress);
+        Assert.False(t.Current.AllBodiesFound);
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:30:00Z", "event":"FSSAllBodiesFound", "SystemName":"{{Sys}}", "SystemAddress":{{Address}}, "Count":40 }""");
+        Assert.True(t.Current.AllBodiesFound);
+    }
+
+    [Fact]
+    public void Reads_a_planet_scan()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, Planet(9, Sys + " AB 3", "High metal content body", """[{"Null":2},{"Null":1},{"Null":0}]""", terraform: "Terraformable", discovered: false));
+        var b = t.Current!.Bodies[9];
+        Assert.True(b.IsScanned);
+        Assert.True(b.IsPlanet);
+        Assert.Equal(0.6, b.Gravity!.Value, 3);
+        Assert.Equal(3500, b.RadiusKm);
+        Assert.Equal(1.0, b.PressureAtm!.Value, 6);
+        Assert.Equal(10, b.SemiMajorAxisLs!.Value, 6);
+        Assert.Equal(10, b.OrbitalPeriodDays!.Value, 6);
+        Assert.True(b.TidalLock);
+        Assert.True(b.Terraformable);
+        Assert.True(b.FirstDiscovery);
+        Assert.Equal(false, b.WasFootfalled);
+        Assert.Equal([("Null", 2), ("Null", 1), ("Null", 0)], b.Parents);
+        var ring = Assert.Single(b.Rings);
+        Assert.Equal("Icy", ring.Class);
+        Assert.False(ring.IsBelt);
+        Assert.Equal(20000, ring.OuterKm);
+        Assert.True(b.MappedValue > b.Value);
+    }
+
+    [Fact]
+    public void Keeps_what_the_first_scan_said_about_discovery()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, Planet(7, Sys + " AB 1", "Metal rich body", """[{"Null":2}]""", discovered: false, mapped: false));
+        // After mapping, the game writes the scan again and already counts you.
+        Feed(t, Planet(7, Sys + " AB 1", "Metal rich body", """[{"Null":2}]""", discovered: true, mapped: true));
+        var b = t.Current!.Bodies[7];
+        Assert.True(b.FirstDiscovery);
+        Assert.True(b.FirstMapping);
+    }
+
+    [Fact]
+    public void Mapping_raises_the_value()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, Planet(7, Sys + " AB 1", "Metal rich body", """[{"Null":2}]"""));
+        var before = t.Current!.Bodies[7].Value;
+        var promised = t.Current.Bodies[7].MappedValue;
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:40:00Z", "event":"SAAScanComplete", "BodyName":"{{Sys}} AB 1", "SystemAddress":{{Address}}, "BodyID":7, "ProbesUsed":4, "EfficiencyTarget":6 }""");
+        var b = t.Current.Bodies[7];
+        Assert.True(b.Mapped);
+        Assert.True(b.MappedEfficiently);
+        Assert.True(b.Value > before);
+        Assert.Equal(promised, b.Value);
+    }
+
+    [Fact]
+    public void Signals_before_the_scan_make_a_stub_and_genera_come_with_mapping()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:24:00Z", "event":"FSSBodySignals", "BodyName":"{{Sys}} AB 3", "BodyID":9, "SystemAddress":{{Address}}, "Signals":[ { "Type":"$SAA_SignalType_Biological;", "Type_Localised":"Biological", "Count":3 }, { "Type":"$SAA_SignalType_Geological;", "Type_Localised":"Geological", "Count":2 } ] }""");
+        var b = t.Current!.Bodies[9];
+        Assert.False(b.IsScanned);
+        Assert.Equal(3, b.BioSignals);
+        Assert.Equal(2, b.GeoSignals);
+        Assert.Equal(0, t.Current.ScannedCount);
+
+        Feed(t, Planet(9, Sys + " AB 3", "High metal content body", """[{"Null":2}]"""));
+        Assert.True(b.IsScanned);
+        Assert.Equal(3, b.BioSignals);
+
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:40:00Z", "event":"SAASignalsFound", "BodyName":"{{Sys}} AB 3", "SystemAddress":{{Address}}, "BodyID":9, "Signals":[ { "Type":"$SAA_SignalType_Biological;", "Type_Localised":"Biological", "Count":3 } ], "Genuses":[ { "Genus":"$Codex_Ent_Bacterial_Genus_Name;", "Genus_Localised":"Bacterium" }, { "Genus":"$Codex_Ent_Stratum_Genus_Name;", "Genus_Localised":"Stratum" } ] }""");
+        Assert.Equal(["Bacterium", "Stratum"], b.Genuses);
+        // The mapping scan lists only what it saw; geology from the FSS is replaced.
+        Assert.Equal(0, b.GeoSignals);
+    }
+
+    [Fact]
+    public void Follows_organic_samples()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, Planet(9, Sys + " AB 3", "High metal content body", """[{"Null":2}]"""));
+        string Organic(string type) =>
+            $$"""{ "timestamp":"2026-10-27T21:50:00Z", "event":"ScanOrganic", "ScanType":"{{type}}", "Genus":"$Codex_Ent_Bacterial_Genus_Name;", "Genus_Localised":"Bacterium", "Species":"$Codex_Ent_Bacterial_04_Name;", "Species_Localised":"Bacterium Acies", "SystemAddress":{{Address}}, "Body":9 }""";
+        Feed(t, Organic("Log"));
+        Assert.Equal(1, t.Current!.Bodies[9].Organics["Bacterium Acies"].Stage);
+        Feed(t, Organic("Sample"));
+        Feed(t, Organic("Sample"));
+        Assert.Equal(2, t.Current.Bodies[9].Organics["Bacterium Acies"].Stage);
+        Feed(t, Organic("Analyse"));
+        Assert.Equal(3, t.Current.Bodies[9].Organics["Bacterium Acies"].Stage);
+    }
+
+    [Fact]
+    public void Leaves_out_events_of_another_system_and_keeps_signals_once()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Assert.False(Feed(t, """{ "timestamp":"2026-10-27T21:22:00Z", "event":"FSSDiscoveryScan", "Progress":0.3, "BodyCount":9, "NonBodyCount":0, "SystemName":"Elsewhere", "SystemAddress":1 }"""));
+        Assert.Null(t.Current!.BodyCount);
+
+        var signal = $$"""{ "timestamp":"2026-10-27T21:22:00Z", "event":"FSSSignalDiscovered", "SystemAddress":{{Address}}, "SignalName":"FAKE CARRIER X9Z-12A", "SignalType":"FleetCarrier" }""";
+        Assert.True(Feed(t, signal));
+        Assert.False(Feed(t, signal));
+        Assert.Equal("FleetCarrier", Assert.Single(t.Current.Signals).Type);
+    }
+
+    [Fact]
+    public void Sums_the_value_with_the_all_bodies_bonus()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, Star(3, Sys + " A", "K", discovered: false));
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:30:00Z", "event":"FSSAllBodiesFound", "SystemName":"{{Sys}}", "SystemAddress":{{Address}}, "Count":1 }""");
+        Assert.Equal(ExplorationValue.Star("K", 0.8, true) + 1000, t.Current!.Value);
+    }
+
+    [Theory]
+    [InlineData("Pro Aec WO-P c19-39", "", null, "", true)]
+    [InlineData("Pro Aec WO-P c19-39 A", "A", null, "", true)]
+    [InlineData("Pro Aec WO-P c19-39 AB 3", "AB", 3, "", true)]
+    [InlineData("Pro Aec WO-P c19-39 ABC 2 a", "ABC", 2, "a", true)]
+    [InlineData("Pro Aec WO-P c19-39 7 b a", "", 7, "b a", true)]
+    [InlineData("Pro Aec WO-P c19-39 C A Belt Cluster 1", "", null, "", false)]
+    [InlineData("Earth", "", null, "", false)]
+    public void Reads_where_a_body_is_from_its_name(string name, string stars, int? planet, string moons, bool parsed)
+    {
+        var d = Designation.Parse(Sys, name);
+        Assert.Equal(parsed, d.Parsed);
+        Assert.Equal(stars, d.Stars);
+        Assert.Equal(planet, d.Planet);
+        Assert.Equal(moons, string.Join(" ", d.Moons));
+    }
+
+    [Fact]
+    public void Orders_bodies_as_the_system_map_does()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        var bary = """[{"Null":2},{"Null":1},{"Null":0}]""";
+        Feed(t, Planet(11, Sys + " ABC 4", "Sudarsky class I gas giant", """[{"Null":1}]""", ls: 3294));
+        Feed(t, Star(6, Sys + " D", "M", ls: 29026));
+        Feed(t, Planet(10, Sys + " AB 3 a", "Rocky body", """[{"Planet":9}]""", ls: 34));
+        Feed(t, Planet(9, Sys + " AB 3", "High metal content body", bary, ls: 34));
+        Feed(t, Star(3, Sys + " A", "K"));
+        Feed(t, Planet(19, Sys + " C 1", "High metal content body", """[{"Star":5}]""", ls: 866));
+        Feed(t, Star(4, Sys + " B", "K", ls: 6));
+        Feed(t, Planet(7, Sys + " AB 1", "Metal rich body", bary, ls: 16));
+        Feed(t, Star(5, Sys + " C", "M", ls: 856));
+        Feed(t, Planet(56, Sys + " D 1", "High metal content body", """[{"Star":6}]""", ls: 29075));
+
+        var order = BodyOrder.Of(t.Current!);
+        Assert.Equal(["A", "B", "AB 1", "AB 3", "AB 3 a", "C", "C 1", "ABC 4", "D", "D 1"],
+            order.Select(o => o.Body.Name[(Sys.Length + 1)..]));
+        Assert.Equal([0, 0, 1, 1, 2, 0, 1, 1, 0, 1], order.Select(o => o.Depth));
+    }
+}
