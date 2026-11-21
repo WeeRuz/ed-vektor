@@ -135,7 +135,7 @@ public sealed class ApiKeyViewModel : ObservableObject
 }
 
 /// <summary>
-/// Accounts &amp; sync: which outside services the app may use, with the keys they need. Every change is
+/// Connections: which outside services the app may use, with the keys they need. Every change is
 /// saved at once and passed on to the service clients (see <see cref="Connections"/>).
 /// </summary>
 public sealed class AccountsViewModel : ObservableObject

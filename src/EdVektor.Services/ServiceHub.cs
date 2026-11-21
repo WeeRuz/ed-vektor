@@ -62,7 +62,7 @@ public sealed class ServiceHub : IAsyncDisposable
         client.Configure(Config);
     }
 
-    /// <summary>After the user changed something in Accounts &amp; sync.</summary>
+    /// <summary>After the user changed something in Connections.</summary>
     public void Apply(ServiceConfig config)
     {
         var old = Config;

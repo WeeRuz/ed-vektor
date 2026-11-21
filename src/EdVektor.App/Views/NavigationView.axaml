@@ -199,8 +199,8 @@
                       IsVisible="{Binding HasShipProblem}" Text="{Binding ShipProblem}" />
            <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding SpanshOff}">
              <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center"
-                        Text="Spansh is switched off in Accounts &amp; sync." />
-             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Accounts &amp; sync" />
+                        Text="Spansh is switched off in Connections." />
+             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
            </StackPanel>
          </StackPanel>
          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -381,8 +381,8 @@
                       Text="{Binding ShipProblem}" />
            <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding SpanshOff}">
              <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center"
-                        Text="Spansh is switched off in Accounts &amp; sync." />
-             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Accounts &amp; sync" />
+                        Text="Spansh is switched off in Connections." />
+             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
            </StackPanel>
          </StackPanel>
          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -552,8 +552,8 @@
            </StackPanel>
            <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding SpanshOff}">
              <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center"
-                        Text="Spansh is switched off in Accounts &amp; sync." />
-             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Accounts &amp; sync" />
+                        Text="Spansh is switched off in Connections." />
+             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
            </StackPanel>
          </StackPanel>
          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -707,8 +707,8 @@
            </StackPanel>
            <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding SpanshOff}">
              <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center"
-                        Text="Spansh is switched off in Accounts &amp; sync." />
-             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Accounts &amp; sync" />
+                        Text="Spansh is switched off in Connections." />
+             <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
            </StackPanel>
          </StackPanel>
          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -849,7 +849,7 @@
             </TextBlock>
             <StackPanel Orientation="Horizontal" Spacing="10">
               <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding LookupText}" />
-              <Button Classes="link" IsVisible="{Binding LookupsOff}" Command="{Binding OpenAccountsCommand}" Content="Open Accounts &amp; sync" />
+              <Button Classes="link" IsVisible="{Binding LookupsOff}" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
             </StackPanel>
           </StackPanel>
         </StackPanel>

@@ -156,7 +156,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         get
         {
             var lookup = _routes.Lookup;
-            if (!lookup.EdsmOn && !lookup.SpanshOn) return "EDSM and Spansh lookups are off in Accounts & sync.";
+            if (!lookup.EdsmOn && !lookup.SpanshOn) return "EDSM and Spansh lookups are off in Connections.";
             var window = Rows.Where(r => r.IsLookedUp).ToList();
             if (window.Count == 0) return "";
             var parts = new List<string>();
