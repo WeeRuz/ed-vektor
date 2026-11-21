@@ -83,6 +83,15 @@ public sealed class ScannedBody
     public double? AgeMillionYears { get; internal set; }
     public double? AbsoluteMagnitude { get; internal set; }
 
+    /// <summary>The scan as the journal writes it, for the exobiology prediction (units as the journal has them).</summary>
+    public RawScan Raw { get; } = new();
+
+    /// <summary>The signal type symbols on the body, lower case ("$saa_signaltype_biological;").</summary>
+    public IReadOnlyList<string> SignalSymbols { get; internal set; } = [];
+
+    /// <summary>The system the body is in (set when the tracker adds it).</summary>
+    public SystemScan? System { get; internal set; }
+
     /// <summary>Somebody had scanned it before (at your first scan of it).</summary>
     public bool WasDiscovered { get; internal set; } = true;
     /// <summary>Somebody had mapped it before (at your first scan of it).</summary>
@@ -132,10 +141,19 @@ public sealed class ScannedBody
     public long BioValue => Organics.Values.Sum(o => ExobiologyValue.Of(o.Species) ?? 0) * (WasFootfalled == false ? 5 : 1);
 
     /// <summary>
-    /// What the biological signals not sampled yet are likely worth. Nothing works it out yet (a genus and species
-    /// predictor will), so it stays 0 until then; it is part of <see cref="TotalValue"/> already.
+    /// What the biological signals not sampled yet are likely worth, from the species prediction (0 without
+    /// biological signals). Part of <see cref="TotalValue"/>.
     /// </summary>
-    public long BioEstimate { get; set; }
+    public long BioEstimate
+    {
+        get => _bioEstimate ?? Prediction?.Estimate ?? 0;
+        set => _bioEstimate = value;
+    }
+
+    private long? _bioEstimate;
+
+    /// <summary>Which species the body probably carries; null without biological signals. Worked out when asked.</summary>
+    public BioPrediction? Prediction => System?.PredictionFor(this);
 
     /// <summary>
     /// Everything the body is worth to an explorer: the scan, mapping it (whether done or not), and its exobiology.
@@ -147,6 +165,24 @@ public sealed class ScannedBody
 
     /// <summary>A moon: it orbits a planet.</summary>
     public bool IsMoon => Parents.Count > 0 && Parents[0].Kind == "Planet";
+}
+
+/// <summary>Scan values exactly as the journal writes them (SI units), for the exobiology prediction.</summary>
+public sealed class RawScan
+{
+    public string? AtmosphereType { get; internal set; }
+    public double? SurfaceGravityMs2 { get; internal set; }
+    public double? SurfacePressurePa { get; internal set; }
+    public double? RadiusM { get; internal set; }
+    public double? SemiMajorAxisM { get; internal set; }
+    public double? Eccentricity { get; internal set; }
+    public double? InclinationDeg { get; internal set; }
+    public double? OrbitalPeriodS { get; internal set; }
+    public double? RotationPeriodS { get; internal set; }
+    public double? MassEm { get; internal set; }
+    public double? StellarMass { get; internal set; }
+    /// <summary>Ice, rock and metal as fractions 0–1.</summary>
+    public double[]? Composition { get; internal set; }
 }
 
 /// <summary>
@@ -237,6 +273,25 @@ public sealed class SystemScan
 
     public IEnumerable<ScannedBody> Scanned => Bodies.Values.Where(b => b.IsScanned);
 
+    /// <summary>Goes up every time something here changes, so worked-out predictions know when to redo.</summary>
+    public int Version { get; internal set; }
+
+    private readonly Dictionary<int, (int Version, BioPrediction? Prediction)> _predictions = [];
+
+    /// <summary>The species prediction for a body, worked out once per change of the system.</summary>
+    internal BioPrediction? PredictionFor(ScannedBody b)
+    {
+        lock (_predictions)
+        {
+            if (_predictions.TryGetValue(b.BodyId, out var c) && c.Version == Version) return c.Prediction;
+        }
+        BioPrediction? p;
+        try { p = BioPredictor.Predict(this, b); }
+        catch (Exception) { p = null; }  // A body the model cannot read gets no prediction rather than an error.
+        lock (_predictions) _predictions[b.BodyId] = (Version, p);
+        return p;
+    }
+
     /// <summary>Bodies scanned that count towards the FSS total (stars and planets, not belt clusters).</summary>
     public int ScannedCount => Scanned.Count(b => b.IsStar || b.IsPlanet);
 
@@ -283,6 +338,13 @@ public sealed class SystemScanTracker : IJournalObserver
 
     /// <summary>Applies one event; true when the current system changed.</summary>
     public bool Observe(string eventName, DateTimeOffset timestamp, JsonElement e)
+    {
+        var changed = ObserveCore(eventName, timestamp, e);
+        if (changed && Current is { } c) c.Version++;
+        return changed;
+    }
+
+    private bool ObserveCore(string eventName, DateTimeOffset timestamp, JsonElement e)
     {
         switch (eventName)
         {
@@ -346,6 +408,8 @@ public sealed class SystemScanTracker : IJournalObserver
                     body.Signals = signals.EnumerateArray()
                         .Select(s => new BodySignal(SignalType(Str(s, "Type"), Str(s, "Type_Localised")), Int(s, "Count") ?? 0))
                         .ToList();
+                if (e.TryGetProperty("Signals", out var symbols) && symbols.ValueKind == JsonValueKind.Array)
+                    body.SignalSymbols = [.. symbols.EnumerateArray().Select(s => Str(s, "Type")?.ToLowerInvariant()).OfType<string>()];
                 if (e.TryGetProperty("Genuses", out var genuses) && genuses.ValueKind == JsonValueKind.Array)
                 {
                     var names = genuses.EnumerateArray()
@@ -448,7 +512,7 @@ public sealed class SystemScanTracker : IJournalObserver
     private static bool OnScan(SystemScan sys, JsonElement e, DateTimeOffset timestamp)
     {
         if (Int(e, "BodyID") is not { } id || Str(e, "BodyName") is not { } name) return false;
-        if (!sys.Bodies.TryGetValue(id, out var b)) sys.Bodies[id] = b = new ScannedBody(id, name);
+        if (!sys.Bodies.TryGetValue(id, out var b)) sys.Bodies[id] = b = new ScannedBody(id, name) { System = sys };
         var first = !b.IsScanned;
         b.Name = name;
         b.IsScanned = true;
@@ -484,6 +548,20 @@ public sealed class SystemScanTracker : IJournalObserver
         b.TerraformState = Str(e, "TerraformState") ?? b.TerraformState;
         b.AgeMillionYears = Double(e, "Age_MY") ?? b.AgeMillionYears;
         b.AbsoluteMagnitude = Double(e, "AbsoluteMagnitude") ?? b.AbsoluteMagnitude;
+        var raw = b.Raw;
+        raw.AtmosphereType = Str(e, "AtmosphereType") ?? raw.AtmosphereType;
+        raw.SurfaceGravityMs2 = Double(e, "SurfaceGravity") ?? raw.SurfaceGravityMs2;
+        raw.SurfacePressurePa = Double(e, "SurfacePressure") ?? raw.SurfacePressurePa;
+        raw.RadiusM = Double(e, "Radius") ?? raw.RadiusM;
+        raw.SemiMajorAxisM = Double(e, "SemiMajorAxis") ?? raw.SemiMajorAxisM;
+        raw.Eccentricity = Double(e, "Eccentricity") ?? raw.Eccentricity;
+        raw.InclinationDeg = Double(e, "OrbitalInclination") ?? raw.InclinationDeg;
+        raw.OrbitalPeriodS = Double(e, "OrbitalPeriod") ?? raw.OrbitalPeriodS;
+        raw.RotationPeriodS = Double(e, "RotationPeriod") ?? raw.RotationPeriodS;
+        raw.MassEm = Double(e, "MassEM") ?? raw.MassEm;
+        raw.StellarMass = Double(e, "StellarMass") ?? raw.StellarMass;
+        if (e.TryGetProperty("Composition", out var rc) && rc.ValueKind == JsonValueKind.Object)
+            raw.Composition = [Double(rc, "Ice") ?? 0, Double(rc, "Rock") ?? 0, Double(rc, "Metal") ?? 0];
         if (Shares(e, "AtmosphereComposition", "Name", "Percent") is { Count: > 0 } atmo) b.AtmosphereComposition = atmo;
         if (Shares(e, "Materials", "Name", "Percent") is { Count: > 0 } mats) b.Materials = mats;
         if (e.TryGetProperty("Composition", out var comp) && comp.ValueKind == JsonValueKind.Object)
@@ -514,7 +592,7 @@ public sealed class SystemScanTracker : IJournalObserver
         if (sys.Bodies.TryGetValue(id, out var body)) return body;
         var name = Str(e, "BodyName");
         if (name is null) return null;
-        return sys.Bodies[id] = new ScannedBody(id, name);
+        return sys.Bodies[id] = new ScannedBody(id, name) { System = sys };
     }
 
     internal static string SignalType(string? type, string? localised) => type switch

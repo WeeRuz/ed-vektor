@@ -9,6 +9,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- EDEXO's species database (CC BY-NC-SA 3.0 data; see THIRD-PARTY-NOTICES.md). -->
+    <EmbeddedResource Include="Exo/edexo-db.json" LogicalName="EdVektor.Journal.Exo.edexo-db.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="EdVektor.Journal.Tests" />
   </ItemGroup>
 
