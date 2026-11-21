@@ -152,14 +152,15 @@
             <ui:BodyDisc Look="{Binding Top.Look}" Diameter="{Binding Top.StripDiameter}" Frame="1.6"
                          IsSelected="{Binding Top.IsSelected}" />
           </Button>
+          <!-- Scoopable: a green drop above the star -->
+          <ui:Glyph Data="{StaticResource Icon.Scoop}" Width="15" Height="15" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    Margin="{Binding Top.ScoopMargin}" IsHitTestVisible="False" Foreground="{StaticResource GoodBrush}" IsVisible="{Binding Top.IsScoopable}" ToolTip.Tip="Scoopable: you can refuel here" />
         </Panel>
         <TextBlock Classes="bodyName" Classes.selected="{Binding Top.IsSelected}" Classes.high="{Binding Top.IsHighValue}" HorizontalAlignment="Center"
                    TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" MaxWidth="100" Text="{Binding Top.ShortName}" />
         <TextBlock Classes="caption faint" Classes.valuable="{Binding Top.IsValuableType}" HorizontalAlignment="Center"
                    TextTrimming="CharacterEllipsis" MaxWidth="100" Text="{Binding Top.TypeText}" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="4,3,0,0">
-          <ui:Glyph Data="{StaticResource Icon.Scoop}" Width="13" Height="13" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="{StaticResource GoodBrush}"
-                    IsVisible="{Binding Top.IsScoopable}" ToolTip.Tip="Scoopable: you can refuel here" />
           <Border Classes="chip first" IsVisible="{Binding Top.IsFirstDiscovery}" ToolTip.Tip="First discovered by you">
             <TextBlock Text="1ST" />
           </Border>
@@ -284,10 +285,12 @@
                 <Button Grid.Column="1" Classes="disc" Command="{Binding Row.SelectCommand}" ToolTip.Tip="{Binding Row.FullName}">
                   <ui:BodyDisc Look="{Binding Row.Look}" Diameter="{Binding Size}" Frame="1.6" IsSelected="{Binding Row.IsSelected}" />
                 </Button>
+                <!-- Scoopable: a green drop above the star -->
+                <ui:Glyph Grid.Column="1" Data="{StaticResource Icon.Scoop}" Width="11" Height="11" StrokeThickness="2" HorizontalAlignment="Center"
+                          VerticalAlignment="Top" Margin="0,-12,0,0" Foreground="{StaticResource GoodBrush}"
+                          IsVisible="{Binding Row.IsScoopable}" ToolTip.Tip="Scoopable: you can refuel here" />
                 <!-- What an explorer wants to know at a glance; the legend is in the corner -->
                 <StackPanel Grid.Column="2" Classes="flags" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1,0,0,0" Spacing="2">
-                  <ui:Glyph Data="{StaticResource Icon.Scoop}" Width="11" Height="11" StrokeThickness="2" Foreground="{StaticResource GoodBrush}"
-                            IsVisible="{Binding Row.IsScoopable}" ToolTip.Tip="Scoopable: you can refuel here" />
                   <Ellipse Fill="{StaticResource GoldBrush}" IsVisible="{Binding Row.IsFirstDiscovery}" ToolTip.Tip="First discovered by you" />
                   <Ellipse Fill="{StaticResource UnmappedBrush}" IsVisible="{Binding Row.IsUnmapped}" ToolTip.Tip="Not mapped by anyone yet" />
                   <Ellipse Fill="{StaticResource InfoBrush}" IsVisible="{Binding Row.IsFirstFootfall}" ToolTip.Tip="Nobody has set foot here yet" />
