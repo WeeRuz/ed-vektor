@@ -11,10 +11,11 @@ public sealed class ExplorationViewModel : ObservableObject, IPageTabs
     private readonly SettingsStore? _settings;
     private PageTabViewModel _tab;
 
-    public ExplorationViewModel(CurrentSystemService system, JournalService journal, SettingsStore? settings = null)
+    public ExplorationViewModel(CurrentSystemService system, JournalService journal, SettingsStore? settings = null,
+        Action<int>? openBody = null, Action? openAccounts = null)
     {
         _settings = settings;
-        Current = new CurrentSystemViewModel(system, journal);
+        Current = new CurrentSystemViewModel(system, journal, openBody, openAccounts);
         Tabs =
         [
             new(CurrentTab, "Current system", "The system you are in: its bodies, what they are worth and their signals.", Select),
