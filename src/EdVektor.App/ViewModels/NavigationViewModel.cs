@@ -262,6 +262,15 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
     public bool IsKnownToEdsm => Edsm is { Known: true };
     public bool IsEdsmPending => IsLookedUp && routes.Lookup.EdsmOn && Edsm is null;
 
+    /// <summary>EDSM lacks bodies: not on EDSM, no bodies, or fewer than the system has. Worth scanning.</summary>
+    public bool IsEdsmMissingBodies => Edsm switch
+    {
+        { Known: false } => true,
+        { Bodies: 0 } => true,
+        { Bodies: var n, BodyCount: { } total } => n < total,
+        _ => false,
+    };
+
     public string DiscovererText => Edsm switch
     {
         { Known: false } when IsUnknownToBoth => "Unknown to EDSM and Spansh",
@@ -274,6 +283,9 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
     };
 
     public string DiscoveredDateText => Edsm?.Discovered is { } d ? d.ToString("yyyy-MM-dd", Inv) : "";
+
+    /// <summary>Another commander is on record as the discoverer.</summary>
+    public bool IsOtherPlayer => Edsm?.Discoverer is not null && !IsYou;
 
     public bool IsYou => Edsm?.Discoverer is { } who && routes.Commander is { } me && string.Equals(who, me, StringComparison.OrdinalIgnoreCase);
 
@@ -291,6 +303,17 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
         };
 
     public bool IsUnknownToSpansh => Spansh is { Known: false };
+
+    /// <summary>
+    /// Spansh lacks bodies: not on Spansh, no bodies, or fewer than EDSM says the system has. Worth scanning.
+    /// </summary>
+    public bool IsSpanshMissingBodies => Spansh switch
+    {
+        { Known: false } => true,
+        { BodyCount: null or 0 } => true,
+        { BodyCount: var n } => Edsm?.BodyCount is { } total && n < total,
+        _ => false,
+    };
 
     /// <summary>Neither database has the system: nobody has uploaded it, maybe nobody has been there.</summary>
     public bool IsUnknownToBoth => IsUnknownToEdsm && IsUnknownToSpansh;
@@ -315,6 +338,7 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
                      nameof(Edsm), nameof(Spansh), nameof(EdsmText), nameof(IsUnknownToEdsm), nameof(IsKnownToEdsm), nameof(IsEdsmPending),
                      nameof(DiscovererText), nameof(DiscoveredDateText), nameof(IsYou), nameof(SpanshText), nameof(IsUnknownToSpansh),
                      nameof(IsSpanshPending), nameof(IsUnknownToBoth),
+                     nameof(IsEdsmMissingBodies), nameof(IsSpanshMissingBodies), nameof(IsOtherPlayer),
                  })
             OnPropertyChanged(name);
     }
