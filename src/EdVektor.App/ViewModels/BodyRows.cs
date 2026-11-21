@@ -35,6 +35,21 @@ public static class SystemBodies
     /// </summary>
     public static IEnumerable<StripColumn> Columns(IEnumerable<BodyRowViewModel> all)
     {
+        // Twin planets side by side share an orbit ring: the left one draws its left half, the right one the other.
+        var cols = BuildColumns(all).ToList();
+        for (var i = 0; i + 1 < cols.Count; i++)
+        {
+            var (a, b) = (cols[i].Top, cols[i + 1].Top);
+            if (cols[i].IsStar || cols[i + 1].IsStar || a.Twins.Count != 1 || b.Twins.Count != 1) continue;
+            if (a.Twins[0] != b.ShortName || b.Twins[0] != a.ShortName) continue;
+            cols[i] = cols[i] with { TwinOrbit = OrbitSide.Left };
+            cols[i + 1] = cols[i + 1] with { TwinOrbit = OrbitSide.Right };
+        }
+        return cols;
+    }
+
+    private static IEnumerable<StripColumn> BuildColumns(IEnumerable<BodyRowViewModel> all)
+    {
         var rows = all.ToList();
         var used = new HashSet<BodyRowViewModel>();
         string? group = null;
@@ -65,6 +80,9 @@ public static class SystemBodies
 public sealed record StripColumn(BodyRowViewModel Top, IReadOnlyList<BodyRowViewModel> Moons, bool IsStar, bool StartsGroup)
 {
     public bool HasMoons => Moons.Count > 0;
+
+    /// <summary>Which half of a shared orbit ring this column draws behind its planet, for twin planets.</summary>
+    public OrbitSide TwinOrbit { get; init; }
 }
 
 /// <summary>One body: a row in the list, a disc in the strip and, when selected, the details.</summary>
