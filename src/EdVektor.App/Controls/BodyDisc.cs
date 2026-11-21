@@ -72,7 +72,7 @@ public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, boo
     /// <summary>Colour of a star type (the journal's StarType).</summary>
     public static Color StarColor(string t) => Color.Parse(t switch
     {
-        "H" or "SupermassiveBlackHole" => "#FF9A3C",
+        "H" or "SupermassiveBlackHole" => "#C8977A",
         "N" => "#BDF3FF",
         "TTS" or "AeBe" => "#FFB072",
         "MS" or "S" => "#FF8848",
@@ -160,8 +160,8 @@ public sealed class BodyDisc : Avalonia.Controls.Control
         switch (look.Kind)
         {
             case DiscKind.BlackHole: DrawBlackHole(ctx, c, r, look); break;
-            case DiscKind.Neutron: DrawNeutron(ctx, c, r, look); break;
-            case DiscKind.Star or DiscKind.WhiteDwarf: DrawStar(ctx, c, r, look); break;
+            case DiscKind.Neutron or DiscKind.WhiteDwarf: DrawJetStar(ctx, c, r, look, Math.Max(Bounds.Width, Bounds.Height) / 2); break;
+            case DiscKind.Star: DrawStar(ctx, c, r, look); break;
             default: DrawPlanet(ctx, c, r, look); break;
         }
 
@@ -173,7 +173,7 @@ public sealed class BodyDisc : Avalonia.Controls.Control
     private static void DrawStar(DrawingContext ctx, Point c, double r, BodyLook look)
     {
         // Corona, then the photosphere: white-hot in the middle, the star's colour at the limb.
-        var glow = look.Kind == DiscKind.WhiteDwarf ? 2.4 : 1.75;
+        const double glow = 1.75;
         ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0, WithA(look.Color, 0)), (1 / glow, WithA(look.Color, 150)),
                 (0.62, WithA(look.Color, 60)), (1, WithA(look.Color, 0))),
             null, c, r * glow, r * glow);
@@ -184,43 +184,124 @@ public sealed class BodyDisc : Avalonia.Controls.Control
         if (look.Rings) DrawRings(ctx, c, r, look.RingColor, front: true);
     }
 
-    private static void DrawNeutron(DrawingContext ctx, Point c, double r, BodyLook look)
+    /// <summary>The blue-violet of the jets of neutron stars and white dwarfs.</summary>
+    private static readonly Color JetColor = Color.Parse("#7E8CFF");
+
+    /// <summary>
+    /// Neutron stars and white dwarfs: a small hot core with two jets. As in the game the jets are narrow cones that start
+    /// at a point in the star and widen. A white dwarf keeps its wide glow; a neutron star's glow is tight.
+    /// </summary>
+    private static void DrawJetStar(DrawingContext ctx, Point c, double r, BodyLook look, double reach)
     {
-        // A small, fierce point with its two jets.
-        var core = r * 0.55;
-        var jet = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0.5, 0, RelativeUnit.Relative),
-            EndPoint = new RelativePoint(0.5, 1, RelativeUnit.Relative),
-            GradientStops =
-            {
-                new GradientStop(WithA(look.Color, 0), 0), new GradientStop(WithA(look.Color, 200), 0.5),
-                new GradientStop(WithA(look.Color, 0), 1),
-            },
-        };
-        var m = Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(Math.PI / 9) * Matrix.CreateTranslation(c.X, c.Y);
-        using (ctx.PushTransform(m))
-            ctx.DrawRectangle(jet, null, new Rect(c.X - core * 0.18, c.Y - r * 1.8, core * 0.36, r * 3.6));
-        ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0, WithA(look.Color, 230)), (0.35, WithA(look.Color, 90)), (1, WithA(look.Color, 0))),
-            null, c, r * 1.4, r * 1.4);
-        ctx.DrawEllipse(Radial(0.45, 0.45, 0.6, (0, Colors.White), (1, look.Color)), null, c, core, core);
+        var neutron = look.Kind == DiscKind.Neutron;
+        var glow = neutron ? 0.9 : 2.4;
+        var core = r * (neutron ? 0.22 : 0.4);
+        ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0, WithA(look.Color, neutron ? 220 : 170)), (0.3, WithA(look.Color, neutron ? 80 : 110)),
+                (0.62, WithA(look.Color, neutron ? 20 : 45)), (1, WithA(look.Color, 0))),
+            null, c, r * glow, r * glow);
+        DrawJets(ctx, c, Math.Max(reach, r * 1.2), Math.Max(1, r * 0.06));
+        ctx.DrawEllipse(Radial(0.45, 0.45, 0.6, (0, Colors.White), (0.7, Mix(look.Color, Colors.White, 0.6)), (1, look.Color)),
+            null, c, core, core);
     }
 
+    /// <summary>Two cones from the centre, 5 degrees wide on each side, brightest at the star, a faint wider haze around them.</summary>
+    private static void DrawJets(DrawingContext ctx, Point c, double length, double width0)
+    {
+        var tilt = Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(Math.PI / 12) * Matrix.CreateTranslation(c.X, c.Y);
+        using (ctx.PushTransform(tilt))
+        {
+            foreach (var up in new[] { true, false })
+            {
+                Cone(ctx, c, length, 9, width0, up, 45);
+                Cone(ctx, c, length, 5, width0 * 0.5, up, 210);
+            }
+        }
+    }
+
+    private static void Cone(DrawingContext ctx, Point c, double length, double halfDegrees, double width0, bool up, int alpha)
+    {
+        var half = Math.Tan(halfDegrees * Math.PI / 180) * length;
+        var dir = up ? -1 : 1;
+        var g = new StreamGeometry();
+        using (var gc = g.Open())
+        {
+            gc.BeginFigure(new Point(c.X - width0, c.Y), true);
+            gc.LineTo(new Point(c.X - half - width0, c.Y + dir * length));
+            gc.LineTo(new Point(c.X + half + width0, c.Y + dir * length));
+            gc.LineTo(new Point(c.X + width0, c.Y));
+            gc.EndFigure(true);
+        }
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0.5, up ? 1 : 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0.5, up ? 0 : 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(WithA(Mix(JetColor, Colors.White, 0.5), alpha), 0),
+                new GradientStop(WithA(JetColor, alpha * 2 / 3), 0.25),
+                new GradientStop(WithA(JetColor, alpha / 4), 0.7),
+                new GradientStop(WithA(JetColor, 0), 1),
+            },
+        };
+        ctx.DrawGeometry(brush, null, g);
+    }
+
+    /// <summary>
+    /// A black hole as the game shows it: no accretion disc, only bent light. A black shadow, the stars behind it pulled
+    /// into short arcs around its edge, a darkened zone, a thin Einstein ring and a faint haze; a lensed band of light
+    /// crosses it.
+    /// </summary>
     private static void DrawBlackHole(DrawingContext ctx, Point c, double r, BodyLook look)
     {
-        // Accretion disc, flattened and tilted, the shadow on top, and the thin bright photon ring.
-        var m = Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(-Math.PI / 14) * Matrix.CreateTranslation(c.X, c.Y);
-        var disc = Radial(0.5, 0.5, 0.5, (0, WithA(look.Color, 0)), (0.42, WithA(look.Color, 0)), (0.55, WithA(Colors.White, 230)),
-            (0.7, WithA(look.Color, 200)), (1, WithA(look.Color, 0)));
-        using (ctx.PushTransform(m)) ctx.DrawEllipse(disc, null, c, r * 1.85, r * 0.55);
-        ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0.6, WithA(look.Color, 0)), (0.78, WithA(look.Color, 120)), (1, WithA(look.Color, 0))),
-            null, c, r * 1.25, r * 1.25);
-        ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#020304")), new Pen(new SolidColorBrush(WithA(Colors.White, 200)), Math.Max(1, r * 0.06)),
-            c, r * 0.82, r * 0.82);
-        // The near side of the disc passes in front of the shadow.
-        using (ctx.PushTransform(m))
-        using (ctx.PushClip(new Rect(c.X - r * 2, c.Y, r * 4, r)))
-            ctx.DrawEllipse(disc, null, c, r * 1.85, r * 0.55);
+        var shadow = r * 0.62;
+        var ring = r * 1.35;
+        var tint = look.Color;
+        // Haze of bent starlight, out past the ring.
+        ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0.3, WithA(tint, 60)), (0.6, WithA(tint, 45)), (0.75, WithA(tint, 25)), (1, WithA(tint, 0))),
+            null, c, r * 2.2, r * 2.2);
+        // Inside the ring the sky is darker.
+        ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0, WithA(Color.Parse("#050608"), 230)), (0.8, WithA(Color.Parse("#0A0B0E"), 170)),
+                (1, WithA(Color.Parse("#0A0B0E"), 0))),
+            null, c, ring, ring);
+        // A band of the galaxy, lensed into a streak across the middle.
+        var band = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(WithA(Color.Parse("#E06A5A"), 0), 0), new GradientStop(WithA(Color.Parse("#E06A5A"), 140), 0.5),
+                new GradientStop(WithA(Color.Parse("#E06A5A"), 0), 1),
+            },
+        };
+        ctx.DrawEllipse(band, null, c, ring * 0.95, Math.Max(0.6, r * 0.025));
+        // The Einstein ring: a soft glow and a thin line.
+        ctx.DrawEllipse(null, new Pen(new SolidColorBrush(WithA(tint, 50)), Math.Max(1.5, r * 0.12)), c, ring, ring);
+        ctx.DrawEllipse(null, new Pen(new SolidColorBrush(WithA(Mix(tint, Colors.White, 0.4), 130)), Math.Max(0.8, r * 0.015)), c, ring, ring);
+        // Stars behind it, pulled into arcs hugging the shadow.
+        if (r >= 10)
+        {
+            var rnd = new Random(look.Seed);
+            var n = (int)Math.Clamp(r * 0.9, 8, 90);
+            for (var i = 0; i < n; i++)
+            {
+                var a = rnd.NextDouble() * Math.PI * 2;
+                var d = shadow * (1.02 + Math.Pow(rnd.NextDouble(), 3) * 0.4);
+                var len = (0.04 + rnd.NextDouble() * 0.12) * (shadow * 1.6 / d);
+                var alpha = (int)(50 + rnd.NextDouble() * 130);
+                var g = new StreamGeometry();
+                using (var gc = g.Open())
+                {
+                    gc.BeginFigure(new Point(c.X + d * Math.Cos(a), c.Y + d * Math.Sin(a)), false);
+                    gc.ArcTo(new Point(c.X + d * Math.Cos(a + len), c.Y + d * Math.Sin(a + len)), new Size(d, d), 0, false, SweepDirection.Clockwise);
+                    gc.EndFigure(false);
+                }
+                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(WithA(Mix(tint, Colors.White, 0.7), alpha)), Math.Max(0.7, r * 0.012),
+                    lineCap: PenLineCap.Round), g);
+            }
+        }
+        // The shadow itself.
+        ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#000000")), null, c, shadow, shadow);
     }
 
     // ---- Planets ----------------------------------------------------------------------------
