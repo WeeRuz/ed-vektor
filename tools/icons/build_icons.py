@@ -229,6 +229,8 @@ ICONS = {
     # Refused: a struck-through circle
     "Refused": circle(12, 12, 8) + " " + line(6.4, 17.6, 17.6, 6.4),
     "Folder": poly([(3, 19), (3, 5), (9.5, 5), (11.5, 7.5), (21, 7.5), (21, 19)]) + " " + line(3, 11, 21, 11),
+    # Scoop: a drop of fuel (stars you can fuel scoop)
+    "Scoop": "M12,3 L6.6,12 A6.2,6.2 0 1 0 17.4,12 Z " + arc(12, 14.6, 3.4, 200, 250),
 }
 
 

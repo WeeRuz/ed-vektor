@@ -48,6 +48,9 @@ public sealed class ScannedBody
     public string? Luminosity { get; internal set; }
     public string? PlanetClass { get; internal set; }
     public bool IsStar => StarType is not null;
+
+    /// <summary>A star you can fuel scoop: the main sequence classes K, G, B, F, O, A, M and their giants.</summary>
+    public bool IsScoopable => StarType is { Length: > 0 } t && "KGBFOAM".Contains(t[0]) && (t.Length == 1 || t[1] == '_');
     public bool IsPlanet => PlanetClass is not null;
 
     /// <summary>Solar masses for a star, Earth masses for a planet.</summary>
