@@ -25,6 +25,10 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
         _journal = journal;
         _saved = SavedState.Load<CurrentSystemViewModel.SelectedBody>(StateFile);
         system.Changed += Rebuild;
+        View.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SystemViewOption.HighValue)) Rebuild();
+        };
         journal.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(JournalService.State)) RaiseState();

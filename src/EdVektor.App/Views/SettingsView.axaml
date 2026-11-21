@@ -56,6 +56,31 @@
         </StackPanel>
       </Border>
 
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Body}" Foreground="{StaticResource GoldBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="High value bodies" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="A body worth at least this much in all (the scan, mapping it, and its exobiology) gets a gold ring, a gold name and HIGH-VALUE in the notes." />
+          <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,6,0,0">
+            <ItemsControl ItemsSource="{Binding HighValueChoices}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:HighValueChoice">
+                  <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                     Text="Exobiology counts the species you have sampled (x5 with first footfall). Signals not sampled yet will count once the app can predict species." />
+        </StackPanel>
+      </Border>
+
       <Border Classes="card" ui:CardColumns.Column="0">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">

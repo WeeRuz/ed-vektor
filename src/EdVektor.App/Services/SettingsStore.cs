@@ -24,6 +24,9 @@ public sealed class AppSettings
     /// <summary>How a system's bodies are drawn: Strip or Rows (see SystemViewStyle).</summary>
     public string? SystemView { get; set; }
 
+    /// <summary>A body worth this much in all (scan, mapping, exobiology) counts as high value. Null: the default.</summary>
+    public long? HighValue { get; set; }
+
     /// <summary>The open page of each section that has pages (section id -> page key).</summary>
     public Dictionary<string, string> SectionPages { get; set; } = [];
 
