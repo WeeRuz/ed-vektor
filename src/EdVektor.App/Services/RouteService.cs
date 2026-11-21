@@ -49,6 +49,9 @@ public sealed class RouteService : IDisposable
     public PlannedRoute Active => _tracker.Active;
     public bool IsGameRoute => _tracker.FedRoute is null;
     public bool HasGameRoute => !_tracker.GameRoute.IsEmpty;
+
+    /// <summary>The route the game plotted (NavRoute.json), even while a fed route is shown.</summary>
+    public PlannedRoute GameRoute => _tracker.GameRoute;
     public string? SystemName => _tracker.SystemName;
     public int CurrentIndex => _tracker.CurrentIndex;
     public IReadOnlyList<RouteStop> Remaining => _tracker.Remaining;
