@@ -22,7 +22,9 @@ public partial class App : Application
             var api = new ApiActivity();
             if (Environment.GetEnvironmentVariable("EDVEKTOR_DEMO_API") is { Length: > 0 }) api.StartDemo();
             var connections = new Connections(settings, journal, api);
-            desktop.MainWindow = new MainWindow { DataContext = new MainViewModel(settings, journal, api, connections) };
+            var window = new MainWindow { DataContext = new MainViewModel(settings, journal, api, connections) };
+            WindowPlacementKeeper.Attach(window, settings);
+            desktop.MainWindow = window;
             desktop.Exit += (_, _) =>
             {
                 // Off the UI thread: the clients' last sends must not wait for it.

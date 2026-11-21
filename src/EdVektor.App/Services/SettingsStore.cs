@@ -27,6 +27,9 @@ public sealed class AppSettings
     /// <summary>A body worth this much in all (scan, mapping, exobiology) counts as high value. Null: the default.</summary>
     public long? HighValue { get; set; }
 
+    /// <summary>Where the main window was, its size and whether it was maximised. Null: first start.</summary>
+    public EdVektor.Services.Ui.WindowPlacement? Window { get; set; }
+
     /// <summary>The open page of each section that has pages (section id -> page key).</summary>
     public Dictionary<string, string> SectionPages { get; set; } = [];
 
