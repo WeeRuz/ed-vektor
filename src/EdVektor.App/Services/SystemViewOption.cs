@@ -24,7 +24,7 @@ public sealed class SystemViewOption : ObservableObject
     public SystemViewOption(SettingsStore? settings = null)
     {
         _settings = settings;
-        _style = Enum.TryParse<SystemViewStyle>(settings?.Current.SystemView, out var s) ? s : SystemViewStyle.Strip;
+        _style = Enum.TryParse<SystemViewStyle>(settings?.Current.SystemView, out var s) ? s : SystemViewStyle.Orrery;
         if (settings?.Current.HighValue is > 0 and var v) HighValueAt = v;
     }
 
