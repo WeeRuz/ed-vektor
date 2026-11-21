@@ -56,6 +56,40 @@
         </StackPanel>
       </Border>
 
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Body}" Foreground="{StaticResource GoldBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="High value bodies" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="A body worth at least this much in all (the scan, mapping it, and its exobiology) gets a gold ring, a gold name and HIGH-VALUE in the notes." />
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBox x:Name="HighValueBox" Width="140" FontFamily="{StaticResource MonoFont}" HorizontalContentAlignment="Right"
+                       Text="{Binding HighValueText, UpdateSourceTrigger=LostFocus}"
+                       ToolTip.Tip="Type an amount: 1000000, 1,500,000, 800k or 2.5M. Applied when you press Enter or leave the field." />
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="CR" />
+            </StackPanel>
+            <Slider Grid.Column="1" Margin="16,0" Minimum="0" Maximum="1" VerticalAlignment="Center" Value="{Binding HighValueSlider}"
+                    ToolTip.Tip="Drag for a quick change: 100k on the left, 100M on the right">
+              <Slider.Resources>
+                <StaticResource x:Key="SliderTrackValueFill" ResourceKey="GoldBrush" />
+                <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="GoldBrush" />
+                <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="GoldBrush" />
+                <StaticResource x:Key="SliderThumbBackground" ResourceKey="GoldBrush" />
+                <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="GoldBrush" />
+                <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="GoldBrush" />
+              </Slider.Resources>
+            </Slider>
+            <Button Grid.Column="2" Classes="flat small" VerticalAlignment="Center" Command="{Binding ResetHighValueCommand}" Content="Default"
+                    ToolTip.Tip="Back to 1,000,000 CR" />
+          </Grid>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                     Text="Exobiology counts the species you have sampled (x5 with first footfall). Signals not sampled yet will count once the app can predict species." />
+        </StackPanel>
+      </Border>
+
       <Border Classes="card" ui:CardColumns.Column="0">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">

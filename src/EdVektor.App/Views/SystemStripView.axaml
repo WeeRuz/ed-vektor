@@ -67,6 +67,18 @@
     <Style Selector="Border.chip.foot TextBlock">
       <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
     </Style>
+    <Style Selector="Border.chip.unmapped">
+      <Setter Property="Background" Value="#1AC792FF" />
+    </Style>
+    <Style Selector="Border.chip.unmapped TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource UnmappedBrush}" />
+    </Style>
+    <Style Selector="Border.chip.signal">
+      <Setter Property="Background" Value="#1AFF7A1A" />
+    </Style>
+    <Style Selector="Border.chip.signal TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource SignalBrush}" />
+    </Style>
 
     <!-- The strip -->
     <Style Selector="Button.disc">
@@ -99,9 +111,34 @@
       <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
     </Style>
 
+    <!-- The orrery's colour dots beside each body, and its legend -->
+    <Style Selector="StackPanel.flags Ellipse, StackPanel.legend Ellipse">
+      <Setter Property="Width" Value="6" />
+      <Setter Property="Height" Value="6" />
+    </Style>
+    <Style Selector="TextBlock.bodyName.moon">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.bodyName.moon.selected">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+
     <Style Selector="TextBlock.groupLabel">
       <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
       <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    </Style>
+    <!-- High value bodies: a gold name (last, so it wins over selected) -->
+    <Style Selector="TextBlock.bodyName.high, TextBlock.value.high, SelectableTextBlock.high">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="Border.chip.high">
+      <Setter Property="Background" Value="#33E8C25A" />
+      <Setter Property="BorderBrush" Value="{StaticResource GoldBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.chip.high TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -116,7 +153,7 @@
                          IsSelected="{Binding Top.IsSelected}" />
           </Button>
         </Panel>
-        <TextBlock Classes="bodyName" Classes.selected="{Binding Top.IsSelected}" HorizontalAlignment="Center"
+        <TextBlock Classes="bodyName" Classes.selected="{Binding Top.IsSelected}" Classes.high="{Binding Top.IsHighValue}" HorizontalAlignment="Center"
                    Text="{Binding Top.ShortName}" />
         <TextBlock Classes="caption faint" Classes.valuable="{Binding Top.IsValuableType}" HorizontalAlignment="Center"
                    TextTrimming="CharacterEllipsis" MaxWidth="100" Text="{Binding Top.TypeText}" />
@@ -145,7 +182,7 @@
                   <ui:BodyDisc Grid.Column="1" Look="{Binding Look}" Diameter="{Binding StripDiameter}" Frame="1.5" IsSelected="{Binding IsSelected}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                   <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="3">
-                    <TextBlock Classes="bodyName caption" Classes.selected="{Binding IsSelected}" Text="{Binding ShortName}" />
+                    <TextBlock Classes="bodyName caption" Classes.selected="{Binding IsSelected}" Classes.high="{Binding IsHighValue}" Text="{Binding ShortName}" />
                     <TextBlock Classes="caption" Foreground="{StaticResource AccentSoftBrush}" Text="⇄" IsVisible="{Binding IsTwin}" ToolTip.Tip="{Binding TwinTip}" />
                     <Ellipse Width="5" Height="5" Fill="{StaticResource GoodBrush}" IsVisible="{Binding HasBio}" />
                     <Ellipse Width="5" Height="5" Fill="{StaticResource GoldBrush}" IsVisible="{Binding IsFirstDiscovery}" />
@@ -241,42 +278,69 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="vm:OrreryItem">
             <StackPanel Width="90" Spacing="1">
-              <Button Classes="disc" HorizontalAlignment="Center" Command="{Binding Row.SelectCommand}" ToolTip.Tip="{Binding Row.FullName}">
-                <ui:BodyDisc Look="{Binding Row.Look}" Diameter="{Binding Size}" Frame="1.6" IsSelected="{Binding Row.IsSelected}" />
-              </Button>
-              <TextBlock Classes="bodyName caption" Classes.selected="{Binding Row.IsSelected}" HorizontalAlignment="Center"
-                         IsVisible="{Binding ShowName}" Text="{Binding Row.ShortName}" />
+              <Grid ColumnDefinitions="*,Auto,*">
+                <Button Grid.Column="1" Classes="disc" Command="{Binding Row.SelectCommand}" ToolTip.Tip="{Binding Row.FullName}">
+                  <ui:BodyDisc Look="{Binding Row.Look}" Diameter="{Binding Size}" Frame="1.6" IsSelected="{Binding Row.IsSelected}" />
+                </Button>
+                <!-- What an explorer wants to know at a glance; the legend is in the corner -->
+                <StackPanel Grid.Column="2" Classes="flags" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1,0,0,0" Spacing="2">
+                  <Ellipse Fill="{StaticResource GoldBrush}" IsVisible="{Binding Row.IsFirstDiscovery}" ToolTip.Tip="First discovered by you" />
+                  <Ellipse Fill="{StaticResource UnmappedBrush}" IsVisible="{Binding Row.IsUnmapped}" ToolTip.Tip="Not mapped by anyone yet" />
+                  <Ellipse Fill="{StaticResource InfoBrush}" IsVisible="{Binding Row.IsFirstFootfall}" ToolTip.Tip="Nobody has set foot here yet" />
+                  <Ellipse Fill="{StaticResource GoodBrush}" IsVisible="{Binding Row.HasBio}" ToolTip.Tip="{Binding Row.BioText}" />
+                  <Ellipse Fill="{StaticResource SignalBrush}" IsVisible="{Binding Row.HasOtherSignals}" ToolTip.Tip="{Binding Row.OtherSignalsTip}" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="bodyName caption" Classes.selected="{Binding Row.IsSelected}" Classes.moon="{Binding IsMoonName}" Classes.high="{Binding Row.IsHighValue}"
+                         HorizontalAlignment="Center" Text="{Binding Row.ShortName}" />
             </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
+      <!-- What the orrery's colour dots mean -->
+      <Border IsVisible="{Binding View.IsOrrery}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12" Padding="12,8"
+              Background="{StaticResource CardBrush}" BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="1" IsHitTestVisible="False">
+        <StackPanel Classes="legend" Spacing="4">
+          <StackPanel.Styles>
+            <Style Selector="TextBlock"><Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{StaticResource DimBrush}" /><Setter Property="Margin" Value="8,0,0,0" /></Style>
+            <Style Selector="StackPanel.legend > StackPanel"><Setter Property="Orientation" Value="Horizontal" /></Style>
+            <Style Selector="Ellipse"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+          </StackPanel.Styles>
+          <StackPanel><Ellipse Fill="{StaticResource GoldBrush}" /><TextBlock Text="First discovered by you" /></StackPanel>
+          <StackPanel><Ellipse Fill="{StaticResource UnmappedBrush}" /><TextBlock Text="Not mapped by anyone" /></StackPanel>
+          <StackPanel><Ellipse Fill="{StaticResource InfoBrush}" /><TextBlock Text="No footfall yet" /></StackPanel>
+          <StackPanel><Ellipse Fill="{StaticResource GoodBrush}" /><TextBlock Text="Biological signals" /></StackPanel>
+          <StackPanel><Ellipse Fill="{StaticResource SignalBrush}" /><TextBlock Text="Other signals" /></StackPanel>
+        </StackPanel>
+      </Border>
+
       <!-- The picked body, in short (the orrery has no list beside it); not on the Body page, which shows it all -->
       <Border Classes="infoCard" IsVisible="{Binding View.IsOrrery}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
         <Border IsVisible="{Binding !$parent[views:SystemStripView].Floating}">
           <Border DataContext="{Binding Selected}" x:DataType="vm:BodyRowViewModel" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
-                  Width="280" Padding="14,12" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="1">
-            <StackPanel Spacing="6">
+                  Width="400" Padding="20,16" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="1">
+            <StackPanel Spacing="10">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <ui:BodyDisc Look="{Binding Look}" Diameter="18" Frame="1.6" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                  <TextBlock Classes="bodyName" Text="{Binding ShortName}" ToolTip.Tip="{Binding FullName}" />
-                  <TextBlock Classes="caption dim" Classes.valuable="{Binding IsValuableType}" TextTrimming="CharacterEllipsis" Text="{Binding TypeText}" />
+                <ui:BodyDisc Look="{Binding Look}" Diameter="36" Frame="1.8" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Classes="bodyName" Classes.high="{Binding IsHighValue}" FontSize="20" Text="{Binding ShortName}" ToolTip.Tip="{Binding FullName}" />
+                  <TextBlock Classes="dim" FontSize="14" Classes.valuable="{Binding IsValuableType}" TextTrimming="CharacterEllipsis" Text="{Binding TypeText}" />
                 </StackPanel>
-                <Button Grid.Column="2" Classes="flat small" Padding="4" VerticalAlignment="Center" Command="{Binding OpenBodyCommand}"
+                <Button Grid.Column="2" Classes="flat small" Padding="6" VerticalAlignment="Center" Command="{Binding OpenBodyCommand}"
                         IsVisible="{Binding CanOpenBody}" ToolTip.Tip="Open on the Body page">
-                  <ui:Glyph Data="{StaticResource Icon.Body}" Width="16" Height="16" Foreground="{StaticResource AccentBrush}" />
+                  <ui:Glyph Data="{StaticResource Icon.Body}" Width="22" Height="22" Foreground="{StaticResource AccentBrush}" />
                 </Button>
               </Grid>
               <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,2,0,0">
                 <Grid.Styles>
                   <Style Selector="TextBlock">
-                    <Setter Property="FontSize" Value="12" />
-                    <Setter Property="Margin" Value="0,1" />
+                    <Setter Property="FontSize" Value="15" />
+                    <Setter Property="Margin" Value="0,2" />
                   </Style>
                   <Style Selector="TextBlock.label">
                     <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
-                    <Setter Property="Margin" Value="0,1,14,1" />
+                    <Setter Property="Margin" Value="0,2,18,2" />
                   </Style>
                   <Style Selector="TextBlock.value">
                     <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
@@ -284,8 +348,8 @@
                 </Grid.Styles>
                 <TextBlock Classes="label" Text="Distance" />
                 <TextBlock Grid.Column="1" Classes="value" Text="{Binding DistanceText}" />
-                <TextBlock Grid.Row="1" Classes="label" Text="Value" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding ValueText}" />
+                <TextBlock Grid.Row="1" Classes="label" Text="Worth in all" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Classes.high="{Binding IsHighValue}" Text="{Binding TotalText}" ToolTip.Tip="{Binding TotalTip}" />
                 <TextBlock Grid.Row="2" Classes="label" Text="Mapped" IsVisible="{Binding MappedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding MappedText}"
                            IsVisible="{Binding MappedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -297,9 +361,15 @@
                            IsVisible="{Binding TemperatureText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </Grid>
               <WrapPanel>
+                <WrapPanel.Styles>
+                  <Style Selector="Border.chip"><Setter Property="Padding" Value="7,2" /><Setter Property="Margin" Value="0,0,6,6" /></Style>
+                  <Style Selector="Border.chip TextBlock"><Setter Property="FontSize" Value="13" /></Style>
+                </WrapPanel.Styles>
+                <Border Classes="chip high" IsVisible="{Binding IsHighValue}" ToolTip.Tip="{Binding TotalTip}"><TextBlock Text="HIGH-VALUE" /></Border>
                 <Border Classes="chip first" IsVisible="{Binding IsFirstDiscovery}" ToolTip.Tip="First discovered by you"><TextBlock Text="1ST" /></Border>
                 <Border Classes="chip mapped" IsVisible="{Binding IsMapped}"><TextBlock Text="MAPPED" /></Border>
                 <Border Classes="chip map" IsVisible="{Binding IsWorthMapping}" ToolTip.Tip="Worth mapping"><TextBlock Text="MAP" /></Border>
+                <Border Classes="chip unmapped" IsVisible="{Binding IsUnmapped}" ToolTip.Tip="Not mapped by anyone yet"><TextBlock Text="UNMAPPED" /></Border>
                 <Border Classes="chip bio" Classes.done="{Binding IsBioDone}" IsVisible="{Binding HasBio}" ToolTip.Tip="{Binding BioTip}"><TextBlock Text="{Binding BioText}" /></Border>
                 <Border Classes="chip geo" IsVisible="{Binding HasGeo}" ToolTip.Tip="Geological signals"><TextBlock Text="{Binding GeoText}" /></Border>
                 <Border Classes="chip plain" IsVisible="{Binding IsTwin}" ToolTip.Tip="{Binding TwinTip}"><TextBlock Text="BINARY" /></Border>

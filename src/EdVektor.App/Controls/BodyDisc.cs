@@ -12,7 +12,9 @@ public enum DiscKind { Planet, Star, WhiteDwarf, Neutron, BlackHole }
 /// atmosphere, rings), not a photo.
 /// </summary>
 /// <param name="Landable">You can land on it: drawn with a blue ring around it.</param>
-public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, bool Bands, bool Rings, Color RingColor, int Seed, bool Landable = false)
+/// <param name="HighValue">Worth a lot to an explorer: drawn with a gold ring outside everything else.</param>
+public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, bool Bands, bool Rings, Color RingColor, int Seed, bool Landable = false,
+    bool HighValue = false)
 {
     public static BodyLook For(ScannedBody b)
     {
@@ -132,7 +134,7 @@ public sealed class BodyDisc : Avalonia.Controls.Control
     static BodyDisc()
     {
         AffectsRender<BodyDisc>(LookProperty, DiameterProperty, IsSelectedProperty);
-        AffectsMeasure<BodyDisc>(DiameterProperty, FrameProperty);
+        AffectsMeasure<BodyDisc>(LookProperty, DiameterProperty, FrameProperty);
     }
 
     public BodyLook? Look { get => GetValue(LookProperty); set => SetValue(LookProperty, value); }
@@ -143,6 +145,8 @@ public sealed class BodyDisc : Avalonia.Controls.Control
     protected override Size MeasureOverride(Size availableSize)
     {
         var s = Diameter * Frame;
+        // A gold ring can reach further than the frame leaves room for (small discs in lists): make room for it.
+        if (Look is { HighValue: true } look && look.Kind == DiscKind.Planet) s = Math.Max(s, 2 * OuterRadius(look, Diameter / 2) + 2);
         return new Size(s, s);
     }
 
@@ -224,10 +228,23 @@ public sealed class BodyDisc : Avalonia.Controls.Control
     /// <summary>How far from the centre a planet's drawing reaches: its air, or its landable ring.</summary>
     public static double OuterRadius(BodyLook look, double r)
     {
+        var reach = InnerReach(look, r);
+        return look.HighValue ? GoldRadius(reach, r) + GoldWidth(r) / 2 : reach;
+    }
+
+    /// <summary>How far the planet reaches without its gold ring.</summary>
+    private static double InnerReach(BodyLook look, double r)
+    {
         if (look.Landable)
             return r + (look.Atmosphere is null ? Math.Max(2.5, r * 0.2) : Math.Max(3.5, r * 0.3)) + Math.Clamp(r * 0.09, 1.3, 3) / 2;
         return look.Atmosphere is null ? r : r * 1.1;
     }
+
+    private static double GoldWidth(double r) => Math.Clamp(r * 0.12, 1.6, 3.5);
+    private static double GoldRadius(double reach, double r) => reach + Math.Max(2.5, r * 0.15) + GoldWidth(r) / 2;
+
+    private static readonly IBrush GoldGlow = new SolidColorBrush(Color.FromArgb(70, 0xE8, 0xC2, 0x5A));
+    private static readonly IBrush Gold = new SolidColorBrush(Color.FromArgb(0xF2, 0xE8, 0xC2, 0x5A));
 
     private static void DrawPlanet(DrawingContext ctx, Point c, double r, BodyLook look)
     {
@@ -259,6 +276,15 @@ public sealed class BodyDisc : Avalonia.Controls.Control
         {
             var gap = look.Atmosphere is null ? Math.Max(2.5, r * 0.2) : Math.Max(3.5, r * 0.3);
             ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#E64DA6FF")), Math.Clamp(r * 0.09, 1.3, 3)), c, r + gap, r + gap);
+        }
+
+        // High value: a gold ring outside everything, with a soft glow, so it is seen at a glance in every view.
+        if (look.HighValue)
+        {
+            var gr = GoldRadius(InnerReach(look, r), r);
+            var w = GoldWidth(r);
+            ctx.DrawEllipse(null, new Pen(GoldGlow, w * 2.6), c, gr, gr);
+            ctx.DrawEllipse(null, new Pen(Gold, w), c, gr, gr);
         }
     }
 

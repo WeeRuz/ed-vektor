@@ -236,7 +236,8 @@ public sealed class BodyRowViewModel : ObservableObject
         ShortName = body.Name.Equals(sys.Name, StringComparison.OrdinalIgnoreCase) ? "Main star"
             : body.Name.StartsWith(sys.Name + " ", StringComparison.OrdinalIgnoreCase) ? body.Name[(sys.Name.Length + 1)..]
             : body.Name;
-        Look = BodyLook.For(body);
+        IsHighValue = body.IsScanned && body.IsPlanet && body.TotalValue >= SystemViewOption.HighValueAt;
+        Look = BodyLook.For(body) with { HighValue = IsHighValue };
         SelectCommand = new RelayCommand(() => select(this));
         OpenBodyCommand = new RelayCommand(() => openBody?.Invoke(this));
         CanOpenBody = openBody is not null;
@@ -308,6 +309,29 @@ public sealed class BodyRowViewModel : ObservableObject
     /// <summary>The classes and terraformables explorers go for.</summary>
     public bool IsValuableType => Body.PlanetClass is "Earthlike body" or "Water world" or "Ammonia world" || Body.Terraformable;
 
+    /// <summary>Worth at least the high value threshold in all (Settings): a gold ring, a gold name, HIGH-VALUE.</summary>
+    public bool IsHighValue { get; }
+
+    /// <summary>Everything the body is worth: the scan, mapping it, and its exobiology.</summary>
+    public string TotalText => Body.IsScanned ? Format.CreditsShort(Body.TotalValue) : "";
+
+    public string TotalTip
+    {
+        get
+        {
+            var b = Body;
+            var lines = new List<string> { $"Scan: {Format.Credits(b.Value)}" };
+            if (b.MappedValue is { } mv)
+                lines.Add(b.Mapped ? "Mapped: included above" : $"Mapping adds: {Format.Credits(Math.Max(0, mv - b.Value))}");
+            if (b.BioValue > 0) lines.Add($"Exobiology sampled: {Format.Credits(b.BioValue)}{(b.WasFootfalled == false ? " (x5 first footfall)" : "")}");
+            if (b.BioEstimate > 0) lines.Add($"Exobiology not sampled yet: ≈ {Format.Credits(b.BioEstimate)}");
+            else if (b.BioSignals > 0 && b.Organics.Count < b.BioSignals) lines.Add("Species not sampled yet are not counted yet");
+            lines.Add($"In all: ≈ {Format.Credits(b.TotalValue)}");
+            if (IsHighValue) lines.Add($"High value (at least {Format.CreditsShort(SystemViewOption.HighValueAt)})");
+            return string.Join("\n", lines);
+        }
+    }
+
     public bool IsWorthMapping => !Body.Mapped && Body.MappedValue >= CurrentSystemViewModel.WorthMapping;
     public bool IsMapped => Body.Mapped;
     public bool IsFirstDiscovery => Body.FirstDiscovery;
@@ -317,6 +341,20 @@ public sealed class BodyRowViewModel : ObservableObject
     public bool IsFirstFootfall => Body.Landable && Body.WasFootfalled == false;
     public bool HasBio => Body.BioSignals > 0;
     public bool HasGeo => Body.GeoSignals > 0;
+
+    /// <summary>A planet nobody has mapped yet, you included.</summary>
+    public bool IsUnmapped => Body.IsPlanet && Body.IsScanned && !Body.WasMapped && !Body.Mapped;
+
+    /// <summary>Signals other than biological ones (geological, human, Thargoid, Guardian, other).</summary>
+    public bool HasOtherSignals => Body.Signals.Any(s => s.Type != "Biological" && s.Count > 0);
+
+    /// <summary>Signals other than biological and geological, as short chips.</summary>
+    public IReadOnlyList<string> RareSignals => Body.Signals
+        .Where(s => s.Type is not ("Biological" or "Geological") && s.Count > 0)
+        .Select(s => $"{s.Type.ToUpperInvariant()} {s.Count}").ToList();
+
+    public string OtherSignalsTip => string.Join(", ", Body.Signals.Where(s => s.Type != "Biological" && s.Count > 0)
+        .Select(s => $"{s.Count} {s.Type.ToLowerInvariant()}"));
 
     public string BioText
     {
@@ -359,6 +397,8 @@ public sealed class BodyRowViewModel : ObservableObject
                 new("Value now", "≈ " + Format.Credits(b.Value)),
             };
             if (b.MappedValue is { } mv) f.Add(new(b.Mapped ? "Mapped value" : "If mapped", "≈ " + Format.Credits(mv)));
+            if (b.BioValue > 0) f.Add(new("Exobiology", "≈ " + Format.Credits(b.BioValue) + (b.WasFootfalled == false ? " · first footfall x5" : "")));
+            if (b.IsPlanet) f.Add(new("Worth in all", "≈ " + Format.Credits(b.TotalValue) + (IsHighValue ? " · high value" : "")));
             if (b.IsStar)
             {
                 f.Add(new("Mass", b.Mass.ToString("0.00##", Inv) + " solar masses"));

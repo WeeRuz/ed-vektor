@@ -122,6 +122,23 @@ public sealed class ScannedBody
         ? ExplorationValue.Planet(PlanetClass!, Terraformable, Mass, FirstDiscovery, true, FirstMapping, Mapped ? MappedEfficiently : true)
         : null;
 
+    /// <summary>
+    /// Exobiology on the body: the species you have sampled, at Vista Genomics prices, five times over where nobody
+    /// had set foot before you (the first footfall bonus). Species not sampled yet count through <see cref="BioEstimate"/>.
+    /// </summary>
+    public long BioValue => Organics.Values.Sum(o => ExobiologyValue.Of(o.Species) ?? 0) * (WasFootfalled == false ? 5 : 1);
+
+    /// <summary>
+    /// What the biological signals not sampled yet are likely worth. Nothing works it out yet (a genus and species
+    /// predictor will), so it stays 0 until then; it is part of <see cref="TotalValue"/> already.
+    /// </summary>
+    public long BioEstimate { get; set; }
+
+    /// <summary>
+    /// Everything the body is worth to an explorer: the scan, mapping it (whether done or not), and its exobiology.
+    /// </summary>
+    public long TotalValue => Math.Max(Value, MappedValue ?? 0) + BioValue + BioEstimate;
+
     /// <summary>The body this one orbits directly, if that is a star or planet.</summary>
     public int? ParentBodyId => Parents.Count > 0 && Parents[0].Kind is "Star" or "Planet" ? Parents[0].Id : null;
 
