@@ -267,4 +267,74 @@ public class PriceBookTests
         Assert.Equal(2, book.PlanTrades(q with { AreaLy = 10, MaxHopLy = 0 }).Markets);
         Assert.Empty(book.PlanTrades(q with { Cargo = 0 }).Best);
     }
+
+    [Fact]
+    public void Prices_far_off_the_average_are_deals_and_carriers_use_the_books_average()
+    {
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Far", [900, 0, 0], 2, "Coriolis", 2));
+        // meanPrice in Commodity() is 9500.
+        book.OnFeed("commodity/3", Commodity(1, "Normal", "Sol", "2026-11-22T10:00:00Z", ("gold", 9400, 9300, 100, 0), ("silver", 0, 9600, 0, 50)));
+        book.OnFeed("commodity/3", Commodity(2, "Paying", "Far", "2026-11-22T10:00:00Z", ("gold", 0, 19000, 0, 40), ("silver", 4000, 0, 900, 0)));
+        // A carrier from Spansh: no average of its own.
+        book.Put(new StoredMarket(3, "X9Z-1QQ", "Sol", "FleetCarrier", 'L', null, PriceSource.Spansh, new DateTimeOffset(2026, 11, 22, 9, 0, 0, TimeSpan.Zero),
+            book.Rows([("gold", 0, 30000, 0, 0, 10, 0, 0)])));
+
+        var paying = book.FindDeals(new DealQuery(StationBuys: true, MinRatio: 1.5, Origin: (0, 0, 0), Cargo: 100));
+        // The biggest gain on a load first: 40 t at Paying beats 10 t at the carrier.
+        Assert.Equal(["Paying", "X9Z-1QQ"], paying.Select(d => d.Market.Station));
+        Assert.Equal(2, paying[0].Ratio, 3);
+        Assert.Equal(900, paying[0].DistanceLy);
+        Assert.Equal(9500, paying[1].Average);
+        Assert.Equal((30000 - 9500) * 10, paying[1].Gain);
+
+        var cheap = Assert.Single(book.FindDeals(new DealQuery(false, 2, null)));
+        Assert.Equal("silver", cheap.Symbol);
+        Assert.Equal((9500 - 4000) * 100, cheap.Gain);
+
+        Assert.Single(book.FindDeals(new DealQuery(true, 1.5, (0, 0, 0), MaxDistanceLy: 100)));
+        Assert.Single(book.FindDeals(new DealQuery(true, 1.5, null, IncludeCarriers: false)));
+        Assert.Single(book.FindDeals(new DealQuery(true, 2.5, null)));
+    }
+
+    [Fact]
+    public void Alerts_fire_once_per_station_for_fresh_prices_only()
+    {
+        var now = new DateTimeOffset(2026, 11, 22, 10, 30, 0, TimeSpan.Zero);
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Far", [900, 0, 0], 2, "Coriolis", 2));
+        using var alerts = new PriceAlerts(book, () => (0, 0, 0), () => now);
+        var rule = new PriceAlert(Guid.NewGuid(), "gold", StationBuys: true, Price: 12000, MaxDistanceLy: 100, MinQuantity: 20);
+        alerts.SetRules([rule, rule with { Id = Guid.NewGuid(), Enabled = false }]);
+        var fired = new List<AlertHit>();
+        alerts.Fired += fired.Add;
+
+        book.OnFeed("commodity/3", Commodity(1, "Home", "Sol", "2026-11-22T10:00:00Z", ("gold", 0, 13000, 0, 50)));
+        var hit = Assert.Single(fired);
+        Assert.Equal("Home", hit.Station);
+        Assert.Equal(13000, hit.Price);
+        Assert.Equal(50, hit.Quantity);
+        Assert.Equal(0, hit.DistanceLy);
+        Assert.Contains("Gold bought for at least 12,000 CR within 100 ly", hit.Rule);
+
+        // The same station again within the hour: quiet.
+        book.OnFeed("commodity/3", Commodity(1, "Home", "Sol", "2026-11-22T10:10:00Z", ("gold", 0, 13500, 0, 50)));
+        Assert.Single(fired);
+        // Too far, too little demand, too low a price, too old: nothing.
+        book.OnFeed("commodity/3", Commodity(2, "Far", "Far", "2026-11-22T10:10:00Z", ("gold", 0, 20000, 0, 50)));
+        book.OnFeed("commodity/3", Commodity(4, "Small", "Sol", "2026-11-22T10:10:00Z", ("gold", 0, 20000, 0, 5)));
+        book.OnFeed("commodity/3", Commodity(5, "Low", "Sol", "2026-11-22T10:10:00Z", ("gold", 0, 11000, 0, 500)));
+        book.OnFeed("commodity/3", Commodity(6, "Old", "Sol", "2026-11-22T08:00:00Z", ("gold", 0, 20000, 0, 500)));
+        Assert.Single(fired);
+
+        // An hour on, it may fire again.
+        now = now.AddHours(1.1);
+        book.OnFeed("commodity/3", Commodity(1, "Home", "Sol", "2026-11-22T11:30:00Z", ("gold", 0, 14000, 0, 50)));
+        Assert.Equal(2, fired.Count);
+
+        // What meets the rule right now, from every kept price.
+        Assert.Equal(["Old", "Home"], alerts.MatchesNow(rule).Select(o => o.Market.Station));
+    }
 }

@@ -86,9 +86,9 @@ public class GalaxyRegionsTests
     }
 
     [Fact]
-    public void The_bundled_map_knows_where_Sol_is()
+    public async Task The_bundled_map_knows_where_Sol_is()
     {
-        var map = GalaxyRegions.Get().GetAwaiter().GetResult();
+        var map = await GalaxyRegions.Get();
         Assert.NotNull(map);
         Assert.Equal("Inner Orion Spur", map!.NameAt(0, 0));
         Assert.Equal("Galactic Centre", map.NameAt(Galaxy.CoreX, Galaxy.CoreZ));
