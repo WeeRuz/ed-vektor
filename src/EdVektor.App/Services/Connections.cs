@@ -2,6 +2,7 @@ using System.Net;
 using EdVektor.Services;
 using EdVektor.Services.Boxels;
 using EdVektor.Services.Eddn;
+using EdVektor.Services.Gec;
 using EdVektor.Services.Edsm;
 using EdVektor.Services.Spansh;
 using EdVektor.Services.Systems;
@@ -45,6 +46,7 @@ public sealed class Connections : IAsyncDisposable
         Plotter = new SpanshPlotter(_http, api.Spansh);
         Boxels = new BoxelLookup(Plotter, _http, api.Edsm);
         BoxelFinder = new BoxelFinder(Boxels);
+        Gec = new GecCatalog(_http, Path.Combine(state, "gec-pois.json"));
         // Clients first, so EDSM can catch up on what it missed when the history arrives.
         if (journal.Entries.Count > 0) Hub.OnHistory([.. journal.Entries]);
     }
@@ -65,6 +67,9 @@ public sealed class Connections : IAsyncDisposable
 
     /// <summary>Spansh and EDSM lookups of boxels (Scanners › Boxel).</summary>
     public BoxelLookup Boxels { get; }
+
+    /// <summary>EDAstro's Galactic Exploration Catalog (Scanners › Galaxy map), cached for a week.</summary>
+    public GecCatalog Gec { get; }
 
     /// <summary>The one boxel finder: only one search runs at a time.</summary>
     public BoxelFinder BoxelFinder { get; }

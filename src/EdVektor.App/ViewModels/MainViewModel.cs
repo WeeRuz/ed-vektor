@@ -342,7 +342,7 @@ public sealed class MainViewModel : ObservableObject
                     new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory)),
                 SectionId.Boxel => new BoxelViewModel(Connections, CurrentSystem, Routes, Boxels, ExplorationHistory, ShowCurrentRoute,
                     () => Navigate(SectionId.Accounts), _settings),
-                SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes),
+                SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),

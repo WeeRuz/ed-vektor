@@ -64,3 +64,34 @@ public class TravelLogTests
         Assert.Contains(Galaxy.Landmarks, l => l.Name == "Beagle Point" && Galaxy.DistanceFromSol(l.X, l.Y, l.Z) > 65000);
     }
 }
+
+public class GalaxyRegionsTests
+{
+    [Fact]
+    public void Finds_regions_and_their_borders()
+    {
+        // Two rows: region 1 on the left half, region 2 on the right; outside the map above.
+        List<(int, int)> row = [(1024, 1), (1024, 2)];
+        var map = GalaxyRegions.FromRows([row, row], [null, "Left", "Right"]);
+        var x = GalaxyRegions.OriginX + 10 * GalaxyRegions.Cell;
+        var z = GalaxyRegions.OriginZ + 0.5 * GalaxyRegions.Cell;
+        Assert.Equal("Left", map.NameAt(x, z));
+        Assert.Equal("Right", map.NameAt(GalaxyRegions.OriginX + 1500 * GalaxyRegions.Cell, z));
+        Assert.Null(map.NameAt(x, GalaxyRegions.OriginZ + 5 * GalaxyRegions.Cell));
+        Assert.Null(map.NameAt(GalaxyRegions.OriginX - 1, z));
+        // The line between them, two rows high.
+        Assert.Contains(map.Borders, b => b.X1 == b.X2 && Math.Abs(b.X1 - (GalaxyRegions.OriginX + 1024 * GalaxyRegions.Cell)) < 1e-6
+            && Math.Abs(b.Z2 - b.Z1 - 2 * GalaxyRegions.Cell) < 1e-6);
+        Assert.Equal(["Left", "Right"], map.Labels.Select(l => l.Name).Order());
+    }
+
+    [Fact]
+    public void The_bundled_map_knows_where_Sol_is()
+    {
+        var map = GalaxyRegions.Get().GetAwaiter().GetResult();
+        Assert.NotNull(map);
+        Assert.Equal("Inner Orion Spur", map!.NameAt(0, 0));
+        Assert.Equal("Galactic Centre", map.NameAt(Galaxy.CoreX, Galaxy.CoreZ));
+        Assert.Equal(42, map.Labels.Count);
+    }
+}

@@ -3,7 +3,13 @@ using Avalonia.Media;
 namespace EdVektor.App.ViewModels;
 
 /// <summary>A place on the galaxy map that can be pointed at, selected and flown to.</summary>
-public sealed record MapTarget(string Name, long? Address, double X, double Y, double Z);
+/// <param name="System">The system to plot to, when <paramref name="Name"/> is not one (a GEC point of interest).</param>
+/// <param name="GecId">The EDAstro GEC entry this is, if any.</param>
+public sealed record MapTarget(string Name, long? Address, double X, double Y, double Z, string? System = null, int? GecId = null)
+{
+    /// <summary>What to paste into the game's galaxy map.</summary>
+    public string SystemName => System ?? Name;
+}
 
 /// <summary>A leg of your travels between two places (x, z: the map's plane).</summary>
 /// <param name="Color">Index into <see cref="GalaxyScene.Palette"/>.</param>
@@ -13,7 +19,7 @@ public readonly record struct MapSegment(double X1, double Z1, double X2, double
 /// <summary>A system you have been to.</summary>
 public sealed record MapDot(MapTarget Target, int Color);
 
-public enum MapMarkKind { Landmark, Pin, Destination }
+public enum MapMarkKind { Landmark, Pin, Destination, Poi }
 
 /// <summary>A named place drawn with a symbol and its name.</summary>
 public sealed record MapMark(MapTarget Target, MapMarkKind Kind, string Label, string Note);
@@ -37,6 +43,9 @@ public sealed class GalaxyScene
     public MapTarget? You { get; init; }
     public MapTarget? Selected { get; init; }
     public bool SectorGrid { get; init; }
+
+    /// <summary>The galaxy's named regions, when that layer is on.</summary>
+    public Journal.GalaxyRegions? Regions { get; init; }
 
     /// <summary>How bright the painted galaxy is, 0 to 1.</summary>
     public double GalaxyOpacity { get; init; } = 1;

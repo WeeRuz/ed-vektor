@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using EdVektor.App.Services;
 using EdVektor.Journal;
+using EdVektor.Services.Gec;
 
 namespace EdVektor.App.ViewModels;
 
@@ -29,6 +30,10 @@ public sealed class GalaxyMapState
     public bool ShowLandmarks { get; set; } = true;
     public bool ShowPins { get; set; } = true;
     public bool SectorGrid { get; set; }
+    public bool ShowRegions { get; set; } = true;
+    public bool ShowGec { get; set; } = true;
+    /// <summary>GEC categories switched off.</summary>
+    public List<string> HiddenGecTypes { get; set; } = [];
     public double GalaxyBrightness { get; set; } = 0.8;
     public MapColoring Coloring { get; set; } = MapColoring.Age;
     public MapPeriod Period { get; set; } = MapPeriod.All;
@@ -50,6 +55,23 @@ public sealed class MapChoice(object value, string label, string tip, Action sel
 /// <summary>A colour in the legend.</summary>
 public sealed record LegendItem(IBrush Brush, string Label);
 
+/// <summary>A GEC category that can be shown or hidden.</summary>
+public sealed class GecTypeToggle(string type, int count, bool shown, Action<GecTypeToggle> changed) : ObservableObject
+{
+    private bool _isShown = shown;
+    public string Type { get; } = type;
+    public int Count { get; } = count;
+    public string Label => $"{Type} ({Count})";
+    public bool IsShown
+    {
+        get => _isShown;
+        set
+        {
+            if (Set(ref _isShown, value)) changed(this);
+        }
+    }
+}
+
 /// <summary>A search hit.</summary>
 public sealed record MapSearchHit(MapTarget Target, string Kind);
 
@@ -65,6 +87,10 @@ public sealed class GalaxyMapViewModel : ObservableObject
     private readonly TravelService _travel;
     private readonly ExplorationHistoryService _history;
     private readonly RouteService _routes;
+    private readonly GecCatalog? _gec;
+    private GecState _gecState = GecState.Empty;
+    private GalaxyRegions? _regions;
+    private bool _gecLoading;
     private readonly GalaxyMapState _state;
     private readonly DispatcherTimer _saveTimer;
     private readonly DispatcherTimer _rebuildTimer;
@@ -84,13 +110,15 @@ public sealed class GalaxyMapViewModel : ObservableObject
     ];
     private static readonly Color GapColor = Color.Parse("#5055687A");
 
-    public GalaxyMapViewModel(TravelService travel, ExplorationHistoryService history, RouteService routes)
+    public GalaxyMapViewModel(TravelService travel, ExplorationHistoryService history, RouteService routes, GecCatalog? gec = null)
     {
+        _gec = gec;
         _travel = travel;
         _history = history;
         _routes = routes;
         _state = SavedState.Load<GalaxyMapState>(StateFile) ?? new GalaxyMapState();
         _state.Pins ??= [];
+        _state.HiddenGecTypes ??= [];
 
         Camera = new GalaxyCamera();
         if (_state.HasCamera && _state.Scale > 0)
@@ -144,6 +172,14 @@ public sealed class GalaxyMapViewModel : ObservableObject
         if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Exit += (_, _) => { if (_saveTimer.IsEnabled) SaveNow(); };
 
+        RefreshGecCommand = new RelayCommand(() => _ = LoadGec(force: true));
+        GalaxyRegions.Get().ContinueWith(t =>
+        {
+            _regions = t.Result;
+            Rebuild();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+        _ = LoadGec(force: false);
+
         travel.Changed += SoonRebuild;
         history.Changed += SoonRebuild;
         routes.Changed += SoonRebuild;
@@ -164,6 +200,7 @@ public sealed class GalaxyMapViewModel : ObservableObject
     public RelayCommand TogglePinCommand { get; }
     public RelayCommand FlyToSelectedCommand { get; }
     public RelayCommand ClearSelectionCommand { get; }
+    public RelayCommand RefreshGecCommand { get; }
 
     // ---- Layers ------------------------------------------------------------------------------------------------
 
@@ -173,6 +210,52 @@ public sealed class GalaxyMapViewModel : ObservableObject
     public bool ShowLandmarks { get => _state.ShowLandmarks; set => Toggle(v => _state.ShowLandmarks = v, _state.ShowLandmarks, value); }
     public bool ShowPins { get => _state.ShowPins; set => Toggle(v => _state.ShowPins = v, _state.ShowPins, value); }
     public bool SectorGrid { get => _state.SectorGrid; set => Toggle(v => _state.SectorGrid = v, _state.SectorGrid, value); }
+    public bool ShowRegions { get => _state.ShowRegions; set => Toggle(v => _state.ShowRegions = v, _state.ShowRegions, value); }
+    public bool ShowGec { get => _state.ShowGec; set => Toggle(v => _state.ShowGec = v, _state.ShowGec, value); }
+
+    // ---- EDAstro GEC ------------------------------------------------------------------------------------------
+
+    /// <summary>The GEC categories, with how many points each has.</summary>
+    public ObservableCollection<GecTypeToggle> GecTypes { get; } = [];
+    public string GecStatus { get; private set; } = "";
+    public bool GecHasError { get; private set; }
+
+    private async Task LoadGec(bool force)
+    {
+        if (_gec is null || _gecLoading) return;
+        _gecLoading = true;
+        GecStatus = force || _gecState.Pois.Count == 0 ? "Reading points of interest from EDAstro…" : GecStatus;
+        OnPropertyChanged(nameof(GecStatus));
+        try
+        {
+            _gecState = await _gec.LoadAsync(force);
+        }
+        finally
+        {
+            _gecLoading = false;
+        }
+        GecTypes.Clear();
+        foreach (var g in _gecState.Pois.GroupBy(p => p.Type).OrderByDescending(g => g.Count()))
+            GecTypes.Add(new GecTypeToggle(g.Key, g.Count(), !_state.HiddenGecTypes.Contains(g.Key), OnGecType));
+        var count = _gecState.Pois.Count.ToString("#,0", Inv);
+        GecStatus = _gecState.Pois.Count == 0
+            ? _gecState.Error is { } e ? $"No points of interest yet: {e}." : "No points of interest yet."
+            : $"{count} points, read {_gecState.Fetched?.ToLocalTime():yyyy-MM-dd}" + (_gecState.Error is { } err ? $". Not refreshed: {err}." : "");
+        GecHasError = _gecState.Error is not null;
+        OnPropertyChanged(nameof(GecStatus));
+        OnPropertyChanged(nameof(GecHasError));
+        Rebuild();
+    }
+
+    private void OnGecType(GecTypeToggle t)
+    {
+        _state.HiddenGecTypes.Remove(t.Type);
+        if (!t.IsShown) _state.HiddenGecTypes.Add(t.Type);
+        Save();
+        Rebuild();
+    }
+
+    private GecPoi? GecOf(MapTarget t) => t.GecId is { } id ? _gecState.Pois.FirstOrDefault(p => p.Id == id) : null;
 
     /// <summary>0 to 100: how bright the painted galaxy is.</summary>
     public double GalaxyBrightness
@@ -331,6 +414,10 @@ public sealed class GalaxyMapViewModel : ObservableObject
         if (_state.ShowLandmarks)
             foreach (var l in Galaxy.Landmarks)
                 marks.Add(new MapMark(new MapTarget(l.System, null, l.X, l.Y, l.Z), MapMarkKind.Landmark, l.Name, l.Note));
+        if (_state.ShowGec)
+            foreach (var poi in _gecState.Pois)
+                if (!_state.HiddenGecTypes.Contains(poi.Type))
+                    marks.Add(new MapMark(new MapTarget(poi.Name, null, poi.X, poi.Y, poi.Z, poi.System, poi.Id), MapMarkKind.Poi, poi.Name, poi.Summary));
         if (_state.ShowPins)
             foreach (var pin in _state.Pins)
                 marks.Add(new MapMark(new MapTarget(pin.Name, pin.Address, pin.X, pin.Y, pin.Z), MapMarkKind.Pin, pin.Name, "Your pin"));
@@ -348,6 +435,7 @@ public sealed class GalaxyMapViewModel : ObservableObject
             Selected = _state.Selected,
             SectorGrid = _state.SectorGrid,
             GalaxyOpacity = _state.GalaxyBrightness,
+            Regions = _state.ShowRegions ? _regions : null,
         };
 
         // Numbers for the period.
@@ -356,6 +444,8 @@ public sealed class GalaxyMapViewModel : ObservableObject
             ? "No jumps in the journal yet"
             : $"{jumps.ToString("#,0", Inv)} jumps · {jumped.ToString("#,0", Inv)} ly · {visited.ToString("#,0", Inv)} systems";
         FarthestText = farthest is { } fa ? $"Farthest from Sol: {fa.Name}, {Galaxy.DistanceFromSol(fa.X, fa.Y, fa.Z).ToString("#,0", Inv)} ly" : "";
+        YouRegionText = you is not null && _regions?.NameAt(you.X, you.Z) is { } region ? $"You are in {region}" : "";
+        OnPropertyChanged(nameof(YouRegionText));
         PeriodNote = _state.Period == MapPeriod.SinceSale && LastSale is null ? "You have not sold exploration data yet: showing everything." : "";
         OnPropertyChanged(nameof(StatsText));
         OnPropertyChanged(nameof(FarthestText));
@@ -376,6 +466,7 @@ public sealed class GalaxyMapViewModel : ObservableObject
 
     public string StatsText { get; private set; } = "";
     public string FarthestText { get; private set; } = "";
+    public string YouRegionText { get; private set; } = "";
     public string PeriodNote { get; private set; } = "";
     public bool HasPeriodNote => PeriodNote.Length > 0;
     public bool HasRoute => Scene.Route.Count > 1;
@@ -418,7 +509,7 @@ public sealed class GalaxyMapViewModel : ObservableObject
         {
             Palette = Scene.Palette, Segments = Scene.Segments, Dots = Scene.Dots, Route = Scene.Route,
             RouteIndex = Scene.RouteIndex, Marks = Scene.Marks, You = Scene.You, Selected = target,
-            SectorGrid = Scene.SectorGrid, GalaxyOpacity = Scene.GalaxyOpacity,
+            SectorGrid = Scene.SectorGrid, GalaxyOpacity = Scene.GalaxyOpacity, Regions = Scene.Regions,
         };
         RefreshSelection();
     }
@@ -433,6 +524,13 @@ public sealed class GalaxyMapViewModel : ObservableObject
     public string DataText { get; private set; } = "";
     public bool HasDataText => DataText.Length > 0;
     public bool IsPinned { get; private set; }
+    /// <summary>The system, when the selection is a named point of interest in it.</summary>
+    public string SelectedSystem { get; private set; } = "";
+    public bool HasSelectedSystem => SelectedSystem.Length > 0;
+    public string RegionText { get; private set; } = "";
+    public string GecSummary { get; private set; } = "";
+    public string GecUrl { get; private set; } = "";
+    public bool IsGec => GecUrl.Length > 0;
     public string PinLabel => IsPinned ? "Unpin" : "Pin";
 
     private void RefreshSelection()
@@ -445,17 +543,23 @@ public sealed class GalaxyMapViewModel : ObservableObject
         var landmark = Galaxy.Landmarks.FirstOrDefault(l => string.Equals(l.System, t.Name, StringComparison.OrdinalIgnoreCase));
         var destination = Scene.Route.Count > 1 && Same(Scene.Route[^1], t);
         var you = Scene.You is { } y && Same(y, t);
-        SelectedWhat = you ? "You are here"
+        var gec = GecOf(t);
+        SelectedWhat = gec is not null ? gec.Type + (gec.Type2 is { } t2 ? " · " + t2 : "") + (gec.Rare ? " · rare" : "")
+            : you ? "You are here"
             : landmark is not null ? landmark.Note
             : destination ? "End of the current route"
             : Scene.Route.Any(r => Same(r, t)) ? "On the current route"
             : "";
+        SelectedSystem = t.System is { } sys && !string.Equals(sys, t.Name, StringComparison.OrdinalIgnoreCase) ? sys : "";
+        RegionText = _regions?.NameAt(t.X, t.Z) ?? "—";
+        GecSummary = gec?.Summary ?? "";
+        GecUrl = gec?.Url ?? "";
         SelectedCoords = $"{t.X.ToString("#,0", Inv)} / {t.Y.ToString("#,0", Inv)} / {t.Z.ToString("#,0", Inv)}";
         FromYouText = Scene.You is { } me && !you ? Ly(Dist(me, t)) : "—";
         FromSolText = Ly(Galaxy.DistanceFromSol(t.X, t.Y, t.Z));
         FromCoreText = Ly(Galaxy.DistanceFromCore(t.X, t.Y, t.Z));
 
-        var visits = _travel.Points.Where(p => t.Address is { } a && p.Address is { } b ? a == b : string.Equals(p.Name, t.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        var visits = _travel.Points.Where(p => t.Address is { } a && p.Address is { } b ? a == b : string.Equals(p.Name, t.SystemName, StringComparison.OrdinalIgnoreCase)).ToList();
         VisitsText = visits.Count == 0 ? "Not visited"
             : visits.Count == 1 ? $"Visited {visits[0].Time.ToLocalTime():yyyy-MM-dd}"
             : $"{visits.Count} visits, last {visits[^1].Time.ToLocalTime():yyyy-MM-dd}";
@@ -472,6 +576,7 @@ public sealed class GalaxyMapViewModel : ObservableObject
                  {
                      nameof(SelectedName), nameof(SelectedWhat), nameof(SelectedCoords), nameof(FromYouText), nameof(FromSolText),
                      nameof(FromCoreText), nameof(VisitsText), nameof(DataText), nameof(HasDataText), nameof(IsPinned), nameof(PinLabel),
+                     nameof(SelectedSystem), nameof(HasSelectedSystem), nameof(RegionText), nameof(GecSummary), nameof(IsGec), nameof(GecUrl),
                  })
             OnPropertyChanged(name);
     }
@@ -481,7 +586,7 @@ public sealed class GalaxyMapViewModel : ObservableObject
         if (_state.Selected is not { } t) return;
         var pin = _state.Pins.FirstOrDefault(p => Same(p, t));
         if (pin is not null) _state.Pins.Remove(pin);
-        else _state.Pins.Add(new MapPin(t.Name, t.Address, t.X, t.Y, t.Z, DateTimeOffset.UtcNow));
+        else _state.Pins.Add(new MapPin(t.SystemName, t.Address, t.X, t.Y, t.Z, DateTimeOffset.UtcNow));
         if (pin is null && !_state.ShowPins)
         {
             _state.ShowPins = true;
@@ -492,10 +597,12 @@ public sealed class GalaxyMapViewModel : ObservableObject
     }
 
     private static bool Same(MapTarget a, MapTarget b) =>
-        a.Address is { } x && b.Address is { } y ? x == y : string.Equals(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+        a.GecId is { } g && b.GecId is { } h ? g == h
+        : a.Address is { } x && b.Address is { } y ? x == y
+        : string.Equals(a.SystemName, b.SystemName, StringComparison.OrdinalIgnoreCase);
 
     private static bool Same(MapPin a, MapTarget b) =>
-        a.Address is { } x && b.Address is { } y ? x == y : string.Equals(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+        a.Address is { } x && b.Address is { } y ? x == y : string.Equals(a.Name, b.SystemName, StringComparison.OrdinalIgnoreCase);
 
     private static double Dist(MapTarget a, MapTarget b) =>
         Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
@@ -526,7 +633,12 @@ public sealed class GalaxyMapViewModel : ObservableObject
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             IEnumerable<MapSearchHit> All()
             {
-                foreach (var m in Scene.Marks) yield return new(m.Target, m.Kind switch { MapMarkKind.Pin => "Pin", MapMarkKind.Destination => "Route end", _ => "Landmark" });
+                foreach (var m in Scene.Marks.Where(m => m.Kind != MapMarkKind.Poi))
+                    yield return new(m.Target, m.Kind switch { MapMarkKind.Pin => "Pin", MapMarkKind.Destination => "Route end", _ => "Landmark" });
+                foreach (var poi in _gecState.Pois)
+                {
+                    yield return new(new MapTarget(poi.Name, null, poi.X, poi.Y, poi.Z, poi.System, poi.Id), "GEC");
+                }
                 foreach (var l in Galaxy.Landmarks) yield return new(new MapTarget(l.System, null, l.X, l.Y, l.Z), "Landmark");
                 foreach (var r in Scene.Route) yield return new(r, "Route");
                 for (var i = _travel.Points.Count - 1; i >= 0; i--)
@@ -536,7 +648,8 @@ public sealed class GalaxyMapViewModel : ObservableObject
                 }
             }
             foreach (var hit in All()
-                         .Where(h => h.Target.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
+                         .Where(h => h.Target.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                     || h.Target.System?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
                          .OrderBy(h => h.Target.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
             {
                 if (!seen.Add(hit.Target.Name)) continue;

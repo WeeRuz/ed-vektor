@@ -233,6 +233,7 @@ public sealed class GalaxyMapControl : Control
 
         DrawGalaxy(ctx, scene);
         DrawGrid(ctx, view, scene);
+        DrawRegions(ctx, view, scene);
         DrawPath(ctx, view, scene);
         DrawDots(ctx, view, scene);
         DrawRoute(ctx, view, scene);
@@ -271,6 +272,40 @@ public sealed class GalaxyMapControl : Control
         {
             var pen = new Pen(new SolidColorBrush(Color.FromArgb(70, 199, 146, 255)), 1, new DashStyle([4, 4], 0));
             Lines(ctx, view, pen, Galaxy.SectorSize, Galaxy.SectorOriginX, Galaxy.SectorOriginZ);
+        }
+    }
+
+    private void DrawRegions(DrawingContext ctx, Rect view, GalaxyScene scene)
+    {
+        if (scene.Regions is not { } regions) return;
+        var keep = view.Inflate(4);
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            foreach (var b in regions.Borders)
+            {
+                var a = ToScreen(b.X1, b.Z1);
+                var e = ToScreen(b.X2, b.Z2);
+                if (!keep.Intersects(Box(a, e).Inflate(1))) continue;
+                c.BeginFigure(a, false);
+                c.LineTo(e);
+                c.EndFigure(false);
+            }
+        }
+        var line = Color.FromArgb(90, 199, 146, 255);
+        ctx.DrawGeometry(null, new Pen(new SolidColorBrush(line), 1), g);
+        // Names in the middle of each region, sized to fit; small regions get theirs as the map zooms in.
+        var text = new SolidColorBrush(Color.FromArgb(150, 214, 190, 255));
+        foreach (var l in regions.Labels)
+        {
+            var room = l.Room * S;
+            if (room < 34) continue;
+            var p = ToScreen(l.X, l.Z);
+            if (!view.Inflate(200).Contains(p)) continue;
+            var size = Math.Clamp(room / 5, 10, 17);
+            var ft = Text(l.Name.ToUpperInvariant(), size, text, mono: true);
+            if (ft.Width > room * 2.6) continue;
+            ctx.DrawText(ft, new Point(p.X - ft.Width / 2, p.Y - ft.Height / 2));
         }
     }
 
@@ -423,12 +458,24 @@ public sealed class GalaxyMapControl : Control
         var landmark = Res("TextBrush", Brushes.White);
         var gold = Res("GoldBrush", Brushes.Gold);
         var accent = Res("AccentSoftBrush", Brushes.Cyan);
+        var poi = Res("InfoBrush", Brushes.CornflowerBlue);
         var dark = new SolidColorBrush(Color.FromRgb(5, 8, 12));
-        // Pins and the destination first, so their names win a crowded spot.
-        foreach (var m in scene.Marks.OrderBy(m => m.Kind == MapMarkKind.Landmark))
+        var poiCells = new HashSet<long>();
+        // Pins and the destination first, so their names win a crowded spot; then landmarks, then GEC points.
+        foreach (var m in scene.Marks.OrderBy(m => m.Kind switch { MapMarkKind.Landmark => 1, MapMarkKind.Poi => 2, _ => 0 }))
         {
             var p = ToScreen(m.Target.X, m.Target.Z);
             if (!view.Inflate(60).Contains(p)) continue;
+            if (m.Kind == MapMarkKind.Poi)
+            {
+                // Hundreds of them: one marker per few pixels, names only once the map is close enough to read them.
+                var cell = ((long)Math.Floor(p.X / 5) << 32) | (uint)(int)Math.Floor(p.Y / 5);
+                if (!poiCells.Add(cell)) continue;
+                ctx.DrawEllipse(dark, new Pen(poi, 1.4), p, 3.6, 3.6);
+                ctx.DrawEllipse(poi, null, p, 1.3, 1.3);
+                if (S >= 0.05) Label(ctx, placed, p, 8, m.Label, poi);
+                continue;
+            }
             var brush = m.Kind switch { MapMarkKind.Pin => gold, MapMarkKind.Destination => accent, _ => landmark };
             var pen = new Pen(brush, 1.5);
             switch (m.Kind)
