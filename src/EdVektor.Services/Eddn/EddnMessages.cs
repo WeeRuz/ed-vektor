@@ -19,9 +19,10 @@ public sealed record EddnMessage(string Schema, JsonObject Envelope, DateTimeOff
 /// SystemAddress matches it. Otherwise the message is dropped: no data is better than wrong data.</item>
 /// <item>Beta clients and test builds go to the /test schemas.</item>
 /// </list>
-/// navroute/1 and commodity/3 need the companion file (NavRoute.json, Market.json) put in the event's data first
+/// navroute/1, commodity/3, outfitting/2 and shipyard/2 need the companion file (NavRoute.json, Market.json,
+/// Outfitting.json, Shipyard.json) put in the event's data first
 /// (<see cref="EddnClient"/> does that); fsssignaldiscovered/1 is built from a batch of events (<see cref="Signals"/>).
-/// Not built yet: outfitting, shipyard and fcmaterials.
+/// Not built: fcmaterials (carrier bartender), not wanted for now.
 /// </remarks>
 public static class EddnMessages
 {
@@ -58,6 +59,8 @@ public static class EddnMessages
             "CodexEntry" => ("codexentry/1", Codex(ev)),
             "NavRoute" => ("navroute/1", Route(ev)),
             "Market" => ("commodity/3", Commodity(ev)),
+            "Outfitting" => ("outfitting/2", Outfitting(ev)),
+            "Shipyard" => ("shipyard/2", Shipyard(ev)),
             "ApproachSettlement" => ("approachsettlement/1", Settlement(ev)),
             "ScanOrganic" => ("scanorganic/1", Organic(ev)),
             "DockingGranted" => ("dockinggranted/1", Pick(ev.Data, ["MarketID", "StationName", "StationType", "LandingPad"], required: ["MarketID", "StationName"])),
@@ -141,6 +144,46 @@ public static class EddnMessages
         }
         return new JsonObject { ["timestamp"] = ev.Data["timestamp"]?.DeepClone(), ["event"] = "NavRoute", ["Route"] = stops };
     }
+
+    /// <summary>outfitting/2: the modules for sale (Outfitting.json): weapons, internals and armour only, as EDDN asks.</summary>
+    private static JsonObject? Outfitting(LiveEvent ev)
+    {
+        var d = ev.Data;
+        if (Station(d) is not { } m || d["Items"] is not JsonArray items) return null;
+        var modules = items.OfType<JsonObject>().Select(i => Str(i, "Name")).OfType<string>()
+            .Where(n => (n.StartsWith("hpt_", StringComparison.OrdinalIgnoreCase) || n.StartsWith("int_", StringComparison.OrdinalIgnoreCase)
+                         || n.Contains("_armour_", StringComparison.OrdinalIgnoreCase))
+                        && !n.Equals("int_planetapproachsuite", StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal).ToList();
+        if (modules.Count == 0) return null;
+        m["modules"] = new JsonArray([.. modules.Select(n => (JsonNode)n)]);
+        return m;
+    }
+
+    /// <summary>shipyard/2: the ships for sale (Shipyard.json).</summary>
+    private static JsonObject? Shipyard(LiveEvent ev)
+    {
+        var d = ev.Data;
+        if (Station(d) is not { } m || d["PriceList"] is not JsonArray list) return null;
+        var ships = list.OfType<JsonObject>().Select(i => Str(i, "ShipType")).OfType<string>().Where(n => n.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal).ToList();
+        if (ships.Count == 0) return null;
+        m["ships"] = new JsonArray([.. ships.Select(n => (JsonNode)n)]);
+        if (d["AllowCobraMkIV"] is { } cobra) m["allowCobraMkIV"] = cobra.DeepClone();
+        return m;
+    }
+
+    /// <summary>The station part shared by outfitting/2 and shipyard/2.</summary>
+    private static JsonObject? Station(JsonObject d) =>
+        Long(d, "MarketID") is null || Str(d, "StationName") is not { Length: > 0 } || Str(d, "StarSystem") is not { Length: > 0 }
+            ? null
+            : new JsonObject
+            {
+                ["timestamp"] = d["timestamp"]?.DeepClone(),
+                ["systemName"] = d["StarSystem"]!.DeepClone(),
+                ["stationName"] = d["StationName"]!.DeepClone(),
+                ["marketId"] = d["MarketID"]!.DeepClone(),
+            };
 
     /// <summary>commodity/3: the market from Market.json. Limpets and other non-market goods are left out.</summary>
     private static JsonObject? Commodity(LiveEvent ev)

@@ -155,6 +155,25 @@ public class EddnMessagesTests
         Assert.DoesNotContain("_Localised", m.Envelope.ToJsonString());
         Assert.DoesNotContain("TimeRemaining", m.Envelope.ToJsonString());
     }
+    [Fact]
+    public void Outfitting_and_shipyard_list_what_is_for_sale()
+    {
+        var o = Message(EddnMessages.Build(TestJournal.Live("""
+            {"timestamp":"2026-11-20T10:09:00Z","event":"Outfitting","MarketID":42,"StationName":"Abe Ring","StarSystem":"Sol","Horizons":true,
+             "Items":[{"id":1,"Name":"int_shieldgenerator_size2_class1","BuyPrice":1980},{"id":2,"Name":"hpt_pulselaser_fixed_small","BuyPrice":2200},
+                      {"id":3,"Name":"sidewinder_armour_grade1","BuyPrice":0},{"id":4,"Name":"int_planetapproachsuite","BuyPrice":500},{"id":5,"Name":"decal_explorer_ranger","BuyPrice":0}]}
+            """), Release, false)!);
+        Assert.Equal(["hpt_pulselaser_fixed_small", "int_shieldgenerator_size2_class1", "sidewinder_armour_grade1"], ((JsonArray)o["modules"]!).Select(n => (string)n!));
+        Assert.Equal("Sol", (string)o["systemName"]!);
+
+        var s = Message(EddnMessages.Build(TestJournal.Live("""
+            {"timestamp":"2026-11-20T10:09:00Z","event":"Shipyard","MarketID":42,"StationName":"Abe Ring","StarSystem":"Sol","Horizons":true,"AllowCobraMkIV":false,
+             "PriceList":[{"id":1,"ShipType":"sidewinder","ShipPrice":32000},{"id":2,"ShipType":"adder","ShipType_Localised":"Adder","ShipPrice":87808}]}
+            """), Release, false)!);
+        Assert.Equal(["adder", "sidewinder"], ((JsonArray)s["ships"]!).Select(n => (string)n!));
+        Assert.False((bool)s["allowCobraMkIV"]!);
+        Assert.Null(EddnMessages.Build(TestJournal.Live("""{"timestamp":"2026-11-20T10:09:00Z","event":"Shipyard","MarketID":42,"StationName":"Abe Ring","StarSystem":"Sol"}"""), Release, false));
+    }
 }
 
 public class EddnClientTests
