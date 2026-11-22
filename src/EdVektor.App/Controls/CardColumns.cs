@@ -7,7 +7,8 @@ namespace EdVektor.App.Controls;
 /// Lays cards out in side-by-side columns, each column stacked top to bottom. A card goes in the
 /// column named by <c>CardColumns.Column</c>; cards without one take turns. When the panel is too
 /// narrow for every column to get <see cref="MinColumnWidth"/>, it falls back to fewer columns and
-/// the cards keep their order. Cards never move between columns as their content grows.
+/// the cards keep their order. Cards never move between columns as their content grows. The last card of each
+/// column stretches so that all columns end at the same height.
 /// </summary>
 public sealed class CardColumns : Panel
 {
@@ -90,13 +91,27 @@ public sealed class CardColumns : Panel
     {
         var count = ColumnCount(finalSize.Width);
         var colWidth = ColumnWidth(finalSize.Width, count);
+        var placed = Placement(count).ToList();
+
+        // Every column ends at the same line (WeeRuz: no ragged gaps): the last card of a shorter column grows to meet
+        // the tallest column. With one column nothing grows.
+        var bottoms = new double[count];
+        var last = new Control?[count];
+        foreach (var (child, column) in placed)
+        {
+            if (last[column] is not null) bottoms[column] += Spacing;
+            bottoms[column] += child.DesiredSize.Height;
+            last[column] = child;
+        }
+        var bottom = count > 1 ? bottoms.Max() : 0;
+
         var tops = new double[count];
         var used = new bool[count];
-
-        foreach (var (child, column) in Placement(count))
+        foreach (var (child, column) in placed)
         {
             if (used[column]) tops[column] += Spacing;
             var height = child.DesiredSize.Height;
+            if (count > 1 && child == last[column]) height += bottom - bottoms[column];
             child.Arrange(new Rect(column * (colWidth + Spacing), tops[column], colWidth, height));
             tops[column] += height;
             used[column] = true;
