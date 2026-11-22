@@ -53,7 +53,7 @@ public static class Sections
         new(SectionId.Exobiology, "Exobiology", "Scanners", "Icon.Exobiology",
             "Species on nearby bodies, samples taken and payouts.", "bio organics genus species sample vista"),
         new(SectionId.GalaxyMap, "Galaxy map", "Scanners", "Icon.GalaxyMap",
-            "Where you have been, drawn on the galaxy.", "map travel history"),
+            "The whole galaxy: your path through it, the current route, landmarks and your pins.", "map travel history path route pin landmark poi sector"),
         new(SectionId.Discoveries, "Discoveries", "Scanners", "Icon.Cartographic",
             "Bodies you discovered or mapped first, and your first footfalls.", "first discovered mapped footfall tags"),
 
