@@ -19,7 +19,7 @@ public partial class ExobiologyView : UserControl
             SureBodyRow b => b.FullName,
             _ => null,
         };
-        if (name is not null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(name);
+        if (name is not null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) { await clipboard.SetTextAsync(name); Controls.Copy.Flash(sender); }
     }
 
     /// <summary>Opens the button's Tag (a web address) in the browser.</summary>

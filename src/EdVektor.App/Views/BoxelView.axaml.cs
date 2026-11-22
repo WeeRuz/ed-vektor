@@ -18,13 +18,13 @@ public partial class BoxelView : UserControl
             FinderBoxelRow f => f.Name,
             _ => null,
         };
-        if (name is not null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(name);
+        if (name is not null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) { await clipboard.SetTextAsync(name); Controls.Copy.Flash(sender); }
     }
 
     /// <summary>Copies the button's Tag.</summary>
     private async void OnCopy(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (sender is Control { Tag: string { Length: > 0 } text } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            await clipboard.SetTextAsync(text);
+            { await clipboard.SetTextAsync(text); Controls.Copy.Flash(sender); }
     }
 }

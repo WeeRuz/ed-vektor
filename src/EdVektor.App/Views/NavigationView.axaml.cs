@@ -14,7 +14,7 @@ public partial class NavigationView : UserControl
     {
         if (sender is Control { DataContext: RouteStopRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            await clipboard.SetTextAsync(row.Name);
+            { await clipboard.SetTextAsync(row.Name); Controls.Copy.Flash(sender); }
             (DataContext as NavigationViewModel)?.ShowCopied(row.Name);
         }
     }
@@ -23,14 +23,14 @@ public partial class NavigationView : UserControl
     private async void CopyPlottedName(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: PlottedJumpRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            await clipboard.SetTextAsync(row.Name);
+            { await clipboard.SetTextAsync(row.Name); Controls.Copy.Flash(sender); }
     }
 
     /// <summary>Same for a neutron waypoint.</summary>
     private async void CopyWaypointName(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: NeutronStopRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            await clipboard.SetTextAsync(row.Name);
+            { await clipboard.SetTextAsync(row.Name); Controls.Copy.Flash(sender); }
     }
 
     /// <summary>Enter in the via box adds the system.</summary>
@@ -45,7 +45,7 @@ public partial class NavigationView : UserControl
     private async void CopyCarrierName(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: CarrierJumpRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            await clipboard.SetTextAsync(row.Name);
+            { await clipboard.SetTextAsync(row.Name); Controls.Copy.Flash(sender); }
     }
 
     /// <summary>Enter in the carrier's stop box adds the system.</summary>
@@ -65,7 +65,7 @@ public partial class NavigationView : UserControl
             RichesBodyRow b => b.FullName,
             _ => null,
         };
-        if (name is not null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(name);
+        if (name is not null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) { await clipboard.SetTextAsync(name); Controls.Copy.Flash(sender); }
     }
 
     /// <summary>Opens the button's Tag (a web address) in the browser.</summary>
