@@ -59,7 +59,7 @@ public sealed record OfferQuery(
 /// come from the journal and the feed, so offers can be sorted by distance. Kept on disk between runs, so the prices
 /// stay when the feed is off; each market carries its age. Thread-safe.
 /// </summary>
-public sealed class PriceBook
+public sealed partial class PriceBook
 {
     public const int MaxMarkets = 40_000;
     public const int MaxSystems = 400_000;

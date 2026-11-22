@@ -215,7 +215,7 @@ public sealed class TradeTracker
     public static readonly IReadOnlySet<string> Events = new HashSet<string>(StringComparer.Ordinal)
     {
         "LoadGame", "Location", "Docked", "Undocked", "FSDJump", "CarrierJump", "Died",
-        "Cargo", "MarketBuy", "MarketSell", "EjectCargo", "Market",
+        "Cargo", "MarketBuy", "MarketSell", "EjectCargo", "Market", "Loadout",
     };
 
     private readonly Dictionary<string, (long Units, long Cost)> _paid = new(StringComparer.Ordinal);
@@ -238,6 +238,9 @@ public sealed class TradeTracker
     /// <summary>The ship's hold; null until the journal has listed it.</summary>
     public IReadOnlyList<CargoItem>? Hold { get; private set; }
     public DateTimeOffset? HoldTime { get; private set; }
+
+    /// <summary>How many tonnes the ship's hold takes (from Loadout); null until the journal has said.</summary>
+    public long? CargoCapacity { get; private set; }
 
     /// <summary>When the last Market event was written (Market.json was replaced then).</summary>
     public DateTimeOffset? LastMarketEvent { get; private set; }
@@ -289,6 +292,10 @@ public sealed class TradeTracker
                 return true;
             case "Market":
                 LastMarketEvent = timestamp;
+                return true;
+            case "Loadout":
+                if (J.Long(e, "CargoCapacity") is not { } capacity || capacity == CargoCapacity) return false;
+                CargoCapacity = capacity;
                 return true;
             case "Cargo":
                 return ApplyHold(e, timestamp);
