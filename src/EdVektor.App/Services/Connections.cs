@@ -3,6 +3,7 @@ using EdVektor.Services;
 using EdVektor.Services.Boxels;
 using EdVektor.Services.Eddn;
 using EdVektor.Services.Gec;
+using EdVektor.Services.Market;
 using EdVektor.Services.Edsm;
 using EdVektor.Services.Spansh;
 using EdVektor.Services.Systems;
@@ -40,18 +41,45 @@ public sealed class Connections : IAsyncDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd(Software.UserAgent);
         var state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EDVektor");
         Hub.Register(new EdsmClient(_http, api.Edsm, stateFile: Path.Combine(state, "edsm-sync.json")));
-        Hub.Register(new EddnClient(_http, api.Eddn, stateFile: Path.Combine(state, "eddn-queue.json")));
+        var eddn = new EddnClient(_http, api.Eddn, stateFile: Path.Combine(state, "eddn-queue.json"));
+        // Every commander's markets from the live feed go into the price book, which is kept on disk.
+        eddn.FeedMessage += (schema, message) => Prices.OnFeed(schema, message);
+        Hub.Register(eddn);
+        _pricesFile = Path.Combine(state, "prices.bin");
+        PricesLoaded = Task.Run(() => Prices.Load(_pricesFile));
+        _pricesSaver = new Timer(_ => SavePrices(), null, TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(2));
         Lookup = new SystemLookup(_http, api.Edsm, api.Spansh, cacheFile: Path.Combine(state, "system-lookups.json"));
         Lookup.Configure(Hub.Config);
         Plotter = new SpanshPlotter(_http, api.Spansh);
         Boxels = new BoxelLookup(Plotter, _http, api.Edsm);
         BoxelFinder = new BoxelFinder(Boxels);
         Gec = new GecCatalog(_http, Path.Combine(state, "gec-pois.json"));
+        Stations = new SpanshStations(Plotter, Prices);
         // Clients first, so EDSM can catch up on what it missed when the history arrives.
         if (journal.Entries.Count > 0) Hub.OnHistory([.. journal.Entries]);
     }
 
     private readonly HttpClient _http;
+    private readonly string _pricesFile;
+    private readonly Timer _pricesSaver;
+    private int _saving;
+
+    /// <summary>Every market seen: your own, the EDDN feed and Spansh's answers (Economy › Market).</summary>
+    public PriceBook Prices { get; } = new();
+
+    /// <summary>Done when the saved prices have been read (in the background).</summary>
+    public Task PricesLoaded { get; }
+
+    /// <summary>Spansh's stations search, feeding <see cref="Prices"/>.</summary>
+    public SpanshStations Stations { get; }
+
+    /// <summary>Writes the price book when something changed (off the UI thread; the timer calls it every two minutes).</summary>
+    private void SavePrices()
+    {
+        if (!PricesLoaded.IsCompleted || !Prices.IsDirty || Interlocked.Exchange(ref _saving, 1) == 1) return;
+        try { Prices.Save(_pricesFile); }
+        finally { Volatile.Write(ref _saving, 0); }
+    }
 
     public SoftwareIdentity Software { get; }
 
@@ -103,6 +131,8 @@ public sealed class Connections : IAsyncDisposable
         _journal.LiveEntries -= Hub.OnLiveEntries;
         await Hub.DisposeAsync();
         await Lookup.DisposeAsync();
+        await _pricesSaver.DisposeAsync();
+        await Task.Run(SavePrices);
         _http.Dispose();
     }
 
