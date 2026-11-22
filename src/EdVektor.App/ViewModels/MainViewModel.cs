@@ -36,6 +36,7 @@ public sealed class MainViewModel : ObservableObject
         ExplorationHistory = new ExplorationHistoryService(journal);
         Exobiology = new ExobiologyService(journal);
         Boxels = new BoxelService(journal, Routes);
+        Travel = new TravelService(journal);
         SystemView = new SystemViewOption(settings);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
@@ -79,6 +80,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Exobiology and the codex, from the whole journal (Scanners › Exobiology).</summary>
     public ExobiologyService Exobiology { get; }
+
+    /// <summary>Your path through the galaxy, from the whole journal (Scanners › Galaxy map).</summary>
+    public TravelService Travel { get; }
 
     /// <summary>Boxel systems the game has shown to exist (Scanners › Boxel).</summary>
     public BoxelService Boxels { get; }
@@ -338,6 +342,7 @@ public sealed class MainViewModel : ObservableObject
                     new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory)),
                 SectionId.Boxel => new BoxelViewModel(Connections, CurrentSystem, Routes, Boxels, ExplorationHistory, ShowCurrentRoute,
                     () => Navigate(SectionId.Accounts), _settings),
+                SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
