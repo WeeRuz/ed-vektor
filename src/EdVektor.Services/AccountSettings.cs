@@ -34,7 +34,7 @@ public sealed class EddnSettings
     public bool Receive { get; set; } = true;
     /// <summary>Share my market, outfitting, shipyard and exploration data (no credits, cargo or name).</summary>
     public bool Share { get; set; }
-    /// <summary>Paused from the status bar: nothing is sent or received until resumed.</summary>
+    /// <summary>Live feed paused (Connections or the status bar): nothing is received until resumed. Sharing goes on.</summary>
     public bool Paused { get; set; }
     /// <summary>Send to EDDN's /test schemas only (always the case for test builds and the game's beta).</summary>
     public bool TestMode { get; set; }
