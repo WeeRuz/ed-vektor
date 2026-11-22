@@ -55,8 +55,8 @@ public static class Sections
         new(SectionId.GalaxyMap, "Galaxy map", "Scanners", "Icon.GalaxyMap",
             "The whole galaxy: your path through it, the current route, landmarks and your pins.", "map travel history path route pin landmark poi sector"),
 
-        new(SectionId.Market, "Trade", "Economy", "Icon.Market",
-            "Prices at the current station and good trades nearby.", "market trade commodities buy sell eddn"),
+        new(SectionId.Market, "Market", "Economy", "Icon.Market",
+            "Prices at the current station, your cargo and trades, and good trades nearby.", "trade market commodities buy sell cargo profit eddn"),
         new(SectionId.Mining, "Mining", "Economy", "Icon.Mining",
             "Prospector results, refined cargo and where to sell.", "asteroid prospector laser core ltd platinum"),
         new(SectionId.Colonisation, "Colonisation", "Economy", "Icon.Colonisation",
