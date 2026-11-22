@@ -35,6 +35,8 @@
     <DataTemplate DataType="vm:BoxelViewModel">
       <views:BoxelView />
     </DataTemplate>
+    <!-- Built once and kept: the unsold list comes back as you left it -->
+    <ui:CachedViewTemplate DataType="{x:Type vm:DiscoveriesViewModel}" ViewType="{x:Type views:DiscoveriesView}" />
     <DataTemplate DataType="vm:ExobiologyViewModel">
       <views:ExobiologyView />
     </DataTemplate>
