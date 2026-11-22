@@ -95,8 +95,10 @@ public static class MarketFile
             var symbol = Commodity.Symbol(raw);
             list.Add(new MarketItem(
                 symbol,
-                J.Str(i, "Name_Localised") is { Length: > 0 } n ? n : Commodity.Pretty(symbol),
-                J.Str(i, "Category_Localised") is { Length: > 0 } c ? c : Commodity.Pretty(Commodity.Symbol(J.Str(i, "Category") ?? "").Replace("market_category_", "")),
+                J.Str(i, "Name_Localised") is { Length: > 0 } n ? n : CommodityCatalog.NameOf(symbol),
+                J.Str(i, "Category_Localised") is { Length: > 0 } c ? c
+                    : CommodityCatalog.CategoryOf(symbol) is { Length: > 0 } cc ? cc
+                    : Commodity.Pretty(Commodity.Symbol(J.Str(i, "Category") ?? "").Replace("market_category_", "")),
                 J.Long(i, "BuyPrice") ?? 0,
                 J.Long(i, "SellPrice") ?? 0,
                 J.Long(i, "MeanPrice") ?? 0,
@@ -168,7 +170,7 @@ public static class CargoFile
         {
             if (i.ValueKind != JsonValueKind.Object || J.Str(i, "Name") is not { Length: > 0 } raw) continue;
             var symbol = Commodity.Symbol(raw);
-            items.Add(new CargoItem(symbol, J.Str(i, "Name_Localised") is { Length: > 0 } n ? n : Commodity.Pretty(symbol),
+            items.Add(new CargoItem(symbol, J.Str(i, "Name_Localised") is { Length: > 0 } n ? n : CommodityCatalog.NameOf(symbol),
                 J.Long(i, "Count") ?? 0, J.Long(i, "Stolen") ?? 0, J.Long(i, "MissionID") is null ? 0 : J.Long(i, "Count") ?? 0));
         }
         // The game lists a commodity once per mission and once for the rest; add them up.
@@ -219,6 +221,15 @@ public sealed class TradeTracker
     private readonly Dictionary<string, (long Units, long Cost)> _paid = new(StringComparer.Ordinal);
     private string? _system;
 
+    /// <summary>The system you are in (null until the journal has said).</summary>
+    public string? System => _system;
+
+    /// <summary>Where you are (StarPos), null until the journal has said.</summary>
+    public (double X, double Y, double Z)? Position { get; private set; }
+
+    /// <summary>Every system the journal gave a position for: for distances to markets.</summary>
+    public Dictionary<string, (double X, double Y, double Z)> Positions { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The market you are docked at (null in space).</summary>
     public long? DockedMarketId { get; private set; }
     public string? DockedStation { get; private set; }
@@ -240,6 +251,13 @@ public sealed class TradeTracker
 
     public bool Observe(string eventName, DateTimeOffset timestamp, JsonElement e)
     {
+        if (eventName is "Location" or "FSDJump" or "CarrierJump" && J.Str(e, "StarSystem") is { Length: > 0 } sys
+            && e.TryGetProperty("StarPos", out var sp) && sp.ValueKind == JsonValueKind.Array && sp.GetArrayLength() == 3)
+        {
+            var pos = (sp[0].GetDouble(), sp[1].GetDouble(), sp[2].GetDouble());
+            Positions[sys] = pos;
+            Position = pos;
+        }
         switch (eventName)
         {
             case "LoadGame":
@@ -356,7 +374,7 @@ public sealed class TradeTracker
     }
 
     private static string Name(JsonElement e, string symbol) =>
-        J.Str(e, "Type_Localised") is { Length: > 0 } n ? n : Commodity.Pretty(symbol);
+        J.Str(e, "Type_Localised") is { Length: > 0 } n ? n : CommodityCatalog.NameOf(symbol);
 }
 
 /// <summary>Small JSON readers.</summary>

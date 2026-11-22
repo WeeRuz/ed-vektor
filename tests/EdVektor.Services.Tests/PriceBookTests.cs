@@ -1,0 +1,196 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using EdVektor.Journal;
+using EdVektor.Services.Market;
+using EdVektor.Services.Spansh;
+
+namespace EdVektor.Services.Tests;
+
+public class PriceBookTests
+{
+    private static JsonObject Commodity(long marketId, string station, string system, string time, params (string Name, int Buy, int Sell, int Stock, int Demand)[] items) =>
+        new()
+        {
+            ["$schemaRef"] = "https://eddn.edcd.io/schemas/commodity/3",
+            ["message"] = new JsonObject
+            {
+                ["systemName"] = system,
+                ["stationName"] = station,
+                ["marketId"] = marketId,
+                ["timestamp"] = time,
+                ["commodities"] = new JsonArray([.. items.Select(i => (JsonNode)new JsonObject
+                {
+                    ["name"] = i.Name, ["meanPrice"] = 9500, ["buyPrice"] = i.Buy, ["sellPrice"] = i.Sell,
+                    ["stock"] = i.Stock, ["stockBracket"] = i.Stock > 0 ? 2 : "", ["demand"] = i.Demand, ["demandBracket"] = 0,
+                })]),
+            },
+        };
+
+    private static JsonObject Docked(string system, double[] pos, long marketId, string type, int large) => new()
+    {
+        ["message"] = new JsonObject
+        {
+            ["event"] = "Docked", ["StarSystem"] = system, ["StarPos"] = new JsonArray(pos[0], pos[1], pos[2]),
+            ["MarketID"] = marketId, ["StationType"] = type, ["DistFromStarLS"] = 450.5,
+            ["LandingPads"] = new JsonObject { ["Small"] = 4, ["Medium"] = 4, ["Large"] = large },
+        },
+    };
+
+    [Fact]
+    public void The_feed_fills_markets_positions_and_pads_and_finds_the_cheapest_first()
+    {
+        var book = new PriceBook();
+        Assert.True(book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2)));
+        Assert.True(book.OnFeed("journal/1", Docked("Alpha Centauri", [3, 0, 0], 2, "Outpost", 0)));
+        Assert.True(book.OnFeed("commodity/3", Commodity(1, "Abraham Lincoln", "Sol", "2026-11-22T10:00:00Z", ("gold", 9800, 9700, 500, 0))));
+        Assert.True(book.OnFeed("commodity/3", Commodity(2, "Hutton Orbital", "Alpha Centauri", "2026-11-22T10:00:00Z", ("Gold", 9100, 9000, 20, 0), ("Silver", 0, 5000, 0, 900))));
+        Assert.True(book.OnFeed("commodity/3", Commodity(3, "Far Away", "Unknown", "2026-11-22T10:00:00Z", ("gold", 8000, 7900, 50, 0))));
+
+        var offers = book.Find(new OfferQuery("gold", Buying: true, Origin: (0, 0, 0)));
+        Assert.Equal(["Far Away", "Hutton Orbital", "Abraham Lincoln"], offers.Select(o => o.Market.Station));
+        Assert.Null(offers[0].DistanceLy);
+        Assert.Equal(3, offers[1].DistanceLy);
+        Assert.Equal('M', offers[1].Market.Pad);
+        Assert.Equal(450.5, offers[1].Market.DistanceLs);
+        Assert.Equal(PriceSource.Eddn, offers[1].Market.Source);
+
+        // A distance limit leaves out markets whose system has no known position.
+        Assert.Equal(2, book.Find(new OfferQuery("gold", true, (0, 0, 0), MaxDistanceLy: 10)).Count);
+        // Large pads only; at least 100 t in stock.
+        Assert.Equal(["Abraham Lincoln"], book.Find(new OfferQuery("gold", true, (0, 0, 0), LargePadOnly: true)).Select(o => o.Market.Station));
+        Assert.Equal(["Abraham Lincoln"], book.Find(new OfferQuery("gold", true, (0, 0, 0), MinQuantity: 100)).Select(o => o.Market.Station));
+        // Selling: best price first, demand needed.
+        Assert.Equal(["Hutton Orbital"], book.Find(new OfferQuery("silver", false, null, MinQuantity: 100)).Select(o => o.Market.Station));
+    }
+
+    [Fact]
+    public void An_older_look_never_replaces_a_newer_one_and_max_age_applies()
+    {
+        var book = new PriceBook();
+        book.OnFeed("commodity/3", Commodity(1, "A", "Sol", "2026-11-22T10:00:00Z", ("gold", 9000, 0, 10, 0)));
+        Assert.False(book.OnFeed("commodity/3", Commodity(1, "A", "Sol", "2026-11-21T10:00:00Z", ("gold", 1, 0, 10, 0))));
+        Assert.Equal(9000, book.Find(new OfferQuery("gold", true, null)).Single().Row.Buy);
+
+        var now = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero);
+        Assert.Empty(book.Find(new OfferQuery("gold", true, null, MaxAge: TimeSpan.FromDays(1)), now));
+        Assert.Single(book.Find(new OfferQuery("gold", true, null, MaxAge: TimeSpan.FromDays(31)), now));
+    }
+
+    [Fact]
+    public void The_book_survives_a_restart()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "prices.bin");
+            var book = new PriceBook();
+            book.OnFeed("journal/1", Docked("Sol", [1, 2, 3], 1, "Orbis", 4));
+            book.OnFeed("commodity/3", Commodity(1, "Galileo", "Sol", "2026-11-22T10:00:00Z", ("gold", 9000, 8900, 10, 0), ("palladium", 0, 14000, 0, 300)));
+            book.Save(path);
+            Assert.False(book.IsDirty);
+
+            var again = new PriceBook();
+            again.IndexOf("tritium"); // a different symbol table: indexes are mapped on load
+            again.Load(path);
+            Assert.Equal(1, again.MarketCount);
+            Assert.Equal((1, 2, 3), again.PositionOf("sol"));
+            var m = again.Get(1)!;
+            Assert.Equal('L', m.Pad);
+            Assert.Equal("Orbis", m.StationType);
+            Assert.Equal(new DateTimeOffset(2026, 11, 22, 10, 0, 0, TimeSpan.Zero), m.Updated);
+            var pd = again.Find(new OfferQuery("palladium", false, null)).Single();
+            Assert.Equal(14000, pd.Row.Sell);
+            Assert.Equal(300, pd.Row.Demand);
+        }
+        finally
+        {
+            dir.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void A_broken_file_reads_as_empty()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "not a price book");
+            var book = new PriceBook();
+            book.Load(path);
+            Assert.Equal(0, book.MarketCount);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Your_own_market_goes_in_with_its_prices()
+    {
+        var book = new PriceBook();
+        var snap = MarketFile.Parse("""
+            {"timestamp":"2026-11-22T16:00:00Z","event":"Market","MarketID":7,"StationName":"Home","StationType":"Coriolis","StarSystem":"Sol",
+             "Items":[{"Name":"$gold_name;","Name_Localised":"Gold","BuyPrice":9000,"SellPrice":8900,"MeanPrice":9500,"Stock":40,"Demand":0,"StockBracket":2,"DemandBracket":0}]}
+            """)!;
+        Assert.True(book.Put(snap));
+        var o = book.Find(new OfferQuery("gold", true, null)).Single();
+        Assert.Equal(PriceSource.Own, o.Market.Source);
+        Assert.Equal(9500, o.Row.Mean);
+    }
+
+    private const string SpanshAnswer = """
+        {"count":2,"results":[
+          {"market_id":3700,"name":"Wells Hub","type":"Coriolis Starport","distance":12.5,"distance_to_arrival":800,"has_large_pad":true,
+           "system_name":"Wolf 397","system_x":-21.2,"system_y":-14.5,"system_z":12.1,"market_updated_at":"2026-11-22 08:00:00+00",
+           "market":[{"commodity":"Gold","category":"Metals","buy_price":9300,"sell_price":9200,"supply":800,"demand":0},
+                     {"commodity":"Low Temperature Diamonds","category":"Minerals","buy_price":0,"sell_price":110000,"supply":0,"demand":20}]},
+          {"market_id":3701,"name":"X9Z-1QQ","type":"Drake-Class Carrier","distance":20,"has_large_pad":true,
+           "system_name":"Wolf 397","market_updated_at":"2026-11-20 08:00:00+00",
+           "market":[{"commodity":"Gold","buy_price":9000,"sell_price":0,"supply":300,"demand":0}]}
+        ]}
+        """;
+
+    [Fact]
+    public async Task Spansh_answers_go_into_the_book_without_hiding_newer_feed_prices()
+    {
+        var http = new FakeHttp { Answer = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(SpanshAnswer, Encoding.UTF8, "application/json") } };
+        var book = new PriceBook();
+        // The feed has a newer look at Wells Hub than Spansh.
+        book.OnFeed("commodity/3", Commodity(3700, "Wells Hub", "Wolf 397", "2026-11-22T12:00:00Z", ("gold", 9250, 9150, 700, 0)));
+        var stations = new SpanshStations(new SpanshPlotter(new HttpClient(http), new TestReporter()), book);
+        var q = new OfferQuery("gold", true, null, MaxDistanceLy: 50, LargePadOnly: true);
+
+        Assert.Equal(2, await stations.SearchAsync(q, "Sol", nearestFirst: false));
+
+        var body = JsonNode.Parse(Encoding.UTF8.GetString(http.Requests.Single().Body))!;
+        Assert.EndsWith("/api/stations/search", http.Requests.Single().Request.RequestUri!.AbsolutePath);
+        Assert.Equal("Sol", (string?)body["reference_system"]);
+        Assert.Equal("Gold", (string?)body["filters"]!["market"]![0]!["name"]);
+        Assert.NotNull(body["filters"]!["market"]![0]!["supply"]);
+        Assert.Equal("50", (string?)body["filters"]!["distance"]!["max"]);
+        Assert.Equal("asc", (string?)body["sort"]![0]!["market_buy_price"]![0]!["direction"]);
+
+        Assert.Equal(9250, book.Get(3700)!.Row(book.IndexOf("gold"))!.Value.Buy);
+        Assert.Equal(PriceSource.Eddn, book.Get(3700)!.Source);
+        var carrier = book.Get(3701)!;
+        Assert.True(carrier.IsFleetCarrier);
+        Assert.Equal(PriceSource.Spansh, carrier.Source);
+        Assert.Equal((-21.2, -14.5, 12.1), book.PositionOf("Wolf 397"));
+        Assert.Equal(new DateTimeOffset(2026, 11, 20, 8, 0, 0, TimeSpan.Zero), carrier.Updated);
+        Assert.Equal(["X9Z-1QQ", "Wells Hub"], book.Find(q with { Origin = (0, 0, 0), MaxDistanceLy = 0 }).Select(o => o.Market.Station));
+        Assert.Equal(["Wells Hub"], book.Find(q with { IncludeCarriers = false }).Select(o => o.Market.Station));
+    }
+
+    [Fact]
+    public async Task Spansh_down_is_a_plot_exception_and_the_book_keeps_its_prices()
+    {
+        var http = new FakeHttp { Answer = _ => new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("<html>502</html>") } };
+        var book = new PriceBook();
+        book.OnFeed("commodity/3", Commodity(1, "A", "Sol", "2026-11-22T10:00:00Z", ("gold", 9000, 0, 10, 0)));
+        var stations = new SpanshStations(new SpanshPlotter(new HttpClient(http), new TestReporter()), book);
+        await Assert.ThrowsAsync<PlotException>(() => stations.SearchAsync(new OfferQuery("gold", true, null), "Sol", false));
+        Assert.Single(book.Find(new OfferQuery("gold", true, null)));
+    }
+}

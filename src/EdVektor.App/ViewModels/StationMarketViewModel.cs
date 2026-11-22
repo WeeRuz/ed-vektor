@@ -117,7 +117,7 @@ public sealed class StationMarketViewModel : ObservableObject
         set
         {
             if (_rebuilding || value is null || value == _selected) return;
-            _pinnedMarket = value.Market == _market.Latest ? null : value.Market.MarketId;
+            _pinnedMarket = value.Follows ? null : value.Market.MarketId;
             Save();
             Rebuild();
         }
@@ -134,7 +134,17 @@ public sealed class StationMarketViewModel : ObservableObject
     public string StationText => Shown?.StationName ?? "";
     public string SystemText => Shown is { } m ? m.StarSystem + (TypeName(m.StationType) is { Length: > 0 } t ? "  ·  " + t : "") : "";
     public bool IsDockedHere => Shown is { } m && _market.Trade.DockedMarketId == m.MarketId;
-    public bool IsPinned => _pinnedMarket is not null && Shown is { } m && m != _market.Latest;
+    public bool IsPinned => _pinnedMarket is not null && _selected is { Follows: false };
+
+    /// <summary>The prices shown came from the EDDN feed or Spansh, not from your own look at the market.</summary>
+    public bool IsFromOthers => _selected?.Source is not null;
+    public string SourceText => _selected?.Source switch
+    {
+        EdVektor.Services.Market.PriceSource.Eddn => "FROM EDDN",
+        EdVektor.Services.Market.PriceSource.Spansh => "FROM SPANSH",
+        _ => "",
+    };
+    public string SourceTip => "Another commander's look at this market. Open the commodity market in the game for your own, up to date";
     public string AgeText => Shown is { } m ? "Prices from " + Format.Ago(m.Timestamp) : "";
     public string AgeTip => Shown is { } m ? m.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "";
     public bool IsOld => Shown is { } m && DateTimeOffset.UtcNow - m.Timestamp > TimeSpan.FromHours(24);
@@ -173,10 +183,16 @@ public sealed class StationMarketViewModel : ObservableObject
         {
             Choices.Clear();
             var markets = IsLoading ? [] : _market.Markets;
-            foreach (var m in markets) Choices.Add(new MarketChoice(m, m == _market.Latest, _market.Trade.DockedMarketId == m.MarketId));
+            // Docked where the feed (or Spansh) knows newer prices than you do: those come first.
+            var fromBook = IsLoading ? null : _market.DockedFromBook;
+            if (fromBook is not null && _market.Prices.Get(fromBook.MarketId) is { } stored)
+                Choices.Add(new MarketChoice(fromBook, true, true, stored.Source));
+            foreach (var m in markets)
+                if (m.MarketId != fromBook?.MarketId)
+                    Choices.Add(new MarketChoice(m, fromBook is null && m == _market.Latest, _market.Trade.DockedMarketId == m.MarketId));
             // A pinned market gives way when you open a newer look at the same station.
             _selected = Choices.FirstOrDefault(c => c.Market.MarketId == _pinnedMarket) ?? Choices.FirstOrDefault();
-            if (_pinnedMarket is not null && _selected?.Market == _market.Latest) _pinnedMarket = null;
+            if (_pinnedMarket is not null && _selected?.Follows == true) _pinnedMarket = null;
         }
         finally
         {
@@ -309,11 +325,18 @@ public sealed class StationMarketViewModel : ObservableObject
 }
 
 /// <summary>A market in the picker.</summary>
-public sealed class MarketChoice(MarketSnapshot market, bool isLatest, bool isDocked)
+/// <param name="follows">The one shown unless you pick another: the latest market, or the station you are docked at.</param>
+/// <param name="source">Where prices from others came from; null for your own look.</param>
+public sealed class MarketChoice(MarketSnapshot market, bool follows, bool isDocked, EdVektor.Services.Market.PriceSource? source = null)
 {
     public MarketSnapshot Market { get; } = market;
+    public bool Follows { get; } = follows;
+    public EdVektor.Services.Market.PriceSource? Source { get; } = source;
     public string Label => $"{Market.StationName}  ·  {Market.StarSystem}";
-    public string Detail => isDocked ? "Docked here" : isLatest ? "Latest · " + Format.Ago(Market.Timestamp) : Format.Ago(Market.Timestamp);
+    public string Detail =>
+        (isDocked ? "Docked here · " : follows ? "Latest · " : "")
+        + (Source switch { EdVektor.Services.Market.PriceSource.Eddn => "EDDN ", EdVektor.Services.Market.PriceSource.Spansh => "Spansh ", _ => "" })
+        + Format.Ago(Market.Timestamp);
 }
 
 /// <summary>A commodity on the market list.</summary>
