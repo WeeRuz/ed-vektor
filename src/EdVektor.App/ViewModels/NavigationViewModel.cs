@@ -115,7 +115,18 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
     /// <summary>"Back to game route" says what it goes back to.</summary>
     public string BackText => _routes.HasGameRoute ? "Back to game route" : "Back to game route (none plotted)";
 
-    public string DestinationText => _routes.Active.Stops.Count > 0 ? _routes.Active.Stops[^1].Name : "";
+    public string DestinationText => _routes.IsLoop ? (_routes.Ahead is [var next, ..] ? next.Stop.Name : "")
+        : _routes.Active.Stops.Count > 0 ? _routes.Active.Stops[^1].Name : "";
+
+    /// <summary>"Destination", or "Next stop" on a loop.</summary>
+    public string DestinationLabel => _routes.IsLoop ? "Next stop" : "Destination";
+
+    /// <summary>The route goes round: a stop you reach goes back on the end. Only for a route from a planner.</summary>
+    public bool Loop
+    {
+        get => _routes.IsLoop;
+        set => _routes.SetLoop(value);
+    }
 
     public string HereText => _routes.SystemName is { } s ? s : "Unknown";
 
@@ -124,6 +135,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         get
         {
             var n = _routes.Remaining.Count;
+            if (_routes.IsLoop) return n == 1 ? "Loop, 1 stop" : $"Loop, {n} stops";
             return n == 0 ? "Arrived" : n == 1 ? "1 jump" : $"{n} jumps";
         }
     }
@@ -196,6 +208,22 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
     private void Rebuild()
     {
         Rows.Clear();
+        if (_routes.IsLoop)
+        {
+            // Round and round: every stop of the lap once. The one you are at stays on top (its trades are still to do);
+            // when you jump on, it goes to the end.
+            var ahead = _routes.Ahead;
+            RouteStop? previous = _routes.CurrentIndex >= 0 ? _routes.Active.Stops[_routes.CurrentIndex] : null;
+            if (previous is not null) Rows.Add(new RouteStopRow(previous, 0, null, true, false, false, false, _routes));
+            for (var k = 0; k < ahead.Count; k++)
+            {
+                var stop = ahead[k].Stop;
+                Rows.Add(new RouteStopRow(stop, k + 1, previous?.DistanceTo(stop), false, true, k == 0, k < RouteService.Lookahead, _routes));
+                previous = stop;
+            }
+            RaiseState();
+            return;
+        }
         var stops = _routes.Active.Stops;
         var current = _routes.CurrentIndex;
         var aheadFrom = current >= 0 ? current + 1 : _routes.Active.IsGameRoute ? 1 : 0;
@@ -223,7 +251,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         foreach (var name in new[]
                  {
                      nameof(IsLoading), nameof(IsNotFound), nameof(HasRoute), nameof(HasNoRoute), nameof(SourceText), nameof(IsFedRoute),
-                     nameof(BackText), nameof(DestinationText), nameof(HereText), nameof(JumpsLeftText), nameof(DistanceLeftText),
+                     nameof(BackText), nameof(DestinationText), nameof(DestinationLabel), nameof(Loop), nameof(HereText), nameof(JumpsLeftText), nameof(DistanceLeftText),
                      nameof(PlottedText), nameof(ScoopableText), nameof(LookupText), nameof(LookupsOff),
                  })
             OnPropertyChanged(name);
@@ -254,6 +282,27 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
 
     /// <summary>One of the next jumps that are looked up on EDSM and Spansh.</summary>
     public bool IsLookedUp { get; } = isLookedUp;
+
+    // ---- Trade ----
+
+    /// <summary>What to buy here (trade routes).</summary>
+    public string BuyText => TradeText(TradeKind.Buy);
+    public string SellText => TradeText(TradeKind.Sell);
+    public bool HasBuy => BuyText.Length > 0;
+    public bool HasSell => SellText.Length > 0;
+    public bool HasTrade => HasBuy || HasSell;
+    public string TradeTip => Stop.Trade is not { Count: > 0 } t ? "" : string.Join("\n", t.Select(a =>
+        $"{(a.Kind == TradeKind.Buy ? "Buy" : "Sell")} {(a.Amount is { } n ? n.ToString("#,0", Inv) + " t " : "")}{a.Commodity}" +
+        (a.Station is { Length: > 0 } st ? $" at {st}" : "") + (a.Price is { } p ? $", {p.ToString("#,0", Inv)} cr/t" : "")));
+
+    private string TradeText(TradeKind kind)
+    {
+        if (Stop.Trade is not { Count: > 0 } t) return "";
+        var items = t.Where(a => a.Kind == kind).ToList();
+        if (items.Count == 0) return "";
+        return (kind == TradeKind.Buy ? "BUY " : "SELL ") + string.Join(", ", items.Select(a =>
+            (a.Amount is { } n ? n.ToString("#,0", Inv) + " t " : "") + a.Commodity));
+    }
 
     // ---- Star ----
 

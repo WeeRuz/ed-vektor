@@ -68,6 +68,21 @@ public sealed class RouteService : IDisposable
         Updated();
     }
 
+    /// <summary>The route goes round (only a route from a planner can).</summary>
+    public bool IsLoop => _tracker.Active.Loop;
+
+    /// <summary>A looping route from the next stop on (see <see cref="RouteTracker.Ahead"/>).</summary>
+    public IReadOnlyList<(RouteStop Stop, int Index)> Ahead => _tracker.Ahead;
+
+    /// <summary>Switches looping on or off for the route from a planner; kept between runs.</summary>
+    public void SetLoop(bool on)
+    {
+        if (_tracker.FedRoute is not { } fed || fed.Loop == on) return;
+        _tracker.Feed(fed with { Loop = on });
+        SavedState.Save(StateFile, _tracker.FedRoute);
+        Updated();
+    }
+
     public void BackToGameRoute()
     {
         _tracker.BackToGameRoute();
