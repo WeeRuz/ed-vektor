@@ -4,7 +4,7 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.MarketView"
              x:DataType="vm:MarketViewModel">
-  <!-- Economy › Market. Tabs: Station, Cargo, Trade routes, Find commodity (more follow). -->
+  <!-- Economy › Market. Tabs: Station, Cargo, Trade routes, Find commodity, Deals &amp; alerts (more follow). -->
   <UserControl.Styles>
     <Style Selector="Border.chip">
       <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
@@ -891,6 +891,240 @@
       </ListBox>
     </Grid>
    </Grid>
+   </Panel>
+   <!-- ==================================== Deals & alerts ==================================== -->
+   <Panel IsVisible="{Binding IsDealsTab}">
+   <Panel DataContext="{Binding Deals}" x:DataType="vm:DealsViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding IsReady}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <ui:CardColumns>
+        <!-- New alert -->
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="New price alert" />
+            <TextBlock Classes="dim" TextWrapping="Wrap"
+                       Text="Every new price from the EDDN feed and every market you open is checked against your alerts as it arrives. An alert fires at most once an hour per station." />
+            <WrapPanel>
+              <StackPanel Spacing="4" Margin="0,0,16,8">
+                <TextBlock Classes="th" Text="Commodity" />
+                <AutoCompleteBox Width="240" ItemsSource="{Binding Names}" Text="{Binding NewCommodity}" FilterMode="Contains"
+                                 MinimumPrefixLength="1" MaxDropDownHeight="320" PlaceholderText="e.g. Tritium" />
+              </StackPanel>
+              <StackPanel Spacing="4" Margin="0,0,16,8">
+                <TextBlock Classes="th" Text="When a" />
+                <Border Classes="segmented" HorizontalAlignment="Left">
+                  <ItemsControl ItemsSource="{Binding NewModes}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:SegmentChoice">
+                        <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Border>
+              </StackPanel>
+              <StackPanel Spacing="4" Margin="0,0,16,8">
+                <TextBlock Classes="th" Text="Price" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBox Width="110" Text="{Binding NewPrice}" FontFamily="{StaticResource MonoFont}" PlaceholderText="Per tonne" />
+                  <TextBlock Classes="dim" VerticalAlignment="Center" Text="CR" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Spacing="4" Margin="0,0,16,8">
+                <TextBlock Classes="th" Text="Within" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBox Width="70" Text="{Binding NewDistance}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you are; 0 for anywhere" />
+                  <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Spacing="4" Margin="0,0,16,8">
+                <TextBlock Classes="th" Text="{Binding NewQuantityHead}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBox Width="80" Text="{Binding NewQuantity}" FontFamily="{StaticResource MonoFont}" />
+                  <TextBlock Classes="dim" VerticalAlignment="Center" Text="t" />
+                </StackPanel>
+              </StackPanel>
+            </WrapPanel>
+            <WrapPanel>
+              <CheckBox Margin="0,0,24,6" IsChecked="{Binding NewLargePad}" Content="Large pad only" />
+              <CheckBox Margin="0,0,24,6" IsChecked="{Binding NewCarriers}" Content="Fleet carriers" />
+              <Button Classes="primary" Margin="0,0,0,6" IsEnabled="{Binding CanAdd}" Command="{Binding AddAlertCommand}" Content="Add alert" />
+            </WrapPanel>
+            <TextBlock Classes="caption warn" TextWrapping="Wrap" IsVisible="{Binding FeedOff}"
+                       Text="The EDDN feed is off, so only markets you open yourself are checked. Turn on the live feed in Connections." />
+          </StackPanel>
+        </Border>
+
+        <!-- Your alerts -->
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="Your alerts" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoRules}"
+                       Text="No alerts yet. For example: Tritium, station pays at least 60,000 CR, within 50 ly." />
+            <ItemsControl ItemsSource="{Binding Rules}" IsVisible="{Binding HasRules}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:AlertRuleRow">
+                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
+                    <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" ToolTip.Tip="On or off" />
+                    <StackPanel Grid.Column="1" Margin="8,0,10,0" VerticalAlignment="Center">
+                      <TextBlock Classes="name" TextWrapping="Wrap" Classes.faint="{Binding !Enabled}" Text="{Binding Text}" />
+                      <TextBlock Classes="caption" Classes.good="{Binding HasMatches}" Classes.faint="{Binding !HasMatches}" Text="{Binding MatchesText}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="flat small" Padding="4" VerticalAlignment="Center" Command="{Binding RemoveCommand}" ToolTip.Tip="Delete">
+                      <ui:Glyph Data="{StaticResource Icon.Close}" Width="12" Height="12" Foreground="{StaticResource FaintBrush}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+
+      <!-- Fired alerts -->
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="headline" Text="Fired alerts" />
+            <Button Grid.Column="1" Classes="flat small" IsVisible="{Binding HasHits}" Command="{Binding ClearHitsCommand}" Content="Clear" />
+          </Grid>
+          <TextBlock Classes="dim" IsVisible="{Binding HasNoHits}" Text="None yet. Alerts that fire are listed here, newest first." />
+          <ItemsControl ItemsSource="{Binding Hits}" IsVisible="{Binding HasHits}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:AlertHitRow">
+                <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
+                  <Grid ColumnDefinitions="140,1*,80,120,140,2*,90,70" Background="Transparent" Cursor="Hand" PointerPressed="OnOfferPressed"
+                        ToolTip.Tip="{Binding Rule}">
+                    <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding TimeText}" ToolTip.Tip="{Binding AgoText}" />
+                    <TextBlock Grid.Column="1" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
+                    <TextBlock Grid.Column="2" Classes="cell" Text="{Binding WhatText}" />
+                    <TextBlock Grid.Column="3" Classes="cell num gold" Text="{Binding PriceText}" />
+                    <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding QuantityText}" />
+                    <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,10,0">
+                      <TextBlock Classes="name" Text="{Binding Station}" />
+                      <TextBlock Classes="caption faint" Text="{Binding System}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding DistanceText}" />
+                    <TextBlock Grid.Column="7" Classes="cell" Text="{Binding SourceText}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Unusual prices -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="headline" Text="Unusual prices" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <ProgressBar IsIndeterminate="True" Width="60" IsVisible="{Binding IsSearching}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+              <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding SearchedText}" />
+            </StackPanel>
+          </Grid>
+          <WrapPanel>
+            <Border Classes="segmented" Margin="0,0,16,6">
+              <ItemsControl ItemsSource="{Binding Modes}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:SegmentChoice">
+                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <TextBlock Classes="dim" VerticalAlignment="Center" Margin="0,0,8,6" Text="at least" />
+            <Border Classes="segmented" Margin="0,0,16,6">
+              <ItemsControl ItemsSource="{Binding Ratios}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:SegmentChoice">
+                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="within" />
+              <TextBox Width="70" Text="{Binding MaxDistance}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you are; 0 for every market the app knows" />
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
+            </StackPanel>
+          </WrapPanel>
+          <WrapPanel>
+            <CheckBox Margin="0,0,24,6" IsChecked="{Binding LargePad}" Content="Large pad only" />
+            <CheckBox Margin="0,0,24,6" IsChecked="{Binding Carriers}" Content="Fleet carriers" />
+            <Border Classes="segmented" Margin="0,0,16,6" ToolTip.Tip="Leave out prices older than this">
+              <ItemsControl ItemsSource="{Binding Ages}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:SegmentChoice">
+                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <Button Classes="flat" Margin="0,0,0,6" Command="{Binding SearchCommand}" Content="Look again" />
+          </WrapPanel>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding Explain}" />
+          <TextBlock Classes="dim" IsVisible="{Binding HasNoDeals}" Text="No price that far off the average among the markets the app knows. Try a smaller ratio or older prices." />
+          <StackPanel IsVisible="{Binding HasDeals}" Spacing="0">
+            <Grid ColumnDefinitions="1.5*,1.9*,40,110,110,70,100,130,80,120,70" Margin="8,0,8,4">
+              <TextBlock Classes="th" Text="Commodity" />
+              <TextBlock Grid.Column="1" Classes="th" Text="Station" ToolTip.Tip="Click a row to copy the system's name" />
+              <TextBlock Grid.Column="2" Classes="th" Text="Pad" />
+              <TextBlock Grid.Column="3" Classes="th num" Text="{Binding PriceHead}" />
+              <TextBlock Grid.Column="4" Classes="th num" Text="Average" ToolTip.Tip="The galactic average" />
+              <TextBlock Grid.Column="5" Classes="th num" Text="Off" />
+              <TextBlock Grid.Column="6" Classes="th num" Text="{Binding QuantityHead}" />
+              <TextBlock Grid.Column="7" Classes="th num" Text="Gain" ToolTip.Tip="On a full hold, against the average price" />
+              <TextBlock Grid.Column="8" Classes="th num" Text="Distance" />
+              <TextBlock Grid.Column="9" Classes="th num" Text="Prices from" ToolTip.Tip="Older than a day in yellow, older than a week in red" />
+              <TextBlock Grid.Column="10" Classes="th" Text="Source" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Deals}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:UnusualPriceRow">
+                  <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
+                    <Grid ColumnDefinitions="1.5*,1.9*,40,110,110,70,100,130,80,120,70" Background="Transparent" Cursor="Hand" PointerPressed="OnOfferPressed"
+                          ToolTip.Tip="Click to copy the system's name">
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <TextBlock Classes="name" Text="{Binding Commodity}" />
+                        <Border Classes="chip rare" IsVisible="{Binding IsRare}"><TextBlock Text="RARE" /></Border>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Classes="name" Text="{Binding Station}" />
+                          <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
+                        </StackPanel>
+                        <TextBlock Classes="caption faint" Text="{Binding System}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="2" Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding PadText}" />
+                      <TextBlock Grid.Column="3" Classes="cell num price" Text="{Binding PriceText}" />
+                      <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding AverageText}" />
+                      <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding RatioText}" ToolTip.Tip="{Binding RatioTip}" />
+                      <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding QuantityText}" />
+                      <TextBlock Grid.Column="7" Classes="cell num gold" Text="{Binding GainText}" />
+                      <TextBlock Grid.Column="8" Classes="cell num" Text="{Binding DistanceText}" />
+                      <TextBlock Grid.Column="9" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
+                      <TextBlock Grid.Column="10" Classes="cell" Text="{Binding SourceText}" ToolTip.Tip="{Binding AgeTip}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+     </StackPanel>
+    </ScrollViewer>
+   </Panel>
    </Panel>
   </Panel>
 </UserControl>
