@@ -5,7 +5,7 @@
              xmlns:exo="using:EdVektor.Services.Exobiology"
              x:Class="EdVektor.App.Views.ExobiologyView"
              x:DataType="vm:ExobiologyViewModel">
-  <!-- Exobiology. Tabs: Prediction, Find planets, Statistics and Codex. -->
+  <!-- Exobiology. Tabs: Prediction, Find planets, Exo-Stats and Codex. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.stat">
       <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />

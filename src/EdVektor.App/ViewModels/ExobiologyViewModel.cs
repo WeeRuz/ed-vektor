@@ -3,7 +3,7 @@ using EdVektor.App.Services;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>The Exobiology page and its tabs: Prediction, Find planets, Statistics and Codex.</summary>
+/// <summary>The Exobiology page and its tabs: Prediction, Find planets, Exo-Stats and Codex.</summary>
 public sealed class ExobiologyViewModel : ObservableObject, IPageTabs
 {
     public const string PredictionTab = "prediction";
@@ -27,7 +27,7 @@ public sealed class ExobiologyViewModel : ObservableObject, IPageTabs
             new(PredictionTab, "Prediction", "Which species the bodies of this system probably carry, and what they are worth.", Select),
             .. find is null ? Array.Empty<PageTabViewModel>() :
                 [new(FindTab, "Find planets", "Planets worth a trip for their species, found on Spansh.", Select)],
-            new(StatisticsTab, "Statistics", "Every species you have analysed, what it paid and what is still to find.", Select),
+            new(StatisticsTab, "Exo-Stats", "Every species you have analysed, what it paid and what is still to find.", Select),
             new(CodexTab, "Codex", "Everything you have logged in the codex, and what was new to it.", Select),
         ];
         var saved = settings?.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Exobiology));
