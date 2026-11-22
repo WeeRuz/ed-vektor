@@ -37,8 +37,8 @@ public class MarketTests
 
         Assert.Equal("hydrogenfuel", m.Items[1].Symbol);
         Assert.True(m.Items[1].CanBuy);
-        // No localised name: a readable one from the symbol.
-        Assert.Equal("Drones", m.Items[2].Name);
+        // No localised name: the catalogue's name.
+        Assert.Equal("Limpets", m.Items[2].Name);
     }
 
     [Fact]
@@ -83,6 +83,10 @@ public class MarketTests
         Assert.Null(t.AvgPaid("painite"));
         Assert.Equal(2, t.Hold!.Count);
         Assert.Equal("Painite", t.Hold[1].Name);
+        Assert.Equal("Metals", CommodityCatalog.CategoryOf("gold"));
+        Assert.Equal("Low Temperature Diamonds", CommodityCatalog.NameOf("lowtemperaturediamond"));
+        Assert.True(CommodityCatalog.BySymbol("eraninpearlwhisky")!.Rare);
+        Assert.Equal("gold", CommodityCatalog.ByName("gold")!.Symbol);
 
         // Half the gold is sold: what is left keeps the same average price paid.
         t.Observe("Docked", T0.AddHours(1), JsonDocument.Parse("""{"event":"Docked","StationName":"Galileo","StarSystem":"Sol","MarketID":43}""").RootElement);

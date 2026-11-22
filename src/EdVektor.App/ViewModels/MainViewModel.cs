@@ -39,7 +39,7 @@ public sealed class MainViewModel : ObservableObject
         ExplorationHistory = new ExplorationHistoryService(journal);
         Exobiology = new ExobiologyService(journal);
         DiscoveryLog = new DiscoveryLogService(journal);
-        Market = new MarketService(journal);
+        Market = new MarketService(journal, connections.Prices);
         Boxels = new BoxelService(journal, Routes);
         Travel = new TravelService(journal);
         SystemView = new SystemViewOption(settings);
@@ -360,7 +360,7 @@ public sealed class MainViewModel : ObservableObject
                     () => Navigate(SectionId.Accounts), _settings),
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
-                SectionId.Market => new MarketViewModel(Market, _settings),
+                SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),

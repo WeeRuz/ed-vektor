@@ -28,6 +28,12 @@
     <Style Selector="Border.chip.older TextBlock">
       <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
     </Style>
+    <Style Selector="Border.chip.feed">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip.feed TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
     <Style Selector="Border.chip.rare">
       <Setter Property="Background" Value="#26E8C25A" />
       <Setter Property="Margin" Value="8,0,0,0" />
@@ -120,6 +126,7 @@
               <TextBlock Classes="title" Text="{Binding StationText}" VerticalAlignment="Center" />
               <Border Classes="chip docked" IsVisible="{Binding IsDockedHere}"><TextBlock Text="DOCKED HERE" /></Border>
               <Border Classes="chip older" IsVisible="{Binding IsPinned}" ToolTip.Tip="You picked a market you opened before"><TextBlock Text="EARLIER MARKET" /></Border>
+              <Border Classes="chip feed" IsVisible="{Binding IsFromOthers}" ToolTip.Tip="{Binding SourceTip}"><TextBlock Text="{Binding SourceText}" /></Border>
             </StackPanel>
             <TextBlock Classes="dim" Text="{Binding SystemText}" />
             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -292,6 +299,133 @@
      </StackPanel>
     </ScrollViewer>
    </Panel>
+   </Panel>
+   <!-- ==================================== Find commodity ==================================== -->
+   <Panel IsVisible="{Binding IsFindTab}">
+   <Grid DataContext="{Binding Find}" x:DataType="vm:FindCommodityViewModel" RowDefinitions="Auto,*">
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <WrapPanel>
+          <StackPanel Spacing="4" Margin="0,0,16,8">
+            <TextBlock Classes="th" Text="Commodity" />
+            <AutoCompleteBox Width="300" ItemsSource="{Binding Names}" Text="{Binding Commodity}" FilterMode="Contains"
+                             MinimumPrefixLength="1" MaxDropDownHeight="320" Watermark="Type a commodity, e.g. Gold" />
+          </StackPanel>
+          <StackPanel Spacing="4" Margin="0,0,16,8">
+            <TextBlock Classes="th" Text="Looking for" />
+            <Border Classes="segmented" HorizontalAlignment="Left">
+              <ItemsControl ItemsSource="{Binding Modes}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:SegmentChoice">
+                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
+          <StackPanel Spacing="4" Margin="0,0,16,8">
+            <TextBlock Classes="th" Text="Within" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBox Width="80" Text="{Binding MaxDistance}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you are; 0 for no limit" />
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Spacing="4" Margin="0,0,16,8">
+            <TextBlock Classes="th" Text="{Binding QuantityHead, StringFormat='{}{0} at least'}" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBox Width="80" Text="{Binding MinQuantity}" FontFamily="{StaticResource MonoFont}" />
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="t" />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,8">
+            <Button Classes="primary" IsEnabled="{Binding CanSearch}" Command="{Binding SearchCommand}" Content="Search" />
+            <Button Classes="flat" IsVisible="{Binding IsRunning}" Command="{Binding CancelCommand}" Content="Stop" />
+          </StackPanel>
+        </WrapPanel>
+        <WrapPanel>
+          <CheckBox Margin="0,0,24,6" IsChecked="{Binding LargePad}" Content="Large pad only" />
+          <CheckBox Margin="0,0,24,6" IsChecked="{Binding Carriers}" Content="Fleet carriers" />
+          <Border Classes="segmented" Margin="0,0,16,6" ToolTip.Tip="Leave out prices older than this">
+            <ItemsControl ItemsSource="{Binding Ages}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:SegmentChoice">
+                  <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <Border Classes="segmented" Margin="0,0,0,6">
+            <ItemsControl ItemsSource="{Binding Orders}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:SegmentChoice">
+                  <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </WrapPanel>
+        <StackPanel Spacing="2">
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasStatus}">
+            <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsRunning}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+            <TextBlock Classes="caption" Classes.warn="{Binding StatusIsProblem}" Classes.dim="{Binding !StatusIsProblem}" TextWrapping="Wrap" Text="{Binding Status}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Classes="caption" Classes.good="{Binding FeedOn}" Classes.faint="{Binding !FeedOn}" Text="{Binding FeedText}" />
+            <TextBlock Classes="caption faint" Text="{Binding BookText}" />
+            <Button Classes="flat small" Padding="4,0" IsVisible="{Binding !FeedOn}" Command="{Binding OpenConnectionsCommand}" Content="Connections…" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" VerticalAlignment="Top" IsVisible="{Binding HasNoRows}">
+      <TextBlock Classes="dim" TextWrapping="Wrap" Text="No market that the app knows of matches. Try a longer distance, older prices or a smaller quantity." />
+    </Border>
+
+    <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,Auto,*" IsVisible="{Binding HasRows}">
+      <Grid Margin="12,0,12,6" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="headline" Text="{Binding ResultTitle}" />
+        <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding SearchedText}" />
+      </Grid>
+      <Grid Grid.Row="1" Margin="12,6,12,4" ColumnDefinitions="2*,1.6*,90,90,40,100,70,100,110,70">
+        <TextBlock Classes="th" Text="Station" />
+        <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a row to copy the system's name" />
+        <TextBlock Grid.Column="2" Classes="th num" Text="Distance" />
+        <TextBlock Grid.Column="3" Classes="th num" Text="Arrival" ToolTip.Tip="From the arrival star" />
+        <TextBlock Grid.Column="4" Classes="th" Text="Pad" ToolTip.Tip="Largest landing pad" />
+        <TextBlock Grid.Column="5" Classes="th num" Text="{Binding PriceHead}" />
+        <TextBlock Grid.Column="6" Classes="th num" Text="vs avg" ToolTip.Tip="Against the galactic average" />
+        <TextBlock Grid.Column="7" Classes="th num" Text="{Binding QuantityHead}" />
+        <TextBlock Grid.Column="8" Classes="th num" Text="Prices from" ToolTip.Tip="How old the prices are. Older than a day in yellow, older than a week in red" />
+        <TextBlock Grid.Column="9" Classes="th" Text="Source" />
+      </Grid>
+      <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="vm:OfferRow">
+            <Grid ColumnDefinitions="2*,1.6*,90,90,40,100,70,100,110,70" Background="Transparent" Cursor="Hand"
+                  PointerPressed="OnOfferPressed" ToolTip.Tip="Click to copy the system's name">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                <TextBlock Classes="name" Text="{Binding Station}" ToolTip.Tip="{Binding TypeText}" />
+                <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
+              </StackPanel>
+              <TextBlock Grid.Column="1" Classes="cell" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+              <TextBlock Grid.Column="2" Classes="cell num" Text="{Binding DistanceText}" ToolTip.Tip="{Binding DistanceTip}" />
+              <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding ArrivalText}" />
+              <TextBlock Grid.Column="4" Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding PadText}" />
+              <TextBlock Grid.Column="5" Classes="cell num price" Classes.good="{Binding IsGood}" Text="{Binding PriceText}" />
+              <TextBlock Grid.Column="6" Classes="cell num" Classes.good="{Binding IsGood}" Text="{Binding VsAverageText}" />
+              <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding QuantityText}" />
+              <TextBlock Grid.Column="8" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
+              <TextBlock Grid.Column="9" Classes="cell" Text="{Binding SourceText}" ToolTip.Tip="{Binding AgeTip}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+   </Grid>
    </Panel>
   </Panel>
 </UserControl>

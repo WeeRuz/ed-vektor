@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using EdVektor.Journal;
+using EdVektor.Services.Market;
 
 namespace EdVektor.App.Services;
 
@@ -19,9 +20,11 @@ public sealed class MarketService : IDisposable
     private int _generation;
     private List<MarketSnapshot> _markets = [];
 
-    public MarketService(JournalService journal)
+    public MarketService(JournalService journal, PriceBook? prices = null)
     {
         _journal = journal;
+        Prices = prices ?? new PriceBook();
+        Prices.MarketChanged += OnBookMarket;
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -37,6 +40,40 @@ public sealed class MarketService : IDisposable
 
     /// <summary>Every market you have opened that the app has seen, newest first.</summary>
     public IReadOnlyList<MarketSnapshot> Markets => _markets;
+
+    /// <summary>Every market seen: yours, the EDDN feed's and Spansh's.</summary>
+    public PriceBook Prices { get; }
+
+    /// <summary>
+    /// The station you are docked at, from the feed or Spansh, when that is newer than your own look at it (or you have
+    /// not opened its market). Null when not docked or nothing newer is known.
+    /// </summary>
+    public MarketSnapshot? DockedFromBook
+    {
+        get
+        {
+            if (Trade.DockedMarketId is not { } id || Prices.Get(id) is not { Source: not PriceSource.Own } m) return null;
+            var own = _markets.FirstOrDefault(x => x.MarketId == id);
+            return own is not null && own.Timestamp >= m.Updated ? null : ToSnapshot(m, Prices);
+        }
+    }
+
+    /// <summary>A market from the book in the shape the pages show.</summary>
+    public static MarketSnapshot ToSnapshot(StoredMarket m, PriceBook book) =>
+        new(m.MarketId, m.Station, m.StationType ?? "", m.System, m.Updated, [.. m.Rows.Select(r =>
+        {
+            var symbol = book.SymbolOf(r.Commodity);
+            var info = CommodityCatalog.BySymbol(symbol);
+            return new MarketItem(symbol, info?.Name ?? CommodityCatalog.NameOf(symbol), info?.Category ?? "", r.Buy, r.Sell, r.Mean,
+                r.Stock, r.Demand, r.StockBracket, r.DemandBracket, r.Stock > 0, r.Demand > 0, info?.Rare ?? false);
+        })]);
+
+    /// <summary>A newer look at the station you are docked at arrived (any thread).</summary>
+    private void OnBookMarket(StoredMarket m)
+    {
+        if (m.Source == PriceSource.Own || m.MarketId != Trade.DockedMarketId) return;
+        Dispatcher.UIThread.Post(() => Changed?.Invoke());
+    }
 
     /// <summary>The market you opened last.</summary>
     public MarketSnapshot? Latest => _markets.Count > 0 ? _markets[0] : null;
@@ -57,6 +94,9 @@ public sealed class MarketService : IDisposable
             var markets = SavedState.Load<Saved>(StateFile)?.Markets ?? [];
             var merged = Merge(markets, MarketFile.Read(folder), out var added);
             if (added) SavedState.Save(StateFile, new Saved(merged));
+            // Your own markets and every system you have been to go into the price book too (for Find commodity).
+            Prices.PutSystems(tracker.Positions);
+            foreach (var m in merged) Prices.Put(m);
             Dispatcher.UIThread.Post(() =>
             {
                 if (generation != _generation) return;
@@ -72,6 +112,7 @@ public sealed class MarketService : IDisposable
     {
         if (!IsReady) return;
         var changed = JournalReplay.Live(entries, TradeTracker.Events, Trade.Observe);
+        if (changed && Trade.System is { } system && Trade.Position is { } pos) Prices.PutSystem(system, pos);
         if (entries.Any(e => e.Event == "Market")) ReadMarketSoon(entries.Last(e => e.Event == "Market").Timestamp);
         if (entries.Any(e => e.Event == "Cargo")) ReadCargoSoon();
         if (changed) Changed?.Invoke();
@@ -95,6 +136,7 @@ public sealed class MarketService : IDisposable
             var merged = Merge(markets, market, out var added);
             if (!added) return;
             SavedState.Save(StateFile, new Saved(merged));
+            Prices.Put(market!);
             Dispatcher.UIThread.Post(() =>
             {
                 if (generation != _generation) return;
@@ -141,5 +183,6 @@ public sealed class MarketService : IDisposable
     {
         _journal.HistoryLoaded -= OnHistory;
         _journal.LiveEntries -= OnLive;
+        Prices.MarketChanged -= OnBookMarket;
     }
 }
