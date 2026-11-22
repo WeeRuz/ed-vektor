@@ -370,4 +370,26 @@ public class PriceBookTests
         Assert.Empty(far.Stops);
         Assert.Equal(2, far.Notes.Count);
     }
+
+    [Fact]
+    public void Follow_up_deals_go_onward_and_back_home()
+    {
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Barnard's Star", [5, 0, 0], 2, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Far", [500, 0, 0], 3, "Coriolis", 2));
+        book.OnFeed("commodity/3", Commodity(1, "Home", "Sol", "2026-11-22T10:00:00Z", ("beer", 0, 400, 0, 1000), ("gold", 0, 12000, 0, 50)));
+        book.OnFeed("commodity/3", Commodity(2, "Here", "Barnard's Star", "2026-11-22T10:00:00Z", ("beer", 100, 90, 5000, 0), ("gold", 9000, 8900, 500, 0)));
+        book.OnFeed("commodity/3", Commodity(3, "Too Far", "Far", "2026-11-22T10:00:00Z", ("gold", 0, 30000, 0, 500)));
+        book.OnFeed("commodity/3", Commodity(4, "Elsewhere", "Barnard's Star", "2026-11-22T10:00:00Z", ("gold", 0, 11000, 0, 400)));
+
+        var f = book.FollowUps(new FollowUpQuery(2, 1, 100, MaxHopLy: 30));
+        // Onward: gold to Elsewhere (Home is offered as the way back, Too Far is too far).
+        var onward = Assert.Single(f.Onward);
+        Assert.Equal(("gold", "Elsewhere", 100L), (onward.Symbol, onward.To.Station, onward.Tonnes));
+        // Home: gold (demand 50: 150,000 CR) before beer (100 t: 30,000 CR).
+        Assert.Equal(["gold", "beer"], f.Home.Select(h => h.Symbol));
+        Assert.Equal(50, f.Home[0].Tonnes);
+        Assert.Empty(book.FollowUps(new FollowUpQuery(2, null, 100, MaxHopLy: 30)).Home);
+    }
 }
