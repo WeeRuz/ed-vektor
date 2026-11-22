@@ -252,14 +252,30 @@ public sealed partial class PriceBook
 
 /// <summary>What to look for after a stop of a run (<see cref="PriceBook.FollowUps"/>).</summary>
 /// <param name="From">The stop: loads bought here.</param>
-/// <param name="Home">Where the run began: loads that sell there bring you back with a profit; null for none.</param>
-/// <param name="MaxHopLy">How far from the stop a buyer may be (0: no limit).</param>
+/// <param name="Home">Where the run began: loads that sell there (or near it) bring you back with a profit; null for none.</param>
+/// <param name="MaxHopLy">How far from the stop a buyer, or a market to buy the load home at, may be (0: no limit).</param>
+/// <param name="NearHomeLy">How far from where the run began a buyer still counts as "near home".</param>
 public sealed record FollowUpQuery(
     long From, long? Home, long Cargo, double MaxHopLy = 30, bool LargePadOnly = false, bool IncludeCarriers = false,
-    TimeSpan? MaxAge = null, int Limit = 4);
+    TimeSpan? MaxAge = null, int Limit = 4, double NearHomeLy = 20);
 
-/// <summary>Loads to buy at a stop: the best onward, and the best back to where the run began.</summary>
-public sealed record FollowUps(IReadOnlyList<TradeHop> Onward, IReadOnlyList<TradeHop> Home)
+/// <summary>How a load gets you home.</summary>
+public enum HomeWay
+{
+    /// <summary>Bought at the stop, sold where the run began.</summary>
+    Home,
+    /// <summary>Bought at the stop, sold at a market near where the run began.</summary>
+    NearHome,
+    /// <summary>Bought at a market near the stop (one more stop), sold where the run began.</summary>
+    Via,
+}
+
+/// <summary>A load that ends the run at (or near) where it began.</summary>
+/// <param name="HomeLy">From the buyer to where the run began (0 when it is that market); null when not known.</param>
+public sealed record HomeDeal(TradeHop Hop, HomeWay Way, double? HomeLy);
+
+/// <summary>Loads to buy at a stop: the best onward, and the best back to (or near) where the run began.</summary>
+public sealed record FollowUps(IReadOnlyList<TradeHop> Onward, IReadOnlyList<HomeDeal> Home)
 {
     public static readonly FollowUps None = new([], []);
 }
@@ -268,35 +284,85 @@ public sealed partial class PriceBook
 {
     /// <summary>
     /// Follow-up deals for a stop: what it sells that another market near it pays more for (one per commodity, best
-    /// load first), and what it sells that the run's first market pays more for, so the run can end where it began.
+    /// load first), and the best ways back where the run began: a load from here that sells there, a load from here that
+    /// sells near there, or a load bought at a market near here that sells there.
     /// </summary>
     public FollowUps FollowUps(FollowUpQuery q, DateTimeOffset? now = null)
     {
         if (Get(q.From) is not { } from || q.Cargo <= 0) return Market.FollowUps.None;
         var at = PositionOf(from.System);
         var home = q.Home is { } h && h != q.From ? Get(h) : null;
+        var homeAt = home is null ? null : PositionOf(home.System);
         var oldest = q.MaxAge is { } age ? (now ?? DateTimeOffset.UtcNow) - age : DateTimeOffset.MinValue;
         var onward = new List<TradeHop>();
-        var back = new List<TradeHop>();
+        var back = new List<HomeDeal>();
         foreach (var row in from.Rows.Where(r => r.CanBuy))
         {
             var symbol = SymbolOf(row.Commodity);
             if (symbol.Length == 0) continue;
             var best = Find(new OfferQuery(symbol, false, at, q.MaxHopLy, 1, q.LargePadOnly, q.IncludeCarriers, q.MaxAge), now)
                 .FirstOrDefault(o => o.Market.MarketId != from.MarketId && o.Market.MarketId != home?.MarketId && o.Row.Sell > row.Buy);
-            if (best is not null) onward.Add(Hop(from, best.Market, symbol, row, best.Row, at));
-            if (home is not null && home.Updated >= oldest && home.Row(row.Commodity) is { CanSell: true, Demand: > 0 } hr && hr.Sell > row.Buy)
-                back.Add(Hop(from, home, symbol, row, hr, at));
+            if (best is not null) onward.Add(Hop(from, best.Market, symbol, row, best.Row));
+            if (home is null) continue;
+            if (home.Updated >= oldest && home.Row(row.Commodity) is { CanSell: true, Demand: > 0 } hr && hr.Sell > row.Buy)
+                back.Add(new HomeDeal(Hop(from, home, symbol, row, hr), HomeWay.Home, 0));
+            // Sold near home.
+            else if (homeAt is not null)
+            {
+                var near = Find(new OfferQuery(symbol, false, homeAt, q.NearHomeLy, 1, q.LargePadOnly, q.IncludeCarriers, q.MaxAge), now)
+                    .FirstOrDefault(o => o.Market.MarketId != from.MarketId && o.Market.MarketId != home.MarketId && o.Row.Sell > row.Buy);
+                if (near is not null) back.Add(new HomeDeal(Hop(from, near.Market, symbol, row, near.Row), HomeWay.NearHome, near.DistanceLy));
+            }
         }
+        // Bought at a market near the stop, sold at home.
+        if (home is not null && home.Updated >= oldest)
+            foreach (var hr in home.Rows.Where(r => r.CanSell && r.Demand > 0))
+            {
+                var symbol = SymbolOf(hr.Commodity);
+                if (symbol.Length == 0 || from.Row(hr.Commodity) is { CanBuy: true }) continue;
+                var seller = Find(new OfferQuery(symbol, true, at, q.MaxHopLy, 1, q.LargePadOnly, q.IncludeCarriers, q.MaxAge), now)
+                    .FirstOrDefault(o => o.Market.MarketId != home.MarketId && o.Row.Buy < hr.Sell);
+                if (seller is not null) back.Add(new HomeDeal(Hop(seller.Market, home, symbol, seller.Row, hr), HomeWay.Via, 0));
+            }
         return new FollowUps(
             [.. onward.OrderByDescending(t => t.Profit).ThenBy(t => t.HopLy).Take(q.Limit)],
-            [.. back.OrderByDescending(t => t.Profit).Take(q.Limit)]);
+            // Straight home first when it pays about as well; then the best loads.
+            [.. back.OrderByDescending(d => d.Hop.Profit * (d.Way == HomeWay.Home ? 1.15 : 1.0)).Take(q.Limit)]);
 
-        TradeHop Hop(StoredMarket a, StoredMarket b, string symbol, PriceRow buy, PriceRow sell, (double, double, double)? p)
+        TradeHop Hop(StoredMarket a, StoredMarket b, string symbol, PriceRow buy, PriceRow sell)
         {
             var tonnes = Math.Min(q.Cargo, Math.Min(buy.Stock, sell.Demand));
-            double hop = p is { } x && PositionOf(b.System) is { } y ? Distance(x, y) : 0;
+            double hop = PositionOf(a.System) is { } x && PositionOf(b.System) is { } y ? Distance(x, y) : 0;
             return new TradeHop(a, b, symbol, buy.Buy, sell.Sell, tonnes, hop, null);
         }
     }
+
+    /// <summary>
+    /// The run with a way home added at the end: the load bought at the last stop and sold where the run began (or
+    /// near it), or one more stop to buy a load that sells there. The added lines are "found", not pinned.
+    /// </summary>
+    public RunPlan CloseLoop(RunPlan plan, HomeDeal deal)
+    {
+        if (plan.Stops.Count < 2) return plan;
+        var stops = plan.Stops.ToList();
+        var last = stops[^1];
+        var h = deal.Hop;
+        var buy = new RunAction(h.Symbol, h.Tonnes, h.Buy, false);
+        var sell = new RunAction(h.Symbol, h.Tonnes, h.Sell, false);
+        if (deal.Way == HomeWay.Via)
+        {
+            stops.Add(new RunStop(h.From, [], [buy], LegBetween(last.Market, h.From)));
+            stops.Add(new RunStop(h.To, [sell], [], h.HopLy));
+        }
+        else
+        {
+            if (h.From.MarketId != last.Market.MarketId) return plan;
+            stops[^1] = last with { Buys = [.. last.Buys, buy] };
+            stops.Add(new RunStop(h.To, [sell], [], h.HopLy));
+        }
+        return plan with { Stops = stops };
+    }
+
+    private double? LegBetween(StoredMarket a, StoredMarket b) =>
+        PositionOf(a.System) is { } x && PositionOf(b.System) is { } y ? Distance(x, y) : null;
 }

@@ -680,6 +680,7 @@
                       <TextBlock Classes="title accent" VerticalAlignment="Top" FontFamily="{StaticResource MonoFont}" Text="{Binding NumberText}" />
                       <StackPanel Grid.Column="1" Spacing="4">
                         <WrapPanel>
+                          <Border Classes="chip home" Margin="0,0,8,0" IsVisible="{Binding IsWayHome}" ToolTip.Tip="Added by the planner so the loop ends where it began (or near it) with a load that pays"><TextBlock Text="{Binding WayText}" /></Border>
                           <TextBlock ui:Copy.OnClick="True" Classes="name" Margin="0,0,8,0" Text="{Binding Station}" />
                           <Border Classes="chip older" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
                           <TextBlock ui:Copy.OnClick="True" Classes="cell" Margin="0,0,12,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
@@ -708,12 +709,12 @@
                           <ItemsControl ItemsSource="{Binding FollowUps}">
                             <ItemsControl.ItemTemplate>
                               <DataTemplate DataType="vm:FollowUpRow">
-                                <Grid ColumnDefinitions="52,64,1.3*,1.8*,64,128,Auto" Margin="0,1" ToolTip.Tip="{Binding Tip}">
-                                  <Border Classes="chip home" IsVisible="{Binding IsHome}" HorizontalAlignment="Left"><TextBlock Text="HOME" /></Border>
+                                <Grid ColumnDefinitions="82,64,1.2*,2*,64,128,Auto" Margin="0,1" ToolTip.Tip="{Binding Tip}">
+                                  <Border Classes="chip home" IsVisible="{Binding IsHome}" HorizontalAlignment="Left"><TextBlock Text="{Binding WayText}" /></Border>
                                   <TextBlock Grid.Column="1" Classes="cell num dim" Margin="0,0,10,0" Text="{Binding TonnesText}" />
                                   <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="cell" Margin="0,0,10,0" Text="{Binding Commodity}" />
                                   <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" ClipToBounds="True">
-                                    <TextBlock Classes="caption faint" Text="to " />
+                                    <TextBlock Classes="caption faint" Text="{Binding Lead}" />
                                     <TextBlock ui:Copy.OnClick="True" Classes="caption" Text="{Binding To}" />
                                     <TextBlock Classes="caption faint" Text=" · " />
                                     <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding ToSystem}" />

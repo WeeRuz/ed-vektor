@@ -34,6 +34,12 @@ public static class TradeRouteFeed
     public static void Send(RouteService? routes, Action? show, string source, List<RouteStop> stops, bool loop, TradeTracker? you = null)
     {
         if (routes is null || stops.Count == 0) return;
+        // A loop that ends where it began: what is sold on arrival home is done at the first stop.
+        if (loop && stops.Count > 2 && stops[^1].Name.Equals(stops[0].Name, StringComparison.OrdinalIgnoreCase))
+        {
+            stops[0] = stops[0] with { Trade = [.. stops[^1].Trade ?? [], .. stops[0].Trade ?? []] };
+            stops.RemoveAt(stops.Count - 1);
+        }
         if (!loop && you?.System is { Length: > 0 } here && !stops[0].Name.Equals(here, StringComparison.OrdinalIgnoreCase))
             stops.Insert(0, new RouteStop(here, null, null, you.Position));
         routes.Feed(new PlannedRoute(source, stops, DateTimeOffset.Now, false) { Loop = loop });
