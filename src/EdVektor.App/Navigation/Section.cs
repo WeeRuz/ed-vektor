@@ -73,8 +73,8 @@ public static class Sections
         new(SectionId.Bgs, "Factions", "Commander", "Icon.Bgs",
             "Factions, influence and Powerplay merits.", "bgs powerplay background simulation faction influence power merits"),
         new(SectionId.Discoveries, "Discoveries", "Commander", "Icon.Cartographic",
-            "Your unsold exploration and exobiology data, and everything you have logged in the codex.",
-            "unsold data sell cartographics universal vista genomics first discovered mapped footfall codex voucher"),
+            "Your unsold data, every first discovery, mapping and footfall, what you sold and lost, and the codex.",
+            "unsold data sell sales sold earnings cartographics universal vista genomics firsts first discovered mapped footfall lost died death rebuy codex voucher"),
 
         new(SectionId.Logbook, "Logbook", "Records", "Icon.Logbook",
             "Everything the game has written to its journal.", "journal events history log activity"),

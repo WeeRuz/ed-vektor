@@ -21,6 +21,25 @@ public partial class DiscoveriesView : UserControl
         row.ToggleCommand.Execute(null);
     }
 
+    /// <summary>A sale or a death opens or closes.</summary>
+    private void OnTogglePressed(object? sender, PointerPressedEventArgs e)
+    {
+        var command = (sender as Control)?.DataContext switch
+        {
+            SaleRow s => s.ToggleCommand,
+            DeathRow d => d.ToggleCommand,
+            _ => null,
+        };
+        command?.Execute(null);
+    }
+
+    /// <summary>Clicking a first copies its system's name.</summary>
+    private async void OnFirstPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control { DataContext: FirstRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(row.SystemName);
+    }
+
     /// <summary>Clicking a codex row copies the system name (to paste into the galaxy map).</summary>
     private async void OnCodexRowPressed(object? sender, PointerPressedEventArgs e)
     {
