@@ -25,6 +25,12 @@ public partial class App : Application
             var window = new MainWindow { DataContext = new MainViewModel(settings, journal, api, connections) };
             WindowPlacementKeeper.Attach(window, settings);
             desktop.MainWindow = window;
+            // The galaxy map's picture and regions are ready (from the cache, or painted) before the page is opened.
+            _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ =>
+            {
+                _ = Controls.GalaxyBackdrop.Get();
+                _ = EdVektor.Journal.GalaxyRegions.Get();
+            }, TaskScheduler.Default);
             desktop.Exit += (_, _) =>
             {
                 // Off the UI thread: the clients' last sends must not wait for it.
