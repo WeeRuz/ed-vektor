@@ -334,7 +334,7 @@ public sealed class MarketChoice(MarketSnapshot market, bool follows, bool isDoc
     public EdVektor.Services.Market.PriceSource? Source { get; } = source;
     public string Label => $"{Market.StationName}  ·  {Market.StarSystem}";
     public string Detail =>
-        (isDocked ? "Docked here · " : follows ? "Latest · " : "")
+        (isDocked ? "Docked here · " : Follows ? "Latest · " : "")
         + (Source switch { EdVektor.Services.Market.PriceSource.Eddn => "EDDN ", EdVektor.Services.Market.PriceSource.Spansh => "Spansh ", _ => "" })
         + Format.Ago(Market.Timestamp);
 }
