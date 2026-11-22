@@ -234,4 +234,37 @@ public class PriceBookTests
         Assert.Empty(book.PlanSale(q with { MaxAge = TimeSpan.FromDays(7) }, now).Stops);
         Assert.Empty(book.PlanSale(q with { Hold = [] }).Stops);
     }
+
+    [Fact]
+    public void Trades_round_trips_and_a_route_come_from_the_book()
+    {
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Barnard's Star", [4, 0, 0], 2, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Far", [60, 0, 0], 3, "Coriolis", 2));
+        book.OnFeed("commodity/3", Commodity(1, "Home", "Sol", "2026-11-22T10:00:00Z", ("gold", 9000, 8900, 500, 0), ("silver", 0, 6000, 0, 300)));
+        book.OnFeed("commodity/3", Commodity(2, "Next Door", "Barnard's Star", "2026-11-22T10:00:00Z", ("gold", 0, 10500, 0, 200), ("silver", 4800, 4700, 1000, 0)));
+        book.OnFeed("commodity/3", Commodity(3, "Far Hub", "Far", "2026-11-22T10:00:00Z", ("gold", 0, 20000, 0, 500)));
+
+        var q = new TradeQuery((0, 0, 0), AreaLy: 100, MaxHopLy: 20, Cargo: 100, StartMarket: 1, Hops: 3);
+        var plan = book.PlanTrades(q);
+
+        Assert.Equal(3, plan.Markets);
+        // Far Hub pays most, but is a 60 ly hop.
+        Assert.Equal(["Home → Next Door gold", "Next Door → Home silver"], plan.Best.Select(t => $"{t.From.Station} → {t.To.Station} {t.Symbol}"));
+        Assert.Equal(150_000, plan.Best[0].Profit);
+        Assert.Equal(4, plan.Best[0].HopLy);
+        var loop = Assert.Single(plan.Loops);
+        Assert.Equal(270_000, loop.Profit);
+        Assert.Equal(["gold", "silver", "gold"], plan.Route.Select(t => t.Symbol));
+
+        // No hop limit: gold to Far Hub is best. Credits for 50 t only: silver comes first.
+        Assert.Equal("Far Hub", book.PlanTrades(q with { MaxHopLy = 0 }).Best[0].To.Station);
+        var poor = book.PlanTrades(q with { Capital = 450_000 });
+        Assert.Equal("silver", poor.Best[0].Symbol);
+        Assert.Equal(50, poor.Best[1].Tonnes);
+        // The area leaves out markets further from you; no hold, no trades.
+        Assert.Equal(2, book.PlanTrades(q with { AreaLy = 10, MaxHopLy = 0 }).Markets);
+        Assert.Empty(book.PlanTrades(q with { Cargo = 0 }).Best);
+    }
 }

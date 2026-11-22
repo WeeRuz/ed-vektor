@@ -9,13 +9,15 @@ public partial class MarketView : UserControl
 {
     public MarketView() => InitializeComponent();
 
-    /// <summary>Clicking a market on Find commodity or Cargo copies its system's name, to paste in the galaxy map.</summary>
+    /// <summary>Clicking a market on Find commodity, Cargo or Trade routes copies its system's name, to paste in the galaxy map.</summary>
     private async void OnOfferPressed(object? sender, PointerPressedEventArgs e)
     {
         var system = (sender as Control)?.DataContext switch
         {
             OfferRow o => o.System,
             SaleStopRow s => s.System,
+            TradeHopRow t => t.FromSystem,
+            TradeLoopRow l => l.FromSystem,
             _ => null,
         };
         if (system is null) return;
