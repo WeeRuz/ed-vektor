@@ -337,4 +337,37 @@ public class PriceBookTests
         // What meets the rule right now, from every kept price.
         Assert.Equal(["Old", "Home"], alerts.MatchesNow(rule).Select(o => o.Market.Station));
     }
+
+    [Fact]
+    public void A_run_fills_pinned_orders_with_buyers_and_sellers_and_buys_before_it_sells()
+    {
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Barnard's Star", [5, 0, 0], 2, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Wolf 359", [10, 0, 0], 3, "Coriolis", 2));
+        book.OnFeed("commodity/3", Commodity(1, "Gold Mine", "Sol", "2026-11-22T10:00:00Z", ("gold", 9000, 8900, 500, 0)));
+        book.OnFeed("commodity/3", Commodity(2, "Middle", "Barnard's Star", "2026-11-22T10:00:00Z", ("gold", 0, 12000, 0, 300), ("silver", 4000, 3900, 1000, 0)));
+        book.OnFeed("commodity/3", Commodity(3, "Silver Town", "Wolf 359", "2026-11-22T10:00:00Z", ("silver", 0, 6000, 0, 200)));
+
+        var plan = book.PlanRun(new RunQuery([new RunOrder(1, "gold", false), new RunOrder(3, "silver", true)], (0, 0, 0), 400));
+
+        Assert.Empty(plan.Notes);
+        Assert.Equal(["Gold Mine", "Middle", "Silver Town"], plan.Stops.Select(s => s.Market.Station));
+        Assert.Equal(new RunAction("gold", 300, 9000, true), plan.Stops[0].Buys.Single());
+        Assert.Equal(new RunAction("gold", 300, 12000, false), plan.Stops[1].Sells.Single());
+        Assert.Equal(new RunAction("silver", 200, 4000, false), plan.Stops[1].Buys.Single());
+        Assert.Equal(new RunAction("silver", 200, 6000, true), plan.Stops[2].Sells.Single());
+        Assert.Equal(300 * 3000 + 200 * 2000, plan.Profit);
+        Assert.Equal(10, plan.DistanceLy, 3);
+
+        // What is aboard is sold first, so no seller is looked for.
+        var fromHold = book.PlanRun(new RunQuery([new RunOrder(3, "silver", true)], (0, 0, 0), 400, [("silver", 50)]));
+        Assert.Equal(["Silver Town"], fromHold.Stops.Select(s => s.Market.Station));
+        Assert.Equal(50, fromHold.Stops[0].Sells.Single().Tonnes);
+
+        // A pin the market no longer has is left out with a note; a buyer too far away is a note too.
+        var far = book.PlanRun(new RunQuery([new RunOrder(1, "silver", false), new RunOrder(1, "gold", false)], (0, 0, 0), 400, SearchLy: 2));
+        Assert.Empty(far.Stops);
+        Assert.Equal(2, far.Notes.Count);
+    }
 }
