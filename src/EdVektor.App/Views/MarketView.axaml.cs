@@ -9,10 +9,16 @@ public partial class MarketView : UserControl
 {
     public MarketView() => InitializeComponent();
 
-    /// <summary>Clicking a market on Find commodity copies its system's name, to paste in the galaxy map.</summary>
+    /// <summary>Clicking a market on Find commodity or Cargo copies its system's name, to paste in the galaxy map.</summary>
     private async void OnOfferPressed(object? sender, PointerPressedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is not OfferRow row) return;
-        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(row.System);
+        var system = (sender as Control)?.DataContext switch
+        {
+            OfferRow o => o.System,
+            SaleStopRow s => s.System,
+            _ => null,
+        };
+        if (system is null) return;
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(system);
     }
 }

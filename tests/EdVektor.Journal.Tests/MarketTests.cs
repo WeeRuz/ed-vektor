@@ -137,4 +137,12 @@ public class MarketTests
         Assert.Null(t.AvgPaid("gold"));
         Assert.Empty(t.Hold!);
     }
+
+    [Fact]
+    public void The_hold_size_comes_from_the_loadout()
+    {
+        var t = Feed("""{"event":"Loadout","Ship":"type9","CargoCapacity":784}""");
+        Assert.Equal(784, t.CargoCapacity);
+        Assert.False(t.Observe("Loadout", T0, JsonDocument.Parse("""{"event":"Loadout","CargoCapacity":784}""").RootElement));
+    }
 }

@@ -193,4 +193,45 @@ public class PriceBookTests
         await Assert.ThrowsAsync<PlotException>(() => stations.SearchAsync(new OfferQuery("gold", true, null), "Sol", false));
         Assert.Single(book.Find(new OfferQuery("gold", true, null)));
     }
+
+    [Fact]
+    public void A_sale_is_planned_by_what_each_stop_pays_for_the_whole_hold()
+    {
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Barnard's Star", [4, 0, 0], 2, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Far", [500, 0, 0], 3, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Wolf 359", [6, 0, 0], 4, "Outpost", 0));
+        // Pays best for gold, but wants only 30 t, and no silver.
+        book.OnFeed("commodity/3", Commodity(1, "Gold Rush", "Sol", "2026-11-22T10:00:00Z", ("gold", 0, 12000, 0, 30)));
+        // A little less for gold, plenty of demand, and buys silver too.
+        book.OnFeed("commodity/3", Commodity(2, "Both Hub", "Barnard's Star", "2026-11-22T10:00:00Z", ("gold", 0, 10000, 0, 500), ("silver", 0, 5000, 0, 500)));
+        // Best of all, but too far.
+        book.OnFeed("commodity/3", Commodity(3, "Far Hub", "Far", "2026-11-22T10:00:00Z", ("gold", 0, 20000, 0, 500)));
+        // Medium pad only; no demand for gold.
+        book.OnFeed("commodity/3", Commodity(4, "Small Port", "Wolf 359", "2026-11-22T10:00:00Z", ("gold", 0, 11000, 0, 0), ("silver", 0, 6000, 0, 50)));
+
+        var q = new SaleQuery([("gold", 100), ("silver", 20), ("tritium", 5)], (0, 0, 0), MaxDistanceLy: 50);
+        var plan = book.PlanSale(q);
+
+        Assert.Equal(["Both Hub", "Gold Rush", "Small Port"], plan.Stops.Select(s => s.Market.Station));
+        Assert.Equal(100 * 10000 + 20 * 5000, plan.Stops[0].Total);
+        Assert.Equal(120, plan.Stops[0].Tonnes);
+        // Gold Rush takes only its demand.
+        Assert.Equal(30, plan.Stops[1].Lines.Single().Tonnes);
+        Assert.Equal(360000, plan.Stops[1].Total);
+
+        // Best buyer per commodity, best price first; tritium has none.
+        Assert.Equal(["Gold Rush", "Both Hub"], plan.Items.Single(i => i.Symbol == "gold").Buyers.Select(o => o.Market.Station));
+        Assert.Equal("Small Port", plan.Items.Single(i => i.Symbol == "silver").Buyers[0].Market.Station);
+        Assert.Empty(plan.Items.Single(i => i.Symbol == "tritium").Buyers);
+
+        // Large pads only leaves the outpost out; no distance limit brings in Far Hub.
+        Assert.DoesNotContain(book.PlanSale(q with { LargePadOnly = true }).Stops, s => s.Market.Station == "Small Port");
+        Assert.Equal("Far Hub", book.PlanSale(q with { MaxDistanceLy = 0 }).Stops[0].Market.Station);
+        // Too old prices are left out.
+        var now = new DateTimeOffset(2026, 12, 30, 0, 0, 0, TimeSpan.Zero);
+        Assert.Empty(book.PlanSale(q with { MaxAge = TimeSpan.FromDays(7) }, now).Stops);
+        Assert.Empty(book.PlanSale(q with { Hold = [] }).Stops);
+    }
 }
