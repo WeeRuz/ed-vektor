@@ -13,6 +13,10 @@ public sealed class MarketService : IDisposable
 {
     private const string StateFile = "markets.json";
     private const string AlertsFile = "market-alerts.json";
+    private const string PinsFile = "market-pins.json";
+
+    /// <summary>Pins kept at most (the run planner tries every order of up to eight stations).</summary>
+    public const int MaxPins = 24;
 
     /// <summary>Fired alerts kept (newest first).</summary>
     public const int MaxHits = 100;
@@ -36,6 +40,7 @@ public sealed class MarketService : IDisposable
         Alerts = new PriceAlerts(Prices, () => _origin is { } o ? (o.Item1, o.Item2, o.Item3) : null);
         Alerts.SetRules(alerts?.Rules ?? []);
         Alerts.Fired += hit => Dispatcher.UIThread.Post(() => OnAlert(hit));
+        _pins = SavedState.Load<SavedPins>(PinsFile)?.Pins ?? [];
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -52,6 +57,45 @@ public sealed class MarketService : IDisposable
 
     /// <summary>Alerts that fired, newest first (kept between runs).</summary>
     public IReadOnlyList<AlertHit> Hits => _hits;
+
+    private readonly List<MarketPin> _pins;
+
+    private sealed record SavedPins(List<MarketPin>? Pins);
+
+    /// <summary>Orders pinned for the run planner, oldest first (kept between runs).</summary>
+    public IReadOnlyList<MarketPin> Pins => _pins;
+
+    /// <summary>A pin was added, removed or changed (on the UI thread).</summary>
+    public event Action? PinsChanged;
+
+    public bool IsPinned(long marketId, string symbol, bool sellHere) => _pins.Any(p => p.Same(marketId, symbol, sellHere));
+
+    /// <summary>Pins the order, or takes the pin away when it is there. True when it is pinned afterwards.</summary>
+    public bool TogglePin(MarketPin pin)
+    {
+        var had = _pins.FindIndex(p => p.Same(pin.MarketId, pin.Symbol, pin.SellHere));
+        if (had >= 0) _pins.RemoveAt(had);
+        else
+        {
+            if (_pins.Count >= MaxPins) _pins.RemoveAt(0);
+            _pins.Add(pin);
+        }
+        SavePins();
+        return had < 0;
+    }
+
+    public void SetPins(IEnumerable<MarketPin> pins)
+    {
+        _pins.Clear();
+        _pins.AddRange(pins.Take(MaxPins));
+        SavePins();
+    }
+
+    private void SavePins()
+    {
+        SavedState.Save(PinsFile, new SavedPins([.. _pins]));
+        PinsChanged?.Invoke();
+    }
 
     private sealed record SavedAlerts(List<PriceAlert>? Rules, List<AlertHit>? Hits);
 
@@ -242,4 +286,17 @@ public sealed class MarketService : IDisposable
         Prices.MarketChanged -= OnBookMarket;
         Alerts.Dispose();
     }
+}
+
+/// <summary>
+/// An order pinned for the run planner: buy <see cref="Symbol"/> at the station, or sell it there. Price and quantity
+/// are what they were when pinned; the planner uses the book's latest.
+/// </summary>
+/// <param name="SellHere">True: the station buys it (you sell there). False: the station sells it (you buy there).</param>
+public sealed record MarketPin(
+    long MarketId, string Station, string System, bool IsCarrier, string Symbol, bool SellHere, long Price, long Quantity,
+    DateTimeOffset Pinned, bool InPlan = true)
+{
+    public bool Same(long marketId, string symbol, bool sellHere) =>
+        MarketId == marketId && SellHere == sellHere && string.Equals(Symbol, symbol, StringComparison.OrdinalIgnoreCase);
 }

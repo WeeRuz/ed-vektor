@@ -5,6 +5,17 @@
              x:Class="EdVektor.App.Views.MarketView"
              x:DataType="vm:MarketViewModel">
   <!-- Economy › Market. Tabs: Station, Cargo, Trade routes, Find commodity, Deals &amp; alerts (more follow). -->
+  <UserControl.Resources>
+    <!-- The pin on a row: pins the order for the Run planner. -->
+    <DataTemplate x:Key="PinTemplate" DataType="vm:PinButton">
+      <Button Classes="flat small" Padding="3" Margin="0,0,6,0" VerticalAlignment="Center" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding Tip}">
+        <Panel>
+          <ui:Glyph Data="{StaticResource Icon.Pin}" Width="13" Height="13" Foreground="{StaticResource FaintBrush}" IsVisible="{Binding !IsPinned}" />
+          <ui:Glyph Data="{StaticResource Icon.Pin}" Width="13" Height="13" StrokeThickness="2" Foreground="{StaticResource AccentBrush}" IsVisible="{Binding IsPinned}" />
+        </Panel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Border.chip">
       <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
@@ -15,6 +26,18 @@
     <Style Selector="Border.chip TextBlock">
       <Setter Property="FontSize" Value="11" />
       <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Border.chip.buy">
+      <Setter Property="Background" Value="#1A3DD9EB" />
+    </Style>
+    <Style Selector="Border.chip.buy TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.chip.sell">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.sell TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
     </Style>
     <Style Selector="Border.chip.docked">
       <Setter Property="Background" Value="#1A5BE39A" />
@@ -280,6 +303,7 @@
                 <Border Classes="zebra" Padding="8,0" CornerRadius="{StaticResource SmallRadius}">
                   <Grid Classes="row" ColumnDefinitions="2.2*,1.6*,110,100,110,100,120,80">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                      <ContentControl Content="{Binding Pin}" ContentTemplate="{StaticResource PinTemplate}" />
                       <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
                       <Border Classes="chip rare" IsVisible="{Binding IsRare}" ToolTip.Tip="Rare commodity: sells best far from where it is made"><TextBlock Text="RARE" /></Border>
                     </StackPanel>
@@ -619,7 +643,11 @@
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="headline" Text="{Binding RouteTitle}" />
-            <TextBlock Grid.Column="1" Classes="caption gold" VerticalAlignment="Center" Text="{Binding RouteTotalText}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+              <TextBlock Classes="caption gold" VerticalAlignment="Center" Text="{Binding RouteTotalText}" />
+              <Button Classes="flat small" IsVisible="{Binding CanSend}" Command="{Binding SendRouteCommand}" Content="Send to Navigation"
+                      ToolTip.Tip="Shows the route in Navigation › Current route, with what to buy and sell at each stop" />
+            </StackPanel>
           </Grid>
           <Grid ColumnDefinitions="30,1.8*,1.4*,80,110,1.8*,110,130,80,120" Margin="8,0,8,4">
             <TextBlock Classes="th" Text="#" />
@@ -674,7 +702,7 @@
       <Border Classes="card" IsVisible="{Binding HasLoops}">
         <StackPanel Spacing="8">
           <TextBlock Classes="headline" Text="Round trips" />
-          <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,80,140,120" Margin="8,0,8,4">
+          <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,80,140,120,Auto" Margin="8,0,8,4">
             <TextBlock Classes="th" Text="Between" />
             <TextBlock Grid.Column="1" Classes="th" Text="And" />
             <TextBlock Grid.Column="2" Classes="th" Text="Out" />
@@ -687,7 +715,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:TradeLoopRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
-                  <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,80,140,120" Background="Transparent"
+                  <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,80,140,120,Auto" Background="Transparent"
                        >
                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                       <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Out.From}" />
@@ -708,6 +736,9 @@
                     <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding Out.HopText}" />
                     <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding ProfitText}" />
                     <TextBlock Grid.Column="6" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
+                    <Button Grid.Column="7" Classes="flat small" Margin="10,0,0,0" VerticalAlignment="Center" Command="{Binding SendCommand}"
+                            IsVisible="{Binding SendCommand, Converter={x:Static ObjectConverters.IsNotNull}}" Content="Navigate"
+                            ToolTip.Tip="Send this round trip to Navigation as a looping route, with what to buy and sell at each stop" />
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -764,6 +795,167 @@
           </ItemsControl>
         </StackPanel>
       </Border>
+     </StackPanel>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+   <!-- ==================================== Run planner ==================================== -->
+   <Panel IsVisible="{Binding IsRunTab}">
+   <Panel DataContext="{Binding Run}" x:DataType="vm:RunPlannerViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding IsReady}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <ui:CardColumns>
+        <!-- Pinned orders -->
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="headline" Text="{Binding PinsTitle}" />
+              <Button Grid.Column="1" Classes="flat small" IsVisible="{Binding HasPins}" Command="{Binding ClearPinsCommand}" Content="Clear all" />
+            </Grid>
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoPins}"
+                       Text="Nothing pinned yet. Pin a commodity with the pin on Station, Find commodity or Deals &amp; alerts: buy it where the station sells it, sell it where the station pays for it. The planner finds what each order lacks." />
+            <ItemsControl ItemsSource="{Binding PinRows}" IsVisible="{Binding HasPins}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:PinRow">
+                  <Border Classes="zebra" Padding="6,4" CornerRadius="{StaticResource SmallRadius}">
+                    <Grid ColumnDefinitions="Auto,48,1.2*,1.6*,100,Auto">
+                      <CheckBox IsChecked="{Binding InPlan}" VerticalAlignment="Center" ToolTip.Tip="In the run, or kept aside" />
+                      <Border Grid.Column="1" Classes="chip" Classes.sell="{Binding IsSell}" Classes.buy="{Binding !IsSell}" HorizontalAlignment="Left"><TextBlock Text="{Binding WhatText}" /></Border>
+                      <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="name" Margin="0,0,10,0" VerticalAlignment="Center" Text="{Binding Commodity}" />
+                      <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Station}" />
+                          <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
+                        </StackPanel>
+                        <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding System}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="4" VerticalAlignment="Center" ToolTip.Tip="{Binding PriceTip}">
+                        <TextBlock Classes="cell num price" Classes.bad="{Binding IsGone}" Text="{Binding PriceText}" />
+                        <TextBlock Classes="caption faint num" HorizontalAlignment="Right" Classes.warn="{Binding IsOld}" Text="{Binding AgeText}" />
+                      </StackPanel>
+                      <Button Grid.Column="5" Classes="flat small" Padding="4" Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding RemoveCommand}" ToolTip.Tip="Take the pin away">
+                        <ui:Glyph Data="{StaticResource Icon.Close}" Width="12" Height="12" Foreground="{StaticResource FaintBrush}" />
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="th" Margin="0,8,0,0" Text="How to fill the run" />
+            <WrapPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
+                <TextBlock Classes="dim" VerticalAlignment="Center" Text="Look within" />
+                <TextBox Width="70" Text="{Binding SearchLy}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="How far from a pinned order to look for the buyer or seller it lacks" />
+                <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly of a pin" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
+                <TextBlock Classes="dim" VerticalAlignment="Center" Text="Hold" />
+                <TextBox Width="150" Text="{Binding Cargo}" PlaceholderText="{Binding CargoHint}" FontFamily="{StaticResource MonoFont}" />
+                <TextBlock Classes="dim" VerticalAlignment="Center" Text="t" />
+              </StackPanel>
+              <Border Classes="segmented" Margin="0,0,16,6">
+                <ItemsControl ItemsSource="{Binding SellerModes}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SegmentChoice">
+                      <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+            </WrapPanel>
+            <WrapPanel>
+              <CheckBox Margin="0,0,24,6" IsChecked="{Binding UseHold}" Content="Sell what is aboard first" />
+              <CheckBox Margin="0,0,24,6" IsChecked="{Binding LargePad}" Content="Large pad only" />
+              <CheckBox Margin="0,0,24,6" IsChecked="{Binding Carriers}" Content="Fleet carriers" ToolTip.Tip="Carriers as found buyers and sellers (pinned carriers always count)" />
+              <Border Classes="segmented" Margin="0,0,16,6" ToolTip.Tip="Leave out prices older than this when looking for buyers and sellers">
+                <ItemsControl ItemsSource="{Binding Ages}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SegmentChoice">
+                      <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- The run -->
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="headline" Text="The run" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <ProgressBar IsIndeterminate="True" Width="60" IsVisible="{Binding IsPlanning}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding PlannedText}" />
+              </StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding HasStops}">
+              <TextBlock Classes="gold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" Text="{Binding TotalText}" />
+              <CheckBox Grid.Column="1" Margin="0,0,12,0" IsVisible="{Binding CanSend}" IsChecked="{Binding Loop}" Content="Loop"
+                        ToolTip.Tip="Navigation starts the run over when the last stop is passed" />
+              <Button Grid.Column="2" Classes="primary" IsVisible="{Binding CanSend}" Command="{Binding SendCommand}" Content="Send to Navigation"
+                      ToolTip.Tip="Shows the run in Navigation › Current route, with what to buy and sell at each stop" />
+            </Grid>
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoPins}" Text="Pin orders to get a run." />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoRun}" Text="Nothing can be flown with what the app knows. The notes below say why; a wider search or older prices may help." />
+            <ItemsControl ItemsSource="{Binding Stops}" IsVisible="{Binding HasStops}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:RunStopRow">
+                  <Border Classes="zebra" Padding="8,6" Margin="0,0,0,4" CornerRadius="{StaticResource SmallRadius}">
+                    <Grid ColumnDefinitions="34,*">
+                      <TextBlock Classes="title accent" VerticalAlignment="Top" FontFamily="{StaticResource MonoFont}" Text="{Binding NumberText}" />
+                      <StackPanel Grid.Column="1" Spacing="4">
+                        <WrapPanel>
+                          <TextBlock ui:Copy.OnClick="True" Classes="name" Margin="0,0,8,0" Text="{Binding Station}" />
+                          <Border Classes="chip older" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
+                          <TextBlock ui:Copy.OnClick="True" Classes="cell" Margin="0,0,12,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+                          <TextBlock Classes="caption faint" VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding LegText}" />
+                          <TextBlock Classes="caption faint" VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding PadText}" />
+                          <TextBlock Classes="caption faint" VerticalAlignment="Center" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
+                        </WrapPanel>
+                        <ItemsControl ItemsSource="{Binding Lines}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:RunLineRow">
+                              <Grid ColumnDefinitions="48,80,*,130,130" Margin="0,1" ToolTip.Tip="{Binding FoundTip}">
+                                <Border Classes="chip" Classes.sell="{Binding IsSell}" Classes.buy="{Binding IsBuy}" HorizontalAlignment="Left"><TextBlock Text="{Binding WhatText}" /></Border>
+                                <TextBlock Grid.Column="1" Classes="cell num" Margin="0,0,10,0" Text="{Binding TonnesText}" />
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                  <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Commodity}" />
+                                  <TextBlock Classes="caption faint" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsFound}" Text="found" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding PriceText}" />
+                                <TextBlock Grid.Column="4" Classes="cell num" Classes.good="{Binding IsSell}" Text="{Binding TotalText}" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Notes}" IsVisible="{Binding HasNotes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="caption warn" TextWrapping="Wrap" Margin="0,2" Text="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasStops}"
+                       Text="Prices and stock are the latest the app has, and can change before you arrive. The run follows new prices from the EDDN feed." />
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
      </StackPanel>
     </ScrollViewer>
    </Panel>
@@ -875,6 +1067,7 @@
           <DataTemplate DataType="vm:OfferRow">
             <Grid ColumnDefinitions="2*,1.6*,90,90,40,100,70,100,110,70" Background="Transparent">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                <ContentControl Content="{Binding Pin}" ContentTemplate="{StaticResource PinTemplate}" />
                 <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Station}" ToolTip.Tip="{Binding TypeText}" />
                 <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
               </StackPanel>
@@ -1097,6 +1290,7 @@
                     <Grid ColumnDefinitions="1.5*,1.9*,40,110,110,70,100,130,80,120,70" Background="Transparent"
                          >
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <ContentControl Content="{Binding Pin}" ContentTemplate="{StaticResource PinTemplate}" />
                         <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Commodity}" />
                         <Border Classes="chip rare" IsVisible="{Binding IsRare}"><TextBlock Text="RARE" /></Border>
                       </StackPanel>
