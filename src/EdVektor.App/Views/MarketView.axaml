@@ -123,12 +123,15 @@
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Classes="title" Text="{Binding StationText}" VerticalAlignment="Center" />
+              <TextBlock ui:Copy.OnClick="True" Classes="title" Text="{Binding StationText}" VerticalAlignment="Center" />
               <Border Classes="chip docked" IsVisible="{Binding IsDockedHere}"><TextBlock Text="DOCKED HERE" /></Border>
               <Border Classes="chip older" IsVisible="{Binding IsPinned}" ToolTip.Tip="You picked a market you opened before"><TextBlock Text="EARLIER MARKET" /></Border>
               <Border Classes="chip feed" IsVisible="{Binding IsFromOthers}" ToolTip.Tip="{Binding SourceTip}"><TextBlock Text="{Binding SourceText}" /></Border>
             </StackPanel>
-            <TextBlock Classes="dim" Text="{Binding SystemText}" />
+            <StackPanel Orientation="Horizontal" Spacing="0">
+              <TextBlock ui:Copy.OnClick="True" Classes="dim" Text="{Binding SystemName}" />
+              <TextBlock Classes="dim" Text="{Binding TypeSuffix}" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="12">
               <TextBlock Classes="caption" Classes.warn="{Binding IsOld}" Classes.faint="{Binding !IsOld}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
               <TextBlock Classes="caption faint" Text="{Binding CountsText}" />
@@ -174,7 +177,7 @@
                   <DataTemplate DataType="vm:HoldRow">
                     <Grid ColumnDefinitions="2*,70,120,130,130" Margin="0,3">
                       <StackPanel VerticalAlignment="Center">
-                        <TextBlock Classes="name" Text="{Binding Name}" />
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
                         <TextBlock Classes="caption faint" IsVisible="{Binding HasNote}" Text="{Binding Note}" />
                       </StackPanel>
                       <TextBlock Grid.Column="1" Classes="cell num" Text="{Binding CountText}" />
@@ -204,7 +207,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:DealRow">
                     <Grid ColumnDefinitions="2*,120,70,1.4*" Margin="0,2">
-                      <TextBlock Classes="name" Text="{Binding Name}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
                       <TextBlock Grid.Column="1" Classes="cell num price" Text="{Binding PriceText}" />
                       <TextBlock Grid.Column="2" Classes="cell num good" Text="{Binding PercentText}" />
                       <TextBlock Grid.Column="3" Classes="caption faint" VerticalAlignment="Center" Text="{Binding Detail}" />
@@ -219,7 +222,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:DealRow">
                     <Grid ColumnDefinitions="2*,120,70,1.4*" Margin="0,2">
-                      <TextBlock Classes="name" Text="{Binding Name}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
                       <TextBlock Grid.Column="1" Classes="cell num price" Text="{Binding PriceText}" />
                       <TextBlock Grid.Column="2" Classes="cell num good" Text="{Binding PercentText}" />
                       <TextBlock Grid.Column="3" Classes="caption faint" VerticalAlignment="Center" Text="{Binding Detail}" />
@@ -277,7 +280,7 @@
                 <Border Classes="zebra" Padding="8,0" CornerRadius="{StaticResource SmallRadius}">
                   <Grid Classes="row" ColumnDefinitions="2.2*,1.6*,110,100,110,100,120,80">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                      <TextBlock Classes="name" Text="{Binding Name}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
                       <Border Classes="chip rare" IsVisible="{Binding IsRare}" ToolTip.Tip="Rare commodity: sells best far from where it is made"><TextBlock Text="RARE" /></Border>
                     </StackPanel>
                     <TextBlock Grid.Column="1" Classes="cell" Margin="0,0,10,0" Text="{Binding Category}" />
@@ -336,13 +339,13 @@
                   <DataTemplate DataType="vm:CargoRow">
                     <Grid ColumnDefinitions="1.5*,70,100,100,1.7*,110" Margin="0,3">
                       <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Classes="name" Text="{Binding Name}" />
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
                         <TextBlock Classes="caption faint" IsVisible="{Binding HasNote}" Text="{Binding Note}" />
                       </StackPanel>
                       <TextBlock Grid.Column="1" Classes="cell num" Text="{Binding CountText}" />
                       <TextBlock Grid.Column="2" Classes="cell num" Text="{Binding PaidText}" ToolTip.Tip="{Binding PaidTip}" />
                       <TextBlock Grid.Column="3" Classes="cell num price" Text="{Binding BestText}" ToolTip.Tip="{Binding WhereTip}" />
-                      <TextBlock Grid.Column="4" Classes="cell" Margin="0,0,10,0" Text="{Binding WhereText}" ToolTip.Tip="{Binding WhereTip}" />
+                      <TextBlock Grid.Column="4" ui:Copy.OnClick="True" Classes="cell" Margin="0,0,10,0" Text="{Binding WhereText}" ToolTip.Tip="{Binding WhereTip}" />
                       <TextBlock Grid.Column="5" Classes="cell num" Classes.good="{Binding IsGain}" Classes.bad="{Binding IsLoss}" Text="{Binding ProfitText}" />
                     </Grid>
                   </DataTemplate>
@@ -430,7 +433,7 @@
             <StackPanel IsVisible="{Binding HasStops}" Spacing="0">
               <Grid ColumnDefinitions="2*,1.6*,90,90,40,120,130,130,110,70" Margin="8,0,8,4">
                 <TextBlock Classes="th" Text="Station" />
-                <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a row to copy the system's name" />
+                <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a name to copy it" />
                 <TextBlock Grid.Column="2" Classes="th num" Text="Distance" />
                 <TextBlock Grid.Column="3" Classes="th num" Text="Arrival" ToolTip.Tip="From the arrival star" />
                 <TextBlock Grid.Column="4" Classes="th" Text="Pad" ToolTip.Tip="Largest landing pad" />
@@ -444,13 +447,12 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:SaleStopRow">
                     <Border Classes="zebra" Padding="8,0" CornerRadius="{StaticResource SmallRadius}">
-                      <Grid Classes="row" ColumnDefinitions="2*,1.6*,90,90,40,120,130,130,110,70" Background="Transparent" Cursor="Hand"
-                            PointerPressed="OnOfferPressed" ToolTip.Tip="{Binding LinesTip}">
+                      <Grid Classes="row" ColumnDefinitions="2*,1.6*,90,90,40,120,130,130,110,70" Background="Transparent"  ToolTip.Tip="{Binding LinesTip}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                          <TextBlock Classes="name" Text="{Binding Station}" ToolTip.Tip="{Binding TypeText}" />
+                          <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Station}" ToolTip.Tip="{Binding TypeText}" />
                           <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Classes="cell" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+                        <TextBlock ui:Copy.OnClick="True" Grid.Column="1" Classes="cell" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
                         <TextBlock Grid.Column="2" Classes="cell num" Text="{Binding DistanceText}" ToolTip.Tip="{Binding DistanceTip}" />
                         <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding ArrivalText}" />
                         <TextBlock Grid.Column="4" Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding PadText}" />
@@ -465,7 +467,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Classes="caption faint" Margin="8,6,0,0" TextWrapping="Wrap"
-                         Text="Best single stops: everything of your hold each station buys, up to its demand. Point at a row for what it buys; click it to copy the system's name. Mission cargo, stolen goods and limpets are left out." />
+                         Text="Best single stops: everything of your hold each station buys, up to its demand. Point at a row for what it buys; click a name to copy it. Mission cargo, stolen goods and limpets are left out." />
             </StackPanel>
           </StackPanel>
         </StackPanel>
@@ -511,12 +513,15 @@
                         <Border Classes="chip docked" IsVisible="{Binding IsSale}"><TextBlock Text="{Binding KindText}" /></Border>
                         <Border Classes="chip older" IsVisible="{Binding !IsSale}"><TextBlock Text="{Binding KindText}" /></Border>
                       </StackPanel>
-                      <TextBlock Grid.Column="2" Classes="name" Margin="0,0,10,0" Text="{Binding Name}" />
+                      <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="name" Margin="0,0,10,0" Text="{Binding Name}" />
                       <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding CountText}" />
                       <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding PriceText}" />
                       <TextBlock Grid.Column="5" Classes="cell num price" Text="{Binding TotalText}" />
                       <TextBlock Grid.Column="6" Classes="cell num" Classes.good="{Binding IsGain}" Classes.bad="{Binding IsLoss}" Text="{Binding ProfitText}" ToolTip.Tip="{Binding ProfitTip}" />
-                      <TextBlock Grid.Column="7" Classes="cell" Text="{Binding WhereText}" ToolTip.Tip="{Binding WhereText}" />
+                      <StackPanel Grid.Column="7" VerticalAlignment="Center">
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Station}" />
+                        <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding System}" />
+                      </StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -632,25 +637,24 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:TradeHopRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
-                  <Grid ColumnDefinitions="30,1.8*,1.4*,80,110,1.8*,110,130,80,120" Background="Transparent" Cursor="Hand"
-                        PointerPressed="OnOfferPressed" ToolTip.Tip="{Binding Tip}">
+                  <Grid ColumnDefinitions="30,1.8*,1.4*,80,110,1.8*,110,130,80,120" Background="Transparent" ToolTip.Tip="{Binding Tip}">
                     <TextBlock Classes="cell gold" FontFamily="{StaticResource MonoFont}" Text="{Binding StepText}" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                       <StackPanel Orientation="Horizontal">
-                        <TextBlock Classes="name" Text="{Binding From}" />
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding From}" />
                         <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding FromCarrier}"><TextBlock Text="CARRIER" /></Border>
                       </StackPanel>
-                      <TextBlock Classes="caption faint" Text="{Binding FromSystem}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding FromSystem}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
+                    <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
                     <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding TonnesText}" />
                     <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding BuyText}" />
                     <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,10,0">
                       <StackPanel Orientation="Horizontal">
-                        <TextBlock Classes="name" Text="{Binding To}" />
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding To}" />
                         <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding ToCarrier}"><TextBlock Text="CARRIER" /></Border>
                       </StackPanel>
-                      <TextBlock Classes="caption faint" Text="{Binding ToSystem}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding ToSystem}" />
                     </StackPanel>
                     <TextBlock Grid.Column="6" Classes="cell num price" Text="{Binding SellText}" />
                     <TextBlock Grid.Column="7" Classes="cell num good" Text="{Binding ProfitText}" />
@@ -662,7 +666,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Classes="caption faint" Margin="8,4,0,0" TextWrapping="Wrap"
-                     Text="Starts where you are docked (or the nearest market). At each stop, sell the load and buy the best next one. Click a row to copy where to buy." />
+                     Text="Starts where you are docked (or the nearest market). At each stop, sell the load and buy the best next one. Click a commodity, station or system to copy it." />
         </StackPanel>
       </Border>
 
@@ -683,22 +687,22 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:TradeLoopRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
-                  <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,80,140,120" Background="Transparent" Cursor="Hand" PointerPressed="OnOfferPressed"
-                        ToolTip.Tip="Click to copy the first system's name">
+                  <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,80,140,120" Background="Transparent"
+                       >
                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                      <TextBlock Classes="name" Text="{Binding Out.From}" />
-                      <TextBlock Classes="caption faint" Text="{Binding Out.FromSystem}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Out.From}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding Out.FromSystem}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                      <TextBlock Classes="name" Text="{Binding Out.To}" />
-                      <TextBlock Classes="caption faint" Text="{Binding Out.ToSystem}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Out.To}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding Out.ToSystem}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="{Binding Out.Tip}">
-                      <TextBlock Classes="name" Text="{Binding Out.Commodity}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Out.Commodity}" />
                       <TextBlock Classes="caption faint" Text="{Binding Out.TonnesText}" />
                     </StackPanel>
                     <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="{Binding Back.Tip}">
-                      <TextBlock Classes="name" Text="{Binding Back.Commodity}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Back.Commodity}" />
                       <TextBlock Classes="caption faint" Text="{Binding Back.TonnesText}" />
                     </StackPanel>
                     <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding Out.HopText}" />
@@ -731,23 +735,22 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:TradeHopRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
-                  <Grid ColumnDefinitions="1.8*,1.8*,1.4*,80,110,130,80,90,120" Background="Transparent" Cursor="Hand"
-                        PointerPressed="OnOfferPressed" ToolTip.Tip="{Binding Tip}">
+                  <Grid ColumnDefinitions="1.8*,1.8*,1.4*,80,110,130,80,90,120" Background="Transparent" ToolTip.Tip="{Binding Tip}">
                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                       <StackPanel Orientation="Horizontal">
-                        <TextBlock Classes="name" Text="{Binding From}" />
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding From}" />
                         <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding FromCarrier}"><TextBlock Text="CARRIER" /></Border>
                       </StackPanel>
-                      <TextBlock Classes="caption faint" Text="{Binding FromSystem}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding FromSystem}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                       <StackPanel Orientation="Horizontal">
-                        <TextBlock Classes="name" Text="{Binding To}" />
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding To}" />
                         <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding ToCarrier}"><TextBlock Text="CARRIER" /></Border>
                       </StackPanel>
-                      <TextBlock Classes="caption faint" Text="{Binding ToSystem}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding ToSystem}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
+                    <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
                     <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding TonnesText}" />
                     <TextBlock Grid.Column="4" Classes="cell num price" Text="{Binding PerTonneText}" />
                     <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding ProfitText}" />
@@ -857,7 +860,7 @@
       </Grid>
       <Grid Grid.Row="1" Margin="12,6,12,4" ColumnDefinitions="2*,1.6*,90,90,40,100,70,100,110,70">
         <TextBlock Classes="th" Text="Station" />
-        <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a row to copy the system's name" />
+        <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a name to copy it" />
         <TextBlock Grid.Column="2" Classes="th num" Text="Distance" />
         <TextBlock Grid.Column="3" Classes="th num" Text="Arrival" ToolTip.Tip="From the arrival star" />
         <TextBlock Grid.Column="4" Classes="th" Text="Pad" ToolTip.Tip="Largest landing pad" />
@@ -870,13 +873,12 @@
       <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="vm:OfferRow">
-            <Grid ColumnDefinitions="2*,1.6*,90,90,40,100,70,100,110,70" Background="Transparent" Cursor="Hand"
-                  PointerPressed="OnOfferPressed" ToolTip.Tip="Click to copy the system's name">
+            <Grid ColumnDefinitions="2*,1.6*,90,90,40,100,70,100,110,70" Background="Transparent">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                <TextBlock Classes="name" Text="{Binding Station}" ToolTip.Tip="{Binding TypeText}" />
+                <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Station}" ToolTip.Tip="{Binding TypeText}" />
                 <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
               </StackPanel>
-              <TextBlock Grid.Column="1" Classes="cell" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+              <TextBlock ui:Copy.OnClick="True" Grid.Column="1" Classes="cell" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
               <TextBlock Grid.Column="2" Classes="cell num" Text="{Binding DistanceText}" ToolTip.Tip="{Binding DistanceTip}" />
               <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding ArrivalText}" />
               <TextBlock Grid.Column="4" Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding PadText}" />
@@ -998,16 +1000,16 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:AlertHitRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
-                  <Grid ColumnDefinitions="140,1*,80,120,140,2*,90,70" Background="Transparent" Cursor="Hand" PointerPressed="OnOfferPressed"
+                  <Grid ColumnDefinitions="140,1*,80,120,140,2*,90,70" Background="Transparent"
                         ToolTip.Tip="{Binding Rule}">
                     <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding TimeText}" ToolTip.Tip="{Binding AgoText}" />
-                    <TextBlock Grid.Column="1" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
+                    <TextBlock ui:Copy.OnClick="True" Grid.Column="1" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
                     <TextBlock Grid.Column="2" Classes="cell" Text="{Binding WhatText}" />
                     <TextBlock Grid.Column="3" Classes="cell num gold" Text="{Binding PriceText}" />
                     <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding QuantityText}" />
                     <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,10,0">
-                      <TextBlock Classes="name" Text="{Binding Station}" />
-                      <TextBlock Classes="caption faint" Text="{Binding System}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Station}" />
+                      <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding System}" />
                     </StackPanel>
                     <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding DistanceText}" />
                     <TextBlock Grid.Column="7" Classes="cell" Text="{Binding SourceText}" />
@@ -1077,7 +1079,7 @@
           <StackPanel IsVisible="{Binding HasDeals}" Spacing="0">
             <Grid ColumnDefinitions="1.5*,1.9*,40,110,110,70,100,130,80,120,70" Margin="8,0,8,4">
               <TextBlock Classes="th" Text="Commodity" />
-              <TextBlock Grid.Column="1" Classes="th" Text="Station" ToolTip.Tip="Click a row to copy the system's name" />
+              <TextBlock Grid.Column="1" Classes="th" Text="Station" ToolTip.Tip="Click a name to copy it" />
               <TextBlock Grid.Column="2" Classes="th" Text="Pad" />
               <TextBlock Grid.Column="3" Classes="th num" Text="{Binding PriceHead}" />
               <TextBlock Grid.Column="4" Classes="th num" Text="Average" ToolTip.Tip="The galactic average" />
@@ -1092,18 +1094,18 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:UnusualPriceRow">
                   <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
-                    <Grid ColumnDefinitions="1.5*,1.9*,40,110,110,70,100,130,80,120,70" Background="Transparent" Cursor="Hand" PointerPressed="OnOfferPressed"
-                          ToolTip.Tip="Click to copy the system's name">
+                    <Grid ColumnDefinitions="1.5*,1.9*,40,110,110,70,100,130,80,120,70" Background="Transparent"
+                         >
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Classes="name" Text="{Binding Commodity}" />
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Commodity}" />
                         <Border Classes="chip rare" IsVisible="{Binding IsRare}"><TextBlock Text="RARE" /></Border>
                       </StackPanel>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                         <StackPanel Orientation="Horizontal">
-                          <TextBlock Classes="name" Text="{Binding Station}" />
+                          <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Station}" />
                           <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
                         </StackPanel>
-                        <TextBlock Classes="caption faint" Text="{Binding System}" />
+                        <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding System}" />
                       </StackPanel>
                       <TextBlock Grid.Column="2" Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding PadText}" />
                       <TextBlock Grid.Column="3" Classes="cell num price" Text="{Binding PriceText}" />
