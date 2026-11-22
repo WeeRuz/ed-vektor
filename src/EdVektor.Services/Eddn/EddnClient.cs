@@ -149,13 +149,15 @@ public sealed class EddnClient : IServiceClient
         _wake.Release();
     }
 
-    /// <summary>NavRoute and Market events carry their data in NavRoute.json / Market.json: read it in (the file is written with the event).</summary>
+    /// <summary>NavRoute, Market, Outfitting and Shipyard carry their data in a companion file: read it in (the file is written with the event).</summary>
     private static LiveEvent WithCompanion(LiveEvent ev)
     {
         var file = ev.Name switch
         {
             "NavRoute" when ev.Data["Route"] is null => "NavRoute.json",
             "Market" when ev.Data["Items"] is null => "Market.json",
+            "Outfitting" when ev.Data["Items"] is null => "Outfitting.json",
+            "Shipyard" when ev.Data["PriceList"] is null => "Shipyard.json",
             _ => null,
         };
         if (file is null || ev.Folder.Length == 0) return ev;
