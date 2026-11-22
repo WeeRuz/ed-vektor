@@ -31,3 +31,13 @@ Required Notice: Copyright (c) 2026 bahuckel (https://bahuckel.com/projects/edex
 The galaxy region data inside `edexo-db.json` is from
 [EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap) by Ben Peddell, under the MIT
 licence: [licenses/region-map-LICENSE.txt](licenses/region-map-LICENSE.txt).
+It is also what draws the named regions on the galaxy map (Scanners › Galaxy map).
+
+## Galactic Exploration Catalog (EDAstro)
+
+The galaxy map's points of interest come from the
+[Galactic Exploration Catalog](https://edastro.com/gec/) on EDAstro.com by CMDR Orvidius and its contributors,
+licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The app reads them from
+EDAstro's API (`edastro.com/gec/json/all`) at most once a week and keeps a copy in the app's data folder
+(`gec-pois.json`). Nothing from the catalog is bundled with the app. The names, categories and summaries are shown as
+EDAstro gives them, with a link to each entry's page and the credit on the map page.
