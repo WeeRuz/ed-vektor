@@ -1,0 +1,297 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.MarketView"
+             x:DataType="vm:MarketViewModel">
+  <!-- Economy › Market. Tabs: Station (more follow). -->
+  <UserControl.Styles>
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Border.chip.docked">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.docked TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.older">
+      <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+    </Style>
+    <Style Selector="Border.chip.older TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="Border.chip.rare">
+      <Setter Property="Background" Value="#26E8C25A" />
+      <Setter Property="Margin" Value="8,0,0,0" />
+      <Setter Property="Padding" Value="4,0" />
+    </Style>
+    <Style Selector="Border.chip.rare TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+      <Setter Property="FontSize" Value="10" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="Margin" Value="0,0,14,0" />
+    </Style>
+    <Style Selector="TextBlock.price">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.good">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="TextBlock.warn">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.bad">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="TextBlock.gold">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <!-- Column headings that sort the list -->
+    <Style Selector="Button.head">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.head.num">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="0,0,14,0" />
+    </Style>
+    <Style Selector="Button.head:pointerover TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Grid.row">
+      <Setter Property="Height" Value="30" />
+    </Style>
+    <Style Selector="Border.zebra:nth-child(2n)">
+      <Setter Property="Background" Value="{StaticResource ZebraBrush}" />
+    </Style>
+    <Style Selector="Border.zebra:pointerover">
+      <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+   <!-- ==================================== Station ==================================== -->
+   <Panel IsVisible="{Binding IsStationTab}">
+   <Panel DataContext="{Binding Station}" x:DataType="vm:StationMarketViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal and the market…" />
+    </StackPanel>
+
+    <Border Classes="card" VerticalAlignment="Top" MaxWidth="860" HorizontalAlignment="Left" IsVisible="{Binding HasNone}">
+      <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoneText}" />
+    </Border>
+
+    <ScrollViewer IsVisible="{Binding HasMarket}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+
+      <!-- The station and the market picker -->
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="title" Text="{Binding StationText}" VerticalAlignment="Center" />
+              <Border Classes="chip docked" IsVisible="{Binding IsDockedHere}"><TextBlock Text="DOCKED HERE" /></Border>
+              <Border Classes="chip older" IsVisible="{Binding IsPinned}" ToolTip.Tip="You picked a market you opened before"><TextBlock Text="EARLIER MARKET" /></Border>
+            </StackPanel>
+            <TextBlock Classes="dim" Text="{Binding SystemText}" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Classes="caption" Classes.warn="{Binding IsOld}" Classes.faint="{Binding !IsOld}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
+              <TextBlock Classes="caption faint" Text="{Binding CountsText}" />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center" Margin="16,0,0,0">
+            <TextBlock Classes="th" Text="Market" />
+            <ComboBox Width="360" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}"
+                      ToolTip.Tip="Every market you have opened is kept. Pick one to look at its prices again">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="vm:MarketChoice">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Classes="caption faint" Margin="10,0,0,0" VerticalAlignment="Center" Text="{Binding Detail}" />
+                  </Grid>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Classes="flat small" HorizontalAlignment="Right" IsVisible="{Binding IsPinned}" Command="{Binding FollowLatestCommand}" Content="Back to the latest market" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <ui:CardColumns>
+        <!-- The hold -->
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="headline" Text="Your hold here" />
+              <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding HoldTotalText}" />
+            </Grid>
+            <TextBlock Classes="dim" IsVisible="{Binding HasNoHold}" Text="{Binding HoldNoneText}" />
+            <StackPanel IsVisible="{Binding HasHold}" Spacing="0">
+              <Grid ColumnDefinitions="2*,70,120,130,130" Margin="0,0,0,4">
+                <TextBlock Classes="th" Text="Commodity" />
+                <TextBlock Grid.Column="1" Classes="th num" Text="Aboard" />
+                <TextBlock Grid.Column="2" Classes="th num" Text="Sells for" />
+                <TextBlock Grid.Column="3" Classes="th num" Text="In total" />
+                <TextBlock Grid.Column="4" Classes="th num" Text="Profit" ToolTip.Tip="Against what you paid for it (goods you mined or found count as free)" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding HoldRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:HoldRow">
+                    <Grid ColumnDefinitions="2*,70,120,130,130" Margin="0,3">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Classes="name" Text="{Binding Name}" />
+                        <TextBlock Classes="caption faint" IsVisible="{Binding HasNote}" Text="{Binding Note}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Classes="cell num" Text="{Binding CountText}" />
+                      <TextBlock Grid.Column="2" Classes="cell num" Classes.price="{Binding CanSell}" Text="{Binding PriceText}" />
+                      <TextBlock Grid.Column="3" Classes="cell num gold" Text="{Binding ValueText}" />
+                      <TextBlock Grid.Column="4" Classes="cell num" Classes.good="{Binding IsGain}" Classes.bad="{Binding IsLoss}"
+                                 Text="{Binding ProfitText}" ToolTip.Tip="{Binding ProfitTip}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="caption" Margin="0,6,0,0" HorizontalAlignment="Right" IsVisible="{Binding HasHoldProfit}"
+                         Classes.good="{Binding HoldProfitGood}" Classes.bad="{Binding HoldProfitBad}" Text="{Binding HoldProfitText}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- The best deals -->
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="Best deals here" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoDeals}"
+                       Text="Nothing here is sold or bought more than 10 % away from the galactic average." />
+            <StackPanel Spacing="4" IsVisible="{Binding HasBestBuys}">
+              <TextBlock Classes="th" Text="Cheap to buy" ToolTip.Tip="Sold here at least 10 % below the galactic average" />
+              <ItemsControl ItemsSource="{Binding BestBuys}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:DealRow">
+                    <Grid ColumnDefinitions="2*,120,70,1.4*" Margin="0,2">
+                      <TextBlock Classes="name" Text="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Classes="cell num price" Text="{Binding PriceText}" />
+                      <TextBlock Grid.Column="2" Classes="cell num good" Text="{Binding PercentText}" />
+                      <TextBlock Grid.Column="3" Classes="caption faint" VerticalAlignment="Center" Text="{Binding Detail}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <StackPanel Spacing="4" IsVisible="{Binding HasBestSells}">
+              <TextBlock Classes="th" Text="Pays well" ToolTip.Tip="Bought here at least 10 % above the galactic average, with demand" />
+              <ItemsControl ItemsSource="{Binding BestSells}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:DealRow">
+                    <Grid ColumnDefinitions="2*,120,70,1.4*" Margin="0,2">
+                      <TextBlock Classes="name" Text="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Classes="cell num price" Text="{Binding PriceText}" />
+                      <TextBlock Grid.Column="2" Classes="cell num good" Text="{Binding PercentText}" />
+                      <TextBlock Grid.Column="3" Classes="caption faint" VerticalAlignment="Center" Text="{Binding Detail}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+
+      <!-- Every commodity -->
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <WrapPanel>
+            <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,12,6">
+              <ItemsControl ItemsSource="{Binding Filters}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:SegmentChoice">
+                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <Border Classes="field" Width="260" Margin="0,0,0,6">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ui:Glyph Data="{StaticResource Icon.Search}" Width="14" Height="14" Foreground="{StaticResource FaintBrush}" />
+                <TextBox Grid.Column="1" Classes="bare small" Margin="8,0,0,0" PlaceholderText="Commodity or category" Text="{Binding Search}" />
+                <Button Grid.Column="2" Classes="flat small" Padding="2" IsVisible="{Binding HasSearch}" Command="{Binding ClearSearchCommand}" ToolTip.Tip="Clear">
+                  <ui:Glyph Data="{StaticResource Icon.Close}" Width="12" Height="12" Foreground="{StaticResource FaintBrush}" />
+                </Button>
+              </Grid>
+            </Border>
+          </WrapPanel>
+
+          <Grid ColumnDefinitions="2.2*,1.6*,110,100,110,100,120,80" Margin="8,0">
+            <Button Classes="head" Command="{Binding SortCommand}" CommandParameter="Name"><TextBlock Classes="th" Text="{Binding NameHead}" /></Button>
+            <Button Grid.Column="1" Classes="head" Command="{Binding SortCommand}" CommandParameter="Category"><TextBlock Classes="th" Text="{Binding CategoryHead}" /></Button>
+            <Button Grid.Column="2" Classes="head num" Command="{Binding SortCommand}" CommandParameter="Buy" ToolTip.Tip="What the station sells it for, per tonne"><TextBlock Classes="th" Text="{Binding BuyHead}" /></Button>
+            <Button Grid.Column="3" Classes="head num" Command="{Binding SortCommand}" CommandParameter="Stock"><TextBlock Classes="th" Text="{Binding StockHead}" /></Button>
+            <Button Grid.Column="4" Classes="head num" Command="{Binding SortCommand}" CommandParameter="Sell" ToolTip.Tip="What the station pays for it, per tonne"><TextBlock Classes="th" Text="{Binding SellHead}" /></Button>
+            <Button Grid.Column="5" Classes="head num" Command="{Binding SortCommand}" CommandParameter="Demand"><TextBlock Classes="th" Text="{Binding DemandHead}" /></Button>
+            <Button Grid.Column="6" Classes="head num" Command="{Binding SortCommand}" CommandParameter="Average" ToolTip.Tip="The galactic average price, as the game gives it"><TextBlock Classes="th" Text="{Binding AverageHead}" /></Button>
+            <Button Grid.Column="7" Classes="head num" Command="{Binding SortCommand}" CommandParameter="Hold"><TextBlock Classes="th" Text="{Binding HoldHead}" /></Button>
+          </Grid>
+
+          <TextBlock Classes="dim" Margin="8,4" IsVisible="{Binding HasNoRows}" Text="Nothing on this market matches." />
+          <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:MarketRow">
+                <Border Classes="zebra" Padding="8,0" CornerRadius="{StaticResource SmallRadius}">
+                  <Grid Classes="row" ColumnDefinitions="2.2*,1.6*,110,100,110,100,120,80">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                      <TextBlock Classes="name" Text="{Binding Name}" />
+                      <Border Classes="chip rare" IsVisible="{Binding IsRare}" ToolTip.Tip="Rare commodity: sells best far from where it is made"><TextBlock Text="RARE" /></Border>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="cell" Margin="0,0,10,0" Text="{Binding Category}" />
+                    <TextBlock Grid.Column="2" Classes="cell num price" Classes.good="{Binding IsCheap}" Text="{Binding BuyText}" ToolTip.Tip="{Binding BuyTip}" />
+                    <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding StockText}" ToolTip.Tip="{Binding StockTip}" />
+                    <TextBlock Grid.Column="4" Classes="cell num price" Classes.good="{Binding IsDear}" Classes.warn="{Binding IsPoorSale}" Text="{Binding SellText}" ToolTip.Tip="{Binding SellTip}" />
+                    <TextBlock Grid.Column="5" Classes="cell num" Text="{Binding DemandText}" ToolTip.Tip="{Binding DemandTip}" />
+                    <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding AverageText}" />
+                    <TextBlock Grid.Column="7" Classes="cell num gold" Text="{Binding HoldText}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="caption faint" Margin="8,4,0,0" TextWrapping="Wrap"
+                     Text="Green: at least 10 % better than the galactic average. Yellow: something in your hold sells for at least 10 % below it here." />
+        </StackPanel>
+      </Border>
+     </StackPanel>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+  </Panel>
+</UserControl>
