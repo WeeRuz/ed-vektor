@@ -1,0 +1,251 @@
+namespace EdVektor.Services.Market;
+
+/// <summary>An order the commander pinned: buy <paramref name="Symbol"/> at the market, or sell it there.</summary>
+/// <param name="SellHere">True: the station buys it (you sell there). False: the station sells it (you buy there).</param>
+public sealed record RunOrder(long MarketId, string Symbol, bool SellHere);
+
+/// <summary>What the run planner works with (<see cref="PriceBook.PlanRun"/>).</summary>
+/// <param name="Hold">What is aboard now (symbol, tonnes).</param>
+/// <param name="SearchLy">How far from a pinned order to look for the seller or buyer it lacks.</param>
+/// <param name="Cheapest">Found sellers by price; otherwise the nearest one that still leaves a profit.</param>
+/// <param name="UseHold">Sell what is aboard first, before buying more of it.</param>
+public sealed record RunQuery(
+    IReadOnlyList<RunOrder> Orders, (double X, double Y, double Z)? Origin, long Cargo,
+    IReadOnlyList<(string Symbol, long Tonnes)>? Hold = null, double SearchLy = 50, bool Cheapest = false, bool UseHold = true,
+    bool IncludeCarriers = false, bool LargePadOnly = false, TimeSpan? MaxAge = null);
+
+/// <summary>Buy or sell one commodity at a stop.</summary>
+/// <param name="Pinned">One of your pinned orders; false when the planner found it.</param>
+public sealed record RunAction(string Symbol, long Tonnes, long Price, bool Pinned)
+{
+    public long Total => Tonnes * Price;
+}
+
+/// <summary>A station on the run, in order.</summary>
+/// <param name="LegLy">From the last stop (from you for the first); null when a position is not known.</param>
+public sealed record RunStop(StoredMarket Market, IReadOnlyList<RunAction> Sells, IReadOnlyList<RunAction> Buys, double? LegLy);
+
+/// <summary>The run: the stops in order, and notes on what could not be planned.</summary>
+public sealed record RunPlan(IReadOnlyList<RunStop> Stops, IReadOnlyList<string> Notes)
+{
+    public static readonly RunPlan Empty = new([], []);
+
+    /// <summary>What the sales bring in, less what the purchases cost.</summary>
+    public long Profit => Stops.Sum(s => s.Sells.Sum(a => a.Total) - s.Buys.Sum(a => a.Total));
+
+    public double DistanceLy => Stops.Sum(s => s.LegLy ?? 0);
+}
+
+public sealed partial class PriceBook
+{
+    /// <summary>Up to this many stops every order is tried; more are put in order nearest first.</summary>
+    public const int MaxExactStops = 8;
+
+    /// <summary>
+    /// Plans a run from pinned orders. A pinned purchase without a pinned sale of the same commodity gets the best
+    /// buyer near it; a pinned sale without a purchase gets a seller near it (or what is aboard). The stops are put in
+    /// the shortest order that buys each commodity before selling it and keeps the load within the hold.
+    /// </summary>
+    public RunPlan PlanRun(RunQuery q, DateTimeOffset? now = null)
+    {
+        if (q.Orders.Count == 0) return RunPlan.Empty;
+        var notes = new List<string>();
+        var cargo = Math.Max(1, q.Cargo);
+        var hold = (q.Hold ?? []).Where(h => h.Tonnes > 0).GroupBy(h => Journal.Commodity.Symbol(h.Symbol))
+            .ToDictionary(g => g.Key, g => g.Sum(h => h.Tonnes));
+
+        // The pinned orders, as the book knows them now.
+        var stations = new Dictionary<long, StoredMarket>();
+        var wants = new List<(long Market, string Symbol, bool Sell, bool Pinned)>();
+        foreach (var o in q.Orders.DistinctBy(o => (o.MarketId, Journal.Commodity.Symbol(o.Symbol), o.SellHere)))
+        {
+            var symbol = Journal.Commodity.Symbol(o.Symbol);
+            var name = Journal.CommodityCatalog.NameOf(symbol);
+            if (Get(o.MarketId) is not { } m)
+            {
+                notes.Add($"The market for {name} is no longer known; that pin was left out.");
+                continue;
+            }
+            var row = Known(symbol) is { } i ? m.Row(i) : null;
+            if (o.SellHere ? row is not { CanSell: true, Demand: > 0 } : row is not { CanBuy: true })
+            {
+                notes.Add(o.SellHere
+                    ? $"{m.Station} no longer buys {name} (prices {Age(m.Updated, now)}); that pin was left out."
+                    : $"{m.Station} has no {name} for sale any more (prices {Age(m.Updated, now)}); that pin was left out.");
+                continue;
+            }
+            stations[m.MarketId] = m;
+            wants.Add((m.MarketId, symbol, o.SellHere, true));
+        }
+
+        // Fill in what each commodity lacks: a buyer for a purchase, a seller (or the hold) for a sale.
+        foreach (var g in wants.GroupBy(w => w.Symbol).ToList())
+        {
+            var symbol = g.Key;
+            var name = Journal.CommodityCatalog.NameOf(symbol);
+            var buys = g.Where(w => !w.Sell).ToList();
+            var sells = g.Where(w => w.Sell).ToList();
+            if (buys.Count > 0 && sells.Count == 0)
+            {
+                var at = stations[buys[0].Market];
+                var price = buys.Min(b => stations[b.Market].Row(Known(symbol)!.Value)!.Value.Buy);
+                var best = Find(new OfferQuery(symbol, false, PositionOf(at.System), q.SearchLy, 1, q.LargePadOnly, q.IncludeCarriers, q.MaxAge), now)
+                    .FirstOrDefault(o => o.Row.Sell > price && buys.All(b => b.Market != o.Market.MarketId));
+                if (best is null) notes.Add($"No market within {q.SearchLy:0.#} ly of {at.Station} pays more than {price:#,0} CR for {name}.");
+                else
+                {
+                    stations[best.Market.MarketId] = best.Market;
+                    wants.Add((best.Market.MarketId, symbol, true, false));
+                }
+            }
+            else if (sells.Count > 0 && buys.Count == 0)
+            {
+                if (q.UseHold && hold.GetValueOrDefault(symbol) > 0) continue;
+                var at = stations[sells[0].Market];
+                var price = sells.Max(s => stations[s.Market].Row(Known(symbol)!.Value)!.Value.Sell);
+                var near = PositionOf(at.System);
+                var offers = Find(new OfferQuery(symbol, true, near, q.SearchLy, 1, q.LargePadOnly, q.IncludeCarriers, q.MaxAge), now)
+                    .Where(o => o.Row.Buy < price && sells.All(s => s.Market != o.Market.MarketId)).ToList();
+                var best = q.Cheapest ? offers.FirstOrDefault() : offers.OrderBy(o => o.DistanceLy ?? double.MaxValue).FirstOrDefault();
+                if (best is null) notes.Add($"No market within {q.SearchLy:0.#} ly of {at.Station} sells {name} for less than {price:#,0} CR.");
+                else
+                {
+                    stations[best.Market.MarketId] = best.Market;
+                    wants.Add((best.Market.MarketId, symbol, false, false));
+                }
+            }
+        }
+        // A sale with nothing to buy and nothing aboard can't be made.
+        foreach (var s in wants.Where(w => w.Sell).ToList())
+            if (!wants.Any(w => !w.Sell && w.Symbol == s.Symbol) && !(q.UseHold && hold.GetValueOrDefault(s.Symbol) > 0))
+                wants.Remove(s);
+        // So is a purchase without a buyer.
+        foreach (var b in wants.Where(w => !w.Sell).ToList())
+            if (!wants.Any(w => w.Sell && w.Symbol == b.Symbol))
+                wants.Remove(b);
+        var ids = wants.Select(w => w.Market).Distinct().ToList();
+        if (ids.Count == 0) return new RunPlan([], notes);
+
+        // The shortest order that buys before it sells.
+        var pos = ids.ToDictionary(id => id, id => PositionOf(stations[id].System));
+        double Leg((double, double, double)? a, (double, double, double)? b) => a is { } x && b is { } y ? Distance(x, y) : 0;
+        bool Fits(IReadOnlyList<long> order)
+        {
+            for (var i = 0; i < order.Count; i++)
+                foreach (var w in wants.Where(w => w.Market == order[i] && w.Sell))
+                    if (!(q.UseHold && hold.GetValueOrDefault(w.Symbol) > 0)
+                        && !wants.Any(b => !b.Sell && b.Symbol == w.Symbol && order.Take(i).Contains(b.Market)))
+                        return false;
+            return true;
+        }
+        double Length(IReadOnlyList<long> order)
+        {
+            var d = 0.0;
+            var at = q.Origin;
+            foreach (var id in order) { d += Leg(at, pos[id]); at = pos[id] ?? at; }
+            return d;
+        }
+        List<long>? route = null;
+        if (ids.Count <= MaxExactStops)
+        {
+            // The run that earns the most among those at most a quarter longer than the shortest (selling first can
+            // free the hold for more), then the shorter.
+            var allowed = Permutations(ids).Where(Fits).Select(o => (Order: o, Length: Length(o))).ToList();
+            if (allowed.Count > 0)
+            {
+                var shortest = allowed.Min(o => o.Length);
+                var pick = allowed.Where(o => o.Length <= shortest * 1.25 + 1e-6)
+                    .Select(o => (o.Order, o.Length, Earns: Earns(o.Order)))
+                    .OrderByDescending(o => o.Earns).ThenBy(o => o.Length).First();
+                route = [.. pick.Order];
+            }
+        }
+        else
+        {
+            // Nearest next stop that is allowed.
+            route = [];
+            var left = new List<long>(ids);
+            var at = q.Origin;
+            while (left.Count > 0)
+            {
+                var next = left.Where(id => Fits([.. route, id])).OrderBy(id => Leg(at, pos[id])).FirstOrDefault(-1);
+                if (next < 0) break;
+                route.Add(next);
+                left.Remove(next);
+                at = pos[next] ?? at;
+            }
+        }
+        if (route is null || route.Count == 0) return new RunPlan([], notes);
+        return new RunPlan(Simulate(route), notes);
+
+        long Earns(IReadOnlyList<long> order) => Simulate(order).Sum(s => s.Sells.Sum(a => a.Total) - s.Buys.Sum(a => a.Total));
+
+        // Flies the run: at each stop sell first, then buy as much as the hold, the stock and the buyers ahead take.
+        List<RunStop> Simulate(IReadOnlyList<long> order)
+        {
+            var aboard = new Dictionary<string, long>(hold);
+            var stops = new List<RunStop>();
+            var at = q.Origin;
+            for (var i = 0; i < order.Count; i++)
+            {
+                var m = stations[order[i]];
+                var sells = new List<RunAction>();
+                foreach (var w in wants.Where(w => w.Market == m.MarketId && w.Sell))
+                {
+                    var row = m.Row(Known(w.Symbol)!.Value)!.Value;
+                    var t = Math.Min(aboard.GetValueOrDefault(w.Symbol), row.Demand);
+                    if (t <= 0) continue;
+                    aboard[w.Symbol] -= t;
+                    sells.Add(new RunAction(w.Symbol, t, row.Sell, w.Pinned));
+                }
+                var buys = new List<RunAction>();
+                foreach (var w in wants.Where(w => w.Market == m.MarketId && !w.Sell))
+                {
+                    var row = m.Row(Known(w.Symbol)!.Value)!.Value;
+                    // Only what the buyers still ahead take.
+                    var demand = order.Skip(i + 1).Sum(id => wants.Any(x => x.Market == id && x.Sell && x.Symbol == w.Symbol)
+                        ? stations[id].Row(Known(w.Symbol)!.Value)!.Value.Demand : 0L) - aboard.GetValueOrDefault(w.Symbol);
+                    var free = cargo - aboard.Values.Sum();
+                    var t = Math.Min(Math.Min(free, row.Stock), demand);
+                    if (t <= 0) continue;
+                    aboard[w.Symbol] = aboard.GetValueOrDefault(w.Symbol) + t;
+                    buys.Add(new RunAction(w.Symbol, t, row.Buy, w.Pinned));
+                }
+                double? leg = at is { } a && PositionOf(m.System) is { } b ? Distance(a, b) : null;
+                stops.Add(new RunStop(m, sells, buys, leg));
+                at = PositionOf(m.System) ?? at;
+            }
+            return stops;
+        }
+    }
+
+    private static string Age(DateTimeOffset updated, DateTimeOffset? now)
+    {
+        var d = (now ?? DateTimeOffset.UtcNow) - updated;
+        return d < TimeSpan.FromHours(1) ? $"{(int)d.TotalMinutes} min old" : d < TimeSpan.FromDays(1) ? $"{(int)d.TotalHours} h old" : $"{(int)d.TotalDays} days old";
+    }
+
+    private static IEnumerable<long[]> Permutations(IReadOnlyList<long> items)
+    {
+        var a = items.ToArray();
+        var c = new int[a.Length];
+        yield return [.. a];
+        var i = 0;
+        while (i < a.Length)
+        {
+            if (c[i] < i)
+            {
+                if (i % 2 == 0) (a[0], a[i]) = (a[i], a[0]);
+                else (a[c[i]], a[i]) = (a[i], a[c[i]]);
+                yield return [.. a];
+                c[i]++;
+                i = 0;
+            }
+            else
+            {
+                c[i] = 0;
+                i++;
+            }
+        }
+    }
+}
