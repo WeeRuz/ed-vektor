@@ -35,6 +35,11 @@
   <Style Selector="TextBlock.caption">
     <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
   </Style>
+  <!-- Names that copy on click (Controls/Copy.cs) -->
+  <Style Selector="TextBlock.copy:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="TextDecorations" Value="Underline" />
+  </Style>
 
   <!-- Icons from Assets/Icons.axaml, stroked with the theme's line -->
   <Style Selector="ui|Glyph">

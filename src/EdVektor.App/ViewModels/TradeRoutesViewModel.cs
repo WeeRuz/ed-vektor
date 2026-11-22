@@ -224,7 +224,7 @@ public sealed class TradeHopRow
         Updated = older.Updated;
         AgeText = Updated == DateTimeOffset.MinValue ? "unknown" : Format.Ago(Updated);
         AgeTip = $"Buying: {TradeRoutesViewModel.AgeTip(t.From)}\nSelling: {TradeRoutesViewModel.AgeTip(t.To)}";
-        Tip = $"Buy {t.Tonnes:#,0} t {Commodity} at {From} ({FromSystem}) for {BuyText} each,\nsell at {To} ({ToSystem}) for {SellText} each. Click to copy {FromSystem}.";
+        Tip = $"Buy {t.Tonnes:#,0} t {Commodity} at {From} ({FromSystem}) for {BuyText} each,\nsell at {To} ({ToSystem}) for {SellText} each.";
     }
 
     public string StepText { get; }

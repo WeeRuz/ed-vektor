@@ -12,7 +12,7 @@ public partial class LogbookView : UserControl
         CopyJsonButton.Click += async (_, _) =>
         {
             if (DataContext is LogbookViewModel { SelectedJson: { } json } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-                await clipboard.SetTextAsync(json);
+                { await clipboard.SetTextAsync(json); Controls.Copy.Flash(CopyJsonButton); }
         };
     }
 }

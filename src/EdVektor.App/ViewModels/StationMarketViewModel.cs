@@ -132,6 +132,8 @@ public sealed class StationMarketViewModel : ObservableObject
     private MarketSnapshot? Shown => _selected?.Market;
 
     public string StationText => Shown?.StationName ?? "";
+    public string SystemName => Shown?.StarSystem ?? "";
+    public string TypeSuffix => Shown is { } m && TypeName(m.StationType) is { Length: > 0 } t ? "  ·  " + t : "";
     public string SystemText => Shown is { } m ? m.StarSystem + (TypeName(m.StationType) is { Length: > 0 } t ? "  ·  " + t : "") : "";
     public bool IsDockedHere => Shown is { } m && _market.Trade.DockedMarketId == m.MarketId;
     public bool IsPinned => _pinnedMarket is not null && _selected is { Follows: false };
