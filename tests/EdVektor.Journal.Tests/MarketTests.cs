@@ -145,4 +145,24 @@ public class MarketTests
         Assert.Equal(784, t.CargoCapacity);
         Assert.False(t.Observe("Loadout", T0, JsonDocument.Parse("""{"event":"Loadout","CargoCapacity":784}""").RootElement));
     }
+
+    [Fact]
+    public void Docked_stations_are_kept_with_their_services()
+    {
+        var t = Feed(
+            """{"event":"Docked","StationName":"Jameson Memorial","StationType":"Orbis","StarSystem":"Shinrarta Dezhra","MarketID":128666762,"StationEconomy":"$economy_HighTech;","StationEconomy_Localised":"High Tech","StationServices":["dock","commodities","materialtrader","techBroker","facilitator","exploration","shipyard","outfitting"],"DistFromStarLS":346.0,"LandingPads":{"Small":17,"Medium":18,"Large":9}}""",
+            """{"event":"Location","Docked":true,"StationName":"Ore Point","StationType":"Outpost","StarSystem":"Ross 33","MarketID":42,"StationEconomy":"$economy_Extraction;","StationServices":["materialtrader"]}""",
+            """{"event":"Location","Docked":false,"StarSystem":"Sol"}""");
+        Assert.Equal(2, t.Stations.Count);
+        var j = t.Stations[128666762];
+        Assert.Equal("Jameson Memorial", j.Name);
+        Assert.Equal("High Tech", j.Economy);
+        Assert.Equal(TraderKind.Encoded, j.Trader);
+        Assert.Equal(BrokerKind.Guardian, j.Broker);
+        Assert.Equal('L', j.Pad);
+        Assert.Equal(346.0, j.DistanceLs);
+        Assert.True(j.Services.HasFlag(StationServices.InterstellarFactors | StationServices.UniversalCartographics | StationServices.Shipyard));
+        Assert.Equal(TraderKind.Raw, t.Stations[42].Trader);
+        Assert.Null(t.Stations[42].Pad);
+    }
 }
