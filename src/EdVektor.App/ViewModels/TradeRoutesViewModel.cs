@@ -38,8 +38,10 @@ public sealed class TradeRoutesViewModel : ObservableObject
     private readonly Action? _showRoute;
     private IReadOnlyList<TradeHop> _route = [];
 
-    public TradeRoutesViewModel(MarketService market, Connections? connections = null, RouteService? routes = null, Action? showRoute = null)
+    public TradeRoutesViewModel(MarketService market, Connections? connections = null, RouteService? routes = null, Action? showRoute = null,
+        RunPlannerViewModel? run = null)
     {
+        Run = run ?? new RunPlannerViewModel(market, connections, routes, showRoute);
         _market = market;
         _connections = connections;
         _routes = routes;
@@ -62,6 +64,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
         ];
         PlanCommand = new RelayCommand(() => _ = PlanAsync());
         SendRouteCommand = new RelayCommand(() => Send(_route, "Market trade route", loop: false));
+        AddRouteCommand = new RelayCommand(() => { foreach (var h in _route) Run.AddHop(h); });
 
         // New prices from the feed are worked in every minute, and the ages move on.
         _refresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
@@ -81,6 +84,10 @@ public sealed class TradeRoutesViewModel : ObservableObject
     public IReadOnlyList<SegmentChoice> Ages { get; }
     public RelayCommand PlanCommand { get; }
     public RelayCommand SendRouteCommand { get; }
+    public RelayCommand AddRouteCommand { get; }
+
+    /// <summary>Your own run, at the top of the tab; the suggestions below can be added to it.</summary>
+    public RunPlannerViewModel Run { get; }
     public bool CanSend => _routes is not null;
 
     /// <summary>
@@ -219,16 +226,24 @@ public sealed class TradeRoutesViewModel : ObservableObject
 
         _route = plan.Route;
         Route.Clear();
-        for (var i = 0; i < plan.Route.Count; i++) Route.Add(new TradeHopRow(plan.Route[i], i + 1));
+        for (var i = 0; i < plan.Route.Count; i++)
+        {
+            var h = plan.Route[i];
+            Route.Add(new TradeHopRow(h, i + 1) { AddCommand = new RelayCommand(() => Run.AddHop(h)) });
+        }
         RouteTitle = plan.Route.Count > 0 ? $"Route from {plan.Route[0].From.Station}" : "Route from here";
         RouteTotalText = plan.Route.Count > 0
             ? $"{plan.Route.Count} {(plan.Route.Count == 1 ? "stop" : "stops")} · +{Format.Credits(plan.Route.Sum(h => h.Profit))} · {plan.Route.Sum(h => h.HopLy).ToString("0.#", Inv)} ly"
             : "";
         Loops.Clear();
         foreach (var l in plan.Loops)
-            Loops.Add(new TradeLoopRow(l) { SendCommand = new RelayCommand(() => Send([l.Out, l.Back], $"Market round trip {l.Out.From.Station} – {l.Out.To.Station}", loop: true)) });
+            Loops.Add(new TradeLoopRow(l)
+            {
+                SendCommand = new RelayCommand(() => Send([l.Out, l.Back], $"Market round trip {l.Out.From.Station} – {l.Out.To.Station}", loop: true)),
+                AddCommand = new RelayCommand(() => { Run.AddHop(l.Out); Run.AddHop(l.Back); }),
+            });
         Best.Clear();
-        foreach (var t in plan.Best) Best.Add(new TradeHopRow(t, 0));
+        foreach (var t in plan.Best) Best.Add(new TradeHopRow(t, 0) { AddCommand = new RelayCommand(() => Run.AddHop(t)) });
 
         foreach (var n in new[] { nameof(IsPlanning), nameof(PlannedText), nameof(HasRoute), nameof(HasLoops), nameof(HasBest), nameof(HasNothing),
                      nameof(RouteTitle), nameof(RouteTotalText) })
@@ -275,6 +290,7 @@ public sealed class TradeHopRow
     }
 
     public string StepText { get; }
+    public RelayCommand? AddCommand { get; init; }
     public string From { get; }
     public string FromSystem { get; }
     public string To { get; }
@@ -304,6 +320,7 @@ public sealed class TradeLoopRow(TradeLoop l)
 {
     public TradeHopRow Out { get; } = new(l.Out, 0);
     public RelayCommand? SendCommand { get; init; }
+    public RelayCommand? AddCommand { get; init; }
     public TradeHopRow Back { get; } = new(l.Back, 0);
     public string ProfitText { get; } = "+" + Format.Credits(l.Profit);
     public string FromSystem => Out.FromSystem;

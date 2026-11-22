@@ -198,19 +198,40 @@ public sealed class RunPlannerViewModel : ObservableObject
         OnPropertyChanged(nameof(IsPlanning));
         if (_connections is not null && !_connections.PricesLoaded.IsCompleted) await _connections.PricesLoaded;
         var book = _market.Prices;
-        var plan = await Task.Run(() => book.PlanRun(q));
+        var hop = double.TryParse(_searchLy, NumberStyles.Float, Inv, out var d) && d > 0 ? d : 50;
+        var (plan, follow) = await Task.Run(() =>
+        {
+            var p = book.PlanRun(q);
+            // Follow-up deals where the hold leaves empty (and at the last stop): onward, and back to the first stop.
+            var home = p.Stops.Count > 1 ? p.Stops[0].Market.MarketId : (long?)null;
+            var f = p.Stops.Select((s, i) => s.Buys.Count == 0 || i == p.Stops.Count - 1
+                ? book.FollowUps(new FollowUpQuery(s.Market.MarketId, i == p.Stops.Count - 1 ? home : null, q.Cargo, hop, q.LargePadOnly, q.IncludeCarriers, q.MaxAge))
+                : EdVektor.Services.Market.FollowUps.None).ToList();
+            return (p, f);
+        });
         if (run != _run) return;
         _isPlanning = false;
         _plannedAt = DateTimeOffset.UtcNow;
         Plan = plan;
         Stops.Clear();
-        for (var i = 0; i < plan.Stops.Count; i++) Stops.Add(new RunStopRow(plan.Stops[i], i + 1));
+        for (var i = 0; i < plan.Stops.Count; i++) Stops.Add(new RunStopRow(plan.Stops[i], i + 1, follow[i], AddHop));
         Notes.Clear();
         foreach (var n in plan.Notes) Notes.Add(n);
         TotalText = plan.Stops.Count == 0 ? "" :
             $"{plan.Stops.Count} {(plan.Stops.Count == 1 ? "stop" : "stops")} · {(plan.Profit >= 0 ? "+" : "−")}{Format.Credits(Math.Abs(plan.Profit))} · {plan.DistanceLy.ToString("0.#", Inv)} ly";
         foreach (var n in new[] { nameof(IsPlanning), nameof(PlannedText), nameof(HasStops), nameof(HasNotes), nameof(HasNoRun), nameof(TotalText), nameof(Plan) })
             OnPropertyChanged(n);
+    }
+
+    /// <summary>Pins a load: buy it at one market, sell it at the other.</summary>
+    public void AddHop(TradeHop h)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var pins = _market.Pins.ToList();
+        void Add(MarketPin p) { if (!pins.Any(x => x.Same(p.MarketId, p.Symbol, p.SellHere))) pins.Add(p); }
+        Add(new MarketPin(h.From.MarketId, h.From.Station, h.From.System, h.From.IsFleetCarrier, h.Symbol, false, h.Buy, h.Tonnes, now));
+        Add(new MarketPin(h.To.MarketId, h.To.Station, h.To.System, h.To.IsFleetCarrier, h.Symbol, true, h.Sell, h.Tonnes, now));
+        _market.SetPins(pins.TakeLast(MarketService.MaxPins));
     }
 
     private void RebuildPins()
@@ -276,8 +297,9 @@ public sealed class PinRow
 /// <summary>A stop on the run.</summary>
 public sealed class RunStopRow
 {
-    public RunStopRow(RunStop s, int number)
+    public RunStopRow(RunStop s, int number, FollowUps? follow = null, Action<TradeHop>? add = null)
     {
+        FollowUps = [.. (follow?.Home ?? []).Select(h => new FollowUpRow(h, true, add)), .. (follow?.Onward ?? []).Select(h => new FollowUpRow(h, false, add))];
         Stop = s;
         NumberText = number.ToString(CultureInfo.InvariantCulture);
         Station = s.Market.Station;
@@ -304,6 +326,23 @@ public sealed class RunStopRow
     public bool IsOld => DateTimeOffset.UtcNow - Updated > TimeSpan.FromDays(1);
     public bool IsStale => DateTimeOffset.UtcNow - Updated > TimeSpan.FromDays(7);
     public IReadOnlyList<RunLineRow> Lines { get; }
+    public IReadOnlyList<FollowUpRow> FollowUps { get; }
+    public bool HasFollowUps => FollowUps.Count > 0;
+}
+
+/// <summary>A follow-up deal at a stop: buy a load here and sell it there (or back where the run began).</summary>
+public sealed class FollowUpRow(TradeHop h, bool home, Action<TradeHop>? add)
+{
+    public bool IsHome { get; } = home;
+    public string Commodity { get; } = CommodityCatalog.NameOf(h.Symbol);
+    public string TonnesText { get; } = $"{h.Tonnes:#,0} t";
+    public string To { get; } = h.To.Station;
+    public string ToSystem { get; } = h.To.System;
+    public string HopText { get; } = TradeRoutesViewModel.Ly(h.HopLy);
+    public string ProfitText { get; } = "+" + Format.Credits(h.Profit);
+    public string Tip { get; } = $"Buy {h.Tonnes:#,0} t {CommodityCatalog.NameOf(h.Symbol)} here for {Format.Credits(h.Buy)} each,\nsell at {h.To.Station} ({h.To.System}) for {Format.Credits(h.Sell)} each."
+        + (home ? "\nBack where the run began." : "") + $"\n{TradeRoutesViewModel.AgeTip(h.To)}";
+    public RelayCommand AddCommand { get; } = new(() => add?.Invoke(h));
 }
 
 /// <summary>Buy or sell one commodity at a stop.</summary>
