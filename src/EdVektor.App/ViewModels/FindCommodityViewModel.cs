@@ -57,7 +57,8 @@ public sealed class FindCommodityViewModel : ObservableObject
         _nearestFirst = saved?.NearestFirst ?? false;
         _searchedAt = saved?.SearchedAt;
         _searchedFrom = saved?.SearchedFrom;
-        foreach (var r in saved?.Rows ?? []) Rows.Add(new OfferRow(r));
+        foreach (var r in saved?.Rows ?? []) Rows.Add(new OfferRow(r, market));
+        market.PinsChanged += () => { foreach (var r in Rows) r.Pin?.Refresh(); };
 
         Names = [.. CommodityCatalog.Tradeable.Select(c => c.Name).Distinct()];
         Modes =
@@ -222,7 +223,7 @@ public sealed class FindCommodityViewModel : ObservableObject
             ? offers.OrderBy(o => o.DistanceLy ?? double.MaxValue).ThenBy(o => q.Buying ? o.Row.Buy : -o.Row.Sell)
             : offers;
         Rows.Clear();
-        foreach (var o in ordered.Take(200)) Rows.Add(new OfferRow(OfferRow.From(o, q.Buying, mean)));
+        foreach (var o in ordered.Take(200)) Rows.Add(new OfferRow(OfferRow.From(o, q.Buying, mean, Journal.Commodity.Symbol(q.Symbol)), _market));
         _searchedAt = DateTimeOffset.UtcNow;
         _searchedFrom = from;
         Save();
@@ -241,16 +242,24 @@ public sealed class OfferRow : ObservableObject
 
     /// <summary>What is saved between runs.</summary>
     public sealed record Data(string Station, string System, string? Type, char? Pad, double? DistanceLy, double? DistanceLs,
-        long Price, long Quantity, long Mean, DateTimeOffset Updated, PriceSource Source, bool Buying);
+        long Price, long Quantity, long Mean, DateTimeOffset Updated, PriceSource Source, bool Buying, long MarketId = 0, string? Symbol = null);
 
-    public OfferRow(Data d) => Saved = d;
+    public OfferRow(Data d, MarketService? market = null)
+    {
+        Saved = d;
+        if (d.MarketId != 0 && d.Symbol is { Length: > 0 } symbol)
+            Pin = new PinButton(market, new MarketPin(d.MarketId, d.Station, d.System, d.Type is "FleetCarrier", symbol, !d.Buying, d.Price, d.Quantity,
+                DateTimeOffset.UtcNow));
+    }
+
+    public PinButton? Pin { get; }
 
     public Data Saved { get; }
 
-    public static Data From(Offer o, bool buying, long mean) =>
+    public static Data From(Offer o, bool buying, long mean, string symbol) =>
         new(o.Market.Station, o.Market.System, o.Market.StationType, o.Market.Pad, o.DistanceLy, o.Market.DistanceLs,
             buying ? o.Row.Buy : o.Row.Sell, buying ? o.Row.Stock : o.Row.Demand, o.Row.Mean > 0 ? o.Row.Mean : mean,
-            o.Market.Updated, o.Market.Source, buying);
+            o.Market.Updated, o.Market.Source, buying, o.Market.MarketId, symbol);
 
     public string Station => Saved.Station;
     public string System => Saved.System;

@@ -235,6 +235,9 @@ ICONS = {
                        poly([(12, 7.25), (16.25, 9.6), (12, 12), (7.75, 9.6)])]),
     # Scoop: a drop of fuel (stars you can fuel scoop)
     "Scoop": "M12,3 L6.6,12 A6.2,6.2 0 1 0 17.4,12 Z " + arc(12, 14.6, 3.4, 200, 250),
+    # Pin: a push pin, head up, needle down (orders pinned for the run planner)
+    "Pin": " ".join([poly([(8.5, 3), (15.5, 3), (14.5, 4.5), (14.5, 9.5), (17.5, 13), (6.5, 13), (9.5, 9.5), (9.5, 4.5)]),
+                     line(12, 13, 12, 21)]),
 }
 
 

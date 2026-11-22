@@ -86,6 +86,7 @@ public sealed class DealsViewModel : ObservableObject
         _refresh.Start();
         if (_connections is not null) _connections.Changed += () => { OnPropertyChanged(nameof(FeedOn)); OnPropertyChanged(nameof(FeedOff)); };
         market.AlertFired += _ => RebuildHits();
+        market.PinsChanged += () => { foreach (var d in Deals) d.Pin?.Refresh(); };
         market.Changed += () =>
         {
             OnPropertyChanged(nameof(IsLoading));
@@ -194,7 +195,12 @@ public sealed class DealsViewModel : ObservableObject
         _found = deals.Count;
         _searchedAt = DateTimeOffset.UtcNow;
         Deals.Clear();
-        foreach (var deal in deals.Take(100)) Deals.Add(new UnusualPriceRow(deal, q.StationBuys));
+        foreach (var deal in deals.Take(100))
+            Deals.Add(new UnusualPriceRow(deal, q.StationBuys)
+            {
+                Pin = new PinButton(_market, new MarketPin(deal.Market.MarketId, deal.Market.Station, deal.Market.System, deal.Market.IsFleetCarrier,
+                    deal.Symbol, q.StationBuys, deal.Price, deal.Quantity, DateTimeOffset.UtcNow)),
+            });
         foreach (var n in new[] { nameof(IsSearching), nameof(HasDeals), nameof(HasNoDeals), nameof(SearchedText) }) OnPropertyChanged(n);
     }
 
@@ -248,6 +254,7 @@ public sealed class UnusualPriceRow(Deal d, bool stationBuys)
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     public string Commodity { get; } = CommodityCatalog.NameOf(d.Symbol);
+    public PinButton? Pin { get; init; }
     public bool IsRare { get; } = CommodityCatalog.BySymbol(d.Symbol)?.Rare ?? false;
     public string Station { get; } = d.Market.Station;
     public string System { get; } = d.Market.System;

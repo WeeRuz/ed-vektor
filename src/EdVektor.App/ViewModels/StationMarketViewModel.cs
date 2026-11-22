@@ -69,6 +69,7 @@ public sealed class StationMarketViewModel : ObservableObject
             Rebuild();
         });
         market.Changed += Rebuild;
+        market.PinsChanged += () => { foreach (var r in Rows) r.Pin?.Refresh(); };
         Rebuild();
     }
 
@@ -272,7 +273,13 @@ public sealed class StationMarketViewModel : ObservableObject
                 _ => true,
             })
             .Where(i => q.Length == 0 || i.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Category.Contains(q, StringComparison.OrdinalIgnoreCase))
-            .Select(i => new MarketRow(i, hold.GetValueOrDefault(i.Symbol)?.Count ?? 0))
+            .Select(i => new MarketRow(i, hold.GetValueOrDefault(i.Symbol)?.Count ?? 0)
+            {
+                Pin = Shown is { } m && m.MarketId != 0
+                    ? new PinButton(_market, new MarketPin(m.MarketId, m.StationName, m.StarSystem, m.IsFleetCarrier, i.Symbol, !i.CanBuy,
+                        i.CanBuy ? i.BuyPrice : i.SellPrice, i.CanBuy ? i.Stock : i.Demand, DateTimeOffset.UtcNow))
+                    : null,
+            })
             .ToList();
         IEnumerable<MarketRow> ordered = _sort switch
         {
@@ -347,6 +354,7 @@ public sealed class MarketRow(MarketItem item, long inHold)
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     public MarketItem Item { get; } = item;
+    public PinButton? Pin { get; init; }
     public long InHold { get; } = inHold;
     public string Name => Item.Name;
     public string Category => Item.Category;

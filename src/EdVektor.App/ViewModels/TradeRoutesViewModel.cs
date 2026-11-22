@@ -34,10 +34,16 @@ public sealed class TradeRoutesViewModel : ObservableObject
     private int _plan;
     private int _markets;
 
-    public TradeRoutesViewModel(MarketService market, Connections? connections = null)
+    private readonly RouteService? _routes;
+    private readonly Action? _showRoute;
+    private IReadOnlyList<TradeHop> _route = [];
+
+    public TradeRoutesViewModel(MarketService market, Connections? connections = null, RouteService? routes = null, Action? showRoute = null)
     {
         _market = market;
         _connections = connections;
+        _routes = routes;
+        _showRoute = showRoute;
         var saved = SavedState.Load<Saved>(StateFile);
         _area = saved?.Area ?? "40";
         _maxHop = saved?.MaxHop ?? "20";
@@ -55,6 +61,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
             new("1 month", () => Age == PriceAge.Month, () => Age = PriceAge.Month),
         ];
         PlanCommand = new RelayCommand(() => _ = PlanAsync());
+        SendRouteCommand = new RelayCommand(() => Send(_route, "Market trade route", loop: false));
 
         // New prices from the feed are worked in every minute, and the ages move on.
         _refresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
@@ -73,6 +80,44 @@ public sealed class TradeRoutesViewModel : ObservableObject
 
     public IReadOnlyList<SegmentChoice> Ages { get; }
     public RelayCommand PlanCommand { get; }
+    public RelayCommand SendRouteCommand { get; }
+    public bool CanSend => _routes is not null;
+
+    /// <summary>
+    /// Hands hops to Navigation › Current route: where each load is bought, then where it is sold (and the next one
+    /// bought). A round trip is sent as a loop.
+    /// </summary>
+    private void Send(IReadOnlyList<TradeHop> hops, string source, bool loop)
+    {
+        if (hops.Count == 0) return;
+        var visits = new List<(StoredMarket, IEnumerable<TradeAction>)>
+        {
+            (hops[0].From, [TradeRouteFeed.Action(TradeKind.Buy, hops[0].Symbol, hops[0].Tonnes, hops[0].From, hops[0].Buy)]),
+        };
+        for (var i = 0; i < hops.Count; i++)
+        {
+            var h = hops[i];
+            var actions = new List<TradeAction> { TradeRouteFeed.Action(TradeKind.Sell, h.Symbol, h.Tonnes, h.To, h.Sell) };
+            if (i + 1 < hops.Count && hops[i + 1].From.MarketId == h.To.MarketId)
+                actions.Add(TradeRouteFeed.Action(TradeKind.Buy, hops[i + 1].Symbol, hops[i + 1].Tonnes, h.To, hops[i + 1].Buy));
+            else if (i + 1 < hops.Count)
+            {
+                visits.Add((h.To, actions));
+                visits.Add((hops[i + 1].From, [TradeRouteFeed.Action(TradeKind.Buy, hops[i + 1].Symbol, hops[i + 1].Tonnes, hops[i + 1].From, hops[i + 1].Buy)]));
+                continue;
+            }
+            visits.Add((h.To, actions));
+        }
+        // A round trip ends where it began: the first stop sells the load back and buys the next one, so the loop
+        // starts over there (Navigation drops the repeated stop).
+        if (loop && hops[^1].To.MarketId == hops[0].From.MarketId && visits.Count > 1)
+        {
+            var last = visits[^1];
+            visits[0] = (visits[0].Item1, last.Item2.Concat(visits[0].Item2).ToList());
+            visits.RemoveAt(visits.Count - 1);
+        }
+        TradeRouteFeed.Send(_routes, _showRoute, source, TradeRouteFeed.Stops(visits, _market.Prices), loop, _market.Trade);
+    }
     public ObservableCollection<TradeHopRow> Route { get; } = [];
     public ObservableCollection<TradeLoopRow> Loops { get; } = [];
     public ObservableCollection<TradeHopRow> Best { get; } = [];
@@ -172,6 +217,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
         _plannedAt = DateTimeOffset.UtcNow;
         _plannedFrom = _market.Trade.System;
 
+        _route = plan.Route;
         Route.Clear();
         for (var i = 0; i < plan.Route.Count; i++) Route.Add(new TradeHopRow(plan.Route[i], i + 1));
         RouteTitle = plan.Route.Count > 0 ? $"Route from {plan.Route[0].From.Station}" : "Route from here";
@@ -179,7 +225,8 @@ public sealed class TradeRoutesViewModel : ObservableObject
             ? $"{plan.Route.Count} {(plan.Route.Count == 1 ? "stop" : "stops")} · +{Format.Credits(plan.Route.Sum(h => h.Profit))} · {plan.Route.Sum(h => h.HopLy).ToString("0.#", Inv)} ly"
             : "";
         Loops.Clear();
-        foreach (var l in plan.Loops) Loops.Add(new TradeLoopRow(l));
+        foreach (var l in plan.Loops)
+            Loops.Add(new TradeLoopRow(l) { SendCommand = new RelayCommand(() => Send([l.Out, l.Back], $"Market round trip {l.Out.From.Station} – {l.Out.To.Station}", loop: true)) });
         Best.Clear();
         foreach (var t in plan.Best) Best.Add(new TradeHopRow(t, 0));
 
@@ -256,6 +303,7 @@ public sealed class TradeHopRow
 public sealed class TradeLoopRow(TradeLoop l)
 {
     public TradeHopRow Out { get; } = new(l.Out, 0);
+    public RelayCommand? SendCommand { get; init; }
     public TradeHopRow Back { get; } = new(l.Back, 0);
     public string ProfitText { get; } = "+" + Format.Credits(l.Profit);
     public string FromSystem => Out.FromSystem;
