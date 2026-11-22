@@ -26,6 +26,12 @@ Required Notice: Copyright (c) 2026 bahuckel (https://bahuckel.com/projects/edex
   - **ED-DSN** ([ed-dsn.net](https://ed-dsn.net)): the colour-variant tables.
 - No species photographs from EDEXO are included.
 
+## Commodity names (FDevIDs)
+
+`src/EdVektor.Journal/Data/commodity.csv` and `rare_commodity.csv` come unchanged from EDCD's
+[FDevIDs](https://github.com/EDCD/FDevIDs): the game's own commodity ids, symbols, names and categories, collected by
+the community. The repository declares no licence; EDCD treats the data as free for all to use. Thanks to EDCD.
+
 ## Galaxy region map
 
 The galaxy region data inside `edexo-db.json` is from

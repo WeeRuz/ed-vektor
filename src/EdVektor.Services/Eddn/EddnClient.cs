@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
@@ -64,6 +65,11 @@ public sealed class EddnClient : IServiceClient
     /// <summary>The live feed, while it runs.</summary>
     public EddnListener? Listener => _listener;
 
+    /// <summary>A message from the live feed (schema, envelope), on the feed's thread. Raised only while the feed is on.</summary>
+    public event Action<string, JsonObject>? FeedMessage;
+
+    private void OnFeed(string schema, JsonObject message) => FeedMessage?.Invoke(schema, message);
+
     public void Configure(ServiceConfig config)
     {
         _software = config.Software;
@@ -86,9 +92,14 @@ public sealed class EddnClient : IServiceClient
         if (listening != _listening)
         {
             _listening = listening;
-            if (listening) _listener = _listenerFactory(_reporter);
+            if (listening)
+            {
+                _listener = _listenerFactory(_reporter);
+                if (_listener is not null) _listener.MessageReceived += OnFeed;
+            }
             else if (_listener is { } old)
             {
+                old.MessageReceived -= OnFeed;
                 _listener = null;
                 _ = old.DisposeAsync().AsTask();
             }

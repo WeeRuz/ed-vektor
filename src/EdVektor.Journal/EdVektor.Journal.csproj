@@ -11,6 +11,9 @@
   <ItemGroup>
     <!-- EDEXO's species database (CC BY-NC-SA 3.0 data; see THIRD-PARTY-NOTICES.md). -->
     <EmbeddedResource Include="Exo/edexo-db.json" LogicalName="EdVektor.Journal.Exo.edexo-db.json" />
+    <!-- Commodity ids, names and categories from EDCD's FDevIDs (see THIRD-PARTY-NOTICES.md). -->
+    <EmbeddedResource Include="Data/commodity.csv" LogicalName="EdVektor.Journal.Data.commodity.csv" />
+    <EmbeddedResource Include="Data/rare_commodity.csv" LogicalName="EdVektor.Journal.Data.rare_commodity.csv" />
   </ItemGroup>
 
   <ItemGroup>
