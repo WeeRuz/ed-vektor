@@ -12,6 +12,10 @@ namespace EdVektor.App.Services;
 public sealed class MarketService : IDisposable
 {
     private const string StateFile = "markets.json";
+    private const string AlertsFile = "market-alerts.json";
+
+    /// <summary>Fired alerts kept (newest first).</summary>
+    public const int MaxHits = 100;
 
     /// <summary>Markets kept between runs (the newest look at each station).</summary>
     public const int MaxSaved = 100;
@@ -19,16 +23,62 @@ public sealed class MarketService : IDisposable
     private readonly JournalService _journal;
     private int _generation;
     private List<MarketSnapshot> _markets = [];
+    private volatile Tuple<double, double, double>? _origin;
+    private readonly List<AlertHit> _hits;
 
     public MarketService(JournalService journal, PriceBook? prices = null)
     {
         _journal = journal;
         Prices = prices ?? new PriceBook();
         Prices.MarketChanged += OnBookMarket;
+        var alerts = SavedState.Load<SavedAlerts>(AlertsFile);
+        _hits = alerts?.Hits ?? [];
+        Alerts = new PriceAlerts(Prices, () => _origin is { } o ? (o.Item1, o.Item2, o.Item3) : null);
+        Alerts.SetRules(alerts?.Rules ?? []);
+        Alerts.Fired += hit => Dispatcher.UIThread.Post(() => OnAlert(hit));
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
     }
+
+    /// <summary>
+    /// A price alert was met (on the UI thread). The one place fired alerts go out: the Deals &amp; alerts page lists
+    /// them, and voice and pop-ups are to listen here when they are built.
+    /// </summary>
+    public event Action<AlertHit>? AlertFired;
+
+    /// <summary>The price alert rules; checked against every new price in the book.</summary>
+    public PriceAlerts Alerts { get; }
+
+    /// <summary>Alerts that fired, newest first (kept between runs).</summary>
+    public IReadOnlyList<AlertHit> Hits => _hits;
+
+    private sealed record SavedAlerts(List<PriceAlert>? Rules, List<AlertHit>? Hits);
+
+    /// <summary>Replaces the alert rules and saves them.</summary>
+    public void SetAlertRules(IEnumerable<PriceAlert> rules)
+    {
+        Alerts.SetRules(rules);
+        SaveAlerts();
+    }
+
+    public void ClearHits()
+    {
+        _hits.Clear();
+        SaveAlerts();
+    }
+
+    private void SaveAlerts() => SavedState.Save(AlertsFile, new SavedAlerts([.. Alerts.Rules], [.. _hits]));
+
+    private void OnAlert(AlertHit hit)
+    {
+        _hits.Insert(0, hit);
+        if (_hits.Count > MaxHits) _hits.RemoveRange(MaxHits, _hits.Count - MaxHits);
+        SaveAlerts();
+        AlertFired?.Invoke(hit);
+    }
+
+    private void KeepOrigin() => _origin = Trade.Position is { } p ? Tuple.Create(p.X, p.Y, p.Z) : null;
 
     /// <summary>The hold, a trade, a market or where you are docked changed (or the history was read).</summary>
     public event Action? Changed;
@@ -101,6 +151,7 @@ public sealed class MarketService : IDisposable
             {
                 if (generation != _generation) return;
                 Trade = tracker;
+                KeepOrigin();
                 _markets = merged;
                 IsReady = true;
                 Changed?.Invoke();
@@ -113,6 +164,7 @@ public sealed class MarketService : IDisposable
         if (!IsReady) return;
         var changed = JournalReplay.Live(entries, TradeTracker.Events, Trade.Observe);
         if (changed && Trade.System is { } system && Trade.Position is { } pos) Prices.PutSystem(system, pos);
+        if (changed) KeepOrigin();
         if (entries.Any(e => e.Event == "Market")) ReadMarketSoon(entries.Last(e => e.Event == "Market").Timestamp);
         if (entries.Any(e => e.Event == "Cargo")) ReadCargoSoon();
         if (changed) Changed?.Invoke();
@@ -184,5 +236,6 @@ public sealed class MarketService : IDisposable
         _journal.HistoryLoaded -= OnHistory;
         _journal.LiveEntries -= OnLive;
         Prices.MarketChanged -= OnBookMarket;
+        Alerts.Dispose();
     }
 }
