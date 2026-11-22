@@ -176,17 +176,18 @@ public class EddnClientTests
     }
 
     [Fact]
-    public async Task Pausing_drops_the_queue_and_sends_nothing()
+    public async Task Pausing_the_live_feed_keeps_sharing()
     {
         var http = new FakeHttp();
         var reporter = new TestReporter();
-        await using var client = new EddnClient(new HttpClient(http), reporter, autoStart: false, listener: _ => null);
+        await using var client = new EddnClient(new HttpClient(http), reporter, new TestClock(DateTimeOffset.Parse("2026-11-20T10:02:01Z")), autoStart: false, listener: _ => null);
         client.Configure(Sharing());
         client.OnLiveEvents([Jump()]);
         client.Configure(Sharing(paused: true));
-        Assert.Equal(0, client.Queued);
+        Assert.Equal(1, client.Queued);
         client.OnLiveEvents([Jump()]);
-        Assert.False(await client.SendNextAsync());
-        Assert.Empty(http.Requests);
+        Assert.Equal(2, client.Queued);
+        Assert.True(await client.SendNextAsync());
+        Assert.Single(http.Requests);
     }
 }
