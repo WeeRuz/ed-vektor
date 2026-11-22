@@ -9,7 +9,7 @@ namespace EdVektor.App.ViewModels;
 public enum CodexKind { All, Biology, Geology, Stars, Planets, Other }
 
 /// <summary>
-/// Exobiology › Codex: everything you have logged in the codex, newest first, with what was new to your codex for the
+/// Commander › Discoveries › Codex: everything you have logged in the codex, newest first, with what was new to your codex for the
 /// region. Kind, "new only" and the search are saved between runs.
 /// </summary>
 public sealed class CodexViewModel : ObservableObject

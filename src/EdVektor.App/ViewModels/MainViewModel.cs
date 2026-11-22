@@ -60,6 +60,10 @@ public sealed class MainViewModel : ObservableObject
         _currentGroup.IsActive = true;
         _currentGroup.LastItem = _current;
 
+        // Pages that follow the whole journal are made at once, so they fill in while the journal is read in the
+        // background and are ready when opened.
+        PageFor(Item(SectionId.Discoveries));
+
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
     }
@@ -346,6 +350,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Boxel => new BoxelViewModel(Connections, CurrentSystem, Routes, Boxels, ExplorationHistory, ShowCurrentRoute,
                     () => Navigate(SectionId.Accounts), _settings),
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
+                SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, _settings),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
