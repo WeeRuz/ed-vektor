@@ -174,7 +174,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
             _ => "Not connected",
         },
         ApiState.Busy => "Working",
-        ApiState.Paused => "Paused",
+        ApiState.Paused => "Live feed paused",
         ApiState.Error => "Error",
         _ => "Ready",
     };
@@ -225,7 +225,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
         }
     }
 
-    private string PauseHint => CanPause && CanTogglePause ? $"\nClick to {(IsPaused ? "resume" : "pause")}." : "";
+    private string PauseHint => CanPause && CanTogglePause ? $"\nClick to {(IsPaused ? "resume" : "pause")} the live feed (sharing goes on)." : "";
 
     // ---- For the service client ---------------------------------------------------------------
 
@@ -238,7 +238,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
         if (!CanPause || paused == IsPaused) return;
         if (paused) _beforePause = State;
         State = paused ? ApiState.Paused : _beforePause;
-        Add(ActivityKind.Info, paused ? "Paused" : "Resumed");
+        Add(ActivityKind.Info, paused ? "Live feed paused" : "Live feed resumed");
     });
 
     /// <summary>The client is set up and ready (or connected).</summary>
@@ -310,7 +310,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
         var pause = State != ApiState.Paused;
         if (pause) _beforePause = State;
         State = pause ? ApiState.Paused : _beforePause;
-        Add(ActivityKind.Info, pause ? "Paused" : "Resumed");
+        Add(ActivityKind.Info, pause ? "Live feed paused" : "Live feed resumed");
         PauseChanged?.Invoke(pause);
     }
 

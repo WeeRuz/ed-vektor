@@ -76,7 +76,8 @@ public sealed record ServiceConfig(
     public bool EddnForceTest => EddnTestMode || Software.IsPrerelease;
 
     /// <summary>Uploads to EDDN are allowed now.</summary>
-    public bool EddnSending => EddnShare && !EddnPaused;
+    /// <summary>Sharing goes on while the live feed is paused: pausing only stops what comes in.</summary>
+    public bool EddnSending => EddnShare;
 
     /// <summary>The EDDN feed should be connected now.</summary>
     public bool EddnListening => EddnReceive && !EddnPaused;
@@ -92,7 +93,8 @@ public sealed record ServiceConfig(
         ServiceId.Eddn => (EddnReceive, EddnShare, EddnPaused) switch
         {
             (false, false, _) => new(ServiceReadiness.Off, "Turned off"),
-            (_, _, true) => new(ServiceReadiness.Ready, "Paused"),
+            (_, true, true) => new(ServiceReadiness.Ready, EddnForceTest ? "Sharing (test schemas) · live feed paused" : "Sharing · live feed paused"),
+            (_, false, true) => new(ServiceReadiness.Ready, "Live feed paused"),
             (true, true, _) => new(ServiceReadiness.Ready, EddnForceTest ? "Receiving and sharing (test schemas)" : "Receiving and sharing"),
             (true, false, _) => new(ServiceReadiness.Ready, "Receiving the live feed"),
             (false, true, _) => new(ServiceReadiness.Ready, EddnForceTest ? "Sharing (test schemas)" : "Sharing your data"),

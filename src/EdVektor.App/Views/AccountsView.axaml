@@ -51,11 +51,11 @@
             <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EddnShare}" />
           </Grid>
 
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsVisible="{Binding EddnOn}">
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsVisible="{Binding EddnReceive}">
             <StackPanel>
-              <TextBlock Text="Pause" />
+              <TextBlock Text="Pause live feed" />
               <TextBlock Classes="caption dim" TextWrapping="Wrap"
-                         Text="Nothing is sent or received until you resume. Also in the status bar. Prices are only sent when you undock, so pausing while docked keeps a market you just found to yourself." />
+                         Text="Stops the incoming feed of other commanders' data until you resume. What you share is still sent. Also in the status bar. Prices you already have are kept, with their age." />
             </StackPanel>
             <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding EddnPaused}" />
           </Grid>

@@ -75,7 +75,7 @@ public sealed class EddnClient : IServiceClient
         _software = config.Software;
         _forceTest = config.EddnForceTest;
         var sending = config.EddnSending;
-        // Paused or switched off: nothing is sent or kept.
+        // Sharing switched off: nothing is sent or kept. (Pausing only stops the live feed.)
         if (!sending)
         {
             lock (_lock) _queue.Clear();

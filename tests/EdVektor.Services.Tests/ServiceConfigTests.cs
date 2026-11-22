@@ -54,15 +54,17 @@ public class ServiceConfigTests
     }
 
     [Fact]
-    public void Pause_stops_eddn_both_ways()
+    public void Pause_stops_only_the_live_feed()
     {
         var a = new AccountSettings();
         a.Eddn.Share = true;
         a.Eddn.Paused = true;
         var config = ServiceConfig.From(a, Release);
-        Assert.False(config.EddnSending);
+        Assert.True(config.EddnSending);
         Assert.False(config.EddnListening);
-        Assert.Equal("Paused", config.State(ServiceId.Eddn).Text);
+        Assert.Equal("Sharing · live feed paused", config.State(ServiceId.Eddn).Text);
+        a.Eddn.Share = false;
+        Assert.Equal("Live feed paused", ServiceConfig.From(a, Release).State(ServiceId.Eddn).Text);
     }
 
     [Fact]
