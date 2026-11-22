@@ -10,13 +10,22 @@ namespace EdVektor.Journal;
 /// <param name="FuelInTank">Fuel on arrival, t.</param>
 public sealed record StopHints(bool Refuel, bool Neutron, bool Scoopable, bool Inject, double? FuelInTank);
 
+/// <summary>What to trade at a stop (Market's trade routes and run planner put these on the route).</summary>
+/// <param name="Commodity">The commodity's name as the page shows it.</param>
+/// <param name="Amount">Tonnes, when known.</param>
+/// <param name="Station">The station (or carrier) to trade at.</param>
+/// <param name="Price">Credits per tonne, when known.</param>
+public sealed record TradeAction(TradeKind Kind, string Commodity, long? Amount = null, string? Station = null, long? Price = null);
+
 /// <summary>One system on a route.</summary>
 /// <param name="Name">The system's name, as the game (or the planner) spells it.</param>
 /// <param name="SystemAddress">The game's id64 for the system; null when the source does not say.</param>
 /// <param name="StarClass">Main star class ("K", "DA", "N"...); null when not known.</param>
 /// <param name="Position">Galactic coordinates in light years (x, y, z); null when not known.</param>
 /// <param name="Hints">What the planner said about the stop; null for the game's route.</param>
-public sealed record RouteStop(string Name, long? SystemAddress, string? StarClass, (double X, double Y, double Z)? Position, StopHints? Hints = null)
+/// <param name="Trade">What to buy and sell here (trade routes); null elsewhere.</param>
+public sealed record RouteStop(string Name, long? SystemAddress, string? StarClass, (double X, double Y, double Z)? Position, StopHints? Hints = null,
+    IReadOnlyList<TradeAction>? Trade = null)
 {
     /// <summary>The fuel scoop works on K, G, B, F, O, A and M stars (KGBFOAM).</summary>
     /// <remarks>Giants count too ("K_OrangeGiant"); "MS" (an S-type) and "AeBe" (a proto star) do not.</remarks>

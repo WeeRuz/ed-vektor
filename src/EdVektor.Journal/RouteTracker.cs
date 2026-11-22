@@ -11,6 +11,14 @@ public sealed record PlannedRoute(string Source, IReadOnlyList<RouteStop> Stops,
 {
     public const string GameSource = "In-game route";
 
+    /// <summary>Goes round: after the last stop the first comes again (a trade loop). A last stop that repeats the
+    /// first is left out of the circle.</summary>
+    public bool Loop { get; init; }
+
+    /// <summary>The stops of one lap: without a last stop that only closes the circle.</summary>
+    public IReadOnlyList<RouteStop> Lap =>
+        Stops.Count > 1 && Stops[^1].IsSameSystem(Stops[0].SystemAddress, Stops[0].Name) ? Stops.Take(Stops.Count - 1).ToList() : Stops;
+
     public static readonly PlannedRoute NoGameRoute = new(GameSource, [], null, true);
 
     public bool IsEmpty => Stops.Count == 0;
@@ -123,11 +131,31 @@ public sealed class RouteTracker
     {
         get
         {
+            if (Active.Loop) return Ahead.Select(a => a.Stop).ToList();
             var stops = Active.Stops;
             if (stops.Count == 0) return [];
             var i = CurrentIndex;
             var from = i >= 0 ? i + 1 : Active.IsGameRoute ? 1 : 0;
             return stops.Skip(from).ToList();
+        }
+    }
+
+    /// <summary>
+    /// A looping route from the next stop on: every stop of the lap once, the one after where you are first, so the
+    /// stop you just reached goes to the end. Off the route, the lap from its start. Index is the place in <see cref="PlannedRoute.Stops"/>.
+    /// </summary>
+    public IReadOnlyList<(RouteStop Stop, int Index)> Ahead
+    {
+        get
+        {
+            var lap = Active.Lap;
+            if (lap.Count == 0) return [];
+            var here = -1;
+            for (var i = 0; i < lap.Count; i++)
+                if (lap[i].IsSameSystem(SystemAddress, SystemName)) { here = i; break; }
+            var start = here >= 0 ? here + 1 : 0;
+            var count = here >= 0 ? lap.Count - 1 : lap.Count;
+            return Enumerable.Range(0, count).Select(k => (start + k) % lap.Count).Select(i => (lap[i], i)).ToList();
         }
     }
 
