@@ -30,6 +30,6 @@ public partial class GalaxyMapView : UserControl
     private async void OnCopy(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { Tag: string { Length: > 0 } text } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            await clipboard.SetTextAsync(text);
+            { await clipboard.SetTextAsync(text); Controls.Copy.Flash(sender); }
     }
 }

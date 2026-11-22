@@ -15,7 +15,7 @@ public partial class DiscoveriesView : UserControl
         if (sender is not Control { DataContext: UnsoldSystemRow row } control) return;
         if (e.GetCurrentPoint(control).Properties.IsRightButtonPressed)
         {
-            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(row.Name);
+            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) { await clipboard.SetTextAsync(row.Name); Controls.Copy.Flash(sender); }
             return;
         }
         row.ToggleCommand.Execute(null);
@@ -37,13 +37,13 @@ public partial class DiscoveriesView : UserControl
     private async void OnFirstPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is Control { DataContext: FirstRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            await clipboard.SetTextAsync(row.SystemName);
+            { await clipboard.SetTextAsync(row.SystemName); Controls.Copy.Flash(sender); }
     }
 
     /// <summary>Clicking a codex row copies the system name (to paste into the galaxy map).</summary>
     private async void OnCodexRowPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is Control { DataContext: CodexRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            await clipboard.SetTextAsync(row.System);
+            { await clipboard.SetTextAsync(row.System); Controls.Copy.Flash(sender); }
     }
 }
