@@ -3,7 +3,7 @@ using EdVektor.App.Services;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>Economy › Market and its tabs: Station, Cargo, Trade routes, Find commodity and Deals &amp; alerts; more tabs follow.</summary>
+/// <summary>Economy › Market and its tabs: Station, Cargo, Trade routes, Find commodity, Deals &amp; alerts and Services; more tabs follow.</summary>
 public sealed class MarketViewModel : ObservableObject, IPageTabs
 {
     public const string StationTab = "station";
@@ -11,6 +11,7 @@ public sealed class MarketViewModel : ObservableObject, IPageTabs
     public const string RoutesTab = "routes";
     public const string FindTab = "find";
     public const string DealsTab = "deals";
+    public const string ServicesTab = "services";
 
     private readonly SettingsStore? _settings;
     private PageTabViewModel _tab;
@@ -23,6 +24,7 @@ public sealed class MarketViewModel : ObservableObject, IPageTabs
         Routes = new TradeRoutesViewModel(market, connections);
         Find = new FindCommodityViewModel(market, connections, openConnections);
         Deals = new DealsViewModel(market, connections);
+        Services = new ServicesViewModel(market, connections, openConnections);
         Tabs =
         [
             new(StationTab, "Station", "The market you opened last: prices against the galactic average, what your hold sells for and the best deals.", Select),
@@ -30,6 +32,7 @@ public sealed class MarketViewModel : ObservableObject, IPageTabs
             new(RoutesTab, "Trade routes", "Where to buy a load and where to sell it around you: the best trades, round trips and a route from here.", Select),
             new(FindTab, "Find commodity", "Where to buy or sell a commodity near you, from the EDDN feed, Spansh and your own markets.", Select),
             new(DealsTab, "Deals & alerts", "Prices far off the galactic average, and alerts when a market meets your price.", Select),
+            new(ServicesTab, "Services", "The nearest material traders, technology brokers, Interstellar Factors, Universal Cartographics, Vista Genomics and more.", Select),
         ];
         var saved = settings?.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Market));
         _tab = Tabs.FirstOrDefault(t => t.Key == saved) ?? Tabs[0];
@@ -43,12 +46,14 @@ public sealed class MarketViewModel : ObservableObject, IPageTabs
     public TradeRoutesViewModel Routes { get; }
     public FindCommodityViewModel Find { get; }
     public DealsViewModel Deals { get; }
+    public ServicesViewModel Services { get; }
 
     public bool IsStationTab => _tab.Key == StationTab;
     public bool IsCargoTab => _tab.Key == CargoTab;
     public bool IsRoutesTab => _tab.Key == RoutesTab;
     public bool IsFindTab => _tab.Key == FindTab;
     public bool IsDealsTab => _tab.Key == DealsTab;
+    public bool IsServicesTab => _tab.Key == ServicesTab;
 
     private void Select(PageTabViewModel tab)
     {
@@ -61,6 +66,7 @@ public sealed class MarketViewModel : ObservableObject, IPageTabs
         OnPropertyChanged(nameof(IsRoutesTab));
         OnPropertyChanged(nameof(IsFindTab));
         OnPropertyChanged(nameof(IsDealsTab));
+        OnPropertyChanged(nameof(IsServicesTab));
         if (_settings is null) return;
         _settings.Current.SectionPages[nameof(SectionId.Market)] = tab.Key;
         _settings.Save();

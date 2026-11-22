@@ -248,6 +248,9 @@ public sealed class TradeTracker
     /// <summary>Every purchase and sale, oldest first.</summary>
     public List<Trade> Trades { get; } = [];
 
+    /// <summary>Every station you have docked at, as last seen (services, economy, pads): for Market › Services.</summary>
+    public Dictionary<long, StationSighting> Stations { get; } = [];
+
     /// <summary>What you paid per tonne on average for the bought part of <paramref name="symbol"/> in the hold (null: nothing bought).</summary>
     public long? AvgPaid(string symbol) =>
         _paid.TryGetValue(symbol, out var p) && p.Units > 0 ? (long)Math.Round((double)p.Cost / p.Units) : null;
@@ -261,6 +264,8 @@ public sealed class TradeTracker
             Positions[sys] = pos;
             Position = pos;
         }
+        if (eventName is "Location" or "Docked" or "CarrierJump" && StationFacts.FromEvent(e, timestamp) is { } station)
+            Stations[station.MarketId] = station;
         switch (eventName)
         {
             case "LoadGame":
