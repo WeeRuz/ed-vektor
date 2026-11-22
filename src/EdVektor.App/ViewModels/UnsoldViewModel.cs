@@ -40,28 +40,39 @@ public sealed class UnsoldViewModel : ObservableObject
         _open = new HashSet<string>(saved?.Open ?? [], StringComparer.OrdinalIgnoreCase);
         Kinds =
         [
-            new(UnsoldKind.All, "All", () => Kind == UnsoldKind.All, () => Kind = UnsoldKind.All),
-            new(UnsoldKind.Cartographics, "Cartographics", () => Kind == UnsoldKind.Cartographics, () => Kind = UnsoldKind.Cartographics),
-            new(UnsoldKind.Exobiology, "Exobiology", () => Kind == UnsoldKind.Exobiology, () => Kind = UnsoldKind.Exobiology),
+            new("All", () => Kind == UnsoldKind.All, () => Kind = UnsoldKind.All),
+            new("Cartographics", () => Kind == UnsoldKind.Cartographics, () => Kind = UnsoldKind.Cartographics),
+            new("Exobiology", () => Kind == UnsoldKind.Exobiology, () => Kind = UnsoldKind.Exobiology),
         ];
         Sorts =
         [
-            new(UnsoldSort.Value, "Value", () => Sort == UnsoldSort.Value, () => Sort = UnsoldSort.Value),
-            new(UnsoldSort.Newest, "Newest", () => Sort == UnsoldSort.Newest, () => Sort = UnsoldSort.Newest),
-            new(UnsoldSort.Oldest, "Oldest", () => Sort == UnsoldSort.Oldest, () => Sort = UnsoldSort.Oldest),
+            new("Value", () => Sort == UnsoldSort.Value, () => Sort = UnsoldSort.Value),
+            new("Newest", () => Sort == UnsoldSort.Newest, () => Sort = UnsoldSort.Newest),
+            new("Oldest", () => Sort == UnsoldSort.Oldest, () => Sort = UnsoldSort.Oldest),
         ];
         ExpandAllCommand = new RelayCommand(() => SetAllOpen(true));
         CollapseAllCommand = new RelayCommand(() => SetAllOpen(false));
-        history.Changed += Rebuild;
-        exobiology.Changed += Rebuild;
+        _rebuild = new Debounce(TimeSpan.FromSeconds(1), Rebuild);
+        history.Changed += OnChanged;
+        exobiology.Changed += OnChanged;
         Rebuild();
     }
 
     private sealed record Saved(UnsoldKind Kind, UnsoldSort Sort, string[]? Open);
 
+    private readonly Debounce _rebuild;
+    private bool _built;
+
+    /// <summary>The history read: at once. A live line: once the burst is over.</summary>
+    private void OnChanged()
+    {
+        if (!_built || IsLoading) _rebuild.Now();
+        else _rebuild.Later();
+    }
+
     public ObservableCollection<UnsoldSystemRow> Systems { get; } = [];
-    public IReadOnlyList<UnsoldChoice> Kinds { get; }
-    public IReadOnlyList<UnsoldChoice> Sorts { get; }
+    public IReadOnlyList<SegmentChoice> Kinds { get; }
+    public IReadOnlyList<SegmentChoice> Sorts { get; }
     public RelayCommand ExpandAllCommand { get; }
     public RelayCommand CollapseAllCommand { get; }
 
@@ -129,8 +140,10 @@ public sealed class UnsoldViewModel : ObservableObject
     private void Rebuild()
     {
         Systems.Clear();
-        if (!IsLoading)
+        if (IsLoading) _built = false;
+        else
         {
+            _built = true;
             var all = Build(_history.Systems, _exobiology.Tracker.Analysed);
             Summarise(all);
             var shown = all.Select(s => s.For(Kind)).OfType<UnsoldSystemRow>();
@@ -202,16 +215,6 @@ public sealed class UnsoldViewModel : ObservableObject
         foreach (var r in rows.Values) r.Finish();
         return [.. rows.Values];
     }
-}
-
-/// <summary>A segment of the kind or order switches.</summary>
-public sealed class UnsoldChoice(object value, string label, Func<bool> isActive, Action select) : ObservableObject
-{
-    public object Value { get; } = value;
-    public string Label { get; } = label;
-    public bool IsActive => isActive();
-    public RelayCommand SelectCommand { get; } = new(select);
-    public void Refresh() => OnPropertyChanged(nameof(IsActive));
 }
 
 /// <summary>A system with unsold data; opens to show its bodies.</summary>

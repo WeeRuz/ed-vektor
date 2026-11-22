@@ -37,6 +37,12 @@ public sealed class ScannedBody
     /// <summary>True once a Scan for the body has been seen (signals alone come in before it).</summary>
     public bool IsScanned { get; internal set; }
 
+    /// <summary>When you first scanned the body.</summary>
+    public DateTimeOffset? ScannedAt { get; internal set; }
+
+    /// <summary>When you mapped the body with probes.</summary>
+    public DateTimeOffset? MappedAt { get; internal set; }
+
     /// <summary>
     /// What the body orbits, nearest first, as (kind, body id) where kind is "Star", "Planet", "Ring" or "Null"
     /// (a barycentre). Empty for the main star.
@@ -425,6 +431,7 @@ public sealed class SystemScanTracker : IJournalObserver
             {
                 if (BodyOf(sys, e) is not { } body) return false;
                 body.Mapped = true;
+                body.MappedAt ??= timestamp;
                 sys.HasUnsoldData = true;
                 body.ProbesUsed = Int(e, "ProbesUsed");
                 body.EfficiencyTarget = Int(e, "EfficiencyTarget");
@@ -516,6 +523,7 @@ public sealed class SystemScanTracker : IJournalObserver
         var first = !b.IsScanned;
         b.Name = name;
         b.IsScanned = true;
+        b.ScannedAt ??= timestamp;
 
         if (e.TryGetProperty("Parents", out var parents) && parents.ValueKind == JsonValueKind.Array)
         {
