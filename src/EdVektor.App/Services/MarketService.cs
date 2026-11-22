@@ -147,6 +147,8 @@ public sealed class MarketService : IDisposable
             // Your own markets and every system you have been to go into the price book too (for Find commodity).
             Prices.PutSystems(tracker.Positions);
             foreach (var m in merged) Prices.Put(m);
+            // Every station you have docked at: services, economy and pads (for Services).
+            foreach (var s in tracker.Stations.Values) Prices.PutStation(StationInfo.From(s, PriceSource.Own));
             Dispatcher.UIThread.Post(() =>
             {
                 if (generation != _generation) return;
@@ -165,6 +167,8 @@ public sealed class MarketService : IDisposable
         var changed = JournalReplay.Live(entries, TradeTracker.Events, Trade.Observe);
         if (changed && Trade.System is { } system && Trade.Position is { } pos) Prices.PutSystem(system, pos);
         if (changed) KeepOrigin();
+        if (changed && Trade.DockedMarketId is { } docked && Trade.Stations.TryGetValue(docked, out var station))
+            Prices.PutStation(StationInfo.From(station, PriceSource.Own));
         if (entries.Any(e => e.Event == "Market")) ReadMarketSoon(entries.Last(e => e.Event == "Market").Timestamp);
         if (entries.Any(e => e.Event == "Cargo")) ReadCargoSoon();
         if (changed) Changed?.Invoke();

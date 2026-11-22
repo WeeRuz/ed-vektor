@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using EdVektor.Journal;
 
@@ -63,7 +64,8 @@ public sealed partial class PriceBook
 {
     public const int MaxMarkets = 40_000;
     public const int MaxSystems = 400_000;
-    private const string Magic = "EDVPRICE1";
+    private const string Magic = "EDVPRICE2";
+    private const string MagicV1 = "EDVPRICE1";
 
     private readonly object _lock = new();
     private readonly Dictionary<long, StoredMarket> _markets = [];
@@ -265,7 +267,8 @@ public sealed partial class PriceBook
 
     /// <summary>
     /// One message from the EDDN feed (schema without the base URL, e.g. "commodity/3"). Markets come from commodity/3;
-    /// system positions from journal/1 and navroute/1; station types and pads from journal/1 Docked. True when used.
+    /// system positions from journal/1 and navroute/1; station types, pads, services and economies from journal/1
+    /// Docked (and Location or CarrierJump while docked). True when used.
     /// </summary>
     public bool OnFeed(string schema, JsonObject envelope)
     {
@@ -301,13 +304,26 @@ public sealed partial class PriceBook
             PutSystem(system, pos);
             used = true;
         }
-        if (Str(m["event"]) == "Docked" && Long(m["MarketID"]) is { } id)
+        var ev = Str(m["event"]);
+        if (ev is "Docked" or "Location" or "CarrierJump" && Long(m["MarketID"]) is { } id)
         {
-            char? pad = m["LandingPads"] is JsonObject pads
-                ? (Long(pads["Large"]) > 0 ? 'L' : Long(pads["Medium"]) > 0 ? 'M' : Long(pads["Small"]) > 0 ? 'S' : null)
-                : null;
-            PutStation(id, Str(m["StationType"]), pad, Num(m["DistFromStarLS"]));
-            used = true;
+            var time = Str(m["timestamp"]) is { } ts && DateTimeOffset.TryParse(ts, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t)
+                ? t : DateTimeOffset.UtcNow;
+            if (time > DateTimeOffset.UtcNow.AddMinutes(10)) time = DateTimeOffset.UtcNow;
+            if (StationFacts.FromEvent(JsonSerializer.SerializeToElement(m), time) is { } station)
+            {
+                PutStation(StationInfo.From(station, PriceSource.Eddn));
+                used = true;
+            }
+            else if (ev == "Docked")
+            {
+                // Without a name it still tells the market's type, pad and distance.
+                char? pad = m["LandingPads"] is JsonObject pads
+                    ? (Long(pads["Large"]) > 0 ? 'L' : Long(pads["Medium"]) > 0 ? 'M' : Long(pads["Small"]) > 0 ? 'S' : null)
+                    : null;
+                PutStation(id, Str(m["StationType"]), pad, Num(m["DistFromStarLS"]));
+                used = true;
+            }
         }
         return used;
     }
@@ -339,8 +355,10 @@ public sealed partial class PriceBook
         List<KeyValuePair<string, (double X, double Y, double Z)>> systems;
         List<KeyValuePair<long, (string? Type, char? Pad, double? Ls)>> stations;
         List<StoredMarket> markets;
+        List<StationInfo> info;
         lock (_lock)
         {
+            info = [.. _info.Values];
             symbols = [.. _symbols];
             systems = [.. _systems];
             stations = [.. _stations];
@@ -375,6 +393,7 @@ public sealed partial class PriceBook
                         w.Write(r.StockBracket); w.Write(r.DemandBracket);
                     }
                 }
+                WriteStations(w, info);
             }
             File.Move(tmp, path, overwrite: true);
         }
@@ -394,7 +413,8 @@ public sealed partial class PriceBook
             using var file = File.OpenRead(path);
             using var gz = new GZipStream(file, CompressionMode.Decompress);
             using var r = new BinaryReader(gz, Encoding.UTF8);
-            if (r.ReadString() != Magic) return;
+            var magic = r.ReadString();
+            if (magic != Magic && magic != MagicV1) return;
             var symbols = new string[r.ReadInt32()];
             for (var i = 0; i < symbols.Length; i++) symbols[i] = r.ReadString();
             var systems = r.ReadInt32();
@@ -426,8 +446,11 @@ public sealed partial class PriceBook
                 markets.Add(new StoredMarket(id, station, system, type.Length > 0 ? type : null, pad == 0 ? null : (char)pad,
                     double.IsNaN(ls) ? null : ls, source, updated, Rows(rows.Where(x => x.Item1.Length > 0))));
             }
+            var info = magic == Magic ? ReadStations(r) : [];
             lock (_lock)
             {
+                foreach (var s in info)
+                    if (!_info.TryGetValue(s.MarketId, out var old) || old.Updated < s.Updated) _info[s.MarketId] = s;
                 foreach (var (name, p) in sys) _systems.TryAdd(name, p);
                 foreach (var (id, type, pad, ls) in stations) _stations.TryAdd(id, (type, pad, ls));
                 foreach (var m in markets)
