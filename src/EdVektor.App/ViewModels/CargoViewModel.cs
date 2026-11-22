@@ -523,5 +523,6 @@ public sealed class TradeRow(Trade t)
         : t.AvgPaid > 0 ? $"You paid {Format.Credits(t.AvgPaid)} per tonne on average" : "Not bought (mined, found or from a mission): the whole sale is profit";
     public bool IsGain { get; } = t.Kind == TradeKind.Sell && t.Profit > 0;
     public bool IsLoss { get; } = t.Kind == TradeKind.Sell && t.Profit < 0;
-    public string WhereText { get; } = string.Join(" · ", new[] { t.Station, t.System }.Where(s => s is { Length: > 0 }));
+    public string Station { get; } = t.Station ?? "";
+    public string System { get; } = t.System ?? "";
 }
