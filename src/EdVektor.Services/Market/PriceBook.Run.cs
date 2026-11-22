@@ -249,3 +249,54 @@ public sealed partial class PriceBook
         }
     }
 }
+
+/// <summary>What to look for after a stop of a run (<see cref="PriceBook.FollowUps"/>).</summary>
+/// <param name="From">The stop: loads bought here.</param>
+/// <param name="Home">Where the run began: loads that sell there bring you back with a profit; null for none.</param>
+/// <param name="MaxHopLy">How far from the stop a buyer may be (0: no limit).</param>
+public sealed record FollowUpQuery(
+    long From, long? Home, long Cargo, double MaxHopLy = 30, bool LargePadOnly = false, bool IncludeCarriers = false,
+    TimeSpan? MaxAge = null, int Limit = 4);
+
+/// <summary>Loads to buy at a stop: the best onward, and the best back to where the run began.</summary>
+public sealed record FollowUps(IReadOnlyList<TradeHop> Onward, IReadOnlyList<TradeHop> Home)
+{
+    public static readonly FollowUps None = new([], []);
+}
+
+public sealed partial class PriceBook
+{
+    /// <summary>
+    /// Follow-up deals for a stop: what it sells that another market near it pays more for (one per commodity, best
+    /// load first), and what it sells that the run's first market pays more for, so the run can end where it began.
+    /// </summary>
+    public FollowUps FollowUps(FollowUpQuery q, DateTimeOffset? now = null)
+    {
+        if (Get(q.From) is not { } from || q.Cargo <= 0) return Market.FollowUps.None;
+        var at = PositionOf(from.System);
+        var home = q.Home is { } h && h != q.From ? Get(h) : null;
+        var oldest = q.MaxAge is { } age ? (now ?? DateTimeOffset.UtcNow) - age : DateTimeOffset.MinValue;
+        var onward = new List<TradeHop>();
+        var back = new List<TradeHop>();
+        foreach (var row in from.Rows.Where(r => r.CanBuy))
+        {
+            var symbol = SymbolOf(row.Commodity);
+            if (symbol.Length == 0) continue;
+            var best = Find(new OfferQuery(symbol, false, at, q.MaxHopLy, 1, q.LargePadOnly, q.IncludeCarriers, q.MaxAge), now)
+                .FirstOrDefault(o => o.Market.MarketId != from.MarketId && o.Market.MarketId != home?.MarketId && o.Row.Sell > row.Buy);
+            if (best is not null) onward.Add(Hop(from, best.Market, symbol, row, best.Row, at));
+            if (home is not null && home.Updated >= oldest && home.Row(row.Commodity) is { CanSell: true, Demand: > 0 } hr && hr.Sell > row.Buy)
+                back.Add(Hop(from, home, symbol, row, hr, at));
+        }
+        return new FollowUps(
+            [.. onward.OrderByDescending(t => t.Profit).ThenBy(t => t.HopLy).Take(q.Limit)],
+            [.. back.OrderByDescending(t => t.Profit).Take(q.Limit)]);
+
+        TradeHop Hop(StoredMarket a, StoredMarket b, string symbol, PriceRow buy, PriceRow sell, (double, double, double)? p)
+        {
+            var tonnes = Math.Min(q.Cargo, Math.Min(buy.Stock, sell.Demand));
+            double hop = p is { } x && PositionOf(b.System) is { } y ? Distance(x, y) : 0;
+            return new TradeHop(a, b, symbol, buy.Buy, sell.Sell, tonnes, hop, null);
+        }
+    }
+}
