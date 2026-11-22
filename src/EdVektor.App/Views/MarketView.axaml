@@ -1128,5 +1128,144 @@
     </ScrollViewer>
    </Panel>
    </Panel>
+   <!-- ==================================== Services ==================================== -->
+   <Panel IsVisible="{Binding IsServicesTab}">
+   <Panel DataContext="{Binding Services}" x:DataType="vm:ServicesViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+   <Grid IsVisible="{Binding IsReady}" RowDefinitions="Auto,*">
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <WrapPanel>
+          <StackPanel Spacing="4" Margin="0,0,16,8">
+            <TextBlock Classes="th" Text="Material trader" />
+            <Border Classes="segmented" HorizontalAlignment="Left">
+                <ItemsControl ItemsSource="{Binding Traders}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SegmentChoice">
+                      <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+          </StackPanel>
+          <StackPanel Spacing="4" Margin="0,0,16,8">
+            <TextBlock Classes="th" Text="Technology broker" />
+            <Border Classes="segmented" HorizontalAlignment="Left">
+                <ItemsControl ItemsSource="{Binding Brokers}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SegmentChoice">
+                      <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+          </StackPanel>
+          <StackPanel Spacing="4" Margin="0,0,16,8">
+            <TextBlock Classes="th" Text="Other services" />
+            <Border Classes="segmented" HorizontalAlignment="Left">
+                <ItemsControl ItemsSource="{Binding Others}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SegmentChoice">
+                      <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+          </StackPanel>
+        </WrapPanel>
+        <WrapPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,24,6">
+            <TextBlock Classes="dim" VerticalAlignment="Center" Text="Within" />
+            <TextBox Width="80" Text="{Binding MaxDistance}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you are; 0 for no limit" />
+            <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
+          </StackPanel>
+          <CheckBox Margin="0,0,24,6" IsChecked="{Binding LargePad}" Content="Large pad only" />
+          <CheckBox Margin="0,0,24,6" IsChecked="{Binding Carriers}" Content="Fleet carriers" />
+          <Border Classes="segmented" Margin="0,0,16,6" ToolTip.Tip="Leave out stations last seen longer ago than this">
+            <ItemsControl ItemsSource="{Binding Ages}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:SegmentChoice">
+                  <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+            <Button Classes="primary" IsEnabled="{Binding CanAskSpansh}" Command="{Binding AskSpanshCommand}" Content="Ask Spansh"
+                    ToolTip.Tip="Asks Spansh for the nearest stations with the service. The answer is kept, so it is there next time too" />
+            <Button Classes="flat" IsVisible="{Binding IsAsking}" Command="{Binding CancelCommand}" Content="Stop" />
+          </StackPanel>
+        </WrapPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding Explain, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Explain}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasStatus}">
+            <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsAsking}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+            <TextBlock Classes="caption" Classes.warn="{Binding StatusIsProblem}" Classes.dim="{Binding !StatusIsProblem}" TextWrapping="Wrap" Text="{Binding Status}" />
+          </StackPanel>
+          <TextBlock Classes="caption warn" IsVisible="{Binding SpanshOff}" Text="Spansh lookups are off in Connections." />
+          <TextBlock Classes="caption warn" IsVisible="{Binding HasNoPosition}" Text="Where you are is not known yet, so distances are missing. Jump once and they come." />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Classes="caption" Classes.good="{Binding FeedOn}" Classes.faint="{Binding !FeedOn}" Text="{Binding FeedText}" />
+            <TextBlock Classes="caption faint" Text="{Binding BookText}" />
+            <Button Classes="flat small" Padding="4,0" IsVisible="{Binding !FeedOn}" Command="{Binding OpenConnectionsCommand}" Content="Connections…" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" VerticalAlignment="Top" IsVisible="{Binding HasNoRows}">
+      <TextBlock Classes="dim" TextWrapping="Wrap" Text="No station that the app knows of has it. Ask Spansh, or let the EDDN feed run a while: every docking it brings teaches the app a station." />
+    </Border>
+
+    <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,Auto,*" IsVisible="{Binding HasRows}">
+      <Grid Margin="12,0,12,6" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="headline" Text="{Binding ResultTitle}" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <ProgressBar IsIndeterminate="True" Width="60" IsVisible="{Binding IsSearching}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding SearchedText}" />
+        </StackPanel>
+      </Grid>
+      <Grid Grid.Row="1" Margin="12,6,12,4" ColumnDefinitions="2*,1.6*,90,90,40,130,2*,110,70">
+        <TextBlock Classes="th" Text="Station" ToolTip.Tip="Click a name to copy it" />
+        <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a name to copy it" />
+        <TextBlock Grid.Column="2" Classes="th num" Text="Distance" />
+        <TextBlock Grid.Column="3" Classes="th num" Text="Arrival" ToolTip.Tip="From the arrival star" />
+        <TextBlock Grid.Column="4" Classes="th" Text="Pad" ToolTip.Tip="Largest landing pad" />
+        <TextBlock Grid.Column="5" Classes="th" Text="Economy" ToolTip.Tip="The station's main economy" />
+        <TextBlock Grid.Column="6" Classes="th" Text="Also there" ToolTip.Tip="Other services at the station" />
+        <TextBlock Grid.Column="7" Classes="th num" Text="Seen" ToolTip.Tip="When the station was last seen. Older than a month in yellow, older than a year in red" />
+        <TextBlock Grid.Column="8" Classes="th" Text="Source" />
+      </Grid>
+      <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="vm:ServiceRow">
+            <Grid ColumnDefinitions="2*,1.6*,90,90,40,130,2*,110,70" Background="Transparent">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Station}" ToolTip.Tip="{Binding TypeText}" />
+                <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
+              </StackPanel>
+              <TextBlock ui:Copy.OnClick="True" Grid.Column="1" Classes="cell" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+              <TextBlock Grid.Column="2" Classes="cell num" Text="{Binding DistanceText}" ToolTip.Tip="{Binding DistanceTip}" />
+              <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding ArrivalText}" />
+              <TextBlock Grid.Column="4" Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding PadText}" />
+              <TextBlock Grid.Column="5" Classes="cell" Margin="10,0,0,0" Text="{Binding EconomyText}" />
+              <TextBlock Grid.Column="6" Classes="cell dim" Margin="0,0,10,0" TextTrimming="CharacterEllipsis" Text="{Binding ServicesText}" ToolTip.Tip="{Binding ServicesTip}" />
+              <TextBlock Grid.Column="7" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
+              <TextBlock Grid.Column="8" Classes="cell" Margin="10,0,0,0" Text="{Binding SourceText}" ToolTip.Tip="{Binding AgeTip}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+   </Grid>
+   </Panel>
+   </Panel>
   </Panel>
 </UserControl>
