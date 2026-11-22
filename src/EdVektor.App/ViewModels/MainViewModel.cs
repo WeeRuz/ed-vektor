@@ -27,6 +27,9 @@ public sealed class MainViewModel : ObservableObject
     public MainViewModel(SettingsStore settings, JournalService journal, ApiActivity api, Connections connections)
     {
         _settings = settings;
+        // The exobiology database (megabytes of JSON) is read on first use, which is the first look at a planet with
+        // biological signals: read it in the background now, while the journal is read, so that look does not wait.
+        _ = Task.Run(() => EdVektor.Journal.Exo.ExoDb.Instance);
         Connections = connections;
         Journal = journal;
         Api = api;
