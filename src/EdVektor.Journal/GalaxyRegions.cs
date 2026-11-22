@@ -19,7 +19,7 @@ public sealed class GalaxyRegions
     public const double Cell = 4096.0 / 83.0;
     private const int N = 2048;
 
-    private static Task<GalaxyRegions?>? _loading;
+    private static readonly Lazy<Task<GalaxyRegions?>> Loading = new(() => Task.Run(Build));
 
     private readonly byte[] _grid;
 
@@ -36,7 +36,9 @@ public sealed class GalaxyRegions
     public IReadOnlyList<RegionLabel> Labels { get; }
 
     /// <summary>The map, worked out once in the background (null when the data is missing).</summary>
-    public static Task<GalaxyRegions?> Get() => _loading ??= Task.Run(() =>
+    public static Task<GalaxyRegions?> Get() => Loading.Value;
+
+    private static GalaxyRegions? Build()
     {
         try
         {
@@ -48,7 +50,7 @@ public sealed class GalaxyRegions
             Console.Error.WriteLine($"Could not read the region map: {ex.Message}");
             return null;
         }
-    });
+    }
 
     /// <summary>Builds the map from run-length rows (bottom row, lowest z, first).</summary>
     public static GalaxyRegions FromRows(IReadOnlyList<List<(int Run, int Region)>> rows, IReadOnlyList<string?> names)

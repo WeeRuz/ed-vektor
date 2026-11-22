@@ -18,10 +18,50 @@ public static class GalaxyBackdrop
     /// <summary>The square the picture covers, in map coordinates (x, z).</summary>
     public static Rect World => new(Galaxy.CoreX - HalfSize, Galaxy.CoreZ - HalfSize, 2 * HalfSize, 2 * HalfSize);
 
-    private static Task<Bitmap?>? _painting;
+    /// <summary>Goes up whenever the painting changes, so an old picture in the cache is not used.</summary>
+    private const int Version = 1;
+    private const int Size = 1400;
 
-    /// <summary>The picture, painted the first time it is asked for.</summary>
-    public static Task<Bitmap?> Get(int size = 1400) => _painting ??= Task.Run(() => Paint(size));
+    private static readonly Lazy<Task<Bitmap?>> Painting = new(() => Task.Run(Load));
+
+    /// <summary>The picture: from the cache when it is there, else painted (a few seconds) and kept for next time.</summary>
+    public static Task<Bitmap?> Get() => Painting.Value;
+
+    /// <summary>The cached picture, in the app's data folder.</summary>
+    private static string CacheFile => Path.Combine(Services.SavedState.Folder, "cache", $"galaxy-v{Version}-{Size}.png");
+
+    private static Bitmap? Load()
+    {
+        try
+        {
+            if (File.Exists(CacheFile)) return new Bitmap(CacheFile);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Could not read {CacheFile}, painting it again: {ex.Message}");
+        }
+        var bitmap = Paint(Size);
+        if (bitmap is not null) Keep(bitmap);
+        return bitmap;
+    }
+
+    private static void Keep(Bitmap bitmap)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(CacheFile)!;
+            Directory.CreateDirectory(dir);
+            // Older versions of the picture are no use any more.
+            foreach (var old in Directory.EnumerateFiles(dir, "galaxy-v*.png").Where(f => f != CacheFile)) File.Delete(old);
+            var tmp = CacheFile + ".tmp";
+            using (var file = File.Create(tmp)) bitmap.Save(file, PngBitmapEncoderOptions.Default);
+            File.Move(tmp, CacheFile, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Could not save {CacheFile}: {ex.Message}");
+        }
+    }
 
     private static Bitmap? Paint(int size)
     {
@@ -136,27 +176,21 @@ public static class GalaxyBackdrop
     /// <summary>Smooth value noise on a repeating 256 × 256 lattice.</summary>
     private sealed class Noise
     {
-        private readonly Dictionary<int, double[]> _lattices = [];
-        private readonly int _seed;
+        // One lattice per seed, made up front: looking them up must not lock while every core paints.
+        private readonly double[][] _lattices = new double[64][];
 
         public Noise(int seed)
         {
-            _seed = seed;
-            for (var s = 0; s < 64; s++) Lattice(s);
-        }
-
-        private double[] Lattice(int seed)
-        {
-            lock (_lattices)
+            for (var s = 0; s < _lattices.Length; s++)
             {
-                if (_lattices.TryGetValue(seed, out var g)) return g;
-                var rng = new Random(_seed * 1000 + seed);
-                g = new double[256 * 256];
+                var rng = new Random(seed * 1000 + s);
+                var g = new double[256 * 256];
                 for (var i = 0; i < g.Length; i++) g[i] = rng.NextDouble();
-                _lattices[seed] = g;
-                return g;
+                _lattices[s] = g;
             }
         }
+
+        private double[] Lattice(int seed) => _lattices[seed & 63];
 
         private double Value(double x, double z, double scale, int seed)
         {
