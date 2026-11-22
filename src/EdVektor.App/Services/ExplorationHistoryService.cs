@@ -38,6 +38,7 @@ public sealed class ExplorationHistoryService : IDisposable
         Task.Run(() =>
         {
             var tracker = Replay(entries);
+            BioWarmUp.Warm(tracker.Known!.Values);
             Dispatcher.UIThread.Post(() =>
             {
                 if (generation != _generation) return;
