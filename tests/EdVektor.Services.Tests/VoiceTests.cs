@@ -157,7 +157,7 @@ public class VoiceSettingsTests
             SampleText = " ", Mixes = null!,
         }.Normalize();
         Assert.Equal(VoiceSettings.KokoroEngineId, s.Engine);
-        Assert.Equal(KokoroModels.Standard.Id, s.Model);
+        Assert.Equal(KokoroModels.HighQuality.Id, s.Model);
         Assert.Equal(KokoroVoices.DefaultVoice, s.Voice);
         Assert.Equal(1, s.Speed);
         Assert.Equal(1, s.Volume);
@@ -381,7 +381,7 @@ public class ModelInstallerTests
     {
         Assert.All(KokoroModels.All, m => Assert.StartsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-", m.Url));
         Assert.Equal("132 MB", KokoroModels.Standard.SizeText);
-        Assert.Same(KokoroModels.Standard, KokoroModels.Get("unknown"));
+        Assert.Same(KokoroModels.HighQuality, KokoroModels.Get("unknown"));
     }
 
     /// <summary>IProgress that reports on the calling thread (Progress&lt;T&gt; posts, which a test would race).</summary>
@@ -430,8 +430,8 @@ public class StorageRemovalTests
         using var dir = new TempDir();
         var root = Path.Combine(dir.Path, "voice");
         var installer = new ModelInstaller(root, new HttpClient());
-        Directory.CreateDirectory(installer.FolderOf(KokoroModels.Standard));
-        File.WriteAllText(Path.Combine(installer.FolderOf(KokoroModels.Standard), ".installed"), "x");
+        Directory.CreateDirectory(installer.FolderOf(KokoroModels.HighQuality));
+        File.WriteAllText(Path.Combine(installer.FolderOf(KokoroModels.HighQuality), ".installed"), "x");
         File.WriteAllText(Path.Combine(root, "full.tar.bz2.part"), "half");
         using var voice = new VoiceService(new VoiceSettings(), installer, new NullAudio());
         var removed = false;
@@ -472,6 +472,26 @@ public class SentenceTests
     public void Decimals_and_names_are_not_cut()
     {
         Assert.Equal(["Distance 4.5 light years to Sol A."], Sentences.Split("Distance 4.5 light years to Sol A."));
+    }
+
+    [Fact]
+    public void A_long_first_sentence_is_split_at_a_comma_so_it_starts_sooner()
+    {
+        Assert.Equal(
+            ["Three bodies worth mapping in this system,", "one of them with bio signals.", "Fuel is at forty percent."],
+            Sentences.Split("Three bodies worth mapping in this system, one of them with bio signals. Fuel is at forty percent.", firstShort: true));
+        // Only when asked, only the first sentence, and not when a piece would be tiny.
+        Assert.Single(Sentences.Split("Three bodies worth mapping in this system, one of them with bio signals.", firstShort: false));
+        Assert.Single(Sentences.Split("Three bodies worth mapping in this system and beyond, sure.", firstShort: true));
+        Assert.Equal(["Frame shift drive charging.", "Jumping to Colonia in five seconds, Commander."],
+            Sentences.Split(VoiceSettings.DefaultSample, firstShort: true));
+    }
+
+    [Fact]
+    public void The_full_model_is_the_default_because_it_speaks_sooner()
+    {
+        Assert.Equal(KokoroModels.HighQuality.Id, new VoiceSettings().Model);
+        Assert.Same(KokoroModels.HighQuality, KokoroModels.All[0]);
     }
 }
 
