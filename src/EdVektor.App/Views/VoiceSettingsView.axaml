@@ -169,7 +169,7 @@
 
           <Grid ColumnDefinitions="70,*,60,Auto" RowDefinitions="Auto,Auto" Margin="0,6,0,0">
             <TextBlock Classes="dim" VerticalAlignment="Center" Text="Speed" />
-            <Slider Grid.Column="1" Margin="8,0" Minimum="0.7" Maximum="1.5" VerticalAlignment="Center" Value="{Binding Speed}"
+            <Slider Grid.Column="1" Margin="8,0" Minimum="0.5" Maximum="4" VerticalAlignment="Center" Value="{Binding Speed}"
                     ToolTip.Tip="How fast the voice speaks. 1.00× is normal.">
                     <Slider.Resources>
                       <StaticResource x:Key="SliderTrackValueFill" ResourceKey="AccentBrush" />
