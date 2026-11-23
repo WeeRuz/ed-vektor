@@ -18,16 +18,21 @@ public sealed class KittenEngine : IDisposable
     private OfflineTts? _tts;
     private string? _loadedKey;
 
-    /// <summary>Starts (or restarts) KittenTTS for this model folder if it is not running so.</summary>
-    public void Ensure(string folder, KittenModel model)
+    /// <summary>
+    /// Starts (or restarts) KittenTTS for this model folder if it is not running so. <paramref name="voicesFile"/> is
+    /// the voices file to start with (null: the downloaded voices.bin), and <paramref name="voicesVersion"/> tells
+    /// two versions of the same file apart (a changed mix): the file is only read when KittenTTS starts.
+    /// </summary>
+    public void Ensure(string folder, KittenModel model, string? voicesFile = null, string voicesVersion = "")
     {
-        var key = Key(folder, model);
+        voicesFile ??= Path.Combine(folder, "voices.bin");
+        var key = Key(folder, model, voicesFile, voicesVersion);
         if (_tts is not null && key == _loadedKey) return;
         Dispose();
 
         var config = new OfflineTtsConfig();
         config.Model.Kitten.Model = Path.Combine(folder, model.ModelFile);
-        config.Model.Kitten.Voices = Path.Combine(folder, "voices.bin");
+        config.Model.Kitten.Voices = voicesFile;
         config.Model.Kitten.Tokens = Path.Combine(folder, "tokens.txt");
         config.Model.Kitten.DataDir = Path.Combine(folder, "espeak-ng-data");
         config.Model.NumThreads = VoiceThreads.Count;
@@ -47,9 +52,11 @@ public sealed class KittenEngine : IDisposable
     public bool IsRunning => _tts is not null;
 
     /// <summary>Running for exactly this (so <see cref="Ensure"/> would not load anything).</summary>
-    public bool IsLoadedFor(string folder, KittenModel model) => _tts is not null && _loadedKey == Key(folder, model);
+    public bool IsLoadedFor(string folder, KittenModel model, string? voicesFile = null, string voicesVersion = "") =>
+        _tts is not null && _loadedKey == Key(folder, model, voicesFile ?? Path.Combine(folder, "voices.bin"), voicesVersion);
 
-    private static string Key(string folder, KittenModel model) => $"{folder}|{model.ModelFile}";
+    private static string Key(string folder, KittenModel model, string voicesFile, string voicesVersion) =>
+        $"{folder}|{model.ModelFile}|{voicesFile}|{voicesVersion}";
 
     /// <summary>Speaks <paramref name="text"/> with the voice in <paramref name="slot"/>. Speed 1 is normal.</summary>
     public SpeechAudio Synthesize(string text, int slot, float speed)

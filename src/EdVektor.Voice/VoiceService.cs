@@ -6,6 +6,7 @@ public sealed class VoiceSettings
     public const string KittenEngineId = "kitten";
     public const string WindowsEngineId = "windows";
     public const string DefaultSample = "Frame shift drive charging. Jumping to Colonia in five seconds, Commander.";
+    public const string MixPrefix = "mix:";
 
     /// <summary>
     /// The voice is on: KittenTTS is started in the background when the app starts and kept ready, so a line is spoken
@@ -19,10 +20,10 @@ public sealed class VoiceSettings
     /// <summary>Which KittenTTS download: "nano", "micro" or "mini" (see <see cref="KittenModels"/>).</summary>
     public string Model { get; set; } = KittenModels.Nano.Id;
 
-    /// <summary>The KittenTTS voice ("bella").</summary>
+    /// <summary>The KittenTTS voice ("bella"), or an own voice as "mix:" and its name.</summary>
     public string Voice { get; set; } = KittenVoices.DefaultVoice;
 
-    /// <summary>1 is normal, 0.5 to 2.</summary>
+    /// <summary>1 is normal, 0.5 to 4.</summary>
     public double Speed { get; set; } = 1.0;
 
     /// <summary>0 to 1.</summary>
@@ -34,12 +35,33 @@ public sealed class VoiceSettings
     /// <summary>The line the voices say when you try them.</summary>
     public string SampleText { get; set; } = DefaultSample;
 
+    /// <summary>Own voices, in the order they were made (at most <see cref="KittenVoices.MaxMixes"/>).</summary>
+    public List<VoiceMix> Mixes { get; set; } = [];
+
+    /// <summary>The mix in the editor, kept between runs so nothing is lost.</summary>
+    public VoiceMix? Draft { get; set; }
+
     /// <summary>Repairs bad or old values (settings from the Kokoro days turn into KittenTTS's defaults).</summary>
     public VoiceSettings Normalize()
     {
         if (Engine is not (KittenEngineId or WindowsEngineId)) Engine = KittenEngineId;
         Model = KittenModels.Get(Model).Id;
-        if (KittenVoices.Find(Voice) is null) Voice = KittenVoices.DefaultVoice;
+        // Mixes from the Kokoro days hold Kokoro voices, which are gone: they are dropped.
+        Mixes ??= [];
+        Mixes.RemoveAll(m => m is null || string.IsNullOrWhiteSpace(m.Name));
+        foreach (var m in Mixes) m.Parts ??= [];
+        Mixes.RemoveAll(m => !m.IsUsable);
+        if (Mixes.Count > KittenVoices.MaxMixes) Mixes.RemoveRange(KittenVoices.MaxMixes, Mixes.Count - KittenVoices.MaxMixes);
+        if (Draft is not null)
+        {
+            Draft.Parts ??= [];
+            Draft.Parts.RemoveAll(p => p is null || KittenVoices.Find(p.Voice) is null);
+            Draft.Name ??= "";
+            if (Draft.Parts.Count == 0) Draft = null;
+        }
+        if (Voice is null || (!Voice.StartsWith(MixPrefix, StringComparison.Ordinal) && KittenVoices.Find(Voice) is null)
+            || (Voice.StartsWith(MixPrefix, StringComparison.Ordinal) && Mixes.All(m => MixPrefix + m.Name != Voice)))
+            Voice = KittenVoices.DefaultVoice;
         if (!double.IsFinite(Speed) || Speed <= 0) Speed = 1;
         Speed = Math.Clamp(Speed, 0.5, 4);
         if (!double.IsFinite(Volume)) Volume = 0.8;
@@ -53,6 +75,10 @@ public sealed class VoiceSettings
 public abstract record VoiceChoice
 {
     public sealed record Kitten(KittenVoice Voice) : VoiceChoice;
+    /// <summary>A saved own voice, by name.</summary>
+    public sealed record Own(string Name) : VoiceChoice;
+    /// <summary>The mix in the editor, as it is now.</summary>
+    public sealed record Draft(VoiceMix Recipe) : VoiceChoice;
     /// <summary>A Windows voice; null name is Windows' default.</summary>
     public sealed record Windows(string? Name) : VoiceChoice;
 }
@@ -60,7 +86,7 @@ public abstract record VoiceChoice
 public enum VoiceState
 {
     Idle,
-    /// <summary>KittenTTS is reading its model (once per run, or after another model is chosen).</summary>
+    /// <summary>KittenTTS is reading its model (once per run, after another model is chosen, or for a new mix).</summary>
     Loading,
     /// <summary>Working out the sound of a line not spoken before.</summary>
     Thinking,
@@ -91,9 +117,11 @@ public sealed record SpeakOutcome(bool ByKitten, string? Note)
 /// stops the one before.
 /// <para>
 /// While the voice is on, KittenTTS is kept loaded and ready (<see cref="KeepReadyAsync"/>), so a line only waits for
-/// its first sentence to be worked out; the rest is worked out while the first is spoken. All voices are in the one
-/// model, so trying or choosing another voice costs nothing. Lines are kept in memory for a quick replay, and lines
-/// asked to be kept (fixed phrases) are kept on disk.
+/// its first sentence to be worked out; the rest is worked out while the first is spoken. All eight voices are in the
+/// one model, so trying or choosing another of them costs nothing. Own voices (mixes) are in a voices file of their
+/// own, which KittenTTS reads when it starts: trying a voice from the other file, or a changed mix, uses a second
+/// KittenTTS, so the one in use stays ready. Lines are kept in memory for a quick replay, and lines asked to be kept
+/// (fixed phrases) are kept on disk.
 /// </para>
 /// This is the voice engine only: what is said and when (alerts) is built on top of <see cref="SpeakAsync"/>.
 /// </summary>
@@ -102,10 +130,14 @@ public sealed class VoiceService : IDisposable
     private const int CacheSize = 64;
     /// <summary>A short pause between sentences spoken one after another.</summary>
     private const double SentenceGap = 0.12;
+    /// <summary>The saved mixes (for the voice in use), and the saved mixes plus the one being edited (for trying).</summary>
+    private const string OwnVoicesFile = "voices-own.bin", TryVoicesFile = "voices-try.bin";
 
     private readonly VoiceSettings _settings;
     private readonly IAudioOut _audio;
     private readonly KittenEngine _engine = new();
+    /// <summary>For trying a voice that is not in the file <see cref="_engine"/> was started with.</summary>
+    private readonly KittenEngine _trial = new();
     private readonly SemaphoreSlim _worker = new(1, 1);
     private readonly LinkedList<(string Key, SpeechAudio Audio)> _cache = new();
     private readonly object _gate = new();
@@ -145,10 +177,13 @@ public sealed class VoiceService : IDisposable
     public event EventHandler<VoiceState>? StateChanged;
 
     /// <summary>The voice the settings point at.</summary>
-    public VoiceChoice Current() =>
-        _settings.Engine == VoiceSettings.WindowsEngineId
-            ? new VoiceChoice.Windows(_settings.WindowsVoice)
-            : new VoiceChoice.Kitten(KittenVoices.Find(_settings.Voice) ?? KittenVoices.Find(KittenVoices.DefaultVoice)!);
+    public VoiceChoice Current()
+    {
+        if (_settings.Engine == VoiceSettings.WindowsEngineId) return new VoiceChoice.Windows(_settings.WindowsVoice);
+        if (_settings.Voice.StartsWith(VoiceSettings.MixPrefix, StringComparison.Ordinal))
+            return new VoiceChoice.Own(_settings.Voice[VoiceSettings.MixPrefix.Length..]);
+        return new VoiceChoice.Kitten(KittenVoices.Find(_settings.Voice) ?? KittenVoices.Find(KittenVoices.DefaultVoice)!);
+    }
 
     /// <summary>
     /// Makes KittenTTS ready in the background: call at start and after the model or the engine changes. When the
@@ -162,12 +197,16 @@ public sealed class VoiceService : IDisposable
         await _worker.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (!wanted) { _engine.Dispose(); _warmedUp = false; return; }
-            var folder = Installer.FolderOf(Model);
-            if (!_engine.IsLoadedFor(folder, Model)) { State = VoiceState.Loading; _warmedUp = false; }
-            _engine.Ensure(folder, Model);
+            if (!wanted || Resolve(Current()) is not { } plan)
+            {
+                _engine.Dispose();
+                _trial.Dispose();
+                _warmedUp = false;
+                return;
+            }
+            if (Load(_engine, plan)) _warmedUp = false;
             // A first line through the model warms ONNX Runtime up, so the first real line is as quick as the rest.
-            if (!_warmedUp) { _engine.Synthesize("Ready.", 0, 1f); _warmedUp = true; }
+            if (!_warmedUp) { _engine.Synthesize("Ready.", plan.Slot, 1f); _warmedUp = true; }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { /* reported when it is used */ }
         finally { State = VoiceState.Idle; _worker.Release(); }
@@ -196,15 +235,16 @@ public sealed class VoiceService : IDisposable
         try
         {
             string? note = null;
-            if (choice is VoiceChoice.Kitten kitten)
+            if (choice is not VoiceChoice.Windows)
             {
                 if (!KittenInstalled) note = "KittenTTS is not downloaded yet, so the Windows voice spoke.";
+                else if (Resolve(choice) is not { } plan) note = "That own voice has no voices in it, so the Windows voice spoke.";
                 else
                 {
                     try
                     {
                         var timing = new PartTiming();
-                        await SpeakKittenAsync(text, kitten.Voice, keep, token, clock, timing).ConfigureAwait(false);
+                        await SpeakKittenAsync(text, plan, keep, token, clock, timing).ConfigureAwait(false);
                         return new(true, null)
                         {
                             FirstSound = _firstSound, Loading = timing.Loading, Thinking = timing.Thinking,
@@ -279,7 +319,7 @@ public sealed class VoiceService : IDisposable
     }
 
     /// <summary>Sentence by sentence: the next one is worked out while this one is spoken.</summary>
-    private async Task SpeakKittenAsync(string text, KittenVoice voice, bool keep, CancellationToken ct,
+    private async Task SpeakKittenAsync(string text, KittenPlan voice, bool keep, CancellationToken ct,
         System.Diagnostics.Stopwatch clock, PartTiming timing)
     {
         var parts = Sentences.Split(text, firstShort: true);
@@ -313,7 +353,7 @@ public sealed class VoiceService : IDisposable
     }
 
     /// <summary>The sound of one sentence: from memory, from disk (kept phrases) or worked out by KittenTTS.</summary>
-    private SpeechAudio RenderPart(string text, KittenVoice voice, bool keep, CancellationToken ct, PartTiming? timing)
+    private SpeechAudio RenderPart(string text, KittenPlan voice, bool keep, CancellationToken ct, PartTiming? timing)
     {
         var speed = (float)_settings.Speed;
         var model = Model;
@@ -336,14 +376,13 @@ public sealed class VoiceService : IDisposable
         {
             ct.ThrowIfCancellationRequested();
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var folder = Installer.FolderOf(model);
-            if (!_engine.IsLoadedFor(folder, model)) State = VoiceState.Loading;
-            _engine.Ensure(folder, model);
+            var engine = EngineFor(voice);
+            Load(engine, voice);
             var loaded = watch.Elapsed;
             // The next sentence is made while one plays: still "Speaking" then.
             ct.ThrowIfCancellationRequested();
             if (State != VoiceState.Speaking) State = VoiceState.Thinking;
-            var audio = _engine.Synthesize(text, voice.Slot, speed);
+            var audio = engine.Synthesize(text, voice.Slot, speed);
             if (timing is not null)
             {
                 timing.Loading = loaded;
@@ -413,9 +452,75 @@ public sealed class VoiceService : IDisposable
         finally { _worker.Release(); }
     }
 
+    /// <summary>
+    /// Where a KittenTTS voice is: the voices file (null: the downloaded voices.bin) and its version, the slot in it,
+    /// and an id for the lines kept in memory (a mix's id changes with its recipe, so a changed mix is not replayed).
+    /// </summary>
+    private sealed record KittenPlan(string? VoicesFile, string Version, int Slot, string Id, VoiceMix? Draft);
+
+    /// <summary>The KittenTTS plan of a choice; null for the Windows voice, or an own voice that is gone or empty.</summary>
+    private KittenPlan? Resolve(VoiceChoice choice)
+    {
+        switch (choice)
+        {
+            case VoiceChoice.Kitten k:
+                return new(null, "", k.Voice.Slot, k.Voice.Id, null);
+            case VoiceChoice.Own o:
+                var i = _settings.Mixes.FindIndex(m => m.Name == o.Name);
+                if (i < 0 || i >= KittenVoices.MaxMixes || !_settings.Mixes[i].IsUsable) return null;
+                return new(OwnVoicesFile, MixesSignature(), i, "mix|" + Signature(_settings.Mixes[i]), null);
+            case VoiceChoice.Draft d when d.Recipe.IsUsable:
+                var recipe = d.Recipe.Clone();
+                return new(TryVoicesFile, MixesSignature() + "#" + Signature(recipe), KittenVoices.DraftSlot,
+                    "draft|" + Signature(recipe), recipe);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// The KittenTTS to speak <paramref name="plan"/> with: one already started for it, else the ready one when the
+    /// plan is (in) the voice in use, else the second one, so the ready one is not started again for a try.
+    /// </summary>
+    private KittenEngine EngineFor(KittenPlan plan)
+    {
+        var folder = Installer.FolderOf(Model);
+        var file = FileOf(folder, plan);
+        if (_engine.IsLoadedFor(folder, Model, file, plan.Version)) return _engine;
+        if (_trial.IsLoadedFor(folder, Model, file, plan.Version)) return _trial;
+        return Resolve(Current()) is { } ready && ready.VoicesFile == plan.VoicesFile && ready.Version == plan.Version
+            ? _engine
+            : _trial;
+    }
+
+    /// <summary>Starts <paramref name="engine"/> for <paramref name="plan"/> (writing the mixes' file first) unless it runs so. True if it loaded.</summary>
+    private bool Load(KittenEngine engine, KittenPlan plan)
+    {
+        var folder = Installer.FolderOf(Model);
+        var file = FileOf(folder, plan);
+        if (engine.IsLoadedFor(folder, Model, file, plan.Version)) return false;
+        State = VoiceState.Loading;
+        if (file is not null)
+        {
+            engine.Dispose(); // KittenTTS may hold the file open
+            VoiceBank.Build(Path.Combine(folder, "voices.bin"), file, _settings.Mixes, plan.Draft);
+        }
+        engine.Ensure(folder, Model, file, plan.Version);
+        return true;
+    }
+
+    private static string? FileOf(string folder, KittenPlan plan) =>
+        plan.VoicesFile is null ? null : Path.Combine(folder, plan.VoicesFile);
+
+    private string MixesSignature() => string.Join("\n", _settings.Mixes.Take(KittenVoices.MaxMixes).Select(Signature));
+
+    private static string Signature(VoiceMix mix) =>
+        string.Join(",", mix.Normalized().OrderBy(p => p.Voice.Slot).Select(p => $"{p.Voice.Id}:{p.Share:0.######}"));
+
     private void LetGo()
     {
         _engine.Dispose();
+        _trial.Dispose();
         _warmedUp = false;
         lock (_cache) _cache.Clear();
     }
@@ -425,6 +530,7 @@ public sealed class VoiceService : IDisposable
         _disposed = true;
         Stop();
         _engine.Dispose();
+        _trial.Dispose();
         WindowsVoice.Release();
     }
 }

@@ -38,6 +38,22 @@ public class VoiceSettingsTests
         Assert.Equal(1.1, s.Speed);
         Assert.Equal("Microsoft Aria (Natural)", s.WindowsVoice);
         Assert.Equal("Hello", s.SampleText);
+        Assert.Empty(s.Mixes); // made of Kokoro voices, which are gone
+    }
+
+    [Fact]
+    public void An_own_voice_stays_chosen_while_it_exists()
+    {
+        var s = new VoiceSettings
+        {
+            Voice = VoiceSettings.MixPrefix + "Ship",
+            Mixes = [new() { Name = "Ship", Parts = [new() { Voice = "bella", Weight = 60 }, new() { Voice = "hugo", Weight = 40 }] }],
+            Draft = new() { Name = "", Parts = [new() { Voice = "af_heart", Weight = 50 }] },
+        }.Normalize();
+        Assert.Equal("mix:Ship", s.Voice);
+        Assert.Null(s.Draft); // nothing left in it that KittenTTS has
+        s.Mixes.Clear();
+        Assert.Equal(KittenVoices.DefaultVoice, s.Normalize().Voice);
     }
 
     [Fact]
@@ -100,6 +116,68 @@ public class VoiceServiceTests
         settings.Engine = VoiceSettings.WindowsEngineId;
         settings.WindowsVoice = "Zira";
         Assert.Equal("Zira", Assert.IsType<VoiceChoice.Windows>(voice.Current()).Name);
+        settings.Engine = VoiceSettings.KittenEngineId;
+        settings.Voice = VoiceSettings.MixPrefix + "Ship";
+        Assert.Equal("Ship", Assert.IsType<VoiceChoice.Own>(voice.Current()).Name);
+    }
+}
+
+public class VoiceMixTests
+{
+    private static VoiceMix Mix(params (string Voice, double Weight)[] parts) =>
+        new() { Name = "Test", Parts = parts.Select(p => new VoiceMixPart { Voice = p.Voice, Weight = p.Weight }).ToList() };
+
+    [Fact]
+    public void Shares_add_up_to_one_and_unknown_voices_do_not_count()
+    {
+        var mix = Mix(("bella", 30), ("jasper", 10), ("af_heart", 50), ("bella", 10));
+        var parts = mix.Normalized();
+        Assert.Equal(2, parts.Count);
+        Assert.Equal(0.8, parts.Single(p => p.Voice.Id == "bella").Share, 9);
+        Assert.Equal("80% Bella · 20% Jasper", mix.Recipe);
+        Assert.False(Mix(("bella", 0)).IsUsable);
+    }
+
+    /// <summary>A voices file whose every float is its slot number, so a blend can be read off.</summary>
+    private static string FakeVoices(TempDir dir)
+    {
+        var floats = new float[KittenVoices.SlotCount * KittenVoices.StyleFloats];
+        for (var i = 0; i < floats.Length; i++) floats[i] = i / KittenVoices.StyleFloats;
+        var bytes = new byte[floats.Length * sizeof(float)];
+        Buffer.BlockCopy(floats, 0, bytes, 0, bytes.Length);
+        var path = Path.Combine(dir.Path, "voices.bin");
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    private static float Slot(string file, int slot) =>
+        BitConverter.ToSingle(File.ReadAllBytes(file), slot * KittenVoices.StyleFloats * sizeof(float) + 40);
+
+    [Fact]
+    public void Mixes_are_blended_from_the_original_voices_even_when_they_take_their_slots()
+    {
+        using var dir = new TempDir();
+        var original = FakeVoices(dir);
+        var own = Path.Combine(dir.Path, "voices-own.bin");
+        // Slot 0 (Jasper) gets 100 % Luna (3); slot 1 (Bella) gets half Jasper (0) and half Hugo (4): Jasper as it was, not Luna.
+        var mixes = new List<VoiceMix> { Mix(("luna", 1)), Mix(("jasper", 50), ("hugo", 50)) };
+        Assert.True(VoiceBank.Build(original, own, mixes, Mix(("kiki", 1))));
+        Assert.Equal(3f, Slot(own, 0));
+        Assert.Equal(2f, Slot(own, 1));
+        Assert.Equal(2f, Slot(own, 2)); // untouched
+        Assert.Equal(7f, Slot(own, KittenVoices.DraftSlot));
+        Assert.False(VoiceBank.Build(original, own, mixes, Mix(("kiki", 1)))); // nothing changed: not written again
+        Assert.True(VoiceBank.Build(original, own, [], null));
+        Assert.Equal(0f, Slot(own, 0)); // a deleted mix's slot is its own voice again
+    }
+
+    [Fact]
+    public void A_file_that_is_not_kittentts_voices_is_refused()
+    {
+        using var dir = new TempDir();
+        var bad = Path.Combine(dir.Path, "voices.bin");
+        File.WriteAllBytes(bad, new byte[100]);
+        Assert.Throws<InvalidDataException>(() => VoiceBank.Build(bad, Path.Combine(dir.Path, "own.bin"), [Mix(("bella", 1))], null));
     }
 }
 
