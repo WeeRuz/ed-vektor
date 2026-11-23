@@ -7,7 +7,7 @@ namespace EdVektor.App.ViewModels;
 
 /// <summary>
 /// System › Storage: what ED Vektor keeps on disk, how big each part is, and a Remove button for the parts the app can
-/// fetch or build again (the downloaded voices, caches). Your settings, saved pages, the unsent EDDN queue and the price
+/// fetch or build again (the downloaded voice, caches). Your settings, saved pages, the unsent EDDN queue and the price
 /// book are shown but not removable here. The game's journals are only measured: a third-party app never deletes them.
 /// Sizes are counted in the background.
 /// </summary>
@@ -30,8 +30,8 @@ public sealed class StorageViewModel : ObservableObject
 
         Removable =
         [
-            new StorageRowViewModel(this, "Voices (Piper and Kokoro)",
-                "The downloaded voices from Settings › Voice. Removed, the Windows voice speaks until you download one again there.",
+            new StorageRowViewModel(this, "KittenTTS voice",
+                "The voice model from Settings › Voice. Removed, the Windows voice speaks until you download it again there.",
                 () => SizeOf(voice.Installer.Root),
                 async () => await voice.RemoveAllAsync(),
                 openVoice is null ? null : ("Voice settings", openVoice)),

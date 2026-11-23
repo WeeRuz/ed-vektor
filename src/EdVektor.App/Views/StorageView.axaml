@@ -80,7 +80,7 @@
           <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto" >
             <TextBlock Classes="dim" Text="App data" />
             <SelectableTextBlock Grid.Column="1" Classes="caption" FontFamily="{StaticResource MonoFont}" Text="{Binding DataFolder}" />
-            <TextBlock Grid.Row="1" Classes="dim" Margin="0,4,0,0" Text="Kokoro voice" />
+            <TextBlock Grid.Row="1" Classes="dim" Margin="0,4,0,0" Text="KittenTTS voice" />
             <SelectableTextBlock Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" Classes="caption" FontFamily="{StaticResource MonoFont}" Text="{Binding VoiceFolder}" />
             <TextBlock Grid.Row="2" Classes="dim" Margin="0,4,0,0" Text="Journals (read only)" />
             <SelectableTextBlock Grid.Row="2" Grid.Column="1" Margin="0,4,0,0" Classes="caption" FontFamily="{StaticResource MonoFont}" Text="{Binding JournalFolder}" />

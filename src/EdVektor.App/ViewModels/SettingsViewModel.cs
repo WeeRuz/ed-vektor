@@ -24,7 +24,7 @@ public sealed class SettingsViewModel : ObservableObject, IPageTabs
         Tabs =
         [
             new(GeneralTab, "General", "The journal folder, the menu, the status bar and how systems are drawn.", Select),
-            new(VoiceTab, "Voice", "The voice the app speaks with: Kokoro or the Windows voice, and your own voices.", Select),
+            new(VoiceTab, "Voice", "The voice the app speaks with: KittenTTS or the Windows voice.", Select),
         ];
         var saved = store.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Settings));
         _tab = Tabs.FirstOrDefault(t => t.Key == saved) ?? Tabs[0];
