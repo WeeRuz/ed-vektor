@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The voice: Kokoro (through sherpa-onnx) with the Windows voice as the fallback, the model download,
-       own voice mixes and sound out. No GUI. -->
+  <!-- The voice: KittenTTS (through sherpa-onnx) with the Windows voice as the fallback, the model download
+       and sound out. No GUI. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -11,12 +11,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Kokoro runs on sherpa-onnx (Apache 2.0). Stay on 1.13.x: 2.x dropped the espeak-ng fallback, and without
-         it every word that is not in the lexicon (system names, "Colonia") is left out. -->
+    <!-- KittenTTS runs on sherpa-onnx (Apache 2.0). Stay on 1.13.x: it reads KittenTTS v0.8 and says every word
+         through espeak-ng; 2.x dropped espeak-ng, and words it does not know (system names, "Colonia") are left out. -->
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8" />
     <!-- bzip2, for the model archive (MIT). The tar part is System.Formats.Tar. -->
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
-    <!-- The Windows voice (SAPI), the fallback until Kokoro is downloaded. -->
+    <!-- The Windows voice (SAPI), the fallback until KittenTTS is downloaded. -->
     <PackageReference Include="System.Speech" Version="10.0.0" />
   </ItemGroup>
 

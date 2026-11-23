@@ -3,25 +3,24 @@ namespace EdVektor.Voice;
 /// <summary>The voice settings, saved with the app's settings.</summary>
 public sealed class VoiceSettings
 {
-    public const string KokoroEngineId = "kokoro";
+    public const string KittenEngineId = "kitten";
     public const string WindowsEngineId = "windows";
-    public const string MixPrefix = "mix:";
     public const string DefaultSample = "Frame shift drive charging. Jumping to Colonia in five seconds, Commander.";
 
     /// <summary>
-    /// The voice is on: Kokoro is started in the background when the app starts and kept ready, so a line is spoken
+    /// The voice is on: KittenTTS is started in the background when the app starts and kept ready, so a line is spoken
     /// at once. Off: nothing is kept in memory (trying voices in Settings still works).
     /// </summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>"kokoro" (falls back to the Windows voice until it is downloaded) or "windows".</summary>
-    public string Engine { get; set; } = KokoroEngineId;
+    /// <summary>"kitten" (falls back to the Windows voice until it is downloaded) or "windows".</summary>
+    public string Engine { get; set; } = KittenEngineId;
 
-    /// <summary>Which Kokoro download: "standard" or "full" (see <see cref="KokoroModels"/>).</summary>
-    public string Model { get; set; } = KokoroModels.HighQuality.Id;
+    /// <summary>Which KittenTTS download: "nano", "micro" or "mini" (see <see cref="KittenModels"/>).</summary>
+    public string Model { get; set; } = KittenModels.Nano.Id;
 
-    /// <summary>The Kokoro voice ("af_heart"), or an own voice as "mix:" and its name.</summary>
-    public string Voice { get; set; } = KokoroVoices.DefaultVoice;
+    /// <summary>The KittenTTS voice ("bella").</summary>
+    public string Voice { get; set; } = KittenVoices.DefaultVoice;
 
     /// <summary>1 is normal, 0.5 to 2.</summary>
     public double Speed { get; set; } = 1.0;
@@ -32,32 +31,20 @@ public sealed class VoiceSettings
     /// <summary>The Windows voice; null is Windows' default.</summary>
     public string? WindowsVoice { get; set; }
 
-    /// <summary>Own voices, in the order they were made (at most <see cref="KokoroVoices.MaxMixes"/>).</summary>
-    public List<VoiceMix> Mixes { get; set; } = [];
-
-    /// <summary>The mix in the editor, kept between runs so nothing is lost.</summary>
-    public VoiceMix? Draft { get; set; }
-
     /// <summary>The line the voices say when you try them.</summary>
     public string SampleText { get; set; } = DefaultSample;
 
+    /// <summary>Repairs bad or old values (settings from the Kokoro days turn into KittenTTS's defaults).</summary>
     public VoiceSettings Normalize()
     {
-        if (Engine is not (KokoroEngineId or WindowsEngineId)) Engine = KokoroEngineId;
-        Model = KokoroModels.Get(Model).Id;
-        Mixes ??= [];
-        Mixes.RemoveAll(m => m is null || string.IsNullOrWhiteSpace(m.Name));
-        foreach (var m in Mixes) m.Parts ??= [];
-        if (Mixes.Count > KokoroVoices.MaxMixes) Mixes.RemoveRange(KokoroVoices.MaxMixes, Mixes.Count - KokoroVoices.MaxMixes);
-        if (Draft is not null) Draft.Parts ??= [];
+        if (Engine is not (KittenEngineId or WindowsEngineId)) Engine = KittenEngineId;
+        Model = KittenModels.Get(Model).Id;
+        if (KittenVoices.Find(Voice) is null) Voice = KittenVoices.DefaultVoice;
         if (!double.IsFinite(Speed) || Speed <= 0) Speed = 1;
         Speed = Math.Clamp(Speed, 0.5, 2);
         if (!double.IsFinite(Volume)) Volume = 0.8;
         Volume = Math.Clamp(Volume, 0, 1);
         if (string.IsNullOrWhiteSpace(SampleText)) SampleText = DefaultSample;
-        if (Voice is null || (!Voice.StartsWith(MixPrefix, StringComparison.Ordinal) && KokoroVoices.Find(Voice) is null)
-            || (Voice.StartsWith(MixPrefix, StringComparison.Ordinal) && Mixes.All(m => MixPrefix + m.Name != Voice)))
-            Voice = KokoroVoices.DefaultVoice;
         return this;
     }
 }
@@ -65,11 +52,7 @@ public sealed class VoiceSettings
 /// <summary>Which voice to speak with.</summary>
 public abstract record VoiceChoice
 {
-    public sealed record Kokoro(KokoroVoice Voice) : VoiceChoice;
-    /// <summary>A saved own voice, by name.</summary>
-    public sealed record Own(string Name) : VoiceChoice;
-    /// <summary>The mix in the editor, as it is now.</summary>
-    public sealed record Draft(VoiceMix Recipe) : VoiceChoice;
+    public sealed record Kitten(KittenVoice Voice) : VoiceChoice;
     /// <summary>A Windows voice; null name is Windows' default.</summary>
     public sealed record Windows(string? Name) : VoiceChoice;
 }
@@ -77,84 +60,77 @@ public abstract record VoiceChoice
 public enum VoiceState
 {
     Idle,
-    /// <summary>Kokoro is reading its model (once per run, or for a voice of the other accent or a new mix).</summary>
+    /// <summary>KittenTTS is reading its model (once per run, or after another model is chosen).</summary>
     Loading,
     /// <summary>Working out the sound of a line not spoken before.</summary>
     Thinking,
     Speaking,
 }
 
-/// <summary>How a line was spoken: by Kokoro, or by the Windows voice and why.</summary>
-public sealed record SpeakOutcome(bool ByKokoro, string? Note)
+/// <summary>How a line was spoken: by KittenTTS, or by the Windows voice and why.</summary>
+public sealed record SpeakOutcome(bool ByKitten, string? Note)
 {
     /// <summary>How long from asking until the sound started.</summary>
     public TimeSpan? FirstSound { get; init; }
 
-    /// <summary>Of <see cref="FirstSound"/>: reading the model first (zero when Kokoro was ready).</summary>
+    /// <summary>Of <see cref="FirstSound"/>: reading the model first (zero when KittenTTS was ready).</summary>
     public TimeSpan Loading { get; init; }
 
-    /// <summary>Of <see cref="FirstSound"/>: Kokoro working out the first part.</summary>
+    /// <summary>Of <see cref="FirstSound"/>: KittenTTS working out the first part.</summary>
     public TimeSpan Thinking { get; init; }
 
     /// <summary>How long the first part is when spoken (compare with <see cref="Thinking"/>).</summary>
     public TimeSpan FirstPart { get; init; }
 
-    /// <summary>The first part came from memory or the kept phrases, not from Kokoro.</summary>
+    /// <summary>The first part came from memory or the kept phrases, not from KittenTTS.</summary>
     public bool FromMemory { get; init; }
 }
 
 /// <summary>
-/// Speaks: Kokoro when it is downloaded and starts, otherwise the Windows voice. One line at a time; a new line stops
-/// the one before.
+/// Speaks: KittenTTS when it is downloaded and starts, otherwise the Windows voice. One line at a time; a new line
+/// stops the one before.
 /// <para>
-/// While the voice is on, Kokoro is kept loaded and ready for the voice in use (<see cref="KeepReadyAsync"/>), so a
-/// line only waits for its first sentence to be worked out; the rest is worked out while the first is spoken. Trying
-/// another voice or a mix uses a second Kokoro, so the one in use stays ready. Lines are kept in memory for a quick
-/// replay, and lines asked to be kept (fixed phrases) are kept on disk.
+/// While the voice is on, KittenTTS is kept loaded and ready (<see cref="KeepReadyAsync"/>), so a line only waits for
+/// its first sentence to be worked out; the rest is worked out while the first is spoken. All voices are in the one
+/// model, so trying or choosing another voice costs nothing. Lines are kept in memory for a quick replay, and lines
+/// asked to be kept (fixed phrases) are kept on disk.
 /// </para>
 /// This is the voice engine only: what is said and when (alerts) is built on top of <see cref="SpeakAsync"/>.
 /// </summary>
 public sealed class VoiceService : IDisposable
 {
-    private const string ReadyVoicesFile = "voices-own.bin";
-    private const string TryVoicesFile = "voices-try.bin";
     private const int CacheSize = 64;
-    /// <summary>The second Kokoro (for trying voices) is let go after this long unused.</summary>
-    private static readonly TimeSpan TryIdle = TimeSpan.FromMinutes(2);
     /// <summary>A short pause between sentences spoken one after another.</summary>
     private const double SentenceGap = 0.12;
 
     private readonly VoiceSettings _settings;
     private readonly IAudioOut _audio;
-    private readonly KokoroEngine _ready = new();
-    private readonly KokoroEngine _try = new();
+    private readonly KittenEngine _engine = new();
     private readonly SemaphoreSlim _worker = new(1, 1);
     private readonly LinkedList<(string Key, SpeechAudio Audio)> _cache = new();
     private readonly object _gate = new();
-    private readonly Timer _tryReaper;
     private CancellationTokenSource? _current;
-    private string? _readySignature, _trySignature;
     private VoiceState _state;
-    private bool _disposed;
+    private bool _disposed, _warmedUp, _leftoversGone;
+    private TimeSpan? _firstSound;
 
     public VoiceService(VoiceSettings settings, ModelInstaller installer, IAudioOut? audio = null)
     {
         _settings = settings;
         Installer = installer;
         _audio = audio ?? AudioOut.Create();
-        _tryReaper = new Timer(_ => ReleaseTryEngine(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
     public ModelInstaller Installer { get; }
 
     public VoiceSettings Settings => _settings;
 
-    public KokoroModel Model => KokoroModels.Get(_settings.Model);
+    public KittenModel Model => KittenModels.Get(_settings.Model);
 
-    public bool KokoroInstalled => Installer.IsInstalled(Model);
+    public bool KittenInstalled => Installer.IsInstalled(Model);
 
-    /// <summary>Kokoro is loaded for the voice in use and will speak without loading first.</summary>
-    public bool IsReady => _ready.IsRunning;
+    /// <summary>KittenTTS is loaded and will speak without loading first.</summary>
+    public bool IsReady => _engine.IsRunning;
 
     /// <summary>Where lines asked to be kept are saved.</summary>
     public string PhraseFolder => Path.Combine(Installer.Root, "phrases");
@@ -169,41 +145,33 @@ public sealed class VoiceService : IDisposable
     public event EventHandler<VoiceState>? StateChanged;
 
     /// <summary>The voice the settings point at.</summary>
-    public VoiceChoice Current()
-    {
-        if (_settings.Engine == VoiceSettings.WindowsEngineId) return new VoiceChoice.Windows(_settings.WindowsVoice);
-        if (_settings.Voice.StartsWith(VoiceSettings.MixPrefix, StringComparison.Ordinal))
-            return new VoiceChoice.Own(_settings.Voice[VoiceSettings.MixPrefix.Length..]);
-        return new VoiceChoice.Kokoro(KokoroVoices.Find(_settings.Voice) ?? KokoroVoices.Find(KokoroVoices.DefaultVoice)!);
-    }
+    public VoiceChoice Current() =>
+        _settings.Engine == VoiceSettings.WindowsEngineId
+            ? new VoiceChoice.Windows(_settings.WindowsVoice)
+            : new VoiceChoice.Kitten(KittenVoices.Find(_settings.Voice) ?? KittenVoices.Find(KittenVoices.DefaultVoice)!);
 
     /// <summary>
-    /// Makes Kokoro ready for the voice in use, in the background: call at start and after the voice, the model or the
-    /// own voices change. When the voice is off (or the Windows voice is chosen) Kokoro is let go instead.
+    /// Makes KittenTTS ready in the background: call at start and after the model or the engine changes. When the
+    /// voice is off (or the Windows voice is chosen) it is let go instead.
     /// </summary>
     public Task KeepReadyAsync() => Task.Run(async () =>
     {
         if (_disposed) return;
-        var wanted = _settings.Enabled && _settings.Engine == VoiceSettings.KokoroEngineId && KokoroInstalled;
+        if (!_leftoversGone) { _leftoversGone = true; Installer.RemoveLeftovers(); }
+        var wanted = _settings.Enabled && _settings.Engine == VoiceSettings.KittenEngineId && KittenInstalled;
         await _worker.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (!wanted) { _ready.Dispose(); _readySignature = null; return; }
-            if (Resolve(Current()) is { } plan)
-            {
-                PrepareReady(plan);
-                // A first line through the model warms ONNX Runtime up, so the first real line is as quick as the rest.
-                if (!_warmedUp) { _ready.Synthesize("Ready.", plan.Slot, 1f); _warmedUp = true; }
-            }
+            if (!wanted) { _engine.Dispose(); _warmedUp = false; return; }
+            var folder = Installer.FolderOf(Model);
+            if (!_engine.IsLoadedFor(folder, Model)) { State = VoiceState.Loading; _warmedUp = false; }
+            _engine.Ensure(folder, Model);
+            // A first line through the model warms ONNX Runtime up, so the first real line is as quick as the rest.
+            if (!_warmedUp) { _engine.Synthesize("Ready.", 0, 1f); _warmedUp = true; }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { /* reported when it is used */ }
         finally { State = VoiceState.Idle; _worker.Release(); }
     });
-
-    private bool _warmedUp;
-
-    /// <summary>Kept for older callers: the same as <see cref="KeepReadyAsync"/>.</summary>
-    public Task WarmUpAsync() => KeepReadyAsync();
 
     /// <summary>
     /// Speaks <paramref name="text"/> with <paramref name="choice"/> (the settings' voice when null). With
@@ -228,16 +196,15 @@ public sealed class VoiceService : IDisposable
         try
         {
             string? note = null;
-            if (choice is not VoiceChoice.Windows)
+            if (choice is VoiceChoice.Kitten kitten)
             {
-                if (!KokoroInstalled) note = "Kokoro is not downloaded yet, so the Windows voice spoke.";
-                else if (Resolve(choice) is not { } plan) note = "That own voice has no voices in it, so the Windows voice spoke.";
+                if (!KittenInstalled) note = "KittenTTS is not downloaded yet, so the Windows voice spoke.";
                 else
                 {
                     try
                     {
                         var timing = new PartTiming();
-                        await SpeakKokoroAsync(text, choice, plan, keep, token, clock, timing).ConfigureAwait(false);
+                        await SpeakKittenAsync(text, kitten.Voice, keep, token, clock, timing).ConfigureAwait(false);
                         return new(true, null)
                         {
                             FirstSound = _firstSound, Loading = timing.Loading, Thinking = timing.Thinking,
@@ -245,9 +212,9 @@ public sealed class VoiceService : IDisposable
                         };
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch (Exception ex) when (ex is not OutOfMemoryException and not KokoroMidLineException)
+                    catch (Exception ex) when (ex is not OutOfMemoryException and not MidLineException)
                     {
-                        note = $"Kokoro could not speak ({ex.Message}), so the Windows voice spoke.";
+                        note = $"KittenTTS could not speak ({ex.Message}), so the Windows voice spoke.";
                     }
                 }
                 if (!WindowsVoice.IsAvailable) throw new InvalidOperationException(note ?? "No voice to speak with.");
@@ -263,11 +230,13 @@ public sealed class VoiceService : IDisposable
             {
                 if (_current == mine) { _current = null; State = VoiceState.Idle; }
             }
+            // A sentence still being worked out in the background is not wanted any more (and must not show "Thinking").
+            try { mine.Cancel(); } catch (AggregateException) { }
             mine.Dispose();
         }
     }
 
-    /// <summary>The Windows voice, sentence by sentence like Kokoro: the next one is made while this one plays.</summary>
+    /// <summary>The Windows voice, sentence by sentence: the next one is made while this one plays.</summary>
     private async Task<TimeSpan?> SpeakWindowsAsync(string text, string? name, CancellationToken ct, System.Diagnostics.Stopwatch clock)
     {
         var parts = Sentences.Split(text, firstShort: true);
@@ -299,11 +268,8 @@ public sealed class VoiceService : IDisposable
         return first;
     }
 
-    /// <summary>Kokoro failed after it had started speaking: not a reason to say it all again with the Windows voice.</summary>
-    private sealed class KokoroMidLineException(Exception inner) : Exception(inner.Message, inner);
-
-    /// <summary>Sentence by sentence: the next one is worked out while this one is spoken.</summary>
-    private TimeSpan? _firstSound;
+    /// <summary>KittenTTS failed after it had started speaking: not a reason to say it all again with the Windows voice.</summary>
+    private sealed class MidLineException(Exception inner) : Exception(inner.Message, inner);
 
     /// <summary>Where the time before the first sound went.</summary>
     private sealed class PartTiming
@@ -312,25 +278,26 @@ public sealed class VoiceService : IDisposable
         public bool FromMemory = true;
     }
 
-    private async Task SpeakKokoroAsync(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct,
+    /// <summary>Sentence by sentence: the next one is worked out while this one is spoken.</summary>
+    private async Task SpeakKittenAsync(string text, KittenVoice voice, bool keep, CancellationToken ct,
         System.Diagnostics.Stopwatch clock, PartTiming timing)
     {
         var parts = Sentences.Split(text, firstShort: true);
-        var next = Task.Run(() => RenderPart(parts[0], choice, plan, keep, ct, timing), ct);
+        var next = Task.Run(() => RenderPart(parts[0], voice, keep, ct, timing), ct);
         for (var i = 0; i < parts.Count; i++)
         {
             SpeechAudio audio;
             try { audio = await next.ConfigureAwait(false); }
             catch (Exception ex) when (i > 0 && ex is not OperationCanceledException and not OutOfMemoryException)
             {
-                throw new KokoroMidLineException(ex);
+                throw new MidLineException(ex);
             }
             if (i == 0) timing.Length = audio.Duration;
             var last = i == parts.Count - 1;
             if (!last)
             {
                 var part = parts[i + 1];
-                next = Task.Run(() => RenderPart(part, choice, plan, keep, ct), ct);
+                next = Task.Run(() => RenderPart(part, voice, keep, ct, null), ct);
             }
             ct.ThrowIfCancellationRequested();
             State = VoiceState.Speaking;
@@ -345,91 +312,12 @@ public sealed class VoiceService : IDisposable
         _audio.Stop();
     }
 
-    /// <summary>Downloads the Kokoro model in the settings, then makes it ready.</summary>
-    public async Task InstallAsync(IProgress<InstallProgress>? progress, CancellationToken ct)
-    {
-        await Installer.InstallAsync(Model, progress, ct).ConfigureAwait(false);
-        await ResetAsync().ConfigureAwait(false);
-        await KeepReadyAsync().ConfigureAwait(false);
-    }
-
-    /// <summary>Removes the Kokoro model in the settings; the Windows voice speaks until it is downloaded again.</summary>
-    public async Task RemoveAsync()
-    {
-        Stop();
-        await _worker.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            LetGo();
-            Installer.Remove(Model);
-        }
-        finally { _worker.Release(); }
-    }
-
-    /// <summary>Deletes every Kokoro download (both models and half-finished ones); the Windows voice speaks until it is downloaded again.</summary>
-    public async Task RemoveAllAsync()
-    {
-        Stop();
-        await _worker.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            LetGo();
-            foreach (var model in KokoroModels.All) Installer.Remove(model);
-            if (Directory.Exists(Installer.Root)) Directory.Delete(Installer.Root, recursive: true);
-        }
-        finally { _worker.Release(); }
-        Removed?.Invoke(this, EventArgs.Empty);
-    }
-
-    /// <summary>Raised after the download was deleted from somewhere else (System › Storage).</summary>
-    public event EventHandler? Removed;
-
-    /// <summary>Forgets the running Kokoro and the kept lines (after a model change).</summary>
-    public async Task ResetAsync()
-    {
-        await _worker.WaitAsync().ConfigureAwait(false);
-        try { LetGo(); }
-        finally { _worker.Release(); }
-    }
-
-    private void LetGo()
-    {
-        _ready.Dispose();
-        _try.Dispose();
-        _readySignature = _trySignature = null;
-        _warmedUp = false;
-        lock (_cache) _cache.Clear();
-    }
-
-    private sealed record KokoroPlan(string Folder, int Slot, VoiceAccent Accent, string Key, VoiceMix? Draft);
-
-    /// <summary>Where a Kokoro choice is in the voices file; null for the Windows voice or a mix that is gone.</summary>
-    private KokoroPlan? Resolve(VoiceChoice choice)
-    {
-        var folder = Installer.FolderOf(Model);
-        switch (choice)
-        {
-            case VoiceChoice.Kokoro k:
-                return new(folder, k.Voice.Slot, k.Voice.Accent, k.Voice.Id, null);
-            case VoiceChoice.Own m:
-                var i = _settings.Mixes.FindIndex(x => x.Name == m.Name);
-                if (i < 0 || i >= KokoroVoices.MaxMixes || !_settings.Mixes[i].IsUsable) return null;
-                return new(folder, KokoroVoices.MixSlots[i], _settings.Mixes[i].Accent, "mix|" + Signature(_settings.Mixes[i]), null);
-            case VoiceChoice.Draft d:
-                return d.Recipe.IsUsable
-                    ? new(folder, KokoroVoices.DraftSlot, d.Recipe.Accent, "draft|" + Signature(d.Recipe), d.Recipe.Clone())
-                    : null;
-            default:
-                return null;
-        }
-    }
-
-    /// <summary>The sound of one sentence: from memory, from disk (kept phrases) or worked out by Kokoro.</summary>
-    private SpeechAudio RenderPart(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct,
-        PartTiming? timing = null)
+    /// <summary>The sound of one sentence: from memory, from disk (kept phrases) or worked out by KittenTTS.</summary>
+    private SpeechAudio RenderPart(string text, KittenVoice voice, bool keep, CancellationToken ct, PartTiming? timing)
     {
         var speed = (float)_settings.Speed;
-        var key = $"{Model.Id}|{plan.Key}|{speed:0.00}|{text}";
+        var model = Model;
+        var key = $"{model.Id}|{voice.Id}|{speed:0.00}|{text}";
         lock (_cache)
         {
             for (var node = _cache.First; node is not null; node = node.Next)
@@ -448,11 +336,14 @@ public sealed class VoiceService : IDisposable
         {
             ct.ThrowIfCancellationRequested();
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var engine = EngineFor(plan);
+            var folder = Installer.FolderOf(model);
+            if (!_engine.IsLoadedFor(folder, model)) State = VoiceState.Loading;
+            _engine.Ensure(folder, model);
             var loaded = watch.Elapsed;
             // The next sentence is made while one plays: still "Speaking" then.
+            ct.ThrowIfCancellationRequested();
             if (State != VoiceState.Speaking) State = VoiceState.Thinking;
-            var audio = engine.Synthesize(text, plan.Slot, speed);
+            var audio = _engine.Synthesize(text, voice.Slot, speed);
             if (timing is not null)
             {
                 timing.Loading = loaded;
@@ -475,75 +366,65 @@ public sealed class VoiceService : IDisposable
         }
     }
 
-    /// <summary>
-    /// The Kokoro for this plan: the ready one when it is the voice in use (or shares its voices file and accent),
-    /// otherwise the second one, loaded as needed. Call with the worker held.
-    /// </summary>
-    private KokoroEngine EngineFor(KokoroPlan plan)
+    /// <summary>Downloads the KittenTTS model in the settings, then makes it ready.</summary>
+    public async Task InstallAsync(IProgress<InstallProgress>? progress, CancellationToken ct)
     {
-        if (plan.Draft is null && _settings.Enabled && Resolve(Current()) is { } current && current.Accent == plan.Accent)
-        {
-            if (!_ready.IsRunning || _readySignature != MixesSignature()) State = VoiceState.Loading;
-            PrepareReady(plan);
-            return _ready;
-        }
-
-        // Trying: saved mixes plus the draft, in their own file, so the ready Kokoro is not disturbed.
-        var original = Path.Combine(plan.Folder, "voices.bin");
-        var voicesFile = original;
-        if (_settings.Mixes.Count > 0 || plan.Draft is not null)
-        {
-            voicesFile = Path.Combine(plan.Folder, TryVoicesFile);
-            var signature = MixesSignature() + "#" + (plan.Draft is null ? "" : Signature(plan.Draft));
-            if (signature != _trySignature || !File.Exists(voicesFile))
-            {
-                VoiceBank.Build(original, voicesFile, _settings.Mixes, plan.Draft);
-                _trySignature = signature;
-            }
-        }
-        if (!_try.IsLoadedFor(plan.Folder, Model, voicesFile, plan.Accent)) State = VoiceState.Loading;
-        _try.Ensure(plan.Folder, Model, voicesFile, plan.Accent);
-        _tryReaper.Change(TryIdle, Timeout.InfiniteTimeSpan);
-        return _try;
+        await Installer.InstallAsync(Model, progress, ct).ConfigureAwait(false);
+        await ResetAsync().ConfigureAwait(false);
+        await KeepReadyAsync().ConfigureAwait(false);
     }
 
-    /// <summary>Loads the ready Kokoro for the voice in use (saved mixes only), if it is not loaded so already.</summary>
-    private void PrepareReady(KokoroPlan plan)
+    /// <summary>Removes the KittenTTS model in the settings; the Windows voice speaks until it is downloaded again.</summary>
+    public async Task RemoveAsync()
     {
-        var original = Path.Combine(plan.Folder, "voices.bin");
-        var voicesFile = original;
-        if (_settings.Mixes.Count > 0)
+        Stop();
+        await _worker.WaitAsync().ConfigureAwait(false);
+        try
         {
-            voicesFile = Path.Combine(plan.Folder, ReadyVoicesFile);
-            var signature = MixesSignature();
-            if (signature != _readySignature || !File.Exists(voicesFile))
-                VoiceBank.Build(original, voicesFile, _settings.Mixes, null);
-            _readySignature = signature;
+            LetGo();
+            Installer.Remove(Model);
         }
-        else _readySignature = "";
-        if (!_ready.IsLoadedFor(plan.Folder, Model, voicesFile, plan.Accent)) State = VoiceState.Loading;
-        _ready.Ensure(plan.Folder, Model, voicesFile, plan.Accent);
-    }
-
-    private void ReleaseTryEngine()
-    {
-        if (!_worker.Wait(0)) { _tryReaper.Change(TimeSpan.FromSeconds(30), Timeout.InfiniteTimeSpan); return; }
-        try { _try.Dispose(); }
         finally { _worker.Release(); }
     }
 
-    private string MixesSignature() => string.Join("\n", _settings.Mixes.Select(Signature));
+    /// <summary>Deletes every voice download (all models and half-finished ones); the Windows voice speaks until one is downloaded again.</summary>
+    public async Task RemoveAllAsync()
+    {
+        Stop();
+        await _worker.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            LetGo();
+            foreach (var model in KittenModels.All) Installer.Remove(model);
+            if (Directory.Exists(Installer.Root)) Directory.Delete(Installer.Root, recursive: true);
+        }
+        finally { _worker.Release(); }
+        Removed?.Invoke(this, EventArgs.Empty);
+    }
 
-    private static string Signature(VoiceMix mix) =>
-        string.Join(",", mix.Normalized().OrderBy(p => p.Voice.Slot).Select(p => $"{p.Voice.Id}:{p.Share:0.######}"));
+    /// <summary>Raised after the download was deleted from somewhere else (System › Storage).</summary>
+    public event EventHandler? Removed;
+
+    /// <summary>Forgets the running KittenTTS and the lines in memory (after a model change).</summary>
+    public async Task ResetAsync()
+    {
+        await _worker.WaitAsync().ConfigureAwait(false);
+        try { LetGo(); }
+        finally { _worker.Release(); }
+    }
+
+    private void LetGo()
+    {
+        _engine.Dispose();
+        _warmedUp = false;
+        lock (_cache) _cache.Clear();
+    }
 
     public void Dispose()
     {
         _disposed = true;
         Stop();
-        _tryReaper.Dispose();
-        _ready.Dispose();
-        _try.Dispose();
+        _engine.Dispose();
         WindowsVoice.Release();
     }
 }
@@ -559,7 +440,7 @@ public static class Sentences
 
     /// <summary>
     /// The sentences; very short ones ("Yes.") stay with the next, so a pause is not put after every word. With
-    /// <paramref name="firstShort"/> a long first sentence is split at a comma too: Kokoro's time grows with the
+    /// <paramref name="firstShort"/> a long first sentence is split at a comma too: the voice's time grows with the
     /// length, and only the first part is waited for.
     /// </summary>
     public static IReadOnlyList<string> Split(string text, bool firstShort = false)
