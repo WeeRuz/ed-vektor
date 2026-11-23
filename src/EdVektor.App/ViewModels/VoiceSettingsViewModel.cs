@@ -6,7 +6,7 @@ using EdVektor.Voice;
 namespace EdVektor.App.ViewModels;
 
 /// <summary>
-/// Settings › Voice: Kokoro or the Windows voice, the download (with progress), every voice with a play button,
+/// Settings › Voice: Piper, Kokoro or the Windows voice, the downloads (with progress), every voice with a play button,
 /// speed and volume, and own voices mixed from Kokoro's. Everything is saved at once and kept between runs.
 /// Only the voice itself: spoken alerts come later.
 /// </summary>
@@ -45,6 +45,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         AmericanMale = Voices.Where(v => v.Voice is { Accent: VoiceAccent.American, Female: false }).ToList();
         BritishFemale = Voices.Where(v => v.Voice is { Accent: VoiceAccent.British, Female: true }).ToList();
         BritishMale = Voices.Where(v => v.Voice is { Accent: VoiceAccent.British, Female: false }).ToList();
+        PiperRows = PiperVoices.All.Select(v => new PiperRowViewModel(v, this)).ToList();
         OwnVoices = new ObservableCollection<OwnVoiceRowViewModel>(S.Mixes.Select(m => new OwnVoiceRowViewModel(m, this)));
 
         var draft = S.Draft ?? NewDraft();
@@ -52,6 +53,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         _draftName = draft.Name;
         DraftParts = new ObservableCollection<MixPartViewModel>(draft.Parts.Select(p => new MixPartViewModel(p, this)));
 
+        UsePiperCommand = new RelayCommand(() => SetEngine(VoiceSettings.PiperEngineId));
         UseKokoroCommand = new RelayCommand(() => SetEngine(VoiceSettings.KokoroEngineId));
         UseWindowsCommand = new RelayCommand(() => SetEngine(VoiceSettings.WindowsEngineId));
         DownloadCommand = new RelayCommand(Download);
@@ -67,7 +69,11 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         SaveDraftCommand = new RelayCommand(SaveDraft);
         NewDraftCommand = new RelayCommand(StartNewDraft);
 
-        voice.Removed += (_, _) => Dispatcher.UIThread.Post(RaiseInstall);
+        voice.Removed += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            RaiseInstall();
+            foreach (var p in PiperRows) p.RaiseInstall();
+        });
         voice.StateChanged += (_, state) => Dispatcher.UIThread.Post(() => Busy = state);
     }
 
@@ -94,9 +100,20 @@ public sealed class VoiceSettingsViewModel : ObservableObject
 
     // ---- Engine ----
 
+    public RelayCommand UsePiperCommand { get; }
     public RelayCommand UseKokoroCommand { get; }
     public RelayCommand UseWindowsCommand { get; }
+    public bool IsPiper => S.Engine == VoiceSettings.PiperEngineId;
     public bool IsKokoro => S.Engine == VoiceSettings.KokoroEngineId;
+
+    /// <summary>The chosen engine can speak (downloaded, or the Windows voice).</summary>
+    public bool EngineReady => _voice.Current() switch
+    {
+        VoiceChoice.Piper p => _voice.PiperInstalled(p.Voice),
+        VoiceChoice.Windows => true,
+        _ => Installed,
+    };
+    public bool EngineNotReady => !EngineReady;
     public bool IsWindows => S.Engine == VoiceSettings.WindowsEngineId;
 
     /// <summary>What speaks now, in one line.</summary>
@@ -105,6 +122,13 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         get
         {
             if (IsWindows) return $"The Windows voice speaks ({S.WindowsVoice ?? "Windows' default voice"}).";
+            if (_voice.Current() is VoiceChoice.Piper p)
+            {
+                if (_voice.PiperInstalled(p.Voice)) return $"Piper speaks, with {CurrentVoiceName}.";
+                return WindowsVoice.IsAvailable
+                    ? $"The Piper voice {p.Voice.Name} is not downloaded yet. Until it is, the Windows voice speaks."
+                    : $"The Piper voice {p.Voice.Name} is not downloaded yet, so nothing can speak until it is.";
+            }
             if (!Installed)
                 return WindowsVoice.IsAvailable
                     ? "Kokoro is not downloaded yet. Until it is, the Windows voice speaks."
@@ -117,6 +141,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         _voice.Current() switch
         {
             VoiceChoice.Kokoro k => $"{k.Voice.Name} ({k.Voice.Description})",
+            VoiceChoice.Piper p => $"{p.Voice.Name} ({p.Voice.Description})",
             VoiceChoice.Own o => $"{o.Name} (own voice)",
             _ => "the Windows voice",
         };
@@ -133,10 +158,14 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     private void RaiseEngine()
     {
         _ = _voice.KeepReadyAsync();
+        OnPropertyChanged(nameof(IsPiper));
         OnPropertyChanged(nameof(IsKokoro));
         OnPropertyChanged(nameof(IsWindows));
         OnPropertyChanged(nameof(EngineStatus));
+        OnPropertyChanged(nameof(EngineReady));
+        OnPropertyChanged(nameof(EngineNotReady));
         OnPropertyChanged(nameof(CurrentVoiceName));
+        foreach (var p in PiperRows) p.RaiseCurrent();
     }
 
     // ---- Kokoro download ----
@@ -242,6 +271,8 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(InstalledText));
         OnPropertyChanged(nameof(DownloadButtonText));
         OnPropertyChanged(nameof(EngineStatus));
+        OnPropertyChanged(nameof(EngineReady));
+        OnPropertyChanged(nameof(EngineNotReady));
         foreach (var m in Models) m.Raise();
     }
 
@@ -285,7 +316,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
 
     // ---- On / off ----
 
-    /// <summary>The voice is on: Kokoro is loaded at start and kept ready to speak at once.</summary>
+    /// <summary>The voice is on: the voice in use is loaded at start and kept ready to speak at once.</summary>
     public bool Enabled
     {
         get => S.Enabled;
@@ -301,7 +332,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     }
 
     public string EnabledText => S.Enabled
-        ? "On: Kokoro is loaded when the app starts and kept ready, so it speaks at once. Only choosing another voice or making a mix takes a moment."
+        ? "On: the voice in use is loaded when the app starts and kept ready, so it speaks at once. Only choosing another voice or making a mix takes a moment."
         : "Off: nothing is kept in memory and the app does not speak. You can still try voices here.";
 
     public bool IsPlaying => _playingRow is not null;
@@ -410,6 +441,33 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     }
 
     internal bool IsRowPlaying(object row) => _playingRow == row;
+
+    // ---- Piper voices ----
+
+    public IReadOnlyList<PiperRowViewModel> PiperRows { get; }
+
+    internal bool IsPiperCurrent(PiperVoice voice) => IsPiper && S.PiperVoice == voice.Id;
+
+    internal void UsePiper(PiperVoice voice)
+    {
+        S.PiperVoice = voice.Id;
+        S.Engine = VoiceSettings.PiperEngineId;
+        _store.Save();
+        RaiseEngine();
+    }
+
+    internal VoiceService VoiceService => _voice;
+
+    internal void PiperInstallChanged()
+    {
+        OnPropertyChanged(nameof(EngineStatus));
+        OnPropertyChanged(nameof(EngineReady));
+        OnPropertyChanged(nameof(EngineNotReady));
+    }
+
+    internal void StopForRemove() => StopSpeaking();
+
+    internal void SetNote(string? note) => Note = note;
 
     // ---- Kokoro voices ----
 
@@ -604,7 +662,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     {
         if (outcome.FirstSound is not { } t) return null;
         var text = $"Started speaking {t.TotalSeconds:0.0} s after the press";
-        if (!outcome.ByKokoro) return text + ".";
+        if (!outcome.ByModel) return text + ".";
         if (outcome.FromMemory) return text + " (said before, from memory).";
         var parts = new List<string>();
         if (outcome.Loading >= TimeSpan.FromMilliseconds(50)) parts.Add($"loading {outcome.Loading.TotalSeconds:0.0} s");
@@ -635,6 +693,103 @@ public sealed class ModelOptionViewModel(KokoroModel model, VoiceSettingsViewMod
     public RelayCommand SelectCommand { get; } = new(() => owner.SelectModel(model));
 
     internal void Raise() => OnPropertyChanged(nameof(IsSelected));
+}
+
+/// <summary>One Piper voice: its own download (with progress), play, use and remove.</summary>
+public sealed class PiperRowViewModel : ObservableObject, IPlayRow
+{
+    private readonly VoiceSettingsViewModel _owner;
+    private CancellationTokenSource? _download;
+    private bool _isDownloading;
+    private double _fraction;
+    private string _progressText = "";
+    private string? _error;
+
+    public PiperRowViewModel(PiperVoice voice, VoiceSettingsViewModel owner)
+    {
+        Voice = voice;
+        _owner = owner;
+        PlayCommand = new RelayCommand(() => owner.Speak(new VoiceChoice.Piper(voice), this));
+        UseCommand = new RelayCommand(() => owner.UsePiper(voice));
+        DownloadCommand = new RelayCommand(Download);
+        CancelCommand = new RelayCommand(() => _download?.Cancel());
+        RemoveCommand = new RelayCommand(Remove);
+    }
+
+    public PiperVoice Voice { get; }
+    public string Name => Voice.Name;
+    public string Description => Voice.Description;
+    public string Licence => Voice.Licence;
+    public string DownloadText => $"Download ({Voice.Download.SizeText})";
+    public bool IsInstalled => _owner.VoiceService.PiperInstalled(Voice);
+    public bool CanDownload => !IsInstalled && !IsDownloading;
+    public bool IsCurrent => _owner.IsPiperCurrent(Voice);
+    public bool CanUse => !IsCurrent;
+    public bool IsPlaying => _owner.IsRowPlaying(this);
+    public RelayCommand PlayCommand { get; }
+    public RelayCommand UseCommand { get; }
+    public RelayCommand DownloadCommand { get; }
+    public RelayCommand CancelCommand { get; }
+    public RelayCommand RemoveCommand { get; }
+
+    public bool IsDownloading { get => _isDownloading; private set { if (Set(ref _isDownloading, value)) RaiseInstall(); } }
+    public double Fraction { get => _fraction; private set => Set(ref _fraction, value); }
+    public string ProgressText { get => _progressText; private set => Set(ref _progressText, value); }
+    public string? Error { get => _error; private set { if (Set(ref _error, value)) OnPropertyChanged(nameof(HasError)); } }
+    public bool HasError => _error is not null;
+
+    private async void Download()
+    {
+        if (IsDownloading || IsInstalled) return;
+        Error = null;
+        Fraction = 0;
+        ProgressText = "Connecting…";
+        IsDownloading = true;
+        var cts = _download = new CancellationTokenSource();
+        var progress = new Progress<InstallProgress>(p =>
+        {
+            Fraction = p.Fraction;
+            ProgressText = VoiceSettingsViewModel.DescribeProgress(p);
+        });
+        try { await _owner.VoiceService.InstallPiperAsync(Voice, progress, cts.Token); }
+        catch (OperationCanceledException) { Error = "Stopped. Download again to go on from where it stopped."; }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException
+                                       or ICSharpCode.SharpZipLib.SharpZipBaseException or FormatException)
+        {
+            Error = $"The download failed: {ex.Message}";
+        }
+        finally
+        {
+            cts.Dispose();
+            _download = null;
+            IsDownloading = false;
+            _owner.PiperInstallChanged();
+        }
+    }
+
+    private async void Remove()
+    {
+        if (IsDownloading) return;
+        _owner.StopForRemove();
+        try { await _owner.VoiceService.RemovePiperAsync(Voice); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Error = $"Could not remove it: {ex.Message}"; }
+        RaiseInstall();
+        _owner.PiperInstallChanged();
+    }
+
+    internal void RaiseInstall()
+    {
+        OnPropertyChanged(nameof(IsInstalled));
+        OnPropertyChanged(nameof(CanDownload));
+    }
+
+    internal void RaiseCurrent()
+    {
+        OnPropertyChanged(nameof(IsCurrent));
+        OnPropertyChanged(nameof(CanUse));
+    }
+
+    public void RaisePlaying() => OnPropertyChanged(nameof(IsPlaying));
 }
 
 /// <summary>One Kokoro voice in the list.</summary>

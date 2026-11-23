@@ -138,10 +138,19 @@ public sealed class ModelInstaller
             throw new IOException($"The download stopped at {done:#,0} of {expected:#,0} bytes. Try again to go on from there.");
     }
 
-    /// <summary>Keeps the model, the voices, the tokens, the English lexicons, espeak-ng's data and the licence.</summary>
+    /// <summary>
+    /// Kokoro: keeps the model, the voices, the tokens, the English lexicons, espeak-ng's data and the licence.
+    /// Piper: the model and its settings, the tokens, espeak-ng's data and the model card (where its licence is).
+    /// </summary>
     internal static bool Keep(string relative, KokoroModel model)
     {
         var name = relative.Replace('\\', '/');
+        if (model.Kind == VoiceKind.Kitten)
+            return name == model.ModelFile || name is "voices.bin" or "tokens.txt" or "LICENSE" or "README.md"
+                   || name.StartsWith("espeak-ng-data/", StringComparison.Ordinal);
+        if (model.Kind == VoiceKind.Piper)
+            return name == model.ModelFile || name == model.ModelFile + ".json" || name is "tokens.txt" or "MODEL_CARD"
+                   || name.StartsWith("espeak-ng-data/", StringComparison.Ordinal);
         return name == model.ModelFile || name is "voices.bin" or "tokens.txt" or "lexicon-us-en.txt" or "lexicon-gb-en.txt"
                    or "LICENSE" or "README.md"
                || name.StartsWith("espeak-ng-data/", StringComparison.Ordinal);
@@ -183,7 +192,13 @@ public sealed class ModelInstaller
             }
         }
 
-        foreach (var need in new[] { model.ModelFile, "voices.bin", "tokens.txt", "lexicon-us-en.txt" })
+        string[] needed = model.Kind switch
+        {
+            VoiceKind.Piper => [model.ModelFile, "tokens.txt"],
+            VoiceKind.Kitten => [model.ModelFile, "voices.bin", "tokens.txt"],
+            _ => [model.ModelFile, "voices.bin", "tokens.txt", "lexicon-us-en.txt"],
+        };
+        foreach (var need in needed)
             if (!File.Exists(Path.Combine(temp, need)))
                 throw new InvalidDataException($"The download has no {need}.");
         if (!Directory.Exists(Path.Combine(temp, "espeak-ng-data")))
