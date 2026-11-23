@@ -48,7 +48,7 @@ EDAstro's API (`edastro.com/gec/json/all`) at most once a week and keeps a copy 
 (`gec-pois.json`). Nothing from the catalog is bundled with the app. The names, categories and summaries are shown as
 EDAstro gives them, with a link to each entry's page and the credit on the map page.
 
-## The voice (Kokoro, sherpa-onnx, espeak-ng)
+## The voice (Piper voices, Kokoro, sherpa-onnx, espeak-ng)
 
 - **sherpa-onnx** ([k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)), the speech engine inside the app,
   with **ONNX Runtime** ([microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)): Apache License 2.0 and
@@ -57,7 +57,13 @@ EDAstro gives them, with a link to each entry's page and the credit on the map p
   Apache License 2.0. It is not bundled: the app downloads sherpa-onnx's build of it from GitHub when you ask it to
   (Settings › Voice) and keeps it in `%LOCALAPPDATA%\EDVektor\voice`, with the model's own LICENSE file beside it.
   Own voices are blends of Kokoro's voices, made on your computer.
+- **Piper voices** ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)), downloaded the same way, one
+  voice at a time, with the voice's MODEL_CARD beside it. Only voices trained from scratch on recordings free to use
+  are offered: **Cori** (en_GB, trained on LibriVox recordings, public domain) and **Linda** (`en_US-ljspeech`, trained
+  on the LJ Speech dataset, public domain). Most other Piper voices are fine-tuned from the "lessac" voice, whose
+  recordings (Blizzard Challenge 2013) are licensed for research only, so they are not offered. None of Piper's own
+  code is used: sherpa-onnx runs the voices.
 - **espeak-ng** ([espeak-ng/espeak-ng](https://github.com/espeak-ng/espeak-ng)) works out how to say words that are not
-  in Kokoro's lexicon (system names and the like). It is part of the sherpa-onnx 1.x library and its data comes with
+  in Kokoro's lexicon (system names and the like), and every word for the Piper voices. It is part of the sherpa-onnx 1.x library and its data comes with
   the download. espeak-ng is licensed under the GNU GPL v3.
 - **SharpZipLib** ([icsharpcode/SharpZipLib](https://github.com/icsharpcode/SharpZipLib)), to unpack the download: MIT.
