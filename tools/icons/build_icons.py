@@ -238,6 +238,8 @@ ICONS = {
     # Pin: a push pin, head up, needle down (orders pinned for the run planner)
     "Pin": " ".join([poly([(8.5, 3), (15.5, 3), (14.5, 4.5), (14.5, 9.5), (17.5, 13), (6.5, 13), (9.5, 9.5), (9.5, 4.5)]),
                      line(12, 13, 12, 21)]),
+    # MarketData: a stack of stored prices (a database drum)
+    "MarketData": "M5,6 A7,2.6 0 1 0 19,6 A7,2.6 0 1 0 5,6 M5,6 L5,18 A7,2.6 0 0 0 19,18 L19,6 M5,12 A7,2.6 0 0 0 19,12",
 }
 
 
