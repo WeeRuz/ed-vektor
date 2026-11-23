@@ -56,8 +56,7 @@ public sealed class PiperEngine : IDisposable
         config.Model.Vits.Model = Path.Combine(folder, voice.ModelFile);
         config.Model.Vits.Tokens = Path.Combine(folder, "tokens.txt");
         config.Model.Vits.DataDir = Path.Combine(folder, "espeak-ng-data");
-        // Half the cores, 2 to 4: the game runs beside it.
-        config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
+        config.Model.NumThreads = VoiceThreads.Count;
         config.Model.Provider = "cpu";
         config.MaxNumSentences = 1;
 
