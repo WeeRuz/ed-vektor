@@ -344,6 +344,20 @@ public class StorageRemovalTests
 public class SentenceTests
 {
     [Fact]
+    public void A_wav_is_handed_to_the_sound_card_whole()
+    {
+        var audio = new SpeechAudio(new float[2400], 24000);
+        var wav = Wav.FromSamples(audio, 1, silenceAfter: 0.1);
+        Assert.True(WaveOutAudioOut.TryParse(wav, out var format, out var offset, out var length));
+        Assert.Equal(24000u, format.SamplesPerSec);
+        Assert.Equal((ushort)1, format.Channels);
+        Assert.Equal((ushort)16, format.BitsPerSample);
+        Assert.Equal(44, offset);
+        Assert.Equal((2400 + 2400) * 2, length);
+        Assert.False(WaveOutAudioOut.TryParse(new byte[10], out _, out _, out _));
+    }
+
+    [Fact]
     public void Older_cpus_without_avx2_use_all_their_cores()
     {
         Assert.Equal(4, VoiceThreads.For(16, fastMaths: true));
