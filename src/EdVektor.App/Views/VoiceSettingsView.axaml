@@ -97,6 +97,13 @@
           </StackPanel>
           <TextBlock Classes="dim" TextWrapping="Wrap"
                      Text="The voice the app speaks with. Kokoro is a free voice (Apache 2.0) that runs on your own computer: no account, nothing is sent anywhere. The Windows voice needs no download." />
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+            <StackPanel>
+              <TextBlock Text="Voice on" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding EnabledText}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Enabled}" />
+          </Grid>
           <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,6,0,0">
             <StackPanel Orientation="Horizontal">
               <Button Classes="flat segment" Classes.active="{Binding IsKokoro}" Command="{Binding UseKokoroCommand}" Content="Kokoro" />
@@ -177,8 +184,9 @@
               </StackPanel>
             </Button>
             <Button Classes="flat outline" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsPlaying}" />
-            <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="Starting the voice…" IsVisible="{Binding Starting}" />
+            <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="{Binding BusyText}" IsVisible="{Binding IsBusy}" />
           </StackPanel>
+          <TextBlock Classes="caption faint" Text="{Binding Timing}" IsVisible="{Binding HasTiming}" />
           <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasNote}">
             <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource WarnBrush}" />
             <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Text="{Binding Note}" />

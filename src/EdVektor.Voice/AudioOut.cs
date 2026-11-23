@@ -6,11 +6,11 @@ namespace EdVektor.Voice;
 /// <summary>WAV in memory: 16-bit mono PCM.</summary>
 public static class Wav
 {
-    /// <summary>The samples as a WAV file, at <paramref name="volume"/> (0 to 1).</summary>
-    public static byte[] FromSamples(SpeechAudio audio, double volume)
+    /// <summary>The samples as a WAV file, at <paramref name="volume"/> (0 to 1), with <paramref name="silenceAfter"/> seconds of quiet at the end.</summary>
+    public static byte[] FromSamples(SpeechAudio audio, double volume, double silenceAfter = 0)
     {
         var gain = (float)Math.Clamp(volume, 0, 1);
-        var n = audio.Samples.Length;
+        var n = audio.Samples.Length + (int)Math.Round(Math.Max(0, silenceAfter) * audio.SampleRate);
         var bytes = new byte[44 + n * 2];
         using var w = new BinaryWriter(new MemoryStream(bytes));
         w.Write("RIFF"u8);
