@@ -37,7 +37,7 @@ public static class WindowsVoice
 
     /// <summary>
     /// Speaks into a WAV in memory. <paramref name="voice"/> null: Windows' default voice.
-    /// <paramref name="speed"/> 1 is normal (0.5 to 2).
+    /// <paramref name="speed"/> 1 is normal (0.5 to 4; Windows itself goes no faster than about 3).
     /// </summary>
     public static byte[] Synthesize(string text, string? voice, double speed)
     {
@@ -69,7 +69,7 @@ public static class WindowsVoice
                 _synthVoice = voice;
             }
             // SAPI's rate runs from -10 to 10; about 10 steps per doubling.
-            synth.Rate = (int)Math.Clamp(Math.Round(Math.Log2(Math.Clamp(speed, 0.5, 2)) * 10), -10, 10);
+            synth.Rate = (int)Math.Clamp(Math.Round(Math.Log(Math.Clamp(speed, 0.5, 4)) / Math.Log(3) * 10), -10, 10); // SAPI: 10 is about 3x
             using var ms = new MemoryStream();
             try
             {
