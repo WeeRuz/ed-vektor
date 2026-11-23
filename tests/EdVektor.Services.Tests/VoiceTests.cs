@@ -6,146 +6,6 @@ using ICSharpCode.SharpZipLib.BZip2;
 
 namespace EdVektor.Services.Tests;
 
-public class VoiceMixTests
-{
-    private static VoiceMix Mix(params (string Voice, double Weight)[] parts) =>
-        new() { Name = "Test", Parts = parts.Select(p => new VoiceMixPart { Voice = p.Voice, Weight = p.Weight }).ToList() };
-
-    [Fact]
-    public void Shares_add_up_to_one_and_unknown_or_zero_voices_are_left_out()
-    {
-        var mix = Mix(("af_heart", 30), ("bm_george", 10), ("nobody", 50), ("af_bella", 0));
-        var parts = mix.Normalized();
-        Assert.Equal(2, parts.Count);
-        Assert.Equal(0.75, parts.Single(p => p.Voice.Id == "af_heart").Share, 9);
-        Assert.Equal(0.25, parts.Single(p => p.Voice.Id == "bm_george").Share, 9);
-        Assert.Equal("75% Heart · 25% George", mix.Recipe);
-    }
-
-    [Fact]
-    public void The_same_voice_twice_counts_once_with_both_weights()
-    {
-        var parts = Mix(("af_heart", 10), ("af_heart", 10), ("bm_george", 20)).Normalized();
-        Assert.Equal(0.5, parts.Single(p => p.Voice.Id == "af_heart").Share, 9);
-    }
-
-    [Fact]
-    public void The_heaviest_voice_decides_the_accent()
-    {
-        Assert.Equal(VoiceAccent.British, Mix(("af_heart", 40), ("bm_george", 60)).Accent);
-        Assert.Equal(VoiceAccent.American, Mix(("af_heart", 60), ("bm_george", 40)).Accent);
-    }
-
-    [Fact]
-    public void A_mix_with_nothing_in_it_is_not_usable()
-    {
-        Assert.False(Mix().IsUsable);
-        Assert.False(Mix(("af_heart", 0)).IsUsable);
-        Assert.True(Mix(("af_heart", 1)).IsUsable);
-    }
-
-    [Fact]
-    public void Same_sound_ignores_name_and_scale()
-    {
-        var a = Mix(("af_heart", 60), ("bm_george", 40));
-        var b = Mix(("bm_george", 2), ("af_heart", 3));
-        b.Name = "Other";
-        Assert.True(a.SameSound(b));
-        Assert.False(a.SameSound(Mix(("af_heart", 50), ("bm_george", 50))));
-    }
-
-    [Fact]
-    public void Grades_sort_best_first()
-    {
-        Assert.True(KokoroVoices.GradeRank("A") < KokoroVoices.GradeRank("A-"));
-        Assert.True(KokoroVoices.GradeRank("A-") < KokoroVoices.GradeRank("B-"));
-        Assert.True(KokoroVoices.GradeRank("C+") < KokoroVoices.GradeRank("C"));
-        Assert.True(KokoroVoices.GradeRank("D-") < KokoroVoices.GradeRank("F+"));
-        Assert.Equal("af_heart", KokoroVoices.ByGrade().First().Id);
-    }
-
-    [Fact]
-    public void The_voice_list_matches_the_slots_of_kokoro_v1()
-    {
-        Assert.Equal(28, KokoroVoices.All.Count);
-        Assert.Equal(Enumerable.Range(0, 28), KokoroVoices.All.Select(v => v.Slot));
-        Assert.Equal(3, KokoroVoices.Find("af_heart")!.Slot);
-        Assert.Equal(26, KokoroVoices.Find("bm_george")!.Slot);
-        // Own voices go where the Mandarin voices were, never on an English one.
-        Assert.All(KokoroVoices.MixSlots.Append(KokoroVoices.DraftSlot), s => Assert.InRange(s, 45, 52));
-        Assert.Equal(KokoroVoices.MixSlots.Count, KokoroVoices.MixSlots.Distinct().Count());
-        Assert.DoesNotContain(KokoroVoices.DraftSlot, KokoroVoices.MixSlots);
-    }
-}
-
-public class VoiceBankTests
-{
-    private static float[] Styles()
-    {
-        var n = KokoroVoices.StyleFloats;
-        var styles = new float[KokoroVoices.SlotCount * n];
-        // Every voice is a constant, its slot number, so a blend is easy to check.
-        for (var slot = 0; slot < KokoroVoices.SlotCount; slot++) Array.Fill(styles, slot, slot * n, n);
-        return styles;
-    }
-
-    [Fact]
-    public void A_blend_is_the_weighted_average_of_the_voices()
-    {
-        var styles = Styles();
-        var mix = new VoiceMix { Parts = [new() { Voice = "af_heart", Weight = 60 }, new() { Voice = "bm_george", Weight = 40 }] };
-        VoiceBank.Blend(styles, mix, 45);
-        var n = KokoroVoices.StyleFloats;
-        Assert.Equal(3 * 0.6f + 26 * 0.4f, styles[45 * n], 4);
-        Assert.Equal(3 * 0.6f + 26 * 0.4f, styles[46 * n - 1], 4);
-        Assert.Equal(46f, styles[46 * n]); // the next slot is untouched
-        Assert.Equal(3f, styles[3 * n]);   // and so are the voices it came from
-    }
-
-    [Fact]
-    public void Build_puts_mixes_in_their_slots_and_writes_only_on_change()
-    {
-        using var dir = new TempDir();
-        var original = Path.Combine(dir.Path, "voices.bin");
-        var styles = Styles();
-        var bytes = new byte[styles.Length * 4];
-        Buffer.BlockCopy(styles, 0, bytes, 0, bytes.Length);
-        File.WriteAllBytes(original, bytes);
-        var target = Path.Combine(dir.Path, "voices-own.bin");
-
-        var mixes = new List<VoiceMix>
-        {
-            new() { Name = "A", Parts = [new() { Voice = "af_alloy", Weight = 1 }] },            // slot 0
-            new() { Name = "B", Parts = [new() { Voice = "af_bella", Weight = 1 }, new() { Voice = "af_heart", Weight = 1 }] },
-        };
-        var draft = new VoiceMix { Parts = [new() { Voice = "bm_lewis", Weight = 1 }] };
-        Assert.True(VoiceBank.Build(original, target, mixes, draft));
-        Assert.False(VoiceBank.Build(original, target, mixes, draft));
-
-        var built = File.ReadAllBytes(target);
-        Assert.Equal(bytes.Length, built.Length);
-        float At(int slot) => BitConverter.ToSingle(built, slot * KokoroVoices.StyleFloats * 4);
-        Assert.Equal(0f, At(KokoroVoices.MixSlots[0]));
-        Assert.Equal(2.5f, At(KokoroVoices.MixSlots[1]), 4);
-        Assert.Equal(27f, At(KokoroVoices.DraftSlot));
-        Assert.Equal(47f, At(KokoroVoices.MixSlots[2])); // no third mix: the slot keeps its voice
-        Assert.Equal(3f, At(3));
-
-        mixes[0].Parts[0].Voice = "af_aoede";
-        Assert.True(VoiceBank.Build(original, target, mixes, draft));
-        Assert.Equal(1f, BitConverter.ToSingle(File.ReadAllBytes(target), KokoroVoices.MixSlots[0] * KokoroVoices.StyleFloats * 4));
-    }
-
-    [Fact]
-    public void Build_refuses_a_file_of_the_wrong_size()
-    {
-        using var dir = new TempDir();
-        var original = Path.Combine(dir.Path, "voices.bin");
-        File.WriteAllBytes(original, new byte[1000]);
-        Assert.Throws<InvalidDataException>(() => VoiceBank.Build(original, Path.Combine(dir.Path, "out.bin"), [], null));
-    }
-}
-
 public class VoiceSettingsTests
 {
     [Fact]
@@ -153,23 +13,31 @@ public class VoiceSettingsTests
     {
         var s = new VoiceSettings
         {
-            Engine = "nonsense", Model = "nope", Voice = "mix:Gone", Speed = double.NaN, Volume = 7,
-            SampleText = " ", Mixes = null!,
+            Engine = "nonsense", Model = "nope", Voice = "nobody", Speed = double.NaN, Volume = 7, SampleText = " ",
         }.Normalize();
-        Assert.Equal(VoiceSettings.PiperEngineId, s.Engine);
-        Assert.Equal(KokoroModels.HighQuality.Id, s.Model);
-        Assert.Equal(KokoroVoices.DefaultVoice, s.Voice);
+        Assert.Equal(VoiceSettings.KittenEngineId, s.Engine);
+        Assert.Equal(KittenModels.Nano.Id, s.Model);
+        Assert.Equal(KittenVoices.DefaultVoice, s.Voice);
         Assert.Equal(1, s.Speed);
         Assert.Equal(1, s.Volume);
         Assert.Equal(VoiceSettings.DefaultSample, s.SampleText);
-        Assert.Empty(s.Mixes);
     }
 
     [Fact]
-    public void Normalize_keeps_an_own_voice_that_exists()
+    public void Settings_from_the_kokoro_days_become_kittentts_defaults()
     {
-        var s = new VoiceSettings { Voice = "mix:Ship", Mixes = [new() { Name = "Ship", Parts = [new() { Voice = "af_heart" }] }] }.Normalize();
-        Assert.Equal("mix:Ship", s.Voice);
+        const string old = """
+            {"Enabled":true,"Engine":"kokoro","Model":"full","Voice":"mix:Ship","Speed":1.1,"Volume":0.6,
+             "WindowsVoice":"Microsoft Aria (Natural)","Mixes":[{"Name":"Ship","Parts":[{"Voice":"af_heart","Weight":60}]}],
+             "Draft":null,"SampleText":"Hello"}
+            """;
+        var s = System.Text.Json.JsonSerializer.Deserialize<VoiceSettings>(old)!.Normalize();
+        Assert.Equal(VoiceSettings.KittenEngineId, s.Engine);
+        Assert.Equal(KittenModels.Nano.Id, s.Model);
+        Assert.Equal(KittenVoices.DefaultVoice, s.Voice);
+        Assert.Equal(1.1, s.Speed);
+        Assert.Equal("Microsoft Aria (Natural)", s.WindowsVoice);
+        Assert.Equal("Hello", s.SampleText);
     }
 
     [Fact]
@@ -177,10 +45,8 @@ public class VoiceSettingsTests
     {
         var s = new VoiceSettings
         {
-            Engine = VoiceSettings.WindowsEngineId, Model = KokoroModels.HighQuality.Id, Voice = "bm_george", Speed = 1.25, Volume = 0.5,
+            Engine = VoiceSettings.WindowsEngineId, Model = KittenModels.Mini.Id, Voice = "hugo", Speed = 1.25, Volume = 0.5,
             WindowsVoice = "Microsoft Zira Desktop", SampleText = "Hello",
-            Mixes = [new() { Name = "Ship", Parts = [new() { Voice = "af_heart", Weight = 70 }, new() { Voice = "am_puck", Weight = 30 }] }],
-            Draft = new() { Name = "Draft", Parts = [new() { Voice = "bf_emma", Weight = 20 }] },
         };
         var back = System.Text.Json.JsonSerializer.Deserialize<VoiceSettings>(System.Text.Json.JsonSerializer.Serialize(s))!.Normalize();
         Assert.Equal(s.Engine, back.Engine);
@@ -190,9 +56,15 @@ public class VoiceSettingsTests
         Assert.Equal(0.5, back.Volume);
         Assert.Equal(s.WindowsVoice, back.WindowsVoice);
         Assert.Equal("Hello", back.SampleText);
-        Assert.Equal("70% Heart · 30% Puck", back.Mixes.Single().Recipe);
-        Assert.Equal("Draft", back.Draft!.Name);
-        Assert.Equal(20, back.Draft.Parts.Single().Weight);
+    }
+
+    [Fact]
+    public void Eight_voices_four_of_each_in_speaker_order()
+    {
+        Assert.Equal(Enumerable.Range(0, KittenVoices.SlotCount), KittenVoices.All.Select(v => v.Slot));
+        Assert.Equal(4, KittenVoices.All.Count(v => v.Female));
+        Assert.NotNull(KittenVoices.Find(KittenVoices.DefaultVoice));
+        Assert.Equal(KittenVoices.All.Count, KittenVoices.All.Select(v => v.Id).Distinct().Count());
     }
 }
 
@@ -206,13 +78,13 @@ public class VoiceServiceTests
     }
 
     [Fact]
-    public async Task Without_kokoro_and_without_windows_nothing_can_speak()
+    public async Task Without_kittentts_and_without_windows_nothing_can_speak()
     {
         if (OperatingSystem.IsWindows()) return; // there the Windows voice speaks instead
         using var dir = new TempDir();
         var audio = new RecordingAudio();
         using var voice = new VoiceService(new VoiceSettings(), new ModelInstaller(dir.Path, new HttpClient()), audio);
-        Assert.False(voice.KokoroInstalled);
+        Assert.False(voice.KittenInstalled);
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => voice.SpeakAsync("Hello"));
         Assert.Contains("not downloaded", ex.Message);
         Assert.Equal(0, audio.Played);
@@ -222,14 +94,9 @@ public class VoiceServiceTests
     public void The_current_voice_follows_the_settings()
     {
         using var dir = new TempDir();
-        var settings = new VoiceSettings { Engine = VoiceSettings.KokoroEngineId, Voice = "bm_george" };
+        var settings = new VoiceSettings { Voice = "hugo" };
         using var voice = new VoiceService(settings, new ModelInstaller(dir.Path, new HttpClient()), new RecordingAudio());
-        Assert.Equal("bm_george", Assert.IsType<VoiceChoice.Kokoro>(voice.Current()).Voice.Id);
-        settings.Voice = "mix:Ship";
-        Assert.Equal("Ship", Assert.IsType<VoiceChoice.Own>(voice.Current()).Name);
-        settings.Engine = VoiceSettings.PiperEngineId;
-        settings.PiperVoice = "ljspeech";
-        Assert.Equal("ljspeech", Assert.IsType<VoiceChoice.Piper>(voice.Current()).Voice.Id);
+        Assert.Equal("hugo", Assert.IsType<VoiceChoice.Kitten>(voice.Current()).Voice.Id);
         settings.Engine = VoiceSettings.WindowsEngineId;
         settings.WindowsVoice = "Zira";
         Assert.Equal("Zira", Assert.IsType<VoiceChoice.Windows>(voice.Current()).Name);
@@ -264,18 +131,7 @@ public class WavTests
 public class ModelInstallerTests
 {
     /// <summary>A small archive shaped like sherpa-onnx's: one top folder, the model files and some to leave out.</summary>
-    private static byte[] Archive() => Archive(null);
-
-    private static byte[] PiperArchive() => Archive([
-        ("vits-piper-en_GB-cori-medium/en_GB-cori-medium.onnx", "model"),
-        ("vits-piper-en_GB-cori-medium/en_GB-cori-medium.onnx.json", "{}"),
-        ("vits-piper-en_GB-cori-medium/tokens.txt", "tokens"),
-        ("vits-piper-en_GB-cori-medium/MODEL_CARD", "public domain"),
-        ("vits-piper-en_GB-cori-medium/espeak-ng-data/en_dict", "en"),
-        ("vits-piper-en_GB-cori-medium/other.txt", "no"),
-    ]);
-
-    private static byte[] Archive((string Name, string Text)[]? entries)
+    private static byte[] Archive()
     {
         using var ms = new MemoryStream();
         using (var bz = new BZip2OutputStream(ms) { IsStreamOwner = false })
@@ -286,22 +142,14 @@ public class ModelInstallerTests
                 var entry = new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)) };
                 tar.WriteEntry(entry);
             }
-            if (entries is not null)
-            {
-                foreach (var (name, text) in entries) Add(name, text);
-                goto done;
-            }
-            Add("kokoro-int8-multi-lang-v1_0/model.int8.onnx", "model");
-            Add("kokoro-int8-multi-lang-v1_0/voices.bin", "voices");
-            Add("kokoro-int8-multi-lang-v1_0/tokens.txt", "tokens");
-            Add("kokoro-int8-multi-lang-v1_0/lexicon-us-en.txt", "us");
-            Add("kokoro-int8-multi-lang-v1_0/lexicon-gb-en.txt", "gb");
-            Add("kokoro-int8-multi-lang-v1_0/lexicon-zh.txt", "zh");
-            Add("kokoro-int8-multi-lang-v1_0/dict/jieba.dict.utf8", "zh");
-            Add("kokoro-int8-multi-lang-v1_0/espeak-ng-data/en_dict", "en");
-            Add("kokoro-int8-multi-lang-v1_0/espeak-ng-data/lang/gmw/en-US", "en-us");
-            Add("kokoro-int8-multi-lang-v1_0/../../escape.txt", "no");
-            done:;
+            Add("kitten-nano-en-v0_8-fp32/model.fp32.onnx", "model");
+            Add("kitten-nano-en-v0_8-fp32/voices.bin", "voices");
+            Add("kitten-nano-en-v0_8-fp32/tokens.txt", "tokens");
+            Add("kitten-nano-en-v0_8-fp32/LICENSE", "apache");
+            Add("kitten-nano-en-v0_8-fp32/other.onnx", "no");
+            Add("kitten-nano-en-v0_8-fp32/espeak-ng-data/en_dict", "en");
+            Add("kitten-nano-en-v0_8-fp32/espeak-ng-data/lang/gmw/en-US", "en-us");
+            Add("kitten-nano-en-v0_8-fp32/../../escape.txt", "no");
         }
         return ms.ToArray();
     }
@@ -327,56 +175,11 @@ public class ModelInstallerTests
         }
     }
 
-    private static KokoroModel Model(byte[] archive) =>
-        KokoroModels.Standard with { Url = "https://example.invalid/kokoro.tar.bz2", DownloadBytes = archive.Length };
+    private static KittenModel Model(byte[] archive) =>
+        KittenModels.Nano with { Url = "https://example.invalid/kitten.tar.bz2", DownloadBytes = archive.Length };
 
     [Fact]
-    public async Task A_piper_voice_installs_its_model_tokens_and_espeak_data()
-    {
-        using var dir = new TempDir();
-        var archive = PiperArchive();
-        var cori = PiperVoices.Find("cori")!;
-        var model = cori.Download with { Url = "https://example.invalid/cori.tar.bz2", DownloadBytes = archive.Length };
-        var installer = new ModelInstaller(Path.Combine(dir.Path, "voice"), new HttpClient(new FileServer(archive)));
-        await installer.InstallAsync(model, null, default);
-
-        Assert.True(installer.IsInstalled(model));
-        var folder = installer.FolderOf(model);
-        Assert.EndsWith("piper-cori", folder);
-        Assert.True(File.Exists(Path.Combine(folder, "en_GB-cori-medium.onnx")));
-        Assert.True(File.Exists(Path.Combine(folder, "en_GB-cori-medium.onnx.json")));
-        Assert.True(File.Exists(Path.Combine(folder, "MODEL_CARD")));
-        Assert.True(File.Exists(Path.Combine(folder, "espeak-ng-data", "en_dict")));
-        Assert.False(File.Exists(Path.Combine(folder, "other.txt")));
-    }
-
-    [Fact]
-    public void Older_cpus_without_avx2_use_all_their_cores()
-    {
-        Assert.Equal(4, VoiceThreads.For(16, fastMaths: true));
-        Assert.Equal(2, VoiceThreads.For(4, fastMaths: true));
-        Assert.Equal(2, VoiceThreads.For(1, fastMaths: true));
-        Assert.Equal(8, VoiceThreads.For(8, fastMaths: false));
-        Assert.Equal(8, VoiceThreads.For(16, fastMaths: false));
-        Assert.Equal(4, VoiceThreads.For(4, fastMaths: false));
-    }
-
-    [Fact]
-    public void Only_piper_voices_free_to_use_are_offered()
-    {
-        Assert.Equal(["cori", "ljspeech"], PiperVoices.All.Select(v => v.Id));
-        Assert.All(PiperVoices.All, v =>
-        {
-            Assert.Equal(VoiceKind.Piper, v.Download.Kind);
-            Assert.Contains("Public domain", v.Licence);
-            Assert.EndsWith(".onnx", v.ModelFile);
-        });
-        Assert.Equal(PiperVoices.DefaultVoice, new VoiceSettings().PiperVoice);
-        Assert.Equal(PiperVoices.DefaultVoice, new VoiceSettings { PiperVoice = "lessac" }.Normalize().PiperVoice);
-    }
-
-    [Fact]
-    public async Task Installs_only_the_english_parts_and_nothing_outside_its_folder()
+    public async Task Installs_only_the_parts_it_needs_and_nothing_outside_its_folder()
     {
         using var dir = new TempDir();
         var archive = Archive();
@@ -387,13 +190,13 @@ public class ModelInstallerTests
 
         Assert.True(installer.IsInstalled(model));
         var folder = installer.FolderOf(model);
-        Assert.Equal("model", File.ReadAllText(Path.Combine(folder, "model.int8.onnx")));
-        Assert.True(File.Exists(Path.Combine(folder, "lexicon-gb-en.txt")));
+        Assert.Equal("model", File.ReadAllText(Path.Combine(folder, "model.fp32.onnx")));
+        Assert.True(File.Exists(Path.Combine(folder, "voices.bin")));
+        Assert.True(File.Exists(Path.Combine(folder, "LICENSE")));
         Assert.True(File.Exists(Path.Combine(folder, "espeak-ng-data", "lang", "gmw", "en-US")));
-        Assert.False(File.Exists(Path.Combine(folder, "lexicon-zh.txt")));
-        Assert.False(Directory.Exists(Path.Combine(folder, "dict")));
+        Assert.False(File.Exists(Path.Combine(folder, "other.onnx")));
         Assert.False(File.Exists(Path.Combine(dir.Path, "escape.txt")));
-        Assert.False(File.Exists(Path.Combine(dir.Path, "voice", "standard.tar.bz2.part")));
+        Assert.False(File.Exists(Path.Combine(dir.Path, "voice", "nano.tar.bz2.part")));
         Assert.Equal(InstallPhase.Done, seen[^1].Phase);
         Assert.Contains(seen, p => p.Phase == InstallPhase.Downloading);
         Assert.True(installer.SizeOnDisk(model) > 0);
@@ -442,11 +245,34 @@ public class ModelInstallerTests
     }
 
     [Fact]
-    public void The_catalog_points_at_sherpa_onnx_kokoro_v1()
+    public void The_catalog_points_at_sherpa_onnx_kittentts_v0_8()
     {
-        Assert.All(KokoroModels.All, m => Assert.StartsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-", m.Url));
-        Assert.Equal("132 MB", KokoroModels.Standard.SizeText);
-        Assert.Same(KokoroModels.HighQuality, KokoroModels.Get("unknown"));
+        Assert.All(KittenModels.All, m =>
+        {
+            Assert.StartsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-", m.Url);
+            Assert.Contains("v0_8", m.Url);
+        });
+        Assert.Equal("64 MB", KittenModels.Nano.SizeText);
+        Assert.Same(KittenModels.Nano, KittenModels.Get("full"));
+        Assert.Same(KittenModels.Nano, KittenModels.All[0]);
+    }
+
+    [Fact]
+    public void Kokoro_left_behind_by_an_older_version_is_deleted()
+    {
+        using var dir = new TempDir();
+        var root = Path.Combine(dir.Path, "voice");
+        var installer = new ModelInstaller(root, new HttpClient());
+        Directory.CreateDirectory(Path.Combine(root, "full", "espeak-ng-data"));
+        File.WriteAllText(Path.Combine(root, "full", "model.onnx"), "x");
+        File.WriteAllText(Path.Combine(root, "standard.tar.bz2.part"), "half");
+        Directory.CreateDirectory(Path.Combine(root, "nano"));
+        Directory.CreateDirectory(Path.Combine(root, "phrases"));
+        installer.RemoveLeftovers();
+        Assert.False(Directory.Exists(Path.Combine(root, "full")));
+        Assert.False(File.Exists(Path.Combine(root, "standard.tar.bz2.part")));
+        Assert.True(Directory.Exists(Path.Combine(root, "nano")));
+        Assert.True(Directory.Exists(Path.Combine(root, "phrases")));
     }
 
     /// <summary>IProgress that reports on the calling thread (Progress&lt;T&gt; posts, which a test would race).</summary>
@@ -495,15 +321,15 @@ public class StorageRemovalTests
         using var dir = new TempDir();
         var root = Path.Combine(dir.Path, "voice");
         var installer = new ModelInstaller(root, new HttpClient());
-        Directory.CreateDirectory(installer.FolderOf(KokoroModels.HighQuality));
-        File.WriteAllText(Path.Combine(installer.FolderOf(KokoroModels.HighQuality), ".installed"), "x");
-        File.WriteAllText(Path.Combine(root, "full.tar.bz2.part"), "half");
+        Directory.CreateDirectory(installer.FolderOf(KittenModels.Nano));
+        File.WriteAllText(Path.Combine(installer.FolderOf(KittenModels.Nano), ".installed"), "x");
+        File.WriteAllText(Path.Combine(root, "mini.tar.bz2.part"), "half");
         using var voice = new VoiceService(new VoiceSettings(), installer, new NullAudio());
         var removed = false;
         voice.Removed += (_, _) => removed = true;
-        Assert.True(voice.KokoroInstalled);
+        Assert.True(voice.KittenInstalled);
         await voice.RemoveAllAsync();
-        Assert.False(voice.KokoroInstalled);
+        Assert.False(voice.KittenInstalled);
         Assert.False(Directory.Exists(root));
         Assert.True(removed);
     }
@@ -517,6 +343,17 @@ public class StorageRemovalTests
 
 public class SentenceTests
 {
+    [Fact]
+    public void Older_cpus_without_avx2_use_all_their_cores()
+    {
+        Assert.Equal(4, VoiceThreads.For(16, fastMaths: true));
+        Assert.Equal(2, VoiceThreads.For(4, fastMaths: true));
+        Assert.Equal(2, VoiceThreads.For(1, fastMaths: true));
+        Assert.Equal(8, VoiceThreads.For(8, fastMaths: false));
+        Assert.Equal(8, VoiceThreads.For(16, fastMaths: false));
+        Assert.Equal(4, VoiceThreads.For(4, fastMaths: false));
+    }
+
     [Fact]
     public void A_line_is_split_into_sentences()
     {
@@ -553,10 +390,10 @@ public class SentenceTests
     }
 
     [Fact]
-    public void The_full_model_is_the_default_because_it_speaks_sooner()
+    public void Nano_is_the_default_because_it_speaks_soonest()
     {
-        Assert.Equal(KokoroModels.HighQuality.Id, new VoiceSettings().Model);
-        Assert.Same(KokoroModels.HighQuality, KokoroModels.All[0]);
+        Assert.Equal(KittenModels.Nano.Id, new VoiceSettings().Model);
+        Assert.Equal(VoiceSettings.KittenEngineId, new VoiceSettings().Engine);
     }
 }
 
@@ -566,7 +403,7 @@ public class PhraseStoreTests
     public void A_kept_phrase_reads_back_the_same()
     {
         using var dir = new TempDir();
-        var file = Path.Combine(dir.Path, "phrases", PhraseStore.FileName("standard|af_heart|1.00|Hello"));
+        var file = Path.Combine(dir.Path, "phrases", PhraseStore.FileName("nano|bella|1.00|Hello"));
         PhraseStore.Write(file, new SpeechAudio([0.1f, -0.2f, 0.3f], 24000));
         var back = PhraseStore.Read(file)!;
         Assert.Equal(24000, back.SampleRate);

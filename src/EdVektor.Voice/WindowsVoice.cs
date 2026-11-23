@@ -4,8 +4,8 @@ using System.Speech.Synthesis;
 namespace EdVektor.Voice;
 
 /// <summary>
-/// The voices Windows comes with (SAPI). They need no download, so they speak until Kokoro is downloaded,
-/// and whenever Kokoro cannot start. Elsewhere than Windows there are none.
+/// The voices Windows comes with (SAPI). They need no download, so they speak until KittenTTS is downloaded,
+/// and whenever KittenTTS cannot start. Elsewhere than Windows there are none.
 /// </summary>
 public static class WindowsVoice
 {

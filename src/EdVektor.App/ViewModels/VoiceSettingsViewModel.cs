@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using EdVektor.App.Services;
 using EdVektor.Voice;
@@ -6,14 +5,17 @@ using EdVektor.Voice;
 namespace EdVektor.App.ViewModels;
 
 /// <summary>
-/// Settings › Voice: Piper, Kokoro or the Windows voice, the downloads (with progress), every voice with a play button,
-/// speed and volume, and own voices mixed from Kokoro's. Everything is saved at once and kept between runs.
+/// Settings › Voice: KittenTTS or the Windows voice, the download (with progress), every voice with a play button,
+/// speed and volume, and how to get Windows' natural voices. Everything is saved at once and kept between runs.
 /// Only the voice itself: spoken alerts come later.
 /// </summary>
 public sealed class VoiceSettingsViewModel : ObservableObject
 {
-    /// <summary>Kokoro's own page where every voice can be tried in the browser, before anything is downloaded.</summary>
-    public const string TryOnlineUrl = "https://huggingface.co/spaces/hexgrad/Kokoro-TTS";
+    /// <summary>
+    /// NaturalVoiceSAPIAdapter (free, open source): makes Windows' natural voices (Aria, Jenny, Guy, Sonia...) show up
+    /// as ordinary Windows voices, so the app can speak with them. They are quick even on older CPUs.
+    /// </summary>
+    public const string NaturalVoicesAdapterUrl = "https://github.com/gexgd0419/NaturalVoiceSAPIAdapter";
 
     private readonly VoiceService _voice;
     private readonly SettingsStore _store;
@@ -26,10 +28,8 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     private string _downloadText = "";
     private string? _downloadError;
     private string? _note;
+    private string? _timing;
     private VoiceState _busy;
-    private string? _editing;
-    private string _draftName;
-    private string? _draftError;
     private IReadOnlyList<string> _windowsVoices = [];
     private bool _warmed;
 
@@ -39,22 +39,12 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         _store = store;
         _saveLater = new Debounce(TimeSpan.FromMilliseconds(400), store.Save);
 
-        Models = KokoroModels.All.Select(m => new ModelOptionViewModel(m, this)).ToList();
-        Voices = KokoroVoices.All.Select(v => new VoiceRowViewModel(v, this)).ToList();
-        AmericanFemale = Voices.Where(v => v.Voice is { Accent: VoiceAccent.American, Female: true }).ToList();
-        AmericanMale = Voices.Where(v => v.Voice is { Accent: VoiceAccent.American, Female: false }).ToList();
-        BritishFemale = Voices.Where(v => v.Voice is { Accent: VoiceAccent.British, Female: true }).ToList();
-        BritishMale = Voices.Where(v => v.Voice is { Accent: VoiceAccent.British, Female: false }).ToList();
-        PiperRows = PiperVoices.All.Select(v => new PiperRowViewModel(v, this)).ToList();
-        OwnVoices = new ObservableCollection<OwnVoiceRowViewModel>(S.Mixes.Select(m => new OwnVoiceRowViewModel(m, this)));
+        Models = KittenModels.All.Select(m => new ModelOptionViewModel(m, this)).ToList();
+        Voices = KittenVoices.All.Select(v => new VoiceRowViewModel(v, this)).ToList();
+        Female = Voices.Where(v => v.Voice.Female).ToList();
+        Male = Voices.Where(v => !v.Voice.Female).ToList();
 
-        var draft = S.Draft ?? NewDraft();
-        S.Draft = draft;
-        _draftName = draft.Name;
-        DraftParts = new ObservableCollection<MixPartViewModel>(draft.Parts.Select(p => new MixPartViewModel(p, this)));
-
-        UsePiperCommand = new RelayCommand(() => SetEngine(VoiceSettings.PiperEngineId));
-        UseKokoroCommand = new RelayCommand(() => SetEngine(VoiceSettings.KokoroEngineId));
+        UseKittenCommand = new RelayCommand(() => SetEngine(VoiceSettings.KittenEngineId));
         UseWindowsCommand = new RelayCommand(() => SetEngine(VoiceSettings.WindowsEngineId));
         DownloadCommand = new RelayCommand(Download);
         CancelDownloadCommand = new RelayCommand(() => _download?.Cancel());
@@ -64,26 +54,26 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         ResetSampleCommand = new RelayCommand(() => SampleText = VoiceSettings.DefaultSample);
         ResetSpeedCommand = new RelayCommand(() => Speed = 1);
         PlayWindowsCommand = new RelayCommand(() => Speak(new VoiceChoice.Windows(S.WindowsVoice), WindowsRow));
-        AddPartCommand = new RelayCommand(AddPart);
-        TryDraftCommand = new RelayCommand(() => Speak(new VoiceChoice.Draft(S.Draft!.Clone()), DraftRow));
-        SaveDraftCommand = new RelayCommand(SaveDraft);
-        NewDraftCommand = new RelayCommand(StartNewDraft);
+        RefreshWindowsVoicesCommand = new RelayCommand(ListWindowsVoices);
 
-        voice.Removed += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            RaiseInstall();
-            foreach (var p in PiperRows) p.RaiseInstall();
-        });
+        voice.Removed += (_, _) => Dispatcher.UIThread.Post(RaiseInstall);
         voice.StateChanged += (_, state) => Dispatcher.UIThread.Post(() => Busy = state);
     }
 
     private VoiceSettings S => _voice.Settings;
 
-    /// <summary>Called when the page is first shown: lists the Windows voices and starts Kokoro, both off the UI thread.</summary>
+    /// <summary>Called when the page is first shown: lists the Windows voices and starts KittenTTS, both off the UI thread.</summary>
     public void WarmUp()
     {
         if (_warmed) return;
         _warmed = true;
+        ListWindowsVoices();
+        _ = _voice.KeepReadyAsync();
+    }
+
+    /// <summary>Lists the installed Windows voices again (after new ones are installed), off the UI thread.</summary>
+    private void ListWindowsVoices()
+    {
         _ = Task.Run(() =>
         {
             var names = WindowsVoice.Installed();
@@ -93,28 +83,21 @@ public sealed class VoiceSettingsViewModel : ObservableObject
                 OnPropertyChanged(nameof(WindowsVoices));
                 OnPropertyChanged(nameof(SelectedWindowsVoice));
                 OnPropertyChanged(nameof(HasWindowsVoices));
+                OnPropertyChanged(nameof(WindowsVoiceCount));
             });
         });
-        _ = _voice.KeepReadyAsync();
     }
 
     // ---- Engine ----
 
-    public RelayCommand UsePiperCommand { get; }
-    public RelayCommand UseKokoroCommand { get; }
+    public RelayCommand UseKittenCommand { get; }
     public RelayCommand UseWindowsCommand { get; }
-    public bool IsPiper => S.Engine == VoiceSettings.PiperEngineId;
-    public bool IsKokoro => S.Engine == VoiceSettings.KokoroEngineId;
+    public bool IsKitten => S.Engine == VoiceSettings.KittenEngineId;
+    public bool IsWindows => S.Engine == VoiceSettings.WindowsEngineId;
 
     /// <summary>The chosen engine can speak (downloaded, or the Windows voice).</summary>
-    public bool EngineReady => _voice.Current() switch
-    {
-        VoiceChoice.Piper p => _voice.PiperInstalled(p.Voice),
-        VoiceChoice.Windows => true,
-        _ => Installed,
-    };
+    public bool EngineReady => IsWindows || Installed;
     public bool EngineNotReady => !EngineReady;
-    public bool IsWindows => S.Engine == VoiceSettings.WindowsEngineId;
 
     /// <summary>What speaks now, in one line.</summary>
     public string EngineStatus
@@ -122,27 +105,18 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         get
         {
             if (IsWindows) return $"The Windows voice speaks ({S.WindowsVoice ?? "Windows' default voice"}).";
-            if (_voice.Current() is VoiceChoice.Piper p)
-            {
-                if (_voice.PiperInstalled(p.Voice)) return $"Piper speaks, with {CurrentVoiceName}.";
-                return WindowsVoice.IsAvailable
-                    ? $"The Piper voice {p.Voice.Name} is not downloaded yet. Until it is, the Windows voice speaks."
-                    : $"The Piper voice {p.Voice.Name} is not downloaded yet, so nothing can speak until it is.";
-            }
             if (!Installed)
                 return WindowsVoice.IsAvailable
-                    ? "Kokoro is not downloaded yet. Until it is, the Windows voice speaks."
-                    : "Kokoro is not downloaded yet. There is no Windows voice on this system, so nothing can speak until it is.";
-            return $"Kokoro speaks, with {CurrentVoiceName}.";
+                    ? "KittenTTS is not downloaded yet. Until it is, the Windows voice speaks."
+                    : "KittenTTS is not downloaded yet. There is no Windows voice on this system, so nothing can speak until it is.";
+            return $"KittenTTS speaks, with {CurrentVoiceName}.";
         }
     }
 
     public string CurrentVoiceName =>
         _voice.Current() switch
         {
-            VoiceChoice.Kokoro k => $"{k.Voice.Name} ({k.Voice.Description})",
-            VoiceChoice.Piper p => $"{p.Voice.Name} ({p.Voice.Description})",
-            VoiceChoice.Own o => $"{o.Name} (own voice)",
+            VoiceChoice.Kitten k => $"{k.Voice.Name} ({k.Voice.Description})",
             _ => "the Windows voice",
         };
 
@@ -154,27 +128,24 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         RaiseEngine();
     }
 
-    /// <summary>After any change to which voice speaks: the ready Kokoro follows it in the background.</summary>
+    /// <summary>After any change to which voice speaks: KittenTTS follows it in the background.</summary>
     private void RaiseEngine()
     {
         _ = _voice.KeepReadyAsync();
-        OnPropertyChanged(nameof(IsPiper));
-        OnPropertyChanged(nameof(IsKokoro));
+        OnPropertyChanged(nameof(IsKitten));
         OnPropertyChanged(nameof(IsWindows));
         OnPropertyChanged(nameof(EngineStatus));
         OnPropertyChanged(nameof(EngineReady));
         OnPropertyChanged(nameof(EngineNotReady));
         OnPropertyChanged(nameof(CurrentVoiceName));
-        foreach (var p in PiperRows) p.RaiseCurrent();
         foreach (var v in Voices) v.RaiseCurrent();
-        foreach (var o in OwnVoices) o.RaiseCurrent();
     }
 
-    // ---- Kokoro download ----
+    // ---- KittenTTS download ----
 
     public IReadOnlyList<ModelOptionViewModel> Models { get; }
-    public KokoroModel Model => _voice.Model;
-    public bool Installed => _voice.KokoroInstalled;
+    public KittenModel Model => _voice.Model;
+    public bool Installed => _voice.KittenInstalled;
     public bool NotInstalled => !Installed;
     public bool CanDownload => !Installed && !IsDownloading;
     public string InstalledText => Installed
@@ -183,7 +154,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
 
     public string DownloadButtonText => $"Download {Model.Title} ({Model.SizeText})";
 
-    internal void SelectModel(KokoroModel model)
+    internal void SelectModel(KittenModel model)
     {
         if (IsDownloading || model.Id == S.Model) return;
         S.Model = model.Id;
@@ -221,7 +192,6 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         {
             await _voice.InstallAsync(progress, _download.Token);
             Note = null;
-            _ = _voice.KeepReadyAsync();
         }
         catch (OperationCanceledException)
         {
@@ -289,12 +259,11 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     public string? Note { get => _note; private set { if (Set(ref _note, value)) OnPropertyChanged(nameof(HasNote)); } }
     public bool HasNote => Note is not null;
 
-    /// <summary>How quickly the last line started, so it is easy to see that the voice is ready.</summary>
+    /// <summary>How quickly the last line started, and where the wait went.</summary>
     public string? Timing { get => _timing; private set { if (Set(ref _timing, value)) OnPropertyChanged(nameof(HasTiming)); } }
     public bool HasTiming => _timing is not null;
-    private string? _timing;
 
-    /// <summary>Kokoro is starting or working out the sound (the first line after start takes a moment).</summary>
+    /// <summary>KittenTTS is starting or working out the sound.</summary>
     public VoiceState Busy
     {
         get => _busy;
@@ -306,7 +275,6 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>Loading: Kokoro reads its model (a new voice of the other accent, a new mix, or the first time). Thinking: a new line.</summary>
     public string BusyText => _busy switch
     {
         VoiceState.Loading => "Loading the voice…",
@@ -318,7 +286,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
 
     // ---- On / off ----
 
-    /// <summary>The voice is on: the voice in use is loaded at start and kept ready to speak at once.</summary>
+    /// <summary>The voice is on: KittenTTS is loaded at start and kept ready to speak at once.</summary>
     public bool Enabled
     {
         get => S.Enabled;
@@ -334,7 +302,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     }
 
     public string EnabledText => S.Enabled
-        ? "On: the voice in use is loaded when the app starts and kept ready, so it speaks at once. Only choosing another voice or making a mix takes a moment."
+        ? "On: KittenTTS is loaded when the app starts and kept ready, so it speaks at once, with any of its voices."
         : "Off: nothing is kept in memory and the app does not speak. You can still try voices here.";
 
     public bool IsPlaying => _playingRow is not null;
@@ -385,12 +353,11 @@ public sealed class VoiceSettingsViewModel : ObservableObject
 
     public string VolumeText => $"{Math.Round(S.Volume * 100):0} %";
 
-    // Markers for the rows that are not voices in a list (the play buttons of the Windows voice and the editor).
-    private static readonly object WindowsRow = new(), DraftRow = new(), CurrentRow = new();
+    // Markers for the play buttons that are not voices in a list.
+    private static readonly object WindowsRow = new(), CurrentRow = new();
 
     public bool IsPlayingCurrent => _playingRow == CurrentRow;
     public bool IsPlayingWindows => _playingRow == WindowsRow;
-    public bool IsPlayingDraft => _playingRow == DraftRow;
 
     /// <summary>Speaks the sample line; a second press on the same play button stops it.</summary>
     internal async void Speak(VoiceChoice? choice, object? row)
@@ -434,60 +401,41 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         if (_playingRow == row) return;
         var old = _playingRow;
         _playingRow = row;
-        (old as IPlayRow)?.RaisePlaying();
-        (row as IPlayRow)?.RaisePlaying();
+        (old as VoiceRowViewModel)?.RaisePlaying();
+        (row as VoiceRowViewModel)?.RaisePlaying();
         OnPropertyChanged(nameof(IsPlaying));
         OnPropertyChanged(nameof(IsPlayingCurrent));
         OnPropertyChanged(nameof(IsPlayingWindows));
-        OnPropertyChanged(nameof(IsPlayingDraft));
     }
 
     internal bool IsRowPlaying(object row) => _playingRow == row;
 
-    // ---- Piper voices ----
-
-    public IReadOnlyList<PiperRowViewModel> PiperRows { get; }
-
-    internal bool IsPiperCurrent(PiperVoice voice) => IsPiper && S.PiperVoice == voice.Id;
-
-    internal void UsePiper(PiperVoice voice)
+    /// <summary>"Started speaking 0.6 s after the press: thinking 0.5 s for 1.7 s of speech."</summary>
+    internal static string? TimingText(SpeakOutcome outcome)
     {
-        S.PiperVoice = voice.Id;
-        S.Engine = VoiceSettings.PiperEngineId;
-        _store.Save();
-        RaiseEngine();
+        if (outcome.FirstSound is not { } t) return null;
+        var text = $"Started speaking {t.TotalSeconds:0.0} s after the press";
+        if (!outcome.ByKitten) return text + ".";
+        if (outcome.FromMemory) return text + " (said before, from memory).";
+        var parts = new List<string>();
+        if (outcome.Loading >= TimeSpan.FromMilliseconds(50)) parts.Add($"loading {outcome.Loading.TotalSeconds:0.0} s");
+        parts.Add($"thinking {outcome.Thinking.TotalSeconds:0.0} s for {outcome.FirstPart.TotalSeconds:0.0} s of speech");
+        return $"{text}: {string.Join(", ", parts)}.";
     }
 
-    internal VoiceService VoiceService => _voice;
-
-    internal void PiperInstallChanged()
-    {
-        OnPropertyChanged(nameof(EngineStatus));
-        OnPropertyChanged(nameof(EngineReady));
-        OnPropertyChanged(nameof(EngineNotReady));
-    }
-
-    internal void StopForRemove() => StopSpeaking();
-
-    internal void SetNote(string? note) => Note = note;
-
-    // ---- Kokoro voices ----
+    // ---- KittenTTS voices ----
 
     public IReadOnlyList<VoiceRowViewModel> Voices { get; }
-    public IReadOnlyList<VoiceRowViewModel> AmericanFemale { get; }
-    public IReadOnlyList<VoiceRowViewModel> AmericanMale { get; }
-    public IReadOnlyList<VoiceRowViewModel> BritishFemale { get; }
-    public IReadOnlyList<VoiceRowViewModel> BritishMale { get; }
+    public IReadOnlyList<VoiceRowViewModel> Female { get; }
+    public IReadOnlyList<VoiceRowViewModel> Male { get; }
 
-    internal bool IsCurrent(string voiceSetting) => IsKokoro && S.Voice == voiceSetting;
+    internal bool IsCurrent(KittenVoice voice) => IsKitten && S.Voice == voice.Id;
 
-    internal void Use(string voiceSetting)
+    internal void Use(KittenVoice voice)
     {
-        S.Voice = voiceSetting;
-        if (S.Engine != VoiceSettings.KokoroEngineId) S.Engine = VoiceSettings.KokoroEngineId;
+        S.Voice = voice.Id;
+        S.Engine = VoiceSettings.KittenEngineId;
         _store.Save();
-        foreach (var v in Voices) v.RaiseCurrent();
-        foreach (var o in OwnVoices) o.RaiseCurrent();
         RaiseEngine();
     }
 
@@ -498,6 +446,13 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     public const string WindowsDefault = "Windows' default voice";
     public IReadOnlyList<string> WindowsVoices => [WindowsDefault, .. _windowsVoices];
     public RelayCommand PlayWindowsCommand { get; }
+    public RelayCommand RefreshWindowsVoicesCommand { get; }
+    public string WindowsVoiceCount => _windowsVoices.Count switch
+    {
+        0 => "No Windows voices found.",
+        1 => "1 Windows voice found.",
+        var n => $"{n} Windows voices found.",
+    };
 
     public string SelectedWindowsVoice
     {
@@ -513,182 +468,12 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         }
     }
 
-    // ---- Own voices ----
-
-    public ObservableCollection<OwnVoiceRowViewModel> OwnVoices { get; }
-    public bool HasOwnVoices => OwnVoices.Count > 0;
-    public string OwnVoicesHint => $"{OwnVoices.Count} of {KokoroVoices.MaxMixes} own voices.";
-
-    internal void EditMix(VoiceMix mix)
-    {
-        _editing = mix.Name;
-        LoadDraft(mix.Clone());
-    }
-
-    internal void DeleteMix(OwnVoiceRowViewModel row)
-    {
-        StopSpeaking();
-        S.Mixes.Remove(row.Mix);
-        OwnVoices.Remove(row);
-        if (S.Voice == VoiceSettings.MixPrefix + row.Mix.Name) S.Voice = KokoroVoices.DefaultVoice;
-        if (_editing == row.Mix.Name) _editing = null;
-        _store.Save();
-        foreach (var v in Voices) v.RaiseCurrent();
-        RaiseOwn();
-        RaiseEngine();
-    }
-
-    private void RaiseOwn()
-    {
-        OnPropertyChanged(nameof(HasOwnVoices));
-        OnPropertyChanged(nameof(OwnVoicesHint));
-        OnPropertyChanged(nameof(EditorTitle));
-        OnPropertyChanged(nameof(SaveDraftText));
-    }
-
-    // ---- The mix editor ----
-
-    public ObservableCollection<MixPartViewModel> DraftParts { get; }
-    public RelayCommand AddPartCommand { get; }
-    public RelayCommand TryDraftCommand { get; }
-    public RelayCommand SaveDraftCommand { get; }
-    public RelayCommand NewDraftCommand { get; }
-
-    public string EditorTitle => _editing is null ? "Make your own voice" : $"Edit {_editing}";
-    public string SaveDraftText => _editing is null ? "Save as own voice" : "Save changes";
-    public bool CanAddPart => DraftParts.Count < 4;
-
-    public string DraftName
-    {
-        get => _draftName;
-        set
-        {
-            if (!Set(ref _draftName, value ?? "")) return;
-            S.Draft!.Name = _draftName;
-            DraftError = null;
-            _saveLater.Later();
-        }
-    }
-
-    public string? DraftError { get => _draftError; private set { if (Set(ref _draftError, value)) OnPropertyChanged(nameof(HasDraftError)); } }
-    public bool HasDraftError => DraftError is not null;
-
-    public string DraftRecipe => S.Draft!.IsUsable ? S.Draft.Recipe : "Give at least one voice a share above 0.";
-
-    internal void DraftChanged()
-    {
-        foreach (var p in DraftParts) p.RaiseShare();
-        OnPropertyChanged(nameof(DraftRecipe));
-        OnPropertyChanged(nameof(CanAddPart));
-        DraftError = null;
-        _saveLater.Later();
-    }
-
-    private void AddPart()
-    {
-        if (!CanAddPart) return;
-        var used = DraftParts.Select(p => p.Part.Voice).ToHashSet();
-        var next = KokoroVoices.ByGrade().FirstOrDefault(v => !used.Contains(v.Id)) ?? KokoroVoices.All[0];
-        var part = new VoiceMixPart { Voice = next.Id, Weight = 50 };
-        S.Draft!.Parts.Add(part);
-        DraftParts.Add(new MixPartViewModel(part, this));
-        DraftChanged();
-    }
-
-    internal void RemovePart(MixPartViewModel row)
-    {
-        S.Draft!.Parts.Remove(row.Part);
-        DraftParts.Remove(row);
-        DraftChanged();
-    }
-
-    private void SaveDraft()
-    {
-        var name = DraftName.Trim();
-        var draft = S.Draft!;
-        if (name.Length == 0) { DraftError = "Give the voice a name."; return; }
-        if (!draft.IsUsable) { DraftError = "Give at least one voice a share above 0."; return; }
-        if (S.Mixes.Any(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && m.Name != _editing))
-        {
-            DraftError = $"There is already an own voice called {name}.";
-            return;
-        }
-
-        var mix = draft.Clone();
-        mix.Name = name;
-        var at = _editing is null ? -1 : S.Mixes.FindIndex(m => m.Name == _editing);
-        if (at >= 0)
-        {
-            var wasCurrent = S.Voice == VoiceSettings.MixPrefix + _editing;
-            S.Mixes[at] = mix;
-            OwnVoices[at] = new OwnVoiceRowViewModel(mix, this);
-            if (wasCurrent) S.Voice = VoiceSettings.MixPrefix + name;
-        }
-        else
-        {
-            if (S.Mixes.Count >= KokoroVoices.MaxMixes)
-            {
-                DraftError = $"There is room for {KokoroVoices.MaxMixes} own voices. Delete one to make room.";
-                return;
-            }
-            S.Mixes.Add(mix);
-            OwnVoices.Add(new OwnVoiceRowViewModel(mix, this));
-        }
-        _editing = name;
-        DraftName = name;
-        _store.Save();
-        RaiseOwn();
-        RaiseEngine();
-    }
-
-    private void StartNewDraft()
-    {
-        _editing = null;
-        LoadDraft(NewDraft());
-    }
-
-    private void LoadDraft(VoiceMix draft)
-    {
-        S.Draft = draft;
-        _draftName = draft.Name;
-        OnPropertyChanged(nameof(DraftName));
-        DraftParts.Clear();
-        foreach (var p in draft.Parts) DraftParts.Add(new MixPartViewModel(p, this));
-        DraftError = null;
-        DraftChanged();
-        RaiseOwn();
-    }
-
-    /// <summary>"Started speaking 0.6 s after the press: thinking 0.5 s for 1.7 s of speech."</summary>
-    internal static string? TimingText(SpeakOutcome outcome)
-    {
-        if (outcome.FirstSound is not { } t) return null;
-        var text = $"Started speaking {t.TotalSeconds:0.0} s after the press";
-        if (!outcome.ByModel) return text + ".";
-        if (outcome.FromMemory) return text + " (said before, from memory).";
-        var parts = new List<string>();
-        if (outcome.Loading >= TimeSpan.FromMilliseconds(50)) parts.Add($"loading {outcome.Loading.TotalSeconds:0.0} s");
-        parts.Add($"thinking {outcome.Thinking.TotalSeconds:0.0} s for {outcome.FirstPart.TotalSeconds:0.0} s of speech");
-        return $"{text}: {string.Join(", ", parts)}.";
-    }
-
-    private static VoiceMix NewDraft() => new()
-    {
-        Name = "",
-        Parts = [new() { Voice = "af_heart", Weight = 60 }, new() { Voice = "bm_george", Weight = 40 }],
-    };
 }
 
-/// <summary>A row with a play button that shows when it is playing.</summary>
-internal interface IPlayRow
+/// <summary>A KittenTTS download to choose: Nano, Micro or Mini.</summary>
+public sealed class ModelOptionViewModel(KittenModel model, VoiceSettingsViewModel owner) : ObservableObject
 {
-    void RaisePlaying();
-}
-
-/// <summary>A Kokoro download to choose: Fast or Small.</summary>
-public sealed class ModelOptionViewModel(KokoroModel model, VoiceSettingsViewModel owner) : ObservableObject
-{
-    public KokoroModel Model { get; } = model;
+    public KittenModel Model { get; } = model;
     public string Title => $"{Model.Title} · {Model.SizeText}";
     public string Description => Model.Description;
     public bool IsSelected => owner.Model.Id == Model.Id;
@@ -697,212 +482,26 @@ public sealed class ModelOptionViewModel(KokoroModel model, VoiceSettingsViewMod
     internal void Raise() => OnPropertyChanged(nameof(IsSelected));
 }
 
-/// <summary>One Piper voice: its own download (with progress), play, use and remove.</summary>
-public sealed class PiperRowViewModel : ObservableObject, IPlayRow
-{
-    private readonly VoiceSettingsViewModel _owner;
-    private CancellationTokenSource? _download;
-    private bool _isDownloading;
-    private double _fraction;
-    private string _progressText = "";
-    private string? _error;
-
-    public PiperRowViewModel(PiperVoice voice, VoiceSettingsViewModel owner)
-    {
-        Voice = voice;
-        _owner = owner;
-        PlayCommand = new RelayCommand(() => owner.Speak(new VoiceChoice.Piper(voice), this));
-        UseCommand = new RelayCommand(() => owner.UsePiper(voice));
-        DownloadCommand = new RelayCommand(Download);
-        CancelCommand = new RelayCommand(() => _download?.Cancel());
-        RemoveCommand = new RelayCommand(Remove);
-    }
-
-    public PiperVoice Voice { get; }
-    public string Name => Voice.Name;
-    public string Description => Voice.Description;
-    public string Licence => Voice.Licence;
-    public string DownloadText => $"Download ({Voice.Download.SizeText})";
-    public bool IsInstalled => _owner.VoiceService.PiperInstalled(Voice);
-    public bool CanDownload => !IsInstalled && !IsDownloading;
-    public bool IsCurrent => _owner.IsPiperCurrent(Voice);
-    public bool CanUse => !IsCurrent;
-    public bool IsPlaying => _owner.IsRowPlaying(this);
-    public RelayCommand PlayCommand { get; }
-    public RelayCommand UseCommand { get; }
-    public RelayCommand DownloadCommand { get; }
-    public RelayCommand CancelCommand { get; }
-    public RelayCommand RemoveCommand { get; }
-
-    public bool IsDownloading { get => _isDownloading; private set { if (Set(ref _isDownloading, value)) RaiseInstall(); } }
-    public double Fraction { get => _fraction; private set => Set(ref _fraction, value); }
-    public string ProgressText { get => _progressText; private set => Set(ref _progressText, value); }
-    public string? Error { get => _error; private set { if (Set(ref _error, value)) OnPropertyChanged(nameof(HasError)); } }
-    public bool HasError => _error is not null;
-
-    private async void Download()
-    {
-        if (IsDownloading || IsInstalled) return;
-        Error = null;
-        Fraction = 0;
-        ProgressText = "Connecting…";
-        IsDownloading = true;
-        var cts = _download = new CancellationTokenSource();
-        var progress = new Progress<InstallProgress>(p =>
-        {
-            Fraction = p.Fraction;
-            ProgressText = VoiceSettingsViewModel.DescribeProgress(p);
-        });
-        try { await _owner.VoiceService.InstallPiperAsync(Voice, progress, cts.Token); }
-        catch (OperationCanceledException) { Error = "Stopped. Download again to go on from where it stopped."; }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException
-                                       or ICSharpCode.SharpZipLib.SharpZipBaseException or FormatException)
-        {
-            Error = $"The download failed: {ex.Message}";
-        }
-        finally
-        {
-            cts.Dispose();
-            _download = null;
-            IsDownloading = false;
-            _owner.PiperInstallChanged();
-        }
-    }
-
-    private async void Remove()
-    {
-        if (IsDownloading) return;
-        _owner.StopForRemove();
-        try { await _owner.VoiceService.RemovePiperAsync(Voice); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Error = $"Could not remove it: {ex.Message}"; }
-        RaiseInstall();
-        _owner.PiperInstallChanged();
-    }
-
-    internal void RaiseInstall()
-    {
-        OnPropertyChanged(nameof(IsInstalled));
-        OnPropertyChanged(nameof(CanDownload));
-    }
-
-    internal void RaiseCurrent()
-    {
-        OnPropertyChanged(nameof(IsCurrent));
-        OnPropertyChanged(nameof(CanUse));
-    }
-
-    public void RaisePlaying() => OnPropertyChanged(nameof(IsPlaying));
-}
-
-/// <summary>One Kokoro voice in the list.</summary>
-public sealed class VoiceRowViewModel : ObservableObject, IPlayRow
+/// <summary>One KittenTTS voice in the list.</summary>
+public sealed class VoiceRowViewModel : ObservableObject
 {
     private readonly VoiceSettingsViewModel _owner;
 
-    public VoiceRowViewModel(KokoroVoice voice, VoiceSettingsViewModel owner)
+    public VoiceRowViewModel(KittenVoice voice, VoiceSettingsViewModel owner)
     {
         Voice = voice;
         _owner = owner;
-        PlayCommand = new RelayCommand(() => owner.Speak(new VoiceChoice.Kokoro(voice), this));
-        UseCommand = new RelayCommand(() => owner.Use(voice.Id));
+        PlayCommand = new RelayCommand(() => owner.Speak(new VoiceChoice.Kitten(voice), this));
+        UseCommand = new RelayCommand(() => owner.Use(voice));
     }
 
-    public KokoroVoice Voice { get; }
+    public KittenVoice Voice { get; }
     public string Name => Voice.Name;
-    public string Grade => Voice.Grade;
-    public bool IsTopGrade => KokoroVoices.GradeRank(Voice.Grade) <= KokoroVoices.GradeRank("B-");
-    public string GradeTip => $"Kokoro's own rating of this voice: {Voice.Grade} (A is best, F is worst).";
-    public bool IsCurrent => _owner.IsCurrent(Voice.Id);
+    public bool IsCurrent => _owner.IsCurrent(Voice);
     public bool IsPlaying => _owner.IsRowPlaying(this);
     public RelayCommand PlayCommand { get; }
     public RelayCommand UseCommand { get; }
 
     internal void RaiseCurrent() => OnPropertyChanged(nameof(IsCurrent));
     public void RaisePlaying() => OnPropertyChanged(nameof(IsPlaying));
-}
-
-/// <summary>One own voice in the list.</summary>
-public sealed class OwnVoiceRowViewModel : ObservableObject, IPlayRow
-{
-    private readonly VoiceSettingsViewModel _owner;
-
-    public OwnVoiceRowViewModel(VoiceMix mix, VoiceSettingsViewModel owner)
-    {
-        Mix = mix;
-        _owner = owner;
-        PlayCommand = new RelayCommand(() => owner.Speak(new VoiceChoice.Own(mix.Name), this));
-        UseCommand = new RelayCommand(() => owner.Use(VoiceSettings.MixPrefix + mix.Name));
-        EditCommand = new RelayCommand(() => owner.EditMix(mix));
-        DeleteCommand = new RelayCommand(() => owner.DeleteMix(this));
-    }
-
-    public VoiceMix Mix { get; }
-    public string Name => Mix.Name;
-    public string Recipe => Mix.Recipe;
-    public bool IsCurrent => _owner.IsCurrent(VoiceSettings.MixPrefix + Mix.Name);
-    public bool IsPlaying => _owner.IsRowPlaying(this);
-    public RelayCommand PlayCommand { get; }
-    public RelayCommand UseCommand { get; }
-    public RelayCommand EditCommand { get; }
-    public RelayCommand DeleteCommand { get; }
-
-    internal void RaiseCurrent() => OnPropertyChanged(nameof(IsCurrent));
-    public void RaisePlaying() => OnPropertyChanged(nameof(IsPlaying));
-}
-
-/// <summary>One voice in the mix being edited, and its share.</summary>
-public sealed class MixPartViewModel : ObservableObject
-{
-    private readonly VoiceSettingsViewModel _owner;
-
-    public MixPartViewModel(VoiceMixPart part, VoiceSettingsViewModel owner)
-    {
-        Part = part;
-        _owner = owner;
-        RemoveCommand = new RelayCommand(() => owner.RemovePart(this));
-    }
-
-    public VoiceMixPart Part { get; }
-
-    public static IReadOnlyList<KokoroVoice> Choices { get; } = KokoroVoices.All;
-
-    public KokoroVoice? SelectedVoice
-    {
-        get => KokoroVoices.Find(Part.Voice);
-        set
-        {
-            if (value is null || value.Id == Part.Voice) return;
-            Part.Voice = value.Id;
-            OnPropertyChanged();
-            _owner.DraftChanged();
-        }
-    }
-
-    /// <summary>0 to 100; the shares are scaled to 100 % together.</summary>
-    public double Weight
-    {
-        get => Part.Weight;
-        set
-        {
-            var v = Math.Clamp(Math.Round(value), 0, 100);
-            if (Math.Abs(Part.Weight - v) < 1e-9) return;
-            Part.Weight = v;
-            OnPropertyChanged();
-            _owner.DraftChanged();
-        }
-    }
-
-    /// <summary>This voice's share of the whole mix.</summary>
-    public string ShareText
-    {
-        get
-        {
-            var total = _owner.DraftParts.Where(p => KokoroVoices.Find(p.Part.Voice) is not null).Sum(p => Math.Max(0, p.Part.Weight));
-            return total <= 0 ? "0 %" : $"{Math.Round(Math.Max(0, Part.Weight) / total * 100):0} %";
-        }
-    }
-
-    public RelayCommand RemoveCommand { get; }
-
-    internal void RaiseShare() => OnPropertyChanged(nameof(ShareText));
 }

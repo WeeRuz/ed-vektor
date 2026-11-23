@@ -45,7 +45,7 @@ public sealed class MainViewModel : ObservableObject
         SystemView = new SystemViewOption(settings);
         // The voice engine. Nothing is loaded until something is spoken (or the Voice page warms it up).
         Voice = new EdVektor.Voice.VoiceService(settings.Current.Voice, new EdVektor.Voice.ModelInstaller());
-        // With the voice on, Kokoro is loaded in the background soon after start and kept ready to speak at once.
+        // With the voice on, KittenTTS is loaded in the background soon after start and kept ready to speak at once.
         _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => Voice.KeepReadyAsync(), TaskScheduler.Default);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
@@ -78,7 +78,7 @@ public sealed class MainViewModel : ObservableObject
 
     public JournalService Journal { get; }
 
-    /// <summary>Speaks: Kokoro once it is downloaded, the Windows voice until then (Settings › Voice).</summary>
+    /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (Settings › Voice).</summary>
     public EdVektor.Voice.VoiceService Voice { get; }
 
     /// <summary>How systems are drawn on Exploration and Body (Settings).</summary>
