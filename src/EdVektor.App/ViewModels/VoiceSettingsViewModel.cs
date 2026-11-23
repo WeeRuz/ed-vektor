@@ -319,13 +319,13 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>1 is normal; the slider runs from 0.7 to 1.5.</summary>
+    /// <summary>1 is normal; the slider runs from 0.5 to 4 (Linus: some voices speak very slowly).</summary>
     public double Speed
     {
         get => S.Speed;
         set
         {
-            var v = Math.Round(Math.Clamp(value, 0.5, 2) * 20) / 20;
+            var v = Math.Round(Math.Clamp(value, 0.5, 4) * 20) / 20;
             if (Math.Abs(S.Speed - v) < 1e-9) return;
             S.Speed = v;
             OnPropertyChanged();
