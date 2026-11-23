@@ -49,6 +49,7 @@
     <DataTemplate DataType="vm:AccountsViewModel">
       <views:AccountsView />
     </DataTemplate>
+    <ui:CachedViewTemplate DataType="{x:Type vm:MarketDataViewModel}" ViewType="{x:Type views:MarketDataView}" />
     <DataTemplate DataType="vm:SettingsViewModel">
       <views:SettingsView />
     </DataTemplate>
