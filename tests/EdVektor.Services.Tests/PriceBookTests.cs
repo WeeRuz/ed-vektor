@@ -429,4 +429,39 @@ public class PriceBookTests
         Assert.Equal(["Home", "Here", "Neighbour"], nearRun.Stops.Select(s => s.Market.Station));
         Assert.Equal("gold", Assert.Single(nearRun.Stops[1].Buys).Symbol);
     }
+
+    [Fact]
+    public void The_book_counts_what_it_holds_and_removes_old_markets()
+    {
+        var book = new PriceBook();
+        var now = DateTimeOffset.Parse("2026-11-22T12:00:00Z");
+        book.OnFeed("commodity/3", Commodity(1, "Fresh", "Sol", "2026-11-22T11:30:00Z", ("gold", 9000, 8900, 500, 0)));
+        book.OnFeed("commodity/3", Commodity(2, "Week", "Sol", "2026-11-18T12:00:00Z", ("gold", 9000, 8900, 500, 0), ("beer", 100, 90, 50, 0)));
+        book.OnFeed("commodity/3", Commodity(3, "Ancient", "Sol", "2026-08-01T12:00:00Z", ("gold", 9000, 8900, 500, 0)));
+
+        var s = book.Stats(now);
+        Assert.Equal((3, 4L, 3), (s.Markets, s.Prices, s.Eddn));
+        Assert.Equal([1, 0, 1, 0, 1], s.Ages);
+        Assert.Equal(DateTimeOffset.Parse("2026-08-01T12:00:00Z"), s.Oldest);
+
+        var month = new PriceBookPrune(TimeSpan.FromDays(31));
+        Assert.Equal(1, book.CountPrune(month, now));
+        Assert.Equal(0, book.CountPrune(month with { CarriersOnly = true }, now));
+        Assert.Equal(1, book.Prune(month, now));
+        Assert.Null(book.Get(3));
+        Assert.Equal(2, book.MarketCount);
+    }
+
+    [Fact]
+    public void The_feed_counter_counts_per_schema_and_per_minute()
+    {
+        var c = new FeedCounter();
+        var t = DateTimeOffset.Parse("2026-11-22T12:00:00Z");
+        c.Count("https://eddn.edcd.io/schemas/commodity/3", true, t);
+        c.Count("commodity/3/test", false, t.AddSeconds(10));
+        c.Count("journal/1", false, t.AddSeconds(90));
+        Assert.Equal((3L, 1L), (c.Total, c.Used));
+        Assert.Equal(new SchemaCount("commodity/3", 2, 1), c.Schemas()[0]);
+        Assert.Equal(1, c.PerMinute(t.AddSeconds(100)));
+    }
 }

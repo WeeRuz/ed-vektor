@@ -243,6 +243,8 @@ ICONS = {
                        arc(13, 12, 3.5, -50, 50), arc(13, 12, 7, -50, 50)]),
     # Stop: a square (stop speaking)
     "Stop": rect(6.5, 6.5, 11, 11),
+    # MarketData: a stack of stored prices (a database drum)
+    "MarketData": "M5,6 A7,2.6 0 1 0 19,6 A7,2.6 0 1 0 5,6 M5,6 L5,18 A7,2.6 0 0 0 19,18 L19,6 M5,12 A7,2.6 0 0 0 19,12",
 }
 
 

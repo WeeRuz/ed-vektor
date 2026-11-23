@@ -23,6 +23,7 @@ public enum SectionId
     Statistics,
     Overlays,
     Accounts,
+    MarketData,
     Settings,
 }
 
@@ -85,6 +86,8 @@ public static class Sections
             "In-game overlays and how they look.", "overlays hud overlay in-game"),
         new(SectionId.Accounts, "Connections", "System", "Icon.Accounts",
             "EDSM, Inara, EDDN and Spansh connections.", "accounts sync edsm inara eddn spansh upload api key"),
+        new(SectionId.MarketData, "Market data", "System", "Icon.MarketData",
+            "The price book behind Market: what it holds, how old it is, the live feed, and tidying it.", "database feed eddn prices price book market data storage cache"),
         new(SectionId.Settings, "Settings", "System", "Icon.Settings",
             "Journal folder, appearance, behaviour and the voice.", "preferences options journal folder path voice speech tts kokoro"),
     ];

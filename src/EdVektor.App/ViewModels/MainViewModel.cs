@@ -68,6 +68,7 @@ public sealed class MainViewModel : ObservableObject
         // background and are ready when opened.
         PageFor(Item(SectionId.Discoveries));
         PageFor(Item(SectionId.Market));
+        PageFor(Item(SectionId.MarketData));
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
@@ -369,6 +370,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
+                SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };
