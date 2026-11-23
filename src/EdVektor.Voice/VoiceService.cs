@@ -18,7 +18,7 @@ public sealed class VoiceSettings
     public string Engine { get; set; } = KokoroEngineId;
 
     /// <summary>Which Kokoro download: "standard" or "full" (see <see cref="KokoroModels"/>).</summary>
-    public string Model { get; set; } = KokoroModels.Standard.Id;
+    public string Model { get; set; } = KokoroModels.HighQuality.Id;
 
     /// <summary>The Kokoro voice ("af_heart"), or an own voice as "mix:" and its name.</summary>
     public string Voice { get; set; } = KokoroVoices.DefaultVoice;
@@ -89,6 +89,18 @@ public sealed record SpeakOutcome(bool ByKokoro, string? Note)
 {
     /// <summary>How long from asking until the sound started.</summary>
     public TimeSpan? FirstSound { get; init; }
+
+    /// <summary>Of <see cref="FirstSound"/>: reading the model first (zero when Kokoro was ready).</summary>
+    public TimeSpan Loading { get; init; }
+
+    /// <summary>Of <see cref="FirstSound"/>: Kokoro working out the first part.</summary>
+    public TimeSpan Thinking { get; init; }
+
+    /// <summary>How long the first part is when spoken (compare with <see cref="Thinking"/>).</summary>
+    public TimeSpan FirstPart { get; init; }
+
+    /// <summary>The first part came from memory or the kept phrases, not from Kokoro.</summary>
+    public bool FromMemory { get; init; }
 }
 
 /// <summary>
@@ -224,8 +236,13 @@ public sealed class VoiceService : IDisposable
                 {
                     try
                     {
-                        await SpeakKokoroAsync(text, choice, plan, keep, token, clock).ConfigureAwait(false);
-                        return new(true, null) { FirstSound = _firstSound };
+                        var timing = new PartTiming();
+                        await SpeakKokoroAsync(text, choice, plan, keep, token, clock, timing).ConfigureAwait(false);
+                        return new(true, null)
+                        {
+                            FirstSound = _firstSound, Loading = timing.Loading, Thinking = timing.Thinking,
+                            FirstPart = timing.Length, FromMemory = timing.FromMemory,
+                        };
                     }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception ex) when (ex is not OutOfMemoryException and not KokoroMidLineException)
@@ -237,22 +254,7 @@ public sealed class VoiceService : IDisposable
             }
 
             var name = choice is VoiceChoice.Windows w ? w.Name : _settings.WindowsVoice;
-            var wav = await Task.Run(async () =>
-            {
-                await _worker.WaitAsync(token).ConfigureAwait(false);
-                try
-                {
-                    State = VoiceState.Thinking;
-                    var bytes = WindowsVoice.Synthesize(text, name, _settings.Speed);
-                    Wav.Scale(bytes, _settings.Volume);
-                    return bytes;
-                }
-                finally { _worker.Release(); }
-            }, token).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            State = VoiceState.Speaking;
-            var first = clock.Elapsed;
-            await _audio.PlayAsync(wav, token).ConfigureAwait(false);
+            var first = await SpeakWindowsAsync(text, name, token, clock).ConfigureAwait(false);
             return new(false, note) { FirstSound = first };
         }
         finally
@@ -265,17 +267,56 @@ public sealed class VoiceService : IDisposable
         }
     }
 
+    /// <summary>The Windows voice, sentence by sentence like Kokoro: the next one is made while this one plays.</summary>
+    private async Task<TimeSpan?> SpeakWindowsAsync(string text, string? name, CancellationToken ct, System.Diagnostics.Stopwatch clock)
+    {
+        var parts = Sentences.Split(text, firstShort: true);
+        Task<byte[]> Render(string part) => Task.Run(async () =>
+        {
+            await _worker.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                if (State != VoiceState.Speaking) State = VoiceState.Thinking;
+                var bytes = WindowsVoice.Synthesize(part, name, _settings.Speed);
+                Wav.Scale(bytes, _settings.Volume);
+                return bytes;
+            }
+            finally { _worker.Release(); }
+        }, ct);
+
+        TimeSpan? first = null;
+        var next = Render(parts[0]);
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var wav = await next.ConfigureAwait(false);
+            if (i + 1 < parts.Count) next = Render(parts[i + 1]);
+            ct.ThrowIfCancellationRequested();
+            State = VoiceState.Speaking;
+            first ??= clock.Elapsed;
+            await _audio.PlayAsync(wav, ct).ConfigureAwait(false);
+        }
+        return first;
+    }
+
     /// <summary>Kokoro failed after it had started speaking: not a reason to say it all again with the Windows voice.</summary>
     private sealed class KokoroMidLineException(Exception inner) : Exception(inner.Message, inner);
 
     /// <summary>Sentence by sentence: the next one is worked out while this one is spoken.</summary>
     private TimeSpan? _firstSound;
 
-    private async Task SpeakKokoroAsync(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct,
-        System.Diagnostics.Stopwatch clock)
+    /// <summary>Where the time before the first sound went.</summary>
+    private sealed class PartTiming
     {
-        var parts = Sentences.Split(text);
-        var next = Task.Run(() => RenderPart(parts[0], choice, plan, keep, ct), ct);
+        public TimeSpan Loading, Thinking, Length;
+        public bool FromMemory = true;
+    }
+
+    private async Task SpeakKokoroAsync(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct,
+        System.Diagnostics.Stopwatch clock, PartTiming timing)
+    {
+        var parts = Sentences.Split(text, firstShort: true);
+        var next = Task.Run(() => RenderPart(parts[0], choice, plan, keep, ct, timing), ct);
         for (var i = 0; i < parts.Count; i++)
         {
             SpeechAudio audio;
@@ -284,6 +325,7 @@ public sealed class VoiceService : IDisposable
             {
                 throw new KokoroMidLineException(ex);
             }
+            if (i == 0) timing.Length = audio.Duration;
             var last = i == parts.Count - 1;
             if (!last)
             {
@@ -383,7 +425,8 @@ public sealed class VoiceService : IDisposable
     }
 
     /// <summary>The sound of one sentence: from memory, from disk (kept phrases) or worked out by Kokoro.</summary>
-    private SpeechAudio RenderPart(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct)
+    private SpeechAudio RenderPart(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct,
+        PartTiming? timing = null)
     {
         var speed = (float)_settings.Speed;
         var key = $"{Model.Id}|{plan.Key}|{speed:0.00}|{text}";
@@ -404,9 +447,18 @@ public sealed class VoiceService : IDisposable
         try
         {
             ct.ThrowIfCancellationRequested();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             var engine = EngineFor(plan);
-            State = VoiceState.Thinking;
+            var loaded = watch.Elapsed;
+            // The next sentence is made while one plays: still "Speaking" then.
+            if (State != VoiceState.Speaking) State = VoiceState.Thinking;
             var audio = engine.Synthesize(text, plan.Slot, speed);
+            if (timing is not null)
+            {
+                timing.Loading = loaded;
+                timing.Thinking = watch.Elapsed - loaded;
+                timing.FromMemory = false;
+            }
             Remember(key, audio);
             if (keep) PhraseStore.Write(phraseFile, audio);
             return audio;
@@ -492,6 +544,7 @@ public sealed class VoiceService : IDisposable
         _tryReaper.Dispose();
         _ready.Dispose();
         _try.Dispose();
+        WindowsVoice.Release();
     }
 }
 
@@ -501,8 +554,28 @@ public static class Sentences
     private static readonly System.Text.RegularExpressions.Regex Boundary =
         new(@"(?<=[.!?;])\s+(?=\S)", System.Text.RegularExpressions.RegexOptions.Compiled);
 
-    /// <summary>The sentences; very short ones ("Yes.") stay with the next, so a pause is not put after every word.</summary>
-    public static IReadOnlyList<string> Split(string text)
+    /// <summary>A first sentence longer than this is split at its first comma, so the first sound comes sooner.</summary>
+    private const int LongFirst = 40;
+
+    /// <summary>
+    /// The sentences; very short ones ("Yes.") stay with the next, so a pause is not put after every word. With
+    /// <paramref name="firstShort"/> a long first sentence is split at a comma too: Kokoro's time grows with the
+    /// length, and only the first part is waited for.
+    /// </summary>
+    public static IReadOnlyList<string> Split(string text, bool firstShort = false)
+    {
+        var parts = SplitSentences(text);
+        if (firstShort && parts.Count > 0 && parts[0].Length > LongFirst)
+        {
+            var first = parts[0];
+            var comma = first.IndexOf(", ", 12, StringComparison.Ordinal);
+            if (comma > 0 && first.Length - comma - 2 >= 12)
+                return [first[..(comma + 1)], first[(comma + 2)..], .. parts.Skip(1)];
+        }
+        return parts;
+    }
+
+    private static List<string> SplitSentences(string text)
     {
         var parts = new List<string>();
         var pending = "";
