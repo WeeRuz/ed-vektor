@@ -26,7 +26,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     private string _downloadText = "";
     private string? _downloadError;
     private string? _note;
-    private bool _starting;
+    private VoiceState _busy;
     private string? _editing;
     private string _draftName;
     private string? _draftError;
@@ -68,7 +68,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         NewDraftCommand = new RelayCommand(StartNewDraft);
 
         voice.Removed += (_, _) => Dispatcher.UIThread.Post(RaiseInstall);
-        voice.StateChanged += (_, state) => Dispatcher.UIThread.Post(() => Starting = state == VoiceState.Starting);
+        voice.StateChanged += (_, state) => Dispatcher.UIThread.Post(() => Busy = state);
     }
 
     private VoiceSettings S => _voice.Settings;
@@ -89,7 +89,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
                 OnPropertyChanged(nameof(HasWindowsVoices));
             });
         });
-        _ = _voice.WarmUpAsync();
+        _ = _voice.KeepReadyAsync();
     }
 
     // ---- Engine ----
@@ -127,11 +127,12 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         S.Engine = engine;
         _store.Save();
         RaiseEngine();
-        if (engine == VoiceSettings.KokoroEngineId) _ = _voice.WarmUpAsync();
     }
 
+    /// <summary>After any change to which voice speaks: the ready Kokoro follows it in the background.</summary>
     private void RaiseEngine()
     {
+        _ = _voice.KeepReadyAsync();
         OnPropertyChanged(nameof(IsKokoro));
         OnPropertyChanged(nameof(IsWindows));
         OnPropertyChanged(nameof(EngineStatus));
@@ -159,7 +160,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         _ = _voice.ResetAsync();
         foreach (var m in Models) m.Raise();
         RaiseInstall();
-        if (Installed) _ = _voice.WarmUpAsync();
+        if (Installed) _ = _voice.KeepReadyAsync();
     }
 
     public bool IsDownloading { get => _isDownloading; private set { if (Set(ref _isDownloading, value)) RaiseInstall(); } }
@@ -189,7 +190,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         {
             await _voice.InstallAsync(progress, _download.Token);
             Note = null;
-            _ = _voice.WarmUpAsync();
+            _ = _voice.KeepReadyAsync();
         }
         catch (OperationCanceledException)
         {
@@ -255,8 +256,53 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     public string? Note { get => _note; private set { if (Set(ref _note, value)) OnPropertyChanged(nameof(HasNote)); } }
     public bool HasNote => Note is not null;
 
+    /// <summary>How quickly the last line started, so it is easy to see that the voice is ready.</summary>
+    public string? Timing { get => _timing; private set { if (Set(ref _timing, value)) OnPropertyChanged(nameof(HasTiming)); } }
+    public bool HasTiming => _timing is not null;
+    private string? _timing;
+
     /// <summary>Kokoro is starting or working out the sound (the first line after start takes a moment).</summary>
-    public bool Starting { get => _starting; private set => Set(ref _starting, value); }
+    public VoiceState Busy
+    {
+        get => _busy;
+        private set
+        {
+            if (!Set(ref _busy, value)) return;
+            OnPropertyChanged(nameof(BusyText));
+            OnPropertyChanged(nameof(IsBusy));
+        }
+    }
+
+    /// <summary>Loading: Kokoro reads its model (a new voice of the other accent, a new mix, or the first time). Thinking: a new line.</summary>
+    public string BusyText => _busy switch
+    {
+        VoiceState.Loading => "Loading the voice…",
+        VoiceState.Thinking => "Thinking…",
+        _ => "",
+    };
+
+    public bool IsBusy => _busy is VoiceState.Loading or VoiceState.Thinking;
+
+    // ---- On / off ----
+
+    /// <summary>The voice is on: Kokoro is loaded at start and kept ready to speak at once.</summary>
+    public bool Enabled
+    {
+        get => S.Enabled;
+        set
+        {
+            if (S.Enabled == value) return;
+            S.Enabled = value;
+            _store.Save();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(EnabledText));
+            RaiseEngine();
+        }
+    }
+
+    public string EnabledText => S.Enabled
+        ? "On: Kokoro is loaded when the app starts and kept ready, so it speaks at once. Only choosing another voice or making a mix takes a moment."
+        : "Off: nothing is kept in memory and the app does not speak. You can still try voices here.";
 
     public bool IsPlaying => _playingRow is not null;
 
@@ -325,7 +371,11 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         try
         {
             var outcome = await _voice.SpeakAsync(S.SampleText, choice, cts.Token);
-            if (!cts.IsCancellationRequested) Note = outcome.Note;
+            if (!cts.IsCancellationRequested)
+            {
+                Note = outcome.Note;
+                Timing = outcome.FirstSound is { } t ? $"Started speaking {t.TotalSeconds:0.0} s after the press." : null;
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OutOfMemoryException)

@@ -45,6 +45,8 @@ public sealed class MainViewModel : ObservableObject
         SystemView = new SystemViewOption(settings);
         // The voice engine. Nothing is loaded until something is spoken (or the Voice page warms it up).
         Voice = new EdVektor.Voice.VoiceService(settings.Current.Voice, new EdVektor.Voice.ModelInstaller());
+        // With the voice on, Kokoro is loaded in the background soon after start and kept ready to speak at once.
+        _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => Voice.KeepReadyAsync(), TaskScheduler.Default);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();

@@ -8,6 +8,12 @@ public sealed class VoiceSettings
     public const string MixPrefix = "mix:";
     public const string DefaultSample = "Frame shift drive charging. Jumping to Colonia in five seconds, Commander.";
 
+    /// <summary>
+    /// The voice is on: Kokoro is started in the background when the app starts and kept ready, so a line is spoken
+    /// at once. Off: nothing is kept in memory (trying voices in Settings still works).
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
     /// <summary>"kokoro" (falls back to the Windows voice until it is downloaded) or "windows".</summary>
     public string Engine { get; set; } = KokoroEngineId;
 
@@ -68,36 +74,63 @@ public abstract record VoiceChoice
     public sealed record Windows(string? Name) : VoiceChoice;
 }
 
-public enum VoiceState { Idle, Starting, Speaking }
+public enum VoiceState
+{
+    Idle,
+    /// <summary>Kokoro is reading its model (once per run, or for a voice of the other accent or a new mix).</summary>
+    Loading,
+    /// <summary>Working out the sound of a line not spoken before.</summary>
+    Thinking,
+    Speaking,
+}
 
 /// <summary>How a line was spoken: by Kokoro, or by the Windows voice and why.</summary>
-public sealed record SpeakOutcome(bool ByKokoro, string? Note);
+public sealed record SpeakOutcome(bool ByKokoro, string? Note)
+{
+    /// <summary>How long from asking until the sound started.</summary>
+    public TimeSpan? FirstSound { get; init; }
+}
 
 /// <summary>
-/// Speaks: Kokoro when it is downloaded and starts, otherwise the Windows voice. One line at a time; a new line
-/// stops the one before. Kokoro works on a background thread and lines already spoken are kept for a quick replay.
+/// Speaks: Kokoro when it is downloaded and starts, otherwise the Windows voice. One line at a time; a new line stops
+/// the one before.
+/// <para>
+/// While the voice is on, Kokoro is kept loaded and ready for the voice in use (<see cref="KeepReadyAsync"/>), so a
+/// line only waits for its first sentence to be worked out; the rest is worked out while the first is spoken. Trying
+/// another voice or a mix uses a second Kokoro, so the one in use stays ready. Lines are kept in memory for a quick
+/// replay, and lines asked to be kept (fixed phrases) are kept on disk.
+/// </para>
 /// This is the voice engine only: what is said and when (alerts) is built on top of <see cref="SpeakAsync"/>.
 /// </summary>
 public sealed class VoiceService : IDisposable
 {
-    private const string OwnVoicesFile = "voices-own.bin";
-    private const int CacheSize = 32;
+    private const string ReadyVoicesFile = "voices-own.bin";
+    private const string TryVoicesFile = "voices-try.bin";
+    private const int CacheSize = 64;
+    /// <summary>The second Kokoro (for trying voices) is let go after this long unused.</summary>
+    private static readonly TimeSpan TryIdle = TimeSpan.FromMinutes(2);
+    /// <summary>A short pause between sentences spoken one after another.</summary>
+    private const double SentenceGap = 0.12;
 
     private readonly VoiceSettings _settings;
     private readonly IAudioOut _audio;
-    private readonly KokoroEngine _kokoro = new();
+    private readonly KokoroEngine _ready = new();
+    private readonly KokoroEngine _try = new();
     private readonly SemaphoreSlim _worker = new(1, 1);
     private readonly LinkedList<(string Key, SpeechAudio Audio)> _cache = new();
     private readonly object _gate = new();
+    private readonly Timer _tryReaper;
     private CancellationTokenSource? _current;
-    private string? _builtSignature;
+    private string? _readySignature, _trySignature;
     private VoiceState _state;
+    private bool _disposed;
 
     public VoiceService(VoiceSettings settings, ModelInstaller installer, IAudioOut? audio = null)
     {
         _settings = settings;
         Installer = installer;
         _audio = audio ?? AudioOut.Create();
+        _tryReaper = new Timer(_ => ReleaseTryEngine(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
     public ModelInstaller Installer { get; }
@@ -108,13 +141,19 @@ public sealed class VoiceService : IDisposable
 
     public bool KokoroInstalled => Installer.IsInstalled(Model);
 
+    /// <summary>Kokoro is loaded for the voice in use and will speak without loading first.</summary>
+    public bool IsReady => _ready.IsRunning;
+
+    /// <summary>Where lines asked to be kept are saved.</summary>
+    public string PhraseFolder => Path.Combine(Installer.Root, "phrases");
+
     public VoiceState State
     {
         get => _state;
         private set { if (_state == value) return; _state = value; StateChanged?.Invoke(this, value); }
     }
 
-    /// <summary>Raised on the worker thread; marshal to the UI yourself.</summary>
+    /// <summary>Raised on a worker thread; marshal to the UI yourself.</summary>
     public event EventHandler<VoiceState>? StateChanged;
 
     /// <summary>The voice the settings point at.</summary>
@@ -126,21 +165,39 @@ public sealed class VoiceService : IDisposable
         return new VoiceChoice.Kokoro(KokoroVoices.Find(_settings.Voice) ?? KokoroVoices.Find(KokoroVoices.DefaultVoice)!);
     }
 
-    /// <summary>Starts Kokoro in the background so the first line is quick. Does nothing if it is not downloaded.</summary>
-    public Task WarmUpAsync() => Task.Run(async () =>
+    /// <summary>
+    /// Makes Kokoro ready for the voice in use, in the background: call at start and after the voice, the model or the
+    /// own voices change. When the voice is off (or the Windows voice is chosen) Kokoro is let go instead.
+    /// </summary>
+    public Task KeepReadyAsync() => Task.Run(async () =>
     {
-        if (!KokoroInstalled || _settings.Engine != VoiceSettings.KokoroEngineId) return;
+        if (_disposed) return;
+        var wanted = _settings.Enabled && _settings.Engine == VoiceSettings.KokoroEngineId && KokoroInstalled;
         await _worker.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (Resolve(Current()) is { } r) { State = VoiceState.Starting; Prepare(r); }
+            if (!wanted) { _ready.Dispose(); _readySignature = null; return; }
+            if (Resolve(Current()) is { } plan)
+            {
+                PrepareReady(plan);
+                // A first line through the model warms ONNX Runtime up, so the first real line is as quick as the rest.
+                if (!_warmedUp) { _ready.Synthesize("Ready.", plan.Slot, 1f); _warmedUp = true; }
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { /* reported when it is used */ }
         finally { State = VoiceState.Idle; _worker.Release(); }
     });
 
-    /// <summary>Speaks <paramref name="text"/> with <paramref name="choice"/> (the settings' voice when null).</summary>
-    public async Task<SpeakOutcome> SpeakAsync(string text, VoiceChoice? choice = null, CancellationToken ct = default)
+    private bool _warmedUp;
+
+    /// <summary>Kept for older callers: the same as <see cref="KeepReadyAsync"/>.</summary>
+    public Task WarmUpAsync() => KeepReadyAsync();
+
+    /// <summary>
+    /// Speaks <paramref name="text"/> with <paramref name="choice"/> (the settings' voice when null). With
+    /// <paramref name="keep"/> the sound is saved on disk too, for fixed phrases that should always come at once.
+    /// </summary>
+    public async Task<SpeakOutcome> SpeakAsync(string text, VoiceChoice? choice = null, CancellationToken ct = default, bool keep = false)
     {
         text = text.Trim();
         if (text.Length == 0) return new(false, null);
@@ -154,13 +211,49 @@ public sealed class VoiceService : IDisposable
         }
         _audio.Stop();
         var token = mine.Token;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _firstSound = null;
         try
         {
-            var (wav, outcome) = await Task.Run(() => Render(text, choice, token), token).ConfigureAwait(false);
+            string? note = null;
+            if (choice is not VoiceChoice.Windows)
+            {
+                if (!KokoroInstalled) note = "Kokoro is not downloaded yet, so the Windows voice spoke.";
+                else if (Resolve(choice) is not { } plan) note = "That own voice has no voices in it, so the Windows voice spoke.";
+                else
+                {
+                    try
+                    {
+                        await SpeakKokoroAsync(text, choice, plan, keep, token, clock).ConfigureAwait(false);
+                        return new(true, null) { FirstSound = _firstSound };
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex) when (ex is not OutOfMemoryException and not KokoroMidLineException)
+                    {
+                        note = $"Kokoro could not speak ({ex.Message}), so the Windows voice spoke.";
+                    }
+                }
+                if (!WindowsVoice.IsAvailable) throw new InvalidOperationException(note ?? "No voice to speak with.");
+            }
+
+            var name = choice is VoiceChoice.Windows w ? w.Name : _settings.WindowsVoice;
+            var wav = await Task.Run(async () =>
+            {
+                await _worker.WaitAsync(token).ConfigureAwait(false);
+                try
+                {
+                    State = VoiceState.Thinking;
+                    var bytes = WindowsVoice.Synthesize(text, name, _settings.Speed);
+                    Wav.Scale(bytes, _settings.Volume);
+                    return bytes;
+                }
+                finally { _worker.Release(); }
+            }, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             State = VoiceState.Speaking;
+            var first = clock.Elapsed;
             await _audio.PlayAsync(wav, token).ConfigureAwait(false);
-            return outcome;
+            return new(false, note) { FirstSound = first };
         }
         finally
         {
@@ -172,17 +265,50 @@ public sealed class VoiceService : IDisposable
         }
     }
 
+    /// <summary>Kokoro failed after it had started speaking: not a reason to say it all again with the Windows voice.</summary>
+    private sealed class KokoroMidLineException(Exception inner) : Exception(inner.Message, inner);
+
+    /// <summary>Sentence by sentence: the next one is worked out while this one is spoken.</summary>
+    private TimeSpan? _firstSound;
+
+    private async Task SpeakKokoroAsync(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct,
+        System.Diagnostics.Stopwatch clock)
+    {
+        var parts = Sentences.Split(text);
+        var next = Task.Run(() => RenderPart(parts[0], choice, plan, keep, ct), ct);
+        for (var i = 0; i < parts.Count; i++)
+        {
+            SpeechAudio audio;
+            try { audio = await next.ConfigureAwait(false); }
+            catch (Exception ex) when (i > 0 && ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new KokoroMidLineException(ex);
+            }
+            var last = i == parts.Count - 1;
+            if (!last)
+            {
+                var part = parts[i + 1];
+                next = Task.Run(() => RenderPart(part, choice, plan, keep, ct), ct);
+            }
+            ct.ThrowIfCancellationRequested();
+            State = VoiceState.Speaking;
+            _firstSound ??= clock.Elapsed;
+            await _audio.PlayAsync(Wav.FromSamples(audio, _settings.Volume, last ? 0 : SentenceGap), ct).ConfigureAwait(false);
+        }
+    }
+
     public void Stop()
     {
         lock (_gate) { _current?.Cancel(); }
         _audio.Stop();
     }
 
-    /// <summary>Downloads the Kokoro model in the settings. Kokoro is started anew afterwards.</summary>
+    /// <summary>Downloads the Kokoro model in the settings, then makes it ready.</summary>
     public async Task InstallAsync(IProgress<InstallProgress>? progress, CancellationToken ct)
     {
         await Installer.InstallAsync(Model, progress, ct).ConfigureAwait(false);
         await ResetAsync().ConfigureAwait(false);
+        await KeepReadyAsync().ConfigureAwait(false);
     }
 
     /// <summary>Removes the Kokoro model in the settings; the Windows voice speaks until it is downloaded again.</summary>
@@ -192,10 +318,7 @@ public sealed class VoiceService : IDisposable
         await _worker.WaitAsync().ConfigureAwait(false);
         try
         {
-            _kokoro.Dispose();
-            _builtSignature = null;
-            _lastDraft = null;
-            lock (_cache) _cache.Clear();
+            LetGo();
             Installer.Remove(Model);
         }
         finally { _worker.Release(); }
@@ -208,10 +331,7 @@ public sealed class VoiceService : IDisposable
         await _worker.WaitAsync().ConfigureAwait(false);
         try
         {
-            _kokoro.Dispose();
-            _builtSignature = null;
-            _lastDraft = null;
-            lock (_cache) _cache.Clear();
+            LetGo();
             foreach (var model in KokoroModels.All) Installer.Remove(model);
             if (Directory.Exists(Installer.Root)) Directory.Delete(Installer.Root, recursive: true);
         }
@@ -226,16 +346,20 @@ public sealed class VoiceService : IDisposable
     public async Task ResetAsync()
     {
         await _worker.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            _kokoro.Dispose();
-            _builtSignature = null;
-            lock (_cache) _cache.Clear();
-        }
+        try { LetGo(); }
         finally { _worker.Release(); }
     }
 
-    private sealed record KokoroPlan(string Folder, int Slot, VoiceAccent Accent, string Key);
+    private void LetGo()
+    {
+        _ready.Dispose();
+        _try.Dispose();
+        _readySignature = _trySignature = null;
+        _warmedUp = false;
+        lock (_cache) _cache.Clear();
+    }
+
+    private sealed record KokoroPlan(string Folder, int Slot, VoiceAccent Accent, string Key, VoiceMix? Draft);
 
     /// <summary>Where a Kokoro choice is in the voices file; null for the Windows voice or a mix that is gone.</summary>
     private KokoroPlan? Resolve(VoiceChoice choice)
@@ -244,55 +368,22 @@ public sealed class VoiceService : IDisposable
         switch (choice)
         {
             case VoiceChoice.Kokoro k:
-                return new(folder, k.Voice.Slot, k.Voice.Accent, k.Voice.Id);
+                return new(folder, k.Voice.Slot, k.Voice.Accent, k.Voice.Id, null);
             case VoiceChoice.Own m:
                 var i = _settings.Mixes.FindIndex(x => x.Name == m.Name);
                 if (i < 0 || i >= KokoroVoices.MaxMixes || !_settings.Mixes[i].IsUsable) return null;
-                return new(folder, KokoroVoices.MixSlots[i], _settings.Mixes[i].Accent, "mix|" + Signature(_settings.Mixes[i]));
+                return new(folder, KokoroVoices.MixSlots[i], _settings.Mixes[i].Accent, "mix|" + Signature(_settings.Mixes[i]), null);
             case VoiceChoice.Draft d:
-                return d.Recipe.IsUsable ? new(folder, KokoroVoices.DraftSlot, d.Recipe.Accent, "draft|" + Signature(d.Recipe)) : null;
+                return d.Recipe.IsUsable
+                    ? new(folder, KokoroVoices.DraftSlot, d.Recipe.Accent, "draft|" + Signature(d.Recipe), d.Recipe.Clone())
+                    : null;
             default:
                 return null;
         }
     }
 
-    private (byte[] Wav, SpeakOutcome Outcome) Render(string text, VoiceChoice choice, CancellationToken ct)
-    {
-        string? note = null;
-        if (choice is not VoiceChoice.Windows)
-        {
-            if (!KokoroInstalled) note = "Kokoro is not downloaded yet, so the Windows voice spoke.";
-            else if (Resolve(choice) is not { } plan) note = "That own voice has no voices in it, so the Windows voice spoke.";
-            else
-            {
-                try
-                {
-                    var audio = RenderKokoro(text, choice, plan, ct);
-                    return (Wav.FromSamples(audio, _settings.Volume), new(true, null));
-                }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex) when (ex is not OutOfMemoryException)
-                {
-                    note = $"Kokoro could not speak ({ex.Message}), so the Windows voice spoke.";
-                }
-            }
-            if (!WindowsVoice.IsAvailable) throw new InvalidOperationException(note ?? "No voice to speak with.");
-        }
-
-        ct.ThrowIfCancellationRequested();
-        var name = choice is VoiceChoice.Windows w ? w.Name : _settings.WindowsVoice;
-        _worker.Wait(ct);
-        try
-        {
-            State = VoiceState.Starting;
-            var wav = WindowsVoice.Synthesize(text, name, _settings.Speed);
-            Wav.Scale(wav, _settings.Volume);
-            return (wav, new(false, note));
-        }
-        finally { _worker.Release(); }
-    }
-
-    private SpeechAudio RenderKokoro(string text, VoiceChoice choice, KokoroPlan plan, CancellationToken ct)
+    /// <summary>The sound of one sentence: from memory, from disk (kept phrases) or worked out by Kokoro.</summary>
+    private SpeechAudio RenderPart(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct)
     {
         var speed = (float)_settings.Speed;
         var key = $"{Model.Id}|{plan.Key}|{speed:0.00}|{text}";
@@ -306,55 +397,165 @@ public sealed class VoiceService : IDisposable
                     return node.Value.Audio;
                 }
         }
+        var phraseFile = Path.Combine(PhraseFolder, PhraseStore.FileName(key));
+        if (PhraseStore.Read(phraseFile) is { } kept) { Remember(key, kept); return kept; }
 
         _worker.Wait(ct);
         try
         {
             ct.ThrowIfCancellationRequested();
-            State = VoiceState.Starting;
-            Prepare(plan, choice is VoiceChoice.Draft d ? d.Recipe : null);
-            ct.ThrowIfCancellationRequested();
-            var audio = _kokoro.Synthesize(text, plan.Slot, speed);
-            lock (_cache)
-            {
-                _cache.AddFirst((key, audio));
-                while (_cache.Count > CacheSize) _cache.RemoveLast();
-            }
+            var engine = EngineFor(plan);
+            State = VoiceState.Thinking;
+            var audio = engine.Synthesize(text, plan.Slot, speed);
+            Remember(key, audio);
+            if (keep) PhraseStore.Write(phraseFile, audio);
             return audio;
         }
         finally { _worker.Release(); }
     }
 
-    /// <summary>Writes the own voices into the voices file if they changed, and starts Kokoro for the accent.</summary>
-    private void Prepare(KokoroPlan plan, VoiceMix? draft = null)
+    private void Remember(string key, SpeechAudio audio)
+    {
+        lock (_cache)
+        {
+            _cache.AddFirst((key, audio));
+            while (_cache.Count > CacheSize) _cache.RemoveLast();
+        }
+    }
+
+    /// <summary>
+    /// The Kokoro for this plan: the ready one when it is the voice in use (or shares its voices file and accent),
+    /// otherwise the second one, loaded as needed. Call with the worker held.
+    /// </summary>
+    private KokoroEngine EngineFor(KokoroPlan plan)
+    {
+        if (plan.Draft is null && _settings.Enabled && Resolve(Current()) is { } current && current.Accent == plan.Accent)
+        {
+            if (!_ready.IsRunning || _readySignature != MixesSignature()) State = VoiceState.Loading;
+            PrepareReady(plan);
+            return _ready;
+        }
+
+        // Trying: saved mixes plus the draft, in their own file, so the ready Kokoro is not disturbed.
+        var original = Path.Combine(plan.Folder, "voices.bin");
+        var voicesFile = original;
+        if (_settings.Mixes.Count > 0 || plan.Draft is not null)
+        {
+            voicesFile = Path.Combine(plan.Folder, TryVoicesFile);
+            var signature = MixesSignature() + "#" + (plan.Draft is null ? "" : Signature(plan.Draft));
+            if (signature != _trySignature || !File.Exists(voicesFile))
+            {
+                VoiceBank.Build(original, voicesFile, _settings.Mixes, plan.Draft);
+                _trySignature = signature;
+            }
+        }
+        if (!_try.IsLoadedFor(plan.Folder, Model, voicesFile, plan.Accent)) State = VoiceState.Loading;
+        _try.Ensure(plan.Folder, Model, voicesFile, plan.Accent);
+        _tryReaper.Change(TryIdle, Timeout.InfiniteTimeSpan);
+        return _try;
+    }
+
+    /// <summary>Loads the ready Kokoro for the voice in use (saved mixes only), if it is not loaded so already.</summary>
+    private void PrepareReady(KokoroPlan plan)
     {
         var original = Path.Combine(plan.Folder, "voices.bin");
         var voicesFile = original;
-        // The last tried draft stays in its slot, so going back to a saved voice does not rewrite the file.
-        var draftToUse = draft ?? _lastDraft;
-        if (_settings.Mixes.Count > 0 || draftToUse is not null)
+        if (_settings.Mixes.Count > 0)
         {
-            voicesFile = Path.Combine(plan.Folder, OwnVoicesFile);
-            var signature = string.Join("\n", _settings.Mixes.Select(Signature)) + "\n#" + (draftToUse is null ? "" : Signature(draftToUse));
-            if (signature != _builtSignature || !File.Exists(voicesFile))
-            {
-                VoiceBank.Build(original, voicesFile, _settings.Mixes, draftToUse);
-                _builtSignature = signature;
-                _lastDraft = draftToUse?.Clone();
-            }
+            voicesFile = Path.Combine(plan.Folder, ReadyVoicesFile);
+            var signature = MixesSignature();
+            if (signature != _readySignature || !File.Exists(voicesFile))
+                VoiceBank.Build(original, voicesFile, _settings.Mixes, null);
+            _readySignature = signature;
         }
-        _kokoro.Ensure(plan.Folder, Model, voicesFile, plan.Accent);
+        else _readySignature = "";
+        if (!_ready.IsLoadedFor(plan.Folder, Model, voicesFile, plan.Accent)) State = VoiceState.Loading;
+        _ready.Ensure(plan.Folder, Model, voicesFile, plan.Accent);
     }
 
-    private VoiceMix? _lastDraft;
+    private void ReleaseTryEngine()
+    {
+        if (!_worker.Wait(0)) { _tryReaper.Change(TimeSpan.FromSeconds(30), Timeout.InfiniteTimeSpan); return; }
+        try { _try.Dispose(); }
+        finally { _worker.Release(); }
+    }
+
+    private string MixesSignature() => string.Join("\n", _settings.Mixes.Select(Signature));
 
     private static string Signature(VoiceMix mix) =>
         string.Join(",", mix.Normalized().OrderBy(p => p.Voice.Slot).Select(p => $"{p.Voice.Id}:{p.Share:0.######}"));
 
     public void Dispose()
     {
+        _disposed = true;
         Stop();
-        _kokoro.Dispose();
-        _worker.Dispose();
+        _tryReaper.Dispose();
+        _ready.Dispose();
+        _try.Dispose();
+    }
+}
+
+/// <summary>Splits a line into sentences, so the first can be spoken while the next is worked out.</summary>
+public static class Sentences
+{
+    private static readonly System.Text.RegularExpressions.Regex Boundary =
+        new(@"(?<=[.!?;])\s+(?=\S)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>The sentences; very short ones ("Yes.") stay with the next, so a pause is not put after every word.</summary>
+    public static IReadOnlyList<string> Split(string text)
+    {
+        var parts = new List<string>();
+        var pending = "";
+        foreach (var raw in Boundary.Split(text.Trim()))
+        {
+            var piece = pending.Length > 0 ? pending + " " + raw.Trim() : raw.Trim();
+            if (piece.Length == 0) continue;
+            if (piece.Length < 12) { pending = piece; continue; }
+            parts.Add(piece);
+            pending = "";
+        }
+        if (pending.Length > 0)
+        {
+            if (parts.Count > 0) parts[^1] += " " + pending;
+            else parts.Add(pending);
+        }
+        return parts.Count > 0 ? parts : [text.Trim()];
+    }
+}
+
+/// <summary>Kept phrases on disk: the samples of one line, as 32-bit floats after the sample rate.</summary>
+internal static class PhraseStore
+{
+    public static string FileName(string key) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..32] + ".kv";
+
+    public static SpeechAudio? Read(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            var bytes = File.ReadAllBytes(path);
+            if (bytes.Length < 8 || (bytes.Length - 4) % 4 != 0) return null;
+            var rate = BitConverter.ToInt32(bytes, 0);
+            var samples = new float[(bytes.Length - 4) / 4];
+            Buffer.BlockCopy(bytes, 4, samples, 0, samples.Length * 4);
+            return rate > 0 ? new SpeechAudio(samples, rate) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    public static void Write(string path, SpeechAudio audio)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var bytes = new byte[4 + audio.Samples.Length * 4];
+            BitConverter.GetBytes(audio.SampleRate).CopyTo(bytes, 0);
+            Buffer.BlockCopy(audio.Samples, 0, bytes, 4, audio.Samples.Length * 4);
+            var tmp = path + ".tmp";
+            File.WriteAllBytes(tmp, bytes);
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }
