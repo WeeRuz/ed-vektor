@@ -238,6 +238,11 @@ ICONS = {
     # Pin: a push pin, head up, needle down (orders pinned for the run planner)
     "Pin": " ".join([poly([(8.5, 3), (15.5, 3), (14.5, 4.5), (14.5, 9.5), (17.5, 13), (6.5, 13), (9.5, 9.5), (9.5, 4.5)]),
                      line(12, 13, 12, 21)]),
+    # Voice: a speaker with two sound waves (Settings › Voice)
+    "Voice": " ".join([poly([(3.5, 9.5), (7.5, 9.5), (12.5, 5), (12.5, 19), (7.5, 14.5), (3.5, 14.5)]),
+                       arc(13, 12, 3.5, -50, 50), arc(13, 12, 7, -50, 50)]),
+    # Stop: a square (stop speaking)
+    "Stop": rect(6.5, 6.5, 11, 11),
 }
 
 

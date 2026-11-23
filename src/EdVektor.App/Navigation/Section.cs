@@ -86,7 +86,7 @@ public static class Sections
         new(SectionId.Accounts, "Connections", "System", "Icon.Accounts",
             "EDSM, Inara, EDDN and Spansh connections.", "accounts sync edsm inara eddn spansh upload api key"),
         new(SectionId.Settings, "Settings", "System", "Icon.Settings",
-            "Journal folder, appearance and behaviour.", "preferences options journal folder path"),
+            "Journal folder, appearance, behaviour and the voice.", "preferences options journal folder path voice speech tts kokoro"),
     ];
 
     public static Section Get(SectionId id) => All.First(s => s.Id == id);

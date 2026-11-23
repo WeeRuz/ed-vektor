@@ -36,6 +36,7 @@ public partial class App : Application
                 // Off the UI thread: the clients' last sends must not wait for it.
                 Task.Run(() => connections.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(5));
                 journal.Dispose();
+                (window.DataContext as MainViewModel)?.Voice.Dispose();
                 settings.Save();
             };
 

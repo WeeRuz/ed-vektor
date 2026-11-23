@@ -43,6 +43,8 @@ public sealed class MainViewModel : ObservableObject
         Boxels = new BoxelService(journal, Routes);
         Travel = new TravelService(journal);
         SystemView = new SystemViewOption(settings);
+        // The voice engine. Nothing is loaded until something is spoken (or the Voice page warms it up).
+        Voice = new EdVektor.Voice.VoiceService(settings.Current.Voice, new EdVektor.Voice.ModelInstaller());
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
@@ -72,6 +74,9 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public JournalService Journal { get; }
+
+    /// <summary>Speaks: Kokoro once it is downloaded, the Windows voice until then (Settings › Voice).</summary>
+    public EdVektor.Voice.VoiceService Voice { get; }
 
     /// <summary>How systems are drawn on Exploration and Body (Settings).</summary>
     public SystemViewOption SystemView { get; }
