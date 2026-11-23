@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using EdVektor.App.Services;
 using EdVektor.Voice;
@@ -6,7 +7,7 @@ namespace EdVektor.App.ViewModels;
 
 /// <summary>
 /// Settings › Voice: KittenTTS or the Windows voice, the download (with progress), every voice with a play button,
-/// speed and volume, and how to get Windows' natural voices. Everything is saved at once and kept between runs.
+/// speed and volume, own voices mixed from KittenTTS's, and how to get Windows' natural voices. Everything is saved at once and kept between runs.
 /// Only the voice itself: spoken alerts come later.
 /// </summary>
 public sealed class VoiceSettingsViewModel : ObservableObject
@@ -32,6 +33,9 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     private VoiceState _busy;
     private IReadOnlyList<string> _windowsVoices = [];
     private bool _warmed;
+    private string? _editing;
+    private string _draftName;
+    private string? _draftError;
 
     public VoiceSettingsViewModel(VoiceService voice, SettingsStore store)
     {
@@ -43,6 +47,12 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         Voices = KittenVoices.All.Select(v => new VoiceRowViewModel(v, this)).ToList();
         Female = Voices.Where(v => v.Voice.Female).ToList();
         Male = Voices.Where(v => !v.Voice.Female).ToList();
+        OwnVoices = new ObservableCollection<OwnVoiceRowViewModel>(S.Mixes.Select(m => new OwnVoiceRowViewModel(m, this)));
+
+        var draft = S.Draft ?? NewDraft();
+        S.Draft = draft;
+        _draftName = draft.Name;
+        DraftParts = new ObservableCollection<MixPartViewModel>(draft.Parts.Select(p => new MixPartViewModel(p, this)));
 
         UseKittenCommand = new RelayCommand(() => SetEngine(VoiceSettings.KittenEngineId));
         UseWindowsCommand = new RelayCommand(() => SetEngine(VoiceSettings.WindowsEngineId));
@@ -55,6 +65,10 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         ResetSpeedCommand = new RelayCommand(() => Speed = 1);
         PlayWindowsCommand = new RelayCommand(() => Speak(new VoiceChoice.Windows(S.WindowsVoice), WindowsRow));
         RefreshWindowsVoicesCommand = new RelayCommand(ListWindowsVoices);
+        AddPartCommand = new RelayCommand(AddPart);
+        TryDraftCommand = new RelayCommand(() => Speak(new VoiceChoice.Draft(S.Draft!.Clone()), DraftRow));
+        SaveDraftCommand = new RelayCommand(SaveDraft);
+        NewDraftCommand = new RelayCommand(StartNewDraft);
 
         voice.Removed += (_, _) => Dispatcher.UIThread.Post(RaiseInstall);
         voice.StateChanged += (_, state) => Dispatcher.UIThread.Post(() => Busy = state);
@@ -117,6 +131,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         _voice.Current() switch
         {
             VoiceChoice.Kitten k => $"{k.Voice.Name} ({k.Voice.Description})",
+            VoiceChoice.Own o => $"{o.Name} (own voice)",
             _ => "the Windows voice",
         };
 
@@ -139,6 +154,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(EngineNotReady));
         OnPropertyChanged(nameof(CurrentVoiceName));
         foreach (var v in Voices) v.RaiseCurrent();
+        foreach (var o in OwnVoices) o.RaiseCurrent();
     }
 
     // ---- KittenTTS download ----
@@ -354,10 +370,11 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     public string VolumeText => $"{Math.Round(S.Volume * 100):0} %";
 
     // Markers for the play buttons that are not voices in a list.
-    private static readonly object WindowsRow = new(), CurrentRow = new();
+    private static readonly object WindowsRow = new(), DraftRow = new(), CurrentRow = new();
 
     public bool IsPlayingCurrent => _playingRow == CurrentRow;
     public bool IsPlayingWindows => _playingRow == WindowsRow;
+    public bool IsPlayingDraft => _playingRow == DraftRow;
 
     /// <summary>Speaks the sample line; a second press on the same play button stops it.</summary>
     internal async void Speak(VoiceChoice? choice, object? row)
@@ -401,11 +418,12 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         if (_playingRow == row) return;
         var old = _playingRow;
         _playingRow = row;
-        (old as VoiceRowViewModel)?.RaisePlaying();
-        (row as VoiceRowViewModel)?.RaisePlaying();
+        (old as IPlayRow)?.RaisePlaying();
+        (row as IPlayRow)?.RaisePlaying();
         OnPropertyChanged(nameof(IsPlaying));
         OnPropertyChanged(nameof(IsPlayingCurrent));
         OnPropertyChanged(nameof(IsPlayingWindows));
+        OnPropertyChanged(nameof(IsPlayingDraft));
     }
 
     internal bool IsRowPlaying(object row) => _playingRow == row;
@@ -429,11 +447,12 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     public IReadOnlyList<VoiceRowViewModel> Female { get; }
     public IReadOnlyList<VoiceRowViewModel> Male { get; }
 
-    internal bool IsCurrent(KittenVoice voice) => IsKitten && S.Voice == voice.Id;
+    /// <summary>The voice setting ("bella", or "mix:" and a name) is the app's voice.</summary>
+    internal bool IsCurrent(string voiceSetting) => IsKitten && S.Voice == voiceSetting;
 
-    internal void Use(KittenVoice voice)
+    internal void Use(string voiceSetting)
     {
-        S.Voice = voice.Id;
+        S.Voice = voiceSetting;
         S.Engine = VoiceSettings.KittenEngineId;
         _store.Save();
         RaiseEngine();
@@ -468,6 +487,163 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         }
     }
 
+    // ---- Own voices ----
+
+    public ObservableCollection<OwnVoiceRowViewModel> OwnVoices { get; }
+    public bool HasOwnVoices => OwnVoices.Count > 0;
+    public string OwnVoicesHint => $"{OwnVoices.Count} of {KittenVoices.MaxMixes} own voices.";
+
+    internal void EditMix(VoiceMix mix)
+    {
+        _editing = mix.Name;
+        LoadDraft(mix.Clone());
+    }
+
+    internal void DeleteMix(OwnVoiceRowViewModel row)
+    {
+        StopSpeaking();
+        S.Mixes.Remove(row.Mix);
+        OwnVoices.Remove(row);
+        if (S.Voice == VoiceSettings.MixPrefix + row.Mix.Name) S.Voice = KittenVoices.DefaultVoice;
+        if (_editing == row.Mix.Name) _editing = null;
+        _store.Save();
+        foreach (var v in Voices) v.RaiseCurrent();
+        RaiseOwn();
+        RaiseEngine();
+    }
+
+    private void RaiseOwn()
+    {
+        OnPropertyChanged(nameof(HasOwnVoices));
+        OnPropertyChanged(nameof(OwnVoicesHint));
+        OnPropertyChanged(nameof(EditorTitle));
+        OnPropertyChanged(nameof(SaveDraftText));
+    }
+
+    // ---- The mix editor ----
+
+    public ObservableCollection<MixPartViewModel> DraftParts { get; }
+    public RelayCommand AddPartCommand { get; }
+    public RelayCommand TryDraftCommand { get; }
+    public RelayCommand SaveDraftCommand { get; }
+    public RelayCommand NewDraftCommand { get; }
+
+    public string EditorTitle => _editing is null ? "Make your own voice" : $"Edit {_editing}";
+    public string SaveDraftText => _editing is null ? "Save as own voice" : "Save changes";
+    public bool CanAddPart => DraftParts.Count < 4;
+
+    public string DraftName
+    {
+        get => _draftName;
+        set
+        {
+            if (!Set(ref _draftName, value ?? "")) return;
+            S.Draft!.Name = _draftName;
+            DraftError = null;
+            _saveLater.Later();
+        }
+    }
+
+    public string? DraftError { get => _draftError; private set { if (Set(ref _draftError, value)) OnPropertyChanged(nameof(HasDraftError)); } }
+    public bool HasDraftError => DraftError is not null;
+
+    public string DraftRecipe => S.Draft!.IsUsable ? S.Draft.Recipe : "Give at least one voice a share above 0.";
+
+    internal void DraftChanged()
+    {
+        foreach (var p in DraftParts) p.RaiseShare();
+        OnPropertyChanged(nameof(DraftRecipe));
+        OnPropertyChanged(nameof(CanAddPart));
+        DraftError = null;
+        _saveLater.Later();
+    }
+
+    private void AddPart()
+    {
+        if (!CanAddPart) return;
+        var used = DraftParts.Select(p => p.Part.Voice).ToHashSet();
+        var next = KittenVoices.All.FirstOrDefault(v => !used.Contains(v.Id)) ?? KittenVoices.All[0];
+        var part = new VoiceMixPart { Voice = next.Id, Weight = 50 };
+        S.Draft!.Parts.Add(part);
+        DraftParts.Add(new MixPartViewModel(part, this));
+        DraftChanged();
+    }
+
+    internal void RemovePart(MixPartViewModel row)
+    {
+        S.Draft!.Parts.Remove(row.Part);
+        DraftParts.Remove(row);
+        DraftChanged();
+    }
+
+    private void SaveDraft()
+    {
+        var name = DraftName.Trim();
+        var draft = S.Draft!;
+        if (name.Length == 0) { DraftError = "Give the voice a name."; return; }
+        if (!draft.IsUsable) { DraftError = "Give at least one voice a share above 0."; return; }
+        if (S.Mixes.Any(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && m.Name != _editing))
+        {
+            DraftError = $"There is already an own voice called {name}.";
+            return;
+        }
+
+        var mix = draft.Clone();
+        mix.Name = name;
+        var at = _editing is null ? -1 : S.Mixes.FindIndex(m => m.Name == _editing);
+        if (at >= 0)
+        {
+            var wasCurrent = S.Voice == VoiceSettings.MixPrefix + _editing;
+            S.Mixes[at] = mix;
+            OwnVoices[at] = new OwnVoiceRowViewModel(mix, this);
+            if (wasCurrent) S.Voice = VoiceSettings.MixPrefix + name;
+        }
+        else
+        {
+            if (S.Mixes.Count >= KittenVoices.MaxMixes)
+            {
+                DraftError = $"There is room for {KittenVoices.MaxMixes} own voices. Delete one to make room.";
+                return;
+            }
+            S.Mixes.Add(mix);
+            OwnVoices.Add(new OwnVoiceRowViewModel(mix, this));
+        }
+        _editing = name;
+        DraftName = name;
+        _store.Save();
+        RaiseOwn();
+        RaiseEngine();
+    }
+
+    private void StartNewDraft()
+    {
+        _editing = null;
+        LoadDraft(NewDraft());
+    }
+
+    private void LoadDraft(VoiceMix draft)
+    {
+        S.Draft = draft;
+        _draftName = draft.Name;
+        OnPropertyChanged(nameof(DraftName));
+        DraftParts.Clear();
+        foreach (var p in draft.Parts) DraftParts.Add(new MixPartViewModel(p, this));
+        DraftError = null;
+        DraftChanged();
+        RaiseOwn();
+    }
+
+    private static VoiceMix NewDraft() => new()
+    {
+        Name = "",
+        Parts = [new() { Voice = "bella", Weight = 60 }, new() { Voice = "jasper", Weight = 40 }],
+    };
+}
+
+/// <summary>A row with a play button that shows when it is playing.</summary>
+internal interface IPlayRow
+{
+    void RaisePlaying();
 }
 
 /// <summary>A KittenTTS download to choose: Nano, Micro or Mini.</summary>
@@ -483,7 +659,7 @@ public sealed class ModelOptionViewModel(KittenModel model, VoiceSettingsViewMod
 }
 
 /// <summary>One KittenTTS voice in the list.</summary>
-public sealed class VoiceRowViewModel : ObservableObject
+public sealed class VoiceRowViewModel : ObservableObject, IPlayRow
 {
     private readonly VoiceSettingsViewModel _owner;
 
@@ -492,16 +668,102 @@ public sealed class VoiceRowViewModel : ObservableObject
         Voice = voice;
         _owner = owner;
         PlayCommand = new RelayCommand(() => owner.Speak(new VoiceChoice.Kitten(voice), this));
-        UseCommand = new RelayCommand(() => owner.Use(voice));
+        UseCommand = new RelayCommand(() => owner.Use(voice.Id));
     }
 
     public KittenVoice Voice { get; }
     public string Name => Voice.Name;
-    public bool IsCurrent => _owner.IsCurrent(Voice);
+    public bool IsCurrent => _owner.IsCurrent(Voice.Id);
     public bool IsPlaying => _owner.IsRowPlaying(this);
     public RelayCommand PlayCommand { get; }
     public RelayCommand UseCommand { get; }
 
     internal void RaiseCurrent() => OnPropertyChanged(nameof(IsCurrent));
     public void RaisePlaying() => OnPropertyChanged(nameof(IsPlaying));
+}
+
+/// <summary>One own voice in the list.</summary>
+public sealed class OwnVoiceRowViewModel : ObservableObject, IPlayRow
+{
+    private readonly VoiceSettingsViewModel _owner;
+
+    public OwnVoiceRowViewModel(VoiceMix mix, VoiceSettingsViewModel owner)
+    {
+        Mix = mix;
+        _owner = owner;
+        PlayCommand = new RelayCommand(() => owner.Speak(new VoiceChoice.Own(mix.Name), this));
+        UseCommand = new RelayCommand(() => owner.Use(VoiceSettings.MixPrefix + mix.Name));
+        EditCommand = new RelayCommand(() => owner.EditMix(mix));
+        DeleteCommand = new RelayCommand(() => owner.DeleteMix(this));
+    }
+
+    public VoiceMix Mix { get; }
+    public string Name => Mix.Name;
+    public string Recipe => Mix.Recipe;
+    public bool IsCurrent => _owner.IsCurrent(VoiceSettings.MixPrefix + Mix.Name);
+    public bool IsPlaying => _owner.IsRowPlaying(this);
+    public RelayCommand PlayCommand { get; }
+    public RelayCommand UseCommand { get; }
+    public RelayCommand EditCommand { get; }
+    public RelayCommand DeleteCommand { get; }
+
+    internal void RaiseCurrent() => OnPropertyChanged(nameof(IsCurrent));
+    public void RaisePlaying() => OnPropertyChanged(nameof(IsPlaying));
+}
+
+/// <summary>One voice in the mix being edited, and its share.</summary>
+public sealed class MixPartViewModel : ObservableObject
+{
+    private readonly VoiceSettingsViewModel _owner;
+
+    public MixPartViewModel(VoiceMixPart part, VoiceSettingsViewModel owner)
+    {
+        Part = part;
+        _owner = owner;
+        RemoveCommand = new RelayCommand(() => owner.RemovePart(this));
+    }
+
+    public VoiceMixPart Part { get; }
+
+    public static IReadOnlyList<KittenVoice> Choices { get; } = KittenVoices.All;
+
+    public KittenVoice? SelectedVoice
+    {
+        get => KittenVoices.Find(Part.Voice);
+        set
+        {
+            if (value is null || value.Id == Part.Voice) return;
+            Part.Voice = value.Id;
+            OnPropertyChanged();
+            _owner.DraftChanged();
+        }
+    }
+
+    /// <summary>0 to 100; the shares are scaled to 100 % together.</summary>
+    public double Weight
+    {
+        get => Part.Weight;
+        set
+        {
+            var v = Math.Clamp(Math.Round(value), 0, 100);
+            if (Math.Abs(Part.Weight - v) < 1e-9) return;
+            Part.Weight = v;
+            OnPropertyChanged();
+            _owner.DraftChanged();
+        }
+    }
+
+    /// <summary>This voice's share of the whole mix.</summary>
+    public string ShareText
+    {
+        get
+        {
+            var total = _owner.DraftParts.Where(p => KittenVoices.Find(p.Part.Voice) is not null).Sum(p => Math.Max(0, p.Part.Weight));
+            return total <= 0 ? "0 %" : $"{Math.Round(Math.Max(0, Part.Weight) / total * 100):0} %";
+        }
+    }
+
+    public RelayCommand RemoveCommand { get; }
+
+    internal void RaiseShare() => OnPropertyChanged(nameof(ShareText));
 }
