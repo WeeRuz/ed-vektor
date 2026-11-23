@@ -67,6 +67,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         SaveDraftCommand = new RelayCommand(SaveDraft);
         NewDraftCommand = new RelayCommand(StartNewDraft);
 
+        voice.Removed += (_, _) => Dispatcher.UIThread.Post(RaiseInstall);
         voice.StateChanged += (_, state) => Dispatcher.UIThread.Post(() => Starting = state == VoiceState.Starting);
     }
 

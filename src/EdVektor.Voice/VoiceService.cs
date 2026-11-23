@@ -201,6 +201,27 @@ public sealed class VoiceService : IDisposable
         finally { _worker.Release(); }
     }
 
+    /// <summary>Deletes every Kokoro download (both models and half-finished ones); the Windows voice speaks until it is downloaded again.</summary>
+    public async Task RemoveAllAsync()
+    {
+        Stop();
+        await _worker.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            _kokoro.Dispose();
+            _builtSignature = null;
+            _lastDraft = null;
+            lock (_cache) _cache.Clear();
+            foreach (var model in KokoroModels.All) Installer.Remove(model);
+            if (Directory.Exists(Installer.Root)) Directory.Delete(Installer.Root, recursive: true);
+        }
+        finally { _worker.Release(); }
+        Removed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised after the download was deleted from somewhere else (System › Storage).</summary>
+    public event EventHandler? Removed;
+
     /// <summary>Forgets the running Kokoro and the kept lines (after a model change).</summary>
     public async Task ResetAsync()
     {

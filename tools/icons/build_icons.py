@@ -241,6 +241,8 @@ ICONS = {
     # Voice: a speaker with two sound waves (Settings › Voice)
     "Voice": " ".join([poly([(3.5, 9.5), (7.5, 9.5), (12.5, 5), (12.5, 19), (7.5, 14.5), (3.5, 14.5)]),
                        arc(13, 12, 3.5, -50, 50), arc(13, 12, 7, -50, 50)]),
+    # Storage: a drive with a light (System › Storage)
+    "Storage": " ".join([rect(3.5, 7, 17, 10), line(3.5, 12, 20.5, 12), line(14, 14.5, 17.5, 14.5), line(6.5, 14.5, 6.6, 14.5)]),
     # Stop: a square (stop speaking)
     "Stop": rect(6.5, 6.5, 11, 11),
     # MarketData: a stack of stored prices (a database drum)

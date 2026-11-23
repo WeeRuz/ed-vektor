@@ -24,6 +24,7 @@ public enum SectionId
     Overlays,
     Accounts,
     MarketData,
+    Storage,
     Settings,
 }
 
@@ -88,6 +89,8 @@ public static class Sections
             "EDSM, Inara, EDDN and Spansh connections.", "accounts sync edsm inara eddn spansh upload api key"),
         new(SectionId.MarketData, "Market data", "System", "Icon.MarketData",
             "The price book behind Market: what it holds, how old it is, the live feed, and tidying it.", "database feed eddn prices price book market data storage cache"),
+        new(SectionId.Storage, "Storage", "System", "Icon.Storage",
+            "What ED Vektor keeps on disk, how big it is, and removing what can be fetched again.", "disk space size cache delete remove clean files data folder kokoro voice download"),
         new(SectionId.Settings, "Settings", "System", "Icon.Settings",
             "Journal folder, appearance, behaviour and the voice.", "preferences options journal folder path voice speech tts kokoro"),
     ];

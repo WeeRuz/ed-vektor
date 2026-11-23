@@ -406,3 +406,46 @@ internal sealed class TempDir : IDisposable
         try { Directory.Delete(Path, true); } catch (IOException) { }
     }
 }
+
+public class StorageRemovalTests
+{
+    [Fact]
+    public async Task Clearing_the_lookup_cache_deletes_its_file()
+    {
+        using var dir = new TempDir();
+        var file = Path.Combine(dir.Path, "system-lookups.json");
+        File.WriteAllText(file, """{"Edsm":{},"Spansh":{}}""");
+        await using var lookup = new EdVektor.Services.Systems.SystemLookup(new HttpClient(), new TestReporter(), new TestReporter(),
+            cacheFile: file, autoStart: false);
+        var changed = 0;
+        lookup.Changed += () => changed++;
+        lookup.ClearCache();
+        Assert.False(File.Exists(file));
+        Assert.Equal(1, changed);
+    }
+
+    [Fact]
+    public async Task Removing_all_voice_downloads_empties_the_voice_folder()
+    {
+        using var dir = new TempDir();
+        var root = Path.Combine(dir.Path, "voice");
+        var installer = new ModelInstaller(root, new HttpClient());
+        Directory.CreateDirectory(installer.FolderOf(KokoroModels.Standard));
+        File.WriteAllText(Path.Combine(installer.FolderOf(KokoroModels.Standard), ".installed"), "x");
+        File.WriteAllText(Path.Combine(root, "full.tar.bz2.part"), "half");
+        using var voice = new VoiceService(new VoiceSettings(), installer, new NullAudio());
+        var removed = false;
+        voice.Removed += (_, _) => removed = true;
+        Assert.True(voice.KokoroInstalled);
+        await voice.RemoveAllAsync();
+        Assert.False(voice.KokoroInstalled);
+        Assert.False(Directory.Exists(root));
+        Assert.True(removed);
+    }
+
+    private sealed class NullAudio : IAudioOut
+    {
+        public Task PlayAsync(byte[] wav, CancellationToken ct) => Task.CompletedTask;
+        public void Stop() { }
+    }
+}

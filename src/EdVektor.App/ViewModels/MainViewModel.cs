@@ -345,6 +345,13 @@ public sealed class MainViewModel : ObservableObject
         SwitcherHighlight = SwitcherResults.FirstOrDefault();
     }
 
+    /// <summary>Settings, on its Voice tab.</summary>
+    private void OpenVoiceSettings()
+    {
+        Navigate(SectionId.Settings);
+        (PageFor(Item(SectionId.Settings)) as SettingsViewModel)?.ShowVoiceTab();
+    }
+
     // ---- Helpers ----------------------------------------------------------------------------
 
     private NavItemViewModel Item(SectionId id) => _items.First(i => i.Section.Id == id);
@@ -371,6 +378,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
+                SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };

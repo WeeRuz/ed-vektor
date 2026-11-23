@@ -97,6 +97,8 @@ public sealed class SettingsViewModel : ObservableObject, IPageTabs
     public bool IsGeneralTab => _tab.Key == GeneralTab;
     public bool IsVoiceTab => _tab.Key == VoiceTab;
 
+    public void ShowVoiceTab() => Select(Tabs.First(t => t.Key == VoiceTab));
+
     private void Select(PageTabViewModel tab)
     {
         if (tab == _tab) return;
