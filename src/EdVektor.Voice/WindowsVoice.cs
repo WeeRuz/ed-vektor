@@ -45,21 +45,59 @@ public static class WindowsVoice
         return SynthesizeOnWindows(text, voice, speed);
     }
 
+    private static readonly object Gate = new();
+    private static SpeechSynthesizer? _synth;
+    private static string? _synthVoice;
+
+    /// <summary>
+    /// One synthesizer, kept: making a new one and choosing its voice costs most of a second with some voices
+    /// (Aria), which is most of the wait before the Windows voice speaks.
+    /// </summary>
     [SupportedOSPlatform("windows")]
     private static byte[] SynthesizeOnWindows(string text, string? voice, double speed)
     {
-        using var synth = new SpeechSynthesizer();
-        if (!string.IsNullOrEmpty(voice))
+        lock (Gate)
         {
-            try { synth.SelectVoice(voice); }
-            catch (ArgumentException) { } // uninstalled since: the default voice speaks
+            var synth = _synth ??= new SpeechSynthesizer();
+            if (_synthVoice != voice)
+            {
+                if (!string.IsNullOrEmpty(voice))
+                {
+                    try { synth.SelectVoice(voice); }
+                    catch (ArgumentException) { } // uninstalled since: the default voice speaks
+                }
+                _synthVoice = voice;
+            }
+            // SAPI's rate runs from -10 to 10; about 10 steps per doubling.
+            synth.Rate = (int)Math.Clamp(Math.Round(Math.Log2(Math.Clamp(speed, 0.5, 2)) * 10), -10, 10);
+            using var ms = new MemoryStream();
+            try
+            {
+                synth.SetOutputToWaveStream(ms);
+                synth.Speak(text);
+            }
+            catch
+            {
+                // Start over with a new one next time rather than keep a broken one.
+                synth.Dispose();
+                _synth = null;
+                _synthVoice = null;
+                throw;
+            }
+            finally { _synth?.SetOutputToNull(); }
+            return ms.ToArray();
         }
-        // SAPI's rate runs from -10 to 10; about 10 steps per doubling.
-        synth.Rate = (int)Math.Clamp(Math.Round(Math.Log2(Math.Clamp(speed, 0.5, 2)) * 10), -10, 10);
-        using var ms = new MemoryStream();
-        synth.SetOutputToWaveStream(ms);
-        synth.Speak(text);
-        synth.SetOutputToNull();
-        return ms.ToArray();
+    }
+
+    /// <summary>Lets the kept synthesizer go (when the app closes).</summary>
+    public static void Release()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        lock (Gate)
+        {
+            _synth?.Dispose();
+            _synth = null;
+            _synthVoice = null;
+        }
     }
 }

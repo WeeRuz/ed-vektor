@@ -21,21 +21,24 @@ public static class KokoroModels
             ? mirror.TrimEnd('/') + "/"
             : "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/";
 
-    /// <summary>Kokoro v1.0 with 8-bit weights: about a third of the size and faster, sounds nearly the same.</summary>
+    /// <summary>
+    /// Kokoro v1.0 with 8-bit weights: a third of the size, but on most home CPUs three to four times slower to speak
+    /// (8-bit maths is only quick on CPUs with VNNI), so it is not the default.
+    /// </summary>
     public static readonly KokoroModel Standard = new(
-        "standard", "Standard",
-        "Kokoro v1.0 with 8-bit weights. A third of the size and faster; to most ears it sounds the same.",
+        "standard", "Small",
+        "Kokoro v1.0 with 8-bit weights. A third of the download, but on most CPUs three to four times slower to start speaking.",
         Releases + "kokoro-int8-multi-lang-v1_0.tar.bz2", 132_353_410, "model.int8.onnx");
 
-    /// <summary>Kokoro v1.0 with full weights.</summary>
+    /// <summary>Kokoro v1.0 with full weights: the default, quickest to speak on most CPUs and the cleanest sound.</summary>
     public static readonly KokoroModel HighQuality = new(
-        "full", "High quality",
-        "Kokoro v1.0 with full weights. The cleanest sound, but almost three times the download and a bit slower.",
+        "full", "Fast",
+        "Kokoro v1.0 with full weights. Quickest to speak and the cleanest sound; almost three times the download of Small.",
         Releases + "kokoro-multi-lang-v1_0.tar.bz2", 349_886_476, "model.onnx");
 
-    public static IReadOnlyList<KokoroModel> All { get; } = [Standard, HighQuality];
+    public static IReadOnlyList<KokoroModel> All { get; } = [HighQuality, Standard];
 
-    public static KokoroModel Get(string? id) => All.FirstOrDefault(m => m.Id == id) ?? Standard;
+    public static KokoroModel Get(string? id) => All.FirstOrDefault(m => m.Id == id) ?? HighQuality;
 }
 
 public enum VoiceAccent { American, British }

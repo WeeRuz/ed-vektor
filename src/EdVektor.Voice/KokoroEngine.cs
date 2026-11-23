@@ -37,8 +37,8 @@ public sealed class KokoroEngine : IDisposable
         config.Model.Kokoro.Lexicon = Path.Combine(folder, british ? "lexicon-gb-en.txt" : "lexicon-us-en.txt");
         // espeak-ng's names: "en" is British English, "en-us" American.
         config.Model.Kokoro.Lang = british ? "en" : "en-us";
-        // Half the cores at most: the game runs beside it.
-        config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        // Half the cores, 2 to 4: the game runs beside it, and more than 4 hardly helps Kokoro.
+        config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
         config.Model.Provider = "cpu";
         config.MaxNumSentences = 1;
 

@@ -374,7 +374,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
             if (!cts.IsCancellationRequested)
             {
                 Note = outcome.Note;
-                Timing = outcome.FirstSound is { } t ? $"Started speaking {t.TotalSeconds:0.0} s after the press." : null;
+                Timing = TimingText(outcome);
             }
         }
         catch (OperationCanceledException) { }
@@ -599,6 +599,19 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         RaiseOwn();
     }
 
+    /// <summary>"Started speaking 0.6 s after the press: thinking 0.5 s for 1.7 s of speech."</summary>
+    internal static string? TimingText(SpeakOutcome outcome)
+    {
+        if (outcome.FirstSound is not { } t) return null;
+        var text = $"Started speaking {t.TotalSeconds:0.0} s after the press";
+        if (!outcome.ByKokoro) return text + ".";
+        if (outcome.FromMemory) return text + " (said before, from memory).";
+        var parts = new List<string>();
+        if (outcome.Loading >= TimeSpan.FromMilliseconds(50)) parts.Add($"loading {outcome.Loading.TotalSeconds:0.0} s");
+        parts.Add($"thinking {outcome.Thinking.TotalSeconds:0.0} s for {outcome.FirstPart.TotalSeconds:0.0} s of speech");
+        return $"{text}: {string.Join(", ", parts)}.";
+    }
+
     private static VoiceMix NewDraft() => new()
     {
         Name = "",
@@ -612,7 +625,7 @@ internal interface IPlayRow
     void RaisePlaying();
 }
 
-/// <summary>A Kokoro download to choose: Standard or High quality.</summary>
+/// <summary>A Kokoro download to choose: Fast or Small.</summary>
 public sealed class ModelOptionViewModel(KokoroModel model, VoiceSettingsViewModel owner) : ObservableObject
 {
     public KokoroModel Model { get; } = model;
