@@ -41,7 +41,7 @@ public sealed class VoiceSettings
         Model = KittenModels.Get(Model).Id;
         if (KittenVoices.Find(Voice) is null) Voice = KittenVoices.DefaultVoice;
         if (!double.IsFinite(Speed) || Speed <= 0) Speed = 1;
-        Speed = Math.Clamp(Speed, 0.5, 2);
+        Speed = Math.Clamp(Speed, 0.5, 4);
         if (!double.IsFinite(Volume)) Volume = 0.8;
         Volume = Math.Clamp(Volume, 0, 1);
         if (string.IsNullOrWhiteSpace(SampleText)) SampleText = DefaultSample;

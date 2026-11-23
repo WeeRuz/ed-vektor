@@ -55,7 +55,7 @@ public sealed class KittenEngine : IDisposable
     public SpeechAudio Synthesize(string text, int slot, float speed)
     {
         var tts = _tts ?? throw new InvalidOperationException("KittenTTS is not started.");
-        var audio = tts.Generate(text, Math.Clamp(speed, 0.5f, 2f), slot);
+        var audio = tts.Generate(text, Math.Clamp(speed, 0.5f, 4f), slot);
         try
         {
             if (audio.Handle == IntPtr.Zero || audio.NumSamples <= 0)
