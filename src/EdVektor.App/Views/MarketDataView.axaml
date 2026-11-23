@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.MarketDataView"
+             x:DataType="vm:MarketDataViewModel">
+  <!-- System › Market data: the price book behind Economy › Market, the live feed, and tidying the book. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.good">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="StatTemplate" DataType="vm:StatRow">
+      <Grid ColumnDefinitions="*,Auto" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+        <TextBlock Classes="dim" Text="{Binding Label}" />
+        <TextBlock Grid.Column="1" Classes="cell num" FontFamily="{StaticResource MonoFont}" Text="{Binding Value}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <StackPanel Spacing="16" MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,16">
+      <TextBlock Classes="dim" TextWrapping="Wrap" MaxWidth="860" HorizontalAlignment="Left"
+                 Text="Every price the Market pages use is kept in one book on your computer: the live EDDN feed, the markets you open and Spansh's answers. It stays when the feed is off, and every market keeps its age." />
+
+      <ui:CardColumns>
+
+        <!-- The book -->
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*">
+              <ui:Glyph Data="{StaticResource Icon.MarketData}" Foreground="{StaticResource AccentBrush}" />
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock Classes="headline" Text="Price book" />
+                <TextBlock Classes="caption faint" Text="{Binding FileText}" />
+              </StackPanel>
+            </Grid>
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsCounting}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding BookNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding BookNote}" />
+            <ItemsControl ItemsSource="{Binding BookRows}" ItemTemplate="{StaticResource StatTemplate}" />
+            <TextBlock Classes="caption faint" Margin="0,6,0,0" Text="WHERE THE MARKETS CAME FROM" />
+            <ItemsControl ItemsSource="{Binding SourceRows}" ItemTemplate="{StaticResource StatTemplate}" />
+            <TextBlock Classes="caption faint" Margin="0,6,0,0" Text="HOW OLD THE PRICES ARE" />
+            <ItemsControl ItemsSource="{Binding AgeRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:AgeRow">
+                  <Grid ColumnDefinitions="120,*,80" Margin="0,2">
+                    <TextBlock Classes="dim" Text="{Binding Label}" />
+                    <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Fraction}" VerticalAlignment="Center" Margin="8,0" Foreground="{StaticResource AccentBrush}" />
+                    <TextBlock Grid.Column="2" Classes="cell num" FontFamily="{StaticResource MonoFont}" Text="{Binding Value}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="flat" HorizontalAlignment="Left" Command="{Binding SaveCommand}" Content="Save now"
+                    ToolTip.Tip="The book is saved every two minutes when it changed, and when the app closes" />
+          </StackPanel>
+        </Border>
+
+        <!-- Live feed -->
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ui:Glyph Data="{StaticResource Icon.Uplink}" Foreground="{StaticResource AccentBrush}" />
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock Classes="headline" Text="Live feed (EDDN)" />
+                <TextBlock Classes="caption faint" Text="{Binding FeedLastText}" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Ellipse Classes="dot" Classes.ready="{Binding FeedConnected}" Classes.setup="{Binding FeedOn}" />
+                <TextBlock Classes="caption dim" Text="{Binding FeedState}" />
+              </StackPanel>
+            </Grid>
+            <StackPanel Spacing="8" IsVisible="{Binding FeedOff}">
+              <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding FeedOffText}" />
+              <Button Classes="flat" HorizontalAlignment="Left" Command="{Binding OpenConnectionsCommand}" Content="Open Connections" />
+            </StackPanel>
+            <TextBlock Classes="title accent" FontFamily="{StaticResource MonoFont}" IsVisible="{Binding HasFeedNumbers}" Text="{Binding PerMinuteText}" />
+            <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding HasFeedNumbers}" Text="{Binding FeedTotalsText}" />
+            <TextBlock Classes="caption faint" Margin="0,6,0,0" Text="MESSAGES BY SCHEMA THIS RUN" IsVisible="{Binding HasSchemas}" />
+            <ItemsControl ItemsSource="{Binding SchemaRows}" ItemTemplate="{StaticResource StatTemplate}" />
+          </StackPanel>
+        </Border>
+
+        <!-- Sources -->
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="headline" Text="Where the data comes from" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="• EDDN: commanders running ED Vektor, EDMC, EDDiscovery or EDDI share a station's market the moment they open it. It arrives here in real time while the live feed is on, often before Inara or Spansh have it." />
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="• Your own journal: every market you open and every station you dock at (its services, economy and pads)." />
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="• Spansh: what you search for on the Market pages (Find commodity, Services) is kept too." />
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="Newer prices always win: an older look at a market never replaces a newer one." />
+          </StackPanel>
+        </Border>
+
+        <!-- Tidy -->
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="Tidy the book" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="Remove markets whose prices are older than:" />
+            <WrapPanel>
+              <Border Classes="segmented" Margin="0,0,16,6">
+                <ItemsControl ItemsSource="{Binding AgeChoices}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SegmentChoice">
+                      <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+              <CheckBox Margin="0,0,0,6" IsChecked="{Binding CarriersOnly}" Content="Fleet carriers only"
+                        ToolTip.Tip="Carriers move and change their orders often, so their old prices help least" />
+            </WrapPanel>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding PruneText}" />
+              <Button Grid.Column="1" Classes="primary" IsEnabled="{Binding CanPrune}" Command="{Binding PruneCommand}" Content="{Binding PruneButton}" />
+            </Grid>
+            <TextBlock Classes="caption good" TextWrapping="Wrap" IsVisible="{Binding PruneDone, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding PruneDone}" />
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="Stations' services and system positions are kept. The book also makes room by itself when it is full, oldest first." />
+          </StackPanel>
+        </Border>
+
+      </ui:CardColumns>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

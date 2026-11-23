@@ -43,7 +43,8 @@ public sealed class Connections : IAsyncDisposable
         Hub.Register(new EdsmClient(_http, api.Edsm, stateFile: Path.Combine(state, "edsm-sync.json")));
         var eddn = new EddnClient(_http, api.Eddn, stateFile: Path.Combine(state, "eddn-queue.json"));
         // Every commander's markets from the live feed go into the price book, which is kept on disk.
-        eddn.FeedMessage += (schema, message) => Prices.OnFeed(schema, message);
+        eddn.FeedMessage += (schema, message) => Feed.Count(schema, Prices.OnFeed(schema, message));
+        _eddn = eddn;
         Hub.Register(eddn);
         _pricesFile = Path.Combine(state, "prices.bin");
         PricesLoaded = Task.Run(() => Prices.Load(_pricesFile));
@@ -60,12 +61,25 @@ public sealed class Connections : IAsyncDisposable
     }
 
     private readonly HttpClient _http;
+    private readonly EddnClient _eddn;
     private readonly string _pricesFile;
     private readonly Timer _pricesSaver;
     private int _saving;
 
     /// <summary>Every market seen: your own, the EDDN feed and Spansh's answers (Economy › Market).</summary>
     public PriceBook Prices { get; } = new();
+
+    /// <summary>The live feed's messages this run (System › Market data).</summary>
+    public FeedCounter Feed { get; } = new();
+
+    /// <summary>Connected to the EDDN relay right now.</summary>
+    public bool FeedConnected => _eddn.Listener?.IsConnected == true;
+
+    /// <summary>The price book on disk, and when it was last written.</summary>
+    public FileInfo PricesFile => new(_pricesFile);
+
+    /// <summary>Writes the price book now if anything changed (off the UI thread).</summary>
+    public Task SavePricesNowAsync() => Task.Run(SavePrices);
 
     /// <summary>Done when the saved prices have been read (in the background).</summary>
     public Task PricesLoaded { get; }
