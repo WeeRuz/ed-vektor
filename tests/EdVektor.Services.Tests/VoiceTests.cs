@@ -156,7 +156,7 @@ public class VoiceSettingsTests
             Engine = "nonsense", Model = "nope", Voice = "mix:Gone", Speed = double.NaN, Volume = 7,
             SampleText = " ", Mixes = null!,
         }.Normalize();
-        Assert.Equal(VoiceSettings.KokoroEngineId, s.Engine);
+        Assert.Equal(VoiceSettings.PiperEngineId, s.Engine);
         Assert.Equal(KokoroModels.HighQuality.Id, s.Model);
         Assert.Equal(KokoroVoices.DefaultVoice, s.Voice);
         Assert.Equal(1, s.Speed);
@@ -222,11 +222,14 @@ public class VoiceServiceTests
     public void The_current_voice_follows_the_settings()
     {
         using var dir = new TempDir();
-        var settings = new VoiceSettings { Voice = "bm_george" };
+        var settings = new VoiceSettings { Engine = VoiceSettings.KokoroEngineId, Voice = "bm_george" };
         using var voice = new VoiceService(settings, new ModelInstaller(dir.Path, new HttpClient()), new RecordingAudio());
         Assert.Equal("bm_george", Assert.IsType<VoiceChoice.Kokoro>(voice.Current()).Voice.Id);
         settings.Voice = "mix:Ship";
         Assert.Equal("Ship", Assert.IsType<VoiceChoice.Own>(voice.Current()).Name);
+        settings.Engine = VoiceSettings.PiperEngineId;
+        settings.PiperVoice = "ljspeech";
+        Assert.Equal("ljspeech", Assert.IsType<VoiceChoice.Piper>(voice.Current()).Voice.Id);
         settings.Engine = VoiceSettings.WindowsEngineId;
         settings.WindowsVoice = "Zira";
         Assert.Equal("Zira", Assert.IsType<VoiceChoice.Windows>(voice.Current()).Name);
@@ -261,7 +264,18 @@ public class WavTests
 public class ModelInstallerTests
 {
     /// <summary>A small archive shaped like sherpa-onnx's: one top folder, the model files and some to leave out.</summary>
-    private static byte[] Archive()
+    private static byte[] Archive() => Archive(null);
+
+    private static byte[] PiperArchive() => Archive([
+        ("vits-piper-en_GB-cori-medium/en_GB-cori-medium.onnx", "model"),
+        ("vits-piper-en_GB-cori-medium/en_GB-cori-medium.onnx.json", "{}"),
+        ("vits-piper-en_GB-cori-medium/tokens.txt", "tokens"),
+        ("vits-piper-en_GB-cori-medium/MODEL_CARD", "public domain"),
+        ("vits-piper-en_GB-cori-medium/espeak-ng-data/en_dict", "en"),
+        ("vits-piper-en_GB-cori-medium/other.txt", "no"),
+    ]);
+
+    private static byte[] Archive((string Name, string Text)[]? entries)
     {
         using var ms = new MemoryStream();
         using (var bz = new BZip2OutputStream(ms) { IsStreamOwner = false })
@@ -271,6 +285,11 @@ public class ModelInstallerTests
             {
                 var entry = new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)) };
                 tar.WriteEntry(entry);
+            }
+            if (entries is not null)
+            {
+                foreach (var (name, text) in entries) Add(name, text);
+                goto done;
             }
             Add("kokoro-int8-multi-lang-v1_0/model.int8.onnx", "model");
             Add("kokoro-int8-multi-lang-v1_0/voices.bin", "voices");
@@ -282,6 +301,7 @@ public class ModelInstallerTests
             Add("kokoro-int8-multi-lang-v1_0/espeak-ng-data/en_dict", "en");
             Add("kokoro-int8-multi-lang-v1_0/espeak-ng-data/lang/gmw/en-US", "en-us");
             Add("kokoro-int8-multi-lang-v1_0/../../escape.txt", "no");
+            done:;
         }
         return ms.ToArray();
     }
@@ -309,6 +329,40 @@ public class ModelInstallerTests
 
     private static KokoroModel Model(byte[] archive) =>
         KokoroModels.Standard with { Url = "https://example.invalid/kokoro.tar.bz2", DownloadBytes = archive.Length };
+
+    [Fact]
+    public async Task A_piper_voice_installs_its_model_tokens_and_espeak_data()
+    {
+        using var dir = new TempDir();
+        var archive = PiperArchive();
+        var cori = PiperVoices.Find("cori")!;
+        var model = cori.Download with { Url = "https://example.invalid/cori.tar.bz2", DownloadBytes = archive.Length };
+        var installer = new ModelInstaller(Path.Combine(dir.Path, "voice"), new HttpClient(new FileServer(archive)));
+        await installer.InstallAsync(model, null, default);
+
+        Assert.True(installer.IsInstalled(model));
+        var folder = installer.FolderOf(model);
+        Assert.EndsWith("piper-cori", folder);
+        Assert.True(File.Exists(Path.Combine(folder, "en_GB-cori-medium.onnx")));
+        Assert.True(File.Exists(Path.Combine(folder, "en_GB-cori-medium.onnx.json")));
+        Assert.True(File.Exists(Path.Combine(folder, "MODEL_CARD")));
+        Assert.True(File.Exists(Path.Combine(folder, "espeak-ng-data", "en_dict")));
+        Assert.False(File.Exists(Path.Combine(folder, "other.txt")));
+    }
+
+    [Fact]
+    public void Only_piper_voices_free_to_use_are_offered()
+    {
+        Assert.Equal(["cori", "ljspeech"], PiperVoices.All.Select(v => v.Id));
+        Assert.All(PiperVoices.All, v =>
+        {
+            Assert.Equal(VoiceKind.Piper, v.Download.Kind);
+            Assert.Contains("Public domain", v.Licence);
+            Assert.EndsWith(".onnx", v.ModelFile);
+        });
+        Assert.Equal(PiperVoices.DefaultVoice, new VoiceSettings().PiperVoice);
+        Assert.Equal(PiperVoices.DefaultVoice, new VoiceSettings { PiperVoice = "lessac" }.Normalize().PiperVoice);
+    }
 
     [Fact]
     public async Task Installs_only_the_english_parts_and_nothing_outside_its_folder()

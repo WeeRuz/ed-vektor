@@ -3,6 +3,7 @@ namespace EdVektor.Voice;
 /// <summary>The voice settings, saved with the app's settings.</summary>
 public sealed class VoiceSettings
 {
+    public const string PiperEngineId = "piper";
     public const string KokoroEngineId = "kokoro";
     public const string WindowsEngineId = "windows";
     public const string MixPrefix = "mix:";
@@ -14,8 +15,14 @@ public sealed class VoiceSettings
     /// </summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>"kokoro" (falls back to the Windows voice until it is downloaded) or "windows".</summary>
-    public string Engine { get; set; } = KokoroEngineId;
+    /// <summary>
+    /// "piper" (the default: quick on any CPU), "kokoro" (the richest sound, but slow on older CPUs) or "windows".
+    /// Piper and Kokoro fall back to the Windows voice until they are downloaded.
+    /// </summary>
+    public string Engine { get; set; } = PiperEngineId;
+
+    /// <summary>The Piper voice ("cori", see <see cref="PiperVoices"/>).</summary>
+    public string PiperVoice { get; set; } = PiperVoices.DefaultVoice;
 
     /// <summary>Which Kokoro download: "standard" or "full" (see <see cref="KokoroModels"/>).</summary>
     public string Model { get; set; } = KokoroModels.HighQuality.Id;
@@ -43,7 +50,8 @@ public sealed class VoiceSettings
 
     public VoiceSettings Normalize()
     {
-        if (Engine is not (KokoroEngineId or WindowsEngineId)) Engine = KokoroEngineId;
+        if (Engine is not (PiperEngineId or KokoroEngineId or WindowsEngineId)) Engine = PiperEngineId;
+        if (PiperVoices.Find(PiperVoice) is null) PiperVoice = PiperVoices.DefaultVoice;
         Model = KokoroModels.Get(Model).Id;
         Mixes ??= [];
         Mixes.RemoveAll(m => m is null || string.IsNullOrWhiteSpace(m.Name));
@@ -66,6 +74,7 @@ public sealed class VoiceSettings
 public abstract record VoiceChoice
 {
     public sealed record Kokoro(KokoroVoice Voice) : VoiceChoice;
+    public sealed record Piper(PiperVoice Voice) : VoiceChoice;
     /// <summary>A saved own voice, by name.</summary>
     public sealed record Own(string Name) : VoiceChoice;
     /// <summary>The mix in the editor, as it is now.</summary>
@@ -85,7 +94,8 @@ public enum VoiceState
 }
 
 /// <summary>How a line was spoken: by Kokoro, or by the Windows voice and why.</summary>
-public sealed record SpeakOutcome(bool ByKokoro, string? Note)
+/// <param name="ByModel">Kokoro or Piper spoke (false: the Windows voice).</param>
+public sealed record SpeakOutcome(bool ByModel, string? Note)
 {
     /// <summary>How long from asking until the sound started.</summary>
     public TimeSpan? FirstSound { get; init; }
@@ -128,6 +138,8 @@ public sealed class VoiceService : IDisposable
     private readonly IAudioOut _audio;
     private readonly KokoroEngine _ready = new();
     private readonly KokoroEngine _try = new();
+    private readonly PiperEngine _piper = new();
+    private readonly PiperEngine _piperTry = new();
     private readonly SemaphoreSlim _worker = new(1, 1);
     private readonly LinkedList<(string Key, SpeechAudio Audio)> _cache = new();
     private readonly object _gate = new();
@@ -153,6 +165,8 @@ public sealed class VoiceService : IDisposable
 
     public bool KokoroInstalled => Installer.IsInstalled(Model);
 
+    public bool PiperInstalled(PiperVoice voice) => Installer.IsInstalled(voice.Download);
+
     /// <summary>Kokoro is loaded for the voice in use and will speak without loading first.</summary>
     public bool IsReady => _ready.IsRunning;
 
@@ -172,6 +186,8 @@ public sealed class VoiceService : IDisposable
     public VoiceChoice Current()
     {
         if (_settings.Engine == VoiceSettings.WindowsEngineId) return new VoiceChoice.Windows(_settings.WindowsVoice);
+        if (_settings.Engine == VoiceSettings.PiperEngineId)
+            return new VoiceChoice.Piper(PiperVoices.Find(_settings.PiperVoice) ?? PiperVoices.Find(PiperVoices.DefaultVoice)!);
         if (_settings.Voice.StartsWith(VoiceSettings.MixPrefix, StringComparison.Ordinal))
             return new VoiceChoice.Own(_settings.Voice[VoiceSettings.MixPrefix.Length..]);
         return new VoiceChoice.Kokoro(KokoroVoices.Find(_settings.Voice) ?? KokoroVoices.Find(KokoroVoices.DefaultVoice)!);
@@ -184,12 +200,23 @@ public sealed class VoiceService : IDisposable
     public Task KeepReadyAsync() => Task.Run(async () =>
     {
         if (_disposed) return;
+        var current = Current();
         var wanted = _settings.Enabled && _settings.Engine == VoiceSettings.KokoroEngineId && KokoroInstalled;
+        var piper = _settings.Enabled && current is VoiceChoice.Piper p && PiperInstalled(p.Voice) ? p.Voice : null;
         await _worker.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (!wanted) { _ready.Dispose(); _readySignature = null; return; }
-            if (Resolve(Current()) is { } plan)
+            // Only the engine in use is kept: the other one would only hold memory.
+            if (piper is null) { _piper.Dispose(); _piperWarm = null; }
+            else
+            {
+                var folder = Installer.FolderOf(piper.Download);
+                if (!_piper.IsLoadedFor(folder, piper)) State = VoiceState.Loading;
+                _piper.Ensure(folder, piper);
+                if (_piperWarm != piper.Id) { _piper.Synthesize("Ready.", 1f); _piperWarm = piper.Id; }
+            }
+            if (!wanted) { _ready.Dispose(); _readySignature = null; _warmedUp = false; return; }
+            if (Resolve(current) is { } plan)
             {
                 PrepareReady(plan);
                 // A first line through the model warms ONNX Runtime up, so the first real line is as quick as the rest.
@@ -201,6 +228,7 @@ public sealed class VoiceService : IDisposable
     });
 
     private bool _warmedUp;
+    private string? _piperWarm;
 
     /// <summary>Kept for older callers: the same as <see cref="KeepReadyAsync"/>.</summary>
     public Task WarmUpAsync() => KeepReadyAsync();
@@ -228,7 +256,28 @@ public sealed class VoiceService : IDisposable
         try
         {
             string? note = null;
-            if (choice is not VoiceChoice.Windows)
+            if (choice is VoiceChoice.Piper piperChoice)
+            {
+                var voice = piperChoice.Voice;
+                if (!PiperInstalled(voice)) note = $"The Piper voice {voice.Name} is not downloaded yet, so the Windows voice spoke.";
+                else
+                {
+                    try
+                    {
+                        var timing = new PartTiming();
+                        await SpeakPartsAsync(text, (part, tm) => RenderPiper(part, voice, keep, token, tm), token, clock, timing)
+                            .ConfigureAwait(false);
+                        return Outcome(timing);
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex) when (ex is not OutOfMemoryException and not KokoroMidLineException)
+                    {
+                        note = $"Piper could not speak ({ex.Message}), so the Windows voice spoke.";
+                    }
+                }
+                if (!WindowsVoice.IsAvailable) throw new InvalidOperationException(note ?? "No voice to speak with.");
+            }
+            else if (choice is not VoiceChoice.Windows)
             {
                 if (!KokoroInstalled) note = "Kokoro is not downloaded yet, so the Windows voice spoke.";
                 else if (Resolve(choice) is not { } plan) note = "That own voice has no voices in it, so the Windows voice spoke.";
@@ -237,12 +286,9 @@ public sealed class VoiceService : IDisposable
                     try
                     {
                         var timing = new PartTiming();
-                        await SpeakKokoroAsync(text, choice, plan, keep, token, clock, timing).ConfigureAwait(false);
-                        return new(true, null)
-                        {
-                            FirstSound = _firstSound, Loading = timing.Loading, Thinking = timing.Thinking,
-                            FirstPart = timing.Length, FromMemory = timing.FromMemory,
-                        };
+                        await SpeakPartsAsync(text, (part, tm) => RenderPart(part, choice, plan, keep, token, tm), token, clock, timing)
+                            .ConfigureAwait(false);
+                        return Outcome(timing);
                     }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception ex) when (ex is not OutOfMemoryException and not KokoroMidLineException)
@@ -312,11 +358,18 @@ public sealed class VoiceService : IDisposable
         public bool FromMemory = true;
     }
 
-    private async Task SpeakKokoroAsync(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct,
+    private SpeakOutcome Outcome(PartTiming timing) => new(true, null)
+    {
+        FirstSound = _firstSound, Loading = timing.Loading, Thinking = timing.Thinking,
+        FirstPart = timing.Length, FromMemory = timing.FromMemory,
+    };
+
+    /// <summary>Kokoro or Piper: <paramref name="render"/> makes the sound of one part (timing given for the first).</summary>
+    private async Task SpeakPartsAsync(string text, Func<string, PartTiming?, SpeechAudio> render, CancellationToken ct,
         System.Diagnostics.Stopwatch clock, PartTiming timing)
     {
         var parts = Sentences.Split(text, firstShort: true);
-        var next = Task.Run(() => RenderPart(parts[0], choice, plan, keep, ct, timing), ct);
+        var next = Task.Run(() => render(parts[0], timing), ct);
         for (var i = 0; i < parts.Count; i++)
         {
             SpeechAudio audio;
@@ -330,7 +383,7 @@ public sealed class VoiceService : IDisposable
             if (!last)
             {
                 var part = parts[i + 1];
-                next = Task.Run(() => RenderPart(part, choice, plan, keep, ct), ct);
+                next = Task.Run(() => render(part, null), ct);
             }
             ct.ThrowIfCancellationRequested();
             State = VoiceState.Speaking;
@@ -353,6 +406,29 @@ public sealed class VoiceService : IDisposable
         await KeepReadyAsync().ConfigureAwait(false);
     }
 
+    /// <summary>Downloads a Piper voice, then makes the voice in use ready.</summary>
+    public async Task InstallPiperAsync(PiperVoice voice, IProgress<InstallProgress>? progress, CancellationToken ct)
+    {
+        await Installer.InstallAsync(voice.Download, progress, ct).ConfigureAwait(false);
+        await KeepReadyAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Removes a Piper voice; the Windows voice speaks in its place until it is downloaded again.</summary>
+    public async Task RemovePiperAsync(PiperVoice voice)
+    {
+        Stop();
+        await _worker.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var folder = Installer.FolderOf(voice.Download);
+            if (_piper.IsLoadedFor(folder, voice)) { _piper.Dispose(); _piperWarm = null; }
+            if (_piperTry.IsLoadedFor(folder, voice)) _piperTry.Dispose();
+            lock (_cache) _cache.Clear();
+            Installer.Remove(voice.Download);
+        }
+        finally { _worker.Release(); }
+    }
+
     /// <summary>Removes the Kokoro model in the settings; the Windows voice speaks until it is downloaded again.</summary>
     public async Task RemoveAsync()
     {
@@ -366,7 +442,7 @@ public sealed class VoiceService : IDisposable
         finally { _worker.Release(); }
     }
 
-    /// <summary>Deletes every Kokoro download (both models and half-finished ones); the Windows voice speaks until it is downloaded again.</summary>
+    /// <summary>Deletes every voice download (Kokoro, Piper and half-finished ones); the Windows voice speaks until it is downloaded again.</summary>
     public async Task RemoveAllAsync()
     {
         Stop();
@@ -396,8 +472,11 @@ public sealed class VoiceService : IDisposable
     {
         _ready.Dispose();
         _try.Dispose();
+        _piper.Dispose();
+        _piperTry.Dispose();
         _readySignature = _trySignature = null;
         _warmedUp = false;
+        _piperWarm = null;
         lock (_cache) _cache.Clear();
     }
 
@@ -424,12 +503,35 @@ public sealed class VoiceService : IDisposable
         }
     }
 
-    /// <summary>The sound of one sentence: from memory, from disk (kept phrases) or worked out by Kokoro.</summary>
+    /// <summary>The sound of one Kokoro sentence: from memory, from disk (kept phrases) or worked out by Kokoro.</summary>
     private SpeechAudio RenderPart(string text, VoiceChoice choice, KokoroPlan plan, bool keep, CancellationToken ct,
         PartTiming? timing = null)
     {
         var speed = (float)_settings.Speed;
-        var key = $"{Model.Id}|{plan.Key}|{speed:0.00}|{text}";
+        return RenderCached($"{Model.Id}|{plan.Key}|{speed:0.00}|{text}", keep, ct, timing, () =>
+        {
+            var engine = EngineFor(plan);
+            return () => engine.Synthesize(text, plan.Slot, speed);
+        });
+    }
+
+    /// <summary>The sound of one Piper sentence.</summary>
+    private SpeechAudio RenderPiper(string text, PiperVoice voice, bool keep, CancellationToken ct, PartTiming? timing)
+    {
+        var speed = (float)_settings.Speed;
+        return RenderCached($"piper|{voice.Id}|{speed:0.00}|{text}", keep, ct, timing, () =>
+        {
+            var engine = PiperFor(voice);
+            return () => engine.Synthesize(text, speed);
+        });
+    }
+
+    /// <summary>
+    /// From memory, from disk (kept phrases), or made: <paramref name="load"/> readies the engine (with the worker held)
+    /// and gives back what makes the sound.
+    /// </summary>
+    private SpeechAudio RenderCached(string key, bool keep, CancellationToken ct, PartTiming? timing, Func<Func<SpeechAudio>> load)
+    {
         lock (_cache)
         {
             for (var node = _cache.First; node is not null; node = node.Next)
@@ -448,11 +550,11 @@ public sealed class VoiceService : IDisposable
         {
             ct.ThrowIfCancellationRequested();
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var engine = EngineFor(plan);
+            var synthesize = load();
             var loaded = watch.Elapsed;
             // The next sentence is made while one plays: still "Speaking" then.
             if (State != VoiceState.Speaking) State = VoiceState.Thinking;
-            var audio = engine.Synthesize(text, plan.Slot, speed);
+            var audio = synthesize();
             if (timing is not null)
             {
                 timing.Loading = loaded;
@@ -464,6 +566,17 @@ public sealed class VoiceService : IDisposable
             return audio;
         }
         finally { _worker.Release(); }
+    }
+
+    /// <summary>The Piper for this voice: the ready one when it is the voice in use, otherwise the second one. Worker held.</summary>
+    private PiperEngine PiperFor(PiperVoice voice)
+    {
+        var folder = Installer.FolderOf(voice.Download);
+        var engine = _settings.Enabled && Current() is VoiceChoice.Piper p && p.Voice.Id == voice.Id ? _piper : _piperTry;
+        if (!engine.IsLoadedFor(folder, voice)) State = VoiceState.Loading;
+        engine.Ensure(folder, voice);
+        if (engine == _piperTry) _tryReaper.Change(TryIdle, Timeout.InfiniteTimeSpan);
+        return engine;
     }
 
     private void Remember(string key, SpeechAudio audio)
@@ -528,7 +641,7 @@ public sealed class VoiceService : IDisposable
     private void ReleaseTryEngine()
     {
         if (!_worker.Wait(0)) { _tryReaper.Change(TimeSpan.FromSeconds(30), Timeout.InfiniteTimeSpan); return; }
-        try { _try.Dispose(); }
+        try { _try.Dispose(); _piperTry.Dispose(); }
         finally { _worker.Release(); }
     }
 
@@ -544,6 +657,8 @@ public sealed class VoiceService : IDisposable
         _tryReaper.Dispose();
         _ready.Dispose();
         _try.Dispose();
+        _piper.Dispose();
+        _piperTry.Dispose();
         WindowsVoice.Release();
     }
 }

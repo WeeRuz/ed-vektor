@@ -96,7 +96,7 @@
             <TextBlock Classes="headline" VerticalAlignment="Center" Text="Voice" />
           </StackPanel>
           <TextBlock Classes="dim" TextWrapping="Wrap"
-                     Text="The voice the app speaks with. Kokoro is a free voice (Apache 2.0) that runs on your own computer: no account, nothing is sent anywhere. The Windows voice needs no download." />
+                     Text="The voice the app speaks with. Piper and Kokoro are free voices that run on your own computer: no account, nothing is sent anywhere. Piper speaks at once on any CPU; Kokoro sounds richer but needs a newer CPU to be quick. The Windows voice needs no download." />
           <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
             <StackPanel>
               <TextBlock Text="Voice on" />
@@ -106,13 +106,14 @@
           </Grid>
           <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,6,0,0">
             <StackPanel Orientation="Horizontal">
+              <Button Classes="flat segment" Classes.active="{Binding IsPiper}" Command="{Binding UsePiperCommand}" Content="Piper" />
               <Button Classes="flat segment" Classes.active="{Binding IsKokoro}" Command="{Binding UseKokoroCommand}" Content="Kokoro" />
               <Button Classes="flat segment" Classes.active="{Binding IsWindows}" Command="{Binding UseWindowsCommand}" Content="Windows voice" />
             </StackPanel>
           </Border>
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource GoodBrush}" IsVisible="{Binding Installed}" />
-            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource WarnBrush}" IsVisible="{Binding NotInstalled}" />
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource GoodBrush}" IsVisible="{Binding EngineReady}" />
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource WarnBrush}" IsVisible="{Binding EngineNotReady}" />
             <TextBlock Classes="caption dim" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding EngineStatus}" />
           </StackPanel>
 
@@ -232,7 +233,7 @@
             <TextBlock Classes="headline" VerticalAlignment="Center" Text="Windows voice" />
           </StackPanel>
           <TextBlock Classes="dim" TextWrapping="Wrap"
-                     Text="Speaks until Kokoro is downloaded, and if Kokoro cannot start. Choose Windows voice above to always speak with it." />
+                     Text="Speaks until Piper or Kokoro is downloaded, and if they cannot start. Choose Windows voice above to always speak with it." />
           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding WindowsAvailable}">
             <ComboBox Width="300" ItemsSource="{Binding WindowsVoices}" SelectedItem="{Binding SelectedWindowsVoice}" />
             <Button Classes="flat play" Command="{Binding PlayWindowsCommand}" ToolTip.Tip="Play the line (again to stop)">
@@ -246,6 +247,64 @@
                      Text="Only on Windows." />
           <TextBlock Classes="caption faint" TextWrapping="Wrap"
                      Text="More Windows voices: Windows Settings › Time &amp; language › Speech › Add voices." IsVisible="{Binding WindowsAvailable}" />
+        </StackPanel>
+      </Border>
+
+      <!-- ===== Piper voices ===== -->
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Voice}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Piper voices" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap" Margin="0,6,0,0"
+                     Text="Each voice is its own download of about 65 MB. Only voices whose recordings are free to use are offered; most other Piper voices are built on recordings licensed for research only." />
+          <ItemsControl ItemsSource="{Binding PiperRows}" Margin="0,4,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PiperRowViewModel">
+                <Border Classes="voiceRow" Classes.current="{Binding IsCurrent}">
+                  <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                      <Button Classes="flat play" Command="{Binding PlayCommand}" IsEnabled="{Binding IsInstalled}"
+                              ToolTip.Tip="Play the line (again to stop)">
+                        <Panel>
+                          <ui:Glyph Data="{StaticResource Icon.Play}" IsVisible="{Binding !IsPlaying}" />
+                          <ui:Glyph Data="{StaticResource Icon.Stop}" IsVisible="{Binding IsPlaying}" />
+                        </Panel>
+                      </Button>
+                      <StackPanel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding Name}" />
+                          <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding Description}" />
+                        </StackPanel>
+                        <TextBlock Classes="caption faint" Text="{Binding Licence}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button Classes="primary small" Content="{Binding DownloadText}" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownload}" />
+                        <Button Classes="flat small" Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding IsInstalled}"
+                                ToolTip.Tip="Delete this voice from this computer" />
+                      </StackPanel>
+                      <Panel Grid.Column="3" Width="70" Margin="8,0,0,0">
+                        <Button Classes="flat small" HorizontalAlignment="Right" Content="Use" Command="{Binding UseCommand}"
+                                IsVisible="{Binding CanUse}" ToolTip.Tip="Make this the app's voice" />
+                        <TextBlock Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
+                                   Foreground="{StaticResource AccentBrush}" Text="In use" IsVisible="{Binding IsCurrent}" />
+                      </Panel>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" Margin="38,0,0,2" IsVisible="{Binding IsDownloading}">
+                      <StackPanel Spacing="4">
+                        <ProgressBar Minimum="0" Maximum="1" Height="6" Value="{Binding Fraction}" Foreground="{StaticResource AccentBrush}" />
+                        <TextBlock Classes="caption dim" FontFamily="{StaticResource MonoFont}" Text="{Binding ProgressText}" />
+                      </StackPanel>
+                      <Button Grid.Column="1" Classes="flat outline small" Margin="10,0,0,0" VerticalAlignment="Top" Content="Cancel" Command="{Binding CancelCommand}" />
+                    </Grid>
+                    <TextBlock Classes="caption" Margin="38,0,0,2" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}"
+                               Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </Border>
 

@@ -1,6 +1,12 @@
 namespace EdVektor.Voice;
 
-/// <summary>One Kokoro model that can be downloaded: the sherpa-onnx build of Kokoro v1.0 (Apache 2.0).</summary>
+/// <summary>What a download holds: a Kokoro model (many voices), one Piper voice, or a KittenTTS model (8 voices).</summary>
+public enum VoiceKind { Kokoro, Piper, Kitten }
+
+/// <summary>
+/// One voice download from sherpa-onnx's releases: a Kokoro model (the sherpa-onnx build of Kokoro v1.0, Apache 2.0)
+/// or a Piper voice (<see cref="Kind"/>).
+/// </summary>
 public sealed record KokoroModel(
     string Id,
     string Title,
@@ -11,12 +17,14 @@ public sealed record KokoroModel(
 {
     /// <summary>The download in MB, for the button ("132 MB").</summary>
     public string SizeText => $"{DownloadBytes / 1_000_000.0:0} MB";
+
+    public VoiceKind Kind { get; init; } = VoiceKind.Kokoro;
 }
 
 public static class KokoroModels
 {
     /// <summary>Where the archives are. EDVEKTOR_VOICE_MIRROR (a folder URL) replaces it, for testing without GitHub.</summary>
-    private static readonly string Releases =
+    internal static readonly string Releases =
         Environment.GetEnvironmentVariable("EDVEKTOR_VOICE_MIRROR") is { Length: > 0 } mirror
             ? mirror.TrimEnd('/') + "/"
             : "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/";
