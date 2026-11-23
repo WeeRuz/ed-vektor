@@ -78,7 +78,7 @@ public interface IAudioOut
 
 public static class AudioOut
 {
-    public static IAudioOut Create() => OperatingSystem.IsWindows() ? new WinMmAudioOut() : new CommandAudioOut();
+    public static IAudioOut Create() => OperatingSystem.IsWindows() ? new WaveOutAudioOut() : new CommandAudioOut();
 }
 
 /// <summary>Windows: PlaySound from memory (winmm), nothing to install.</summary>
@@ -117,6 +117,175 @@ internal sealed class WinMmAudioOut : IAudioOut
             PlaySound(IntPtr.Zero, IntPtr.Zero, SND_PURGE);
             if (_pinned.IsAllocated) _pinned.Free();
         }
+    }
+}
+
+/// <summary>
+/// Windows: the whole sound handed to the sound card at once (waveOut), so it plays smoothly even while KittenTTS
+/// keeps every core busy working out the next sentence. PlaySound feeds the card bit by bit from a thread in this
+/// app, which can be starved then, and the sound hitched. The end is also known exactly, so the next sentence follows
+/// without being cut off or waited for. Falls back to PlaySound if the sound card cannot be opened this way.
+/// </summary>
+internal sealed class WaveOutAudioOut : IAudioOut
+{
+    private const uint WaveMapper = 0xFFFFFFFF, CallbackNull = 0, WhdrDone = 0x1;
+    private static readonly int FlagsOffset = (int)Marshal.OffsetOf<WaveHeader>(nameof(WaveHeader.Flags));
+    private static readonly int HeaderSize = Marshal.SizeOf<WaveHeader>();
+
+    private readonly object _gate = new();
+    private readonly WinMmAudioOut _fallback = new();
+    private IntPtr _device;
+    private WaveFormat _format;
+    private int _generation;
+
+    [StructLayout(LayoutKind.Sequential, Pack = 2)]
+    internal struct WaveFormat
+    {
+        public ushort Tag, Channels;
+        public uint SamplesPerSec, AvgBytesPerSec;
+        public ushort BlockAlign, BitsPerSample, Size;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WaveHeader
+    {
+        public IntPtr Data;
+        public uint BufferLength, BytesRecorded;
+        public IntPtr User;
+        public uint Flags, Loops;
+        public IntPtr Next, Reserved;
+    }
+
+    [DllImport("winmm.dll")] private static extern int waveOutOpen(out IntPtr device, uint id, ref WaveFormat format, IntPtr callback, IntPtr instance, uint flags);
+    [DllImport("winmm.dll")] private static extern int waveOutClose(IntPtr device);
+    [DllImport("winmm.dll")] private static extern int waveOutPrepareHeader(IntPtr device, IntPtr header, int size);
+    [DllImport("winmm.dll")] private static extern int waveOutUnprepareHeader(IntPtr device, IntPtr header, int size);
+    [DllImport("winmm.dll")] private static extern int waveOutWrite(IntPtr device, IntPtr header, int size);
+    [DllImport("winmm.dll")] private static extern int waveOutReset(IntPtr device);
+
+    public async Task PlayAsync(byte[] wav, CancellationToken ct)
+    {
+        if (!TryParse(wav, out var format, out var offset, out var length))
+        {
+            await _fallback.PlayAsync(wav, ct).ConfigureAwait(false);
+            return;
+        }
+
+        IntPtr device, header, data;
+        int mine;
+        lock (_gate)
+        {
+            mine = ++_generation;
+            if (_device != IntPtr.Zero) waveOutReset(_device); // the sound before ends now (its own call tidies up)
+            if (!Open(format)) device = IntPtr.Zero;
+            else device = _device;
+        }
+        if (device == IntPtr.Zero)
+        {
+            await _fallback.PlayAsync(wav, ct).ConfigureAwait(false); // no waveOut here: PlaySound instead
+            return;
+        }
+        lock (_gate)
+        {
+            if (mine != _generation) return; // stopped or replaced already
+            data = Marshal.AllocHGlobal(length);
+            Marshal.Copy(wav, offset, data, length);
+            header = Marshal.AllocHGlobal(HeaderSize);
+            Marshal.StructureToPtr(new WaveHeader { Data = data, BufferLength = (uint)length }, header, false);
+            if (waveOutPrepareHeader(device, header, HeaderSize) != 0 || waveOutWrite(device, header, HeaderSize) != 0)
+            {
+                waveOutUnprepareHeader(device, header, HeaderSize);
+                Marshal.FreeHGlobal(header);
+                Marshal.FreeHGlobal(data);
+                throw new InvalidOperationException("Windows could not play the sound.");
+            }
+        }
+
+        try
+        {
+            while ((Marshal.ReadInt32(header, FlagsOffset) & WhdrDone) == 0)
+                await Task.Delay(10, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            lock (_gate) if (mine == _generation) waveOutReset(device);
+            throw;
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                // Still playing only if the wait was cut short in an odd way: stop it before its memory goes.
+                if ((Marshal.ReadInt32(header, FlagsOffset) & WhdrDone) == 0) waveOutReset(device);
+                waveOutUnprepareHeader(device, header, HeaderSize);
+            }
+            Marshal.FreeHGlobal(header);
+            Marshal.FreeHGlobal(data);
+        }
+    }
+
+    public void Stop()
+    {
+        lock (_gate)
+        {
+            _generation++;
+            if (_device != IntPtr.Zero) waveOutReset(_device);
+        }
+        _fallback.Stop();
+    }
+
+    /// <summary>The sound card, kept open between sounds (opening it again costs time), reopened for another format.</summary>
+    private bool Open(WaveFormat format)
+    {
+        if (_device != IntPtr.Zero && _format.Equals(format)) return true;
+        if (_device != IntPtr.Zero)
+        {
+            waveOutReset(_device);
+            waveOutClose(_device);
+            _device = IntPtr.Zero;
+        }
+        if (waveOutOpen(out var device, WaveMapper, ref format, IntPtr.Zero, IntPtr.Zero, CallbackNull) != 0) return false;
+        _device = device;
+        _format = format;
+        return true;
+    }
+
+    /// <summary>The PCM format and where the samples are, from a WAV file in memory.</summary>
+    internal static bool TryParse(byte[] wav, out WaveFormat format, out int offset, out int length)
+    {
+        format = default;
+        offset = length = 0;
+        if (wav.Length < 44 || wav[0] != 'R' || wav[1] != 'I' || wav[2] != 'F' || wav[3] != 'F') return false;
+        var haveFormat = false;
+        var i = 12;
+        while (i + 8 <= wav.Length)
+        {
+            var size = BitConverter.ToInt32(wav, i + 4);
+            if (size < 0) return false;
+            var body = i + 8;
+            if (wav[i] == 'f' && wav[i + 1] == 'm' && wav[i + 2] == 't' && size >= 16 && body + 16 <= wav.Length)
+            {
+                format = new WaveFormat
+                {
+                    Tag = BitConverter.ToUInt16(wav, body),
+                    Channels = BitConverter.ToUInt16(wav, body + 2),
+                    SamplesPerSec = BitConverter.ToUInt32(wav, body + 4),
+                    AvgBytesPerSec = BitConverter.ToUInt32(wav, body + 8),
+                    BlockAlign = BitConverter.ToUInt16(wav, body + 12),
+                    BitsPerSample = BitConverter.ToUInt16(wav, body + 14),
+                };
+                haveFormat = format.Tag == 1; // plain PCM only
+            }
+            else if (wav[i] == 'd' && wav[i + 1] == 'a' && wav[i + 2] == 't' && wav[i + 3] == 'a')
+            {
+                offset = body;
+                length = Math.Min(size, wav.Length - body);
+                if (format.BlockAlign > 0) length -= length % format.BlockAlign;
+                return haveFormat && length > 0;
+            }
+            i = body + size + (size & 1);
+        }
+        return false;
     }
 }
 

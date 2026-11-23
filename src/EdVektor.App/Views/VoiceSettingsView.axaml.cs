@@ -8,7 +8,7 @@ public partial class VoiceSettingsView : UserControl
     public VoiceSettingsView()
     {
         InitializeComponent();
-        TryOnlineButton.Click += OnOpenLink;
+        AdapterButton.Click += OnOpenLink;
     }
 
     private async void OnOpenLink(object? sender, RoutedEventArgs e)

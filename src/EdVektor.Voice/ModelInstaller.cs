@@ -23,9 +23,9 @@ public readonly record struct InstallProgress(InstallPhase Phase, long Bytes, lo
 }
 
 /// <summary>
-/// Downloads a Kokoro model the first time it is wanted and unpacks it under the app's local data folder
+/// Downloads a KittenTTS model the first time it is wanted and unpacks it under the app's local data folder
 /// (%LOCALAPPDATA%\EDVektor\voice on Windows). Nothing is bundled with the app. A broken-off download goes on
-/// where it stopped the next time. Only the English parts of the archive are kept.
+/// where it stopped the next time.
 /// </summary>
 public sealed class ModelInstaller
 {
@@ -54,12 +54,12 @@ public sealed class ModelInstaller
         return roaming.Length > 0 ? roaming : Path.GetTempPath();
     }
 
-    public string FolderOf(KokoroModel model) => Path.Combine(Root, model.Id);
+    public string FolderOf(KittenModel model) => Path.Combine(Root, model.Id);
 
-    public bool IsInstalled(KokoroModel model) => File.Exists(Path.Combine(FolderOf(model), Marker));
+    public bool IsInstalled(KittenModel model) => File.Exists(Path.Combine(FolderOf(model), Marker));
 
     /// <summary>Space the model takes on disk, or 0 when it is not installed.</summary>
-    public long SizeOnDisk(KokoroModel model)
+    public long SizeOnDisk(KittenModel model)
     {
         var dir = FolderOf(model);
         if (!Directory.Exists(dir)) return 0;
@@ -68,7 +68,7 @@ public sealed class ModelInstaller
     }
 
     /// <summary>Downloads and unpacks <paramref name="model"/>. Safe to call again after a failure or cancel.</summary>
-    public async Task InstallAsync(KokoroModel model, IProgress<InstallProgress>? progress, CancellationToken ct)
+    public async Task InstallAsync(KittenModel model, IProgress<InstallProgress>? progress, CancellationToken ct)
     {
         if (IsInstalled(model)) { progress?.Report(new(InstallPhase.Done, 0, 0, 0)); return; }
         Directory.CreateDirectory(Root);
@@ -80,7 +80,7 @@ public sealed class ModelInstaller
     }
 
     /// <summary>Deletes the model and any half-finished download of it.</summary>
-    public void Remove(KokoroModel model)
+    public void Remove(KittenModel model)
     {
         var dir = FolderOf(model);
         if (File.Exists(Path.Combine(dir, Marker))) File.Delete(Path.Combine(dir, Marker));
@@ -138,16 +138,33 @@ public sealed class ModelInstaller
             throw new IOException($"The download stopped at {done:#,0} of {expected:#,0} bytes. Try again to go on from there.");
     }
 
-    /// <summary>Keeps the model, the voices, the tokens, the English lexicons, espeak-ng's data and the licence.</summary>
-    internal static bool Keep(string relative, KokoroModel model)
+    /// <summary>Keeps the model, the voices, the tokens, espeak-ng's data and the licence.</summary>
+    internal static bool Keep(string relative, KittenModel model)
     {
         var name = relative.Replace('\\', '/');
-        return name == model.ModelFile || name is "voices.bin" or "tokens.txt" or "lexicon-us-en.txt" or "lexicon-gb-en.txt"
-                   or "LICENSE" or "README.md"
+        return name == model.ModelFile || name is "voices.bin" or "tokens.txt" or "LICENSE" or "README.md"
                || name.StartsWith("espeak-ng-data/", StringComparison.Ordinal);
     }
 
-    private void Unpack(string archive, KokoroModel model, IProgress<InstallProgress>? progress, CancellationToken ct)
+    /// <summary>Folders of voices the app no longer offers (Kokoro, before KittenTTS): deleted, they would only take space.</summary>
+    internal static readonly string[] Leftovers = ["standard", "full", "standard.tar.bz2.part", "full.tar.bz2.part", "voices-own.bin", "voices-try.bin"];
+
+    /// <summary>Deletes what earlier versions of the app downloaded and this one no longer uses (Kokoro, 130-350 MB).</summary>
+    public void RemoveLeftovers()
+    {
+        foreach (var name in Leftovers)
+        {
+            var path = Path.Combine(Root, name);
+            try
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+                else if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private void Unpack(string archive, KittenModel model, IProgress<InstallProgress>? progress, CancellationToken ct)
     {
         var target = FolderOf(model);
         var temp = target + ".unpack";
@@ -165,7 +182,7 @@ public sealed class ModelInstaller
             {
                 ct.ThrowIfCancellationRequested();
                 if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile)) continue;
-                // The archive has one top folder ("kokoro-int8-multi-lang-v1_0/"): leave it out.
+                // The archive has one top folder ("kitten-nano-en-v0_8-fp32/"): leave it out.
                 var name = entry.Name.Replace('\\', '/').TrimStart('/');
                 var slash = name.IndexOf('/');
                 if (slash < 0) continue;
@@ -183,7 +200,7 @@ public sealed class ModelInstaller
             }
         }
 
-        foreach (var need in new[] { model.ModelFile, "voices.bin", "tokens.txt", "lexicon-us-en.txt" })
+        foreach (var need in new[] { model.ModelFile, "voices.bin", "tokens.txt" })
             if (!File.Exists(Path.Combine(temp, need)))
                 throw new InvalidDataException($"The download has no {need}.");
         if (!Directory.Exists(Path.Combine(temp, "espeak-ng-data")))

@@ -36,7 +36,7 @@ public sealed class AppSettings
     /// <summary>Connections: the outside services. Keys are sealed (DPAPI on Windows).</summary>
     public AccountSettings Accounts { get; set; } = new();
 
-    /// <summary>The voice: Kokoro or the Windows voice, which voice, speed, volume and own voice mixes.</summary>
+    /// <summary>The voice: KittenTTS or the Windows voice, which voice, speed and volume.</summary>
     public EdVektor.Voice.VoiceSettings Voice { get; set; } = new();
 }
 
