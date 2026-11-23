@@ -309,6 +309,8 @@ public sealed class VoiceService : IDisposable
             {
                 if (_current == mine) { _current = null; State = VoiceState.Idle; }
             }
+            // A sentence still being worked out in the background is not wanted any more (and must not show "Thinking").
+            try { mine.Cancel(); } catch (AggregateException) { }
             mine.Dispose();
         }
     }
@@ -553,6 +555,7 @@ public sealed class VoiceService : IDisposable
             var synthesize = load();
             var loaded = watch.Elapsed;
             // The next sentence is made while one plays: still "Speaking" then.
+            ct.ThrowIfCancellationRequested();
             if (State != VoiceState.Speaking) State = VoiceState.Thinking;
             var audio = synthesize();
             if (timing is not null)

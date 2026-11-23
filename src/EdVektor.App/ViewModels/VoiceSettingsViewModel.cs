@@ -166,6 +166,8 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(EngineNotReady));
         OnPropertyChanged(nameof(CurrentVoiceName));
         foreach (var p in PiperRows) p.RaiseCurrent();
+        foreach (var v in Voices) v.RaiseCurrent();
+        foreach (var o in OwnVoices) o.RaiseCurrent();
     }
 
     // ---- Kokoro download ----
@@ -477,7 +479,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
     public IReadOnlyList<VoiceRowViewModel> BritishFemale { get; }
     public IReadOnlyList<VoiceRowViewModel> BritishMale { get; }
 
-    internal bool IsCurrent(string voiceSetting) => S.Voice == voiceSetting;
+    internal bool IsCurrent(string voiceSetting) => IsKokoro && S.Voice == voiceSetting;
 
     internal void Use(string voiceSetting)
     {
