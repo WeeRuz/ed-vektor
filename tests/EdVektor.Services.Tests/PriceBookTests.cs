@@ -388,8 +388,45 @@ public class PriceBookTests
         var onward = Assert.Single(f.Onward);
         Assert.Equal(("gold", "Elsewhere", 100L), (onward.Symbol, onward.To.Station, onward.Tonnes));
         // Home: gold (demand 50: 150,000 CR) before beer (100 t: 30,000 CR).
-        Assert.Equal(["gold", "beer"], f.Home.Select(h => h.Symbol));
-        Assert.Equal(50, f.Home[0].Tonnes);
+        Assert.Equal(["gold", "beer"], f.Home.Select(h => h.Hop.Symbol));
+        Assert.Equal(50, f.Home[0].Hop.Tonnes);
+        Assert.All(f.Home, h => Assert.Equal(HomeWay.Home, h.Way));
         Assert.Empty(book.FollowUps(new FollowUpQuery(2, null, 100, MaxHopLy: 30)).Home);
+    }
+
+    [Fact]
+    public void Ways_home_include_near_home_and_one_more_stop()
+    {
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Alpha Centauri", [3, 0, 0], 2, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Barnard's Star", [25, 0, 0], 3, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Wolf 359", [27, 0, 0], 4, "Coriolis", 2));
+        // Home buys silver only; Neighbour (3 ly from home) buys gold; Here sells gold; Shop next to Here sells silver.
+        book.OnFeed("commodity/3", Commodity(1, "Home", "Sol", "2026-11-22T10:00:00Z", ("silver", 0, 7000, 0, 200)));
+        book.OnFeed("commodity/3", Commodity(2, "Neighbour", "Alpha Centauri", "2026-11-22T10:00:00Z", ("gold", 0, 12000, 0, 300)));
+        book.OnFeed("commodity/3", Commodity(3, "Here", "Barnard's Star", "2026-11-22T10:00:00Z", ("gold", 9000, 8900, 500, 0)));
+        book.OnFeed("commodity/3", Commodity(4, "Shop", "Wolf 359", "2026-11-22T10:00:00Z", ("silver", 4000, 3900, 900, 0)));
+
+        var f = book.FollowUps(new FollowUpQuery(3, 1, 100, MaxHopLy: 30, NearHomeLy: 20));
+        // Gold sold near home: 300,000 CR; silver bought at Shop and sold at home: 300,000 CR.
+        Assert.Equal(2, f.Home.Count);
+        var near = Assert.Single(f.Home, h => h.Way == HomeWay.NearHome);
+        Assert.Equal(("gold", "Neighbour", 3.0), (near.Hop.Symbol, near.Hop.To.Station, near.HomeLy!.Value));
+        var via = Assert.Single(f.Home, h => h.Way == HomeWay.Via);
+        Assert.Equal(("silver", "Shop", "Home"), (via.Hop.Symbol, via.Hop.From.Station, via.Hop.To.Station));
+
+        // Put in the run: Via adds the shop and then home.
+        var plan = new RunPlan([
+            new RunStop(book.Get(1)!, [], [new RunAction("gold", 1, 1, true)], 0),
+            new RunStop(book.Get(3)!, [new RunAction("gold", 1, 2, true)], [], 25)], []);
+        var closed = book.CloseLoop(plan, via);
+        Assert.Equal(["Home", "Here", "Shop", "Home"], closed.Stops.Select(s => s.Market.Station));
+        Assert.False(closed.Stops[2].Buys[0].Pinned);
+        Assert.Equal(2.0, closed.Stops[2].LegLy!.Value, 3);
+        // Near home: the load is bought at the last stop and sold at the neighbour.
+        var nearRun = book.CloseLoop(plan, near);
+        Assert.Equal(["Home", "Here", "Neighbour"], nearRun.Stops.Select(s => s.Market.Station));
+        Assert.Equal("gold", Assert.Single(nearRun.Stops[1].Buys).Symbol);
     }
 }
