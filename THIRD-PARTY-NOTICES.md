@@ -47,3 +47,17 @@ licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3
 EDAstro's API (`edastro.com/gec/json/all`) at most once a week and keeps a copy in the app's data folder
 (`gec-pois.json`). Nothing from the catalog is bundled with the app. The names, categories and summaries are shown as
 EDAstro gives them, with a link to each entry's page and the credit on the map page.
+
+## The voice (Kokoro, sherpa-onnx, espeak-ng)
+
+- **sherpa-onnx** ([k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)), the speech engine inside the app,
+  with **ONNX Runtime** ([microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)): Apache License 2.0 and
+  MIT. They ship inside the exe.
+- **Kokoro-82M** ([hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)), the voice model and its voices:
+  Apache License 2.0. It is not bundled: the app downloads sherpa-onnx's build of it from GitHub when you ask it to
+  (Settings › Voice) and keeps it in `%LOCALAPPDATA%\EDVektor\voice`, with the model's own LICENSE file beside it.
+  Own voices are blends of Kokoro's voices, made on your computer.
+- **espeak-ng** ([espeak-ng/espeak-ng](https://github.com/espeak-ng/espeak-ng)) works out how to say words that are not
+  in Kokoro's lexicon (system names and the like). It is part of the sherpa-onnx 1.x library and its data comes with
+  the download. espeak-ng is licensed under the GNU GPL v3.
+- **SharpZipLib** ([icsharpcode/SharpZipLib](https://github.com/icsharpcode/SharpZipLib)), to unpack the download: MIT.

@@ -32,6 +32,7 @@
   <ItemGroup>
     <ProjectReference Include="..\EdVektor.Journal\EdVektor.Journal.csproj" />
     <ProjectReference Include="..\EdVektor.Services\EdVektor.Services.csproj" />
+    <ProjectReference Include="..\EdVektor.Voice\EdVektor.Voice.csproj" />
   </ItemGroup>
 
 </Project>
