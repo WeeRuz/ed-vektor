@@ -449,3 +449,60 @@ public class StorageRemovalTests
         public void Stop() { }
     }
 }
+
+public class SentenceTests
+{
+    [Fact]
+    public void A_line_is_split_into_sentences()
+    {
+        Assert.Equal(
+            ["Jumped to Colonia.", "Three bodies worth mapping, one with bio!", "Fuel is at forty percent?"],
+            Sentences.Split("Jumped to Colonia. Three bodies worth mapping, one with bio!  Fuel is at forty percent?"));
+    }
+
+    [Fact]
+    public void Short_bits_stay_with_their_neighbour()
+    {
+        Assert.Equal(["Yes. Fuel scoop is now engaged."], Sentences.Split("Yes. Fuel scoop is now engaged."));
+        Assert.Equal(["Fuel scoop is now engaged. Done."], Sentences.Split("Fuel scoop is now engaged. Done."));
+        Assert.Equal(["Hi."], Sentences.Split("Hi."));
+    }
+
+    [Fact]
+    public void Decimals_and_names_are_not_cut()
+    {
+        Assert.Equal(["Distance 4.5 light years to Sol A."], Sentences.Split("Distance 4.5 light years to Sol A."));
+    }
+}
+
+public class PhraseStoreTests
+{
+    [Fact]
+    public void A_kept_phrase_reads_back_the_same()
+    {
+        using var dir = new TempDir();
+        var file = Path.Combine(dir.Path, "phrases", PhraseStore.FileName("standard|af_heart|1.00|Hello"));
+        PhraseStore.Write(file, new SpeechAudio([0.1f, -0.2f, 0.3f], 24000));
+        var back = PhraseStore.Read(file)!;
+        Assert.Equal(24000, back.SampleRate);
+        Assert.Equal([0.1f, -0.2f, 0.3f], back.Samples);
+        Assert.NotEqual(PhraseStore.FileName("a"), PhraseStore.FileName("b"));
+        Assert.Null(PhraseStore.Read(Path.Combine(dir.Path, "missing.kv")));
+    }
+
+    [Fact]
+    public void The_voice_is_on_by_default_and_the_switch_is_saved()
+    {
+        Assert.True(new VoiceSettings().Enabled);
+        var back = System.Text.Json.JsonSerializer.Deserialize<VoiceSettings>(
+            System.Text.Json.JsonSerializer.Serialize(new VoiceSettings { Enabled = false }))!;
+        Assert.False(back.Enabled);
+    }
+
+    [Fact]
+    public void A_wav_can_end_with_a_pause()
+    {
+        var wav = Wav.FromSamples(new SpeechAudio(new float[24000], 24000), 1, silenceAfter: 0.5);
+        Assert.Equal(1.5, Wav.Duration(wav).TotalSeconds, 6);
+    }
+}
