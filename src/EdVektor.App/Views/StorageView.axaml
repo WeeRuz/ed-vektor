@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.StorageView"
+             x:DataType="vm:StorageViewModel">
+  <!-- System › Storage: what the app keeps on disk, and removing what can be fetched again. -->
+  <UserControl.Styles>
+    <Style Selector="Button.flat:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.flat:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="Row" x:DataType="vm:StorageRowViewModel">
+      <Border Padding="0,8" BorderThickness="0,0,0,1" BorderBrush="{StaticResource SeparatorBrush}">
+        <Grid ColumnDefinitions="*,100,Auto">
+          <StackPanel Spacing="2" Margin="0,0,12,0">
+            <TextBlock Text="{Binding Title}" />
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding Description}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+          </StackPanel>
+          <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" Text="{Binding SizeText}" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="90">
+            <Button Classes="flat outline small" Content="Remove" Command="{Binding RemoveCommand}"
+                    IsEnabled="{Binding CanRemove}">
+              <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="IsRemovable" />
+                  <Binding Path="NotConfirming" />
+                </MultiBinding>
+              </Button.IsVisible>
+            </Button>
+            <Button Classes="primary small" Content="Remove for good" Command="{Binding RemoveCommand}" IsVisible="{Binding Confirming}" />
+            <Button Classes="flat small" Content="Keep" Command="{Binding CancelCommand}" IsVisible="{Binding Confirming}" />
+            <Button Classes="flat small" Content="{Binding LinkLabel}" Command="{Binding OpenLinkCommand}" IsVisible="{Binding HasLink}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <StackPanel Spacing="16" MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,16">
+      <ui:CardColumns>
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ui:Glyph Data="{StaticResource Icon.Storage}" Foreground="{StaticResource AccentBrush}" />
+              <TextBlock Grid.Column="1" Classes="headline" Margin="10,0,0,0" VerticalAlignment="Center" Text="Can be removed" />
+              <Button Grid.Column="2" Classes="flat small" Content="Count again" Command="{Binding RefreshCommand}" />
+            </Grid>
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="Remove asks once more before it deletes anything." />
+            <ItemsControl ItemsSource="{Binding Removable}" ItemTemplate="{StaticResource Row}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ui:Glyph Data="{StaticResource Icon.Storage}" Foreground="{StaticResource DimBrush}" />
+              <TextBlock Grid.Column="1" Classes="headline" Margin="10,0,0,0" VerticalAlignment="Center" Text="Kept" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="ED Vektor in all" />
+                <TextBlock VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" Text="{Binding TotalText}" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="Your own data: removing it would lose something, so it has no Remove button here." />
+            <ItemsControl ItemsSource="{Binding Kept}" ItemTemplate="{StaticResource Row}" />
+            <ContentControl Content="{Binding Journals}" ContentTemplate="{StaticResource Row}" />
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+
+      <Border Classes="card">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="caption faint" Text="FOLDERS" />
+          <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto" >
+            <TextBlock Classes="dim" Text="App data" />
+            <SelectableTextBlock Grid.Column="1" Classes="caption" FontFamily="{StaticResource MonoFont}" Text="{Binding DataFolder}" />
+            <TextBlock Grid.Row="1" Classes="dim" Margin="0,4,0,0" Text="Kokoro voice" />
+            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" Classes="caption" FontFamily="{StaticResource MonoFont}" Text="{Binding VoiceFolder}" />
+            <TextBlock Grid.Row="2" Classes="dim" Margin="0,4,0,0" Text="Journals (read only)" />
+            <SelectableTextBlock Grid.Row="2" Grid.Column="1" Margin="0,4,0,0" Classes="caption" FontFamily="{StaticResource MonoFont}" Text="{Binding JournalFolder}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

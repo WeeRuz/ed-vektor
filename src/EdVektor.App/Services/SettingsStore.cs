@@ -35,6 +35,9 @@ public sealed class AppSettings
 
     /// <summary>Connections: the outside services. Keys are sealed (DPAPI on Windows).</summary>
     public AccountSettings Accounts { get; set; } = new();
+
+    /// <summary>The voice: Kokoro or the Windows voice, which voice, speed, volume and own voice mixes.</summary>
+    public EdVektor.Voice.VoiceSettings Voice { get; set; } = new();
 }
 
 /// <summary>
@@ -106,6 +109,7 @@ public sealed class SettingsStore
                 var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), Json) ?? new AppSettings();
                 settings.Accounts = (settings.Accounts ?? new AccountSettings()).Normalize();
                 settings.SectionPages ??= [];
+                settings.Voice = (settings.Voice ?? new EdVektor.Voice.VoiceSettings()).Normalize();
                 return settings;
             }
         }

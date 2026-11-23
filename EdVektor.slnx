@@ -3,6 +3,7 @@
     <Project Path="src/EdVektor.App/EdVektor.App.csproj" />
     <Project Path="src/EdVektor.Journal/EdVektor.Journal.csproj" />
     <Project Path="src/EdVektor.Services/EdVektor.Services.csproj" />
+    <Project Path="src/EdVektor.Voice/EdVektor.Voice.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EdVektor.Journal.Tests/EdVektor.Journal.Tests.csproj" />

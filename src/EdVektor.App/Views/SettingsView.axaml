@@ -2,9 +2,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:views="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
-  <ScrollViewer>
+  <!-- Tabs: General (below) and Voice. -->
+  <Panel>
+  <Panel IsVisible="{Binding IsVoiceTab}">
+    <views:VoiceSettingsView DataContext="{Binding Voice}" />
+  </Panel>
+  <ScrollViewer IsVisible="{Binding IsGeneralTab}">
     <!-- Two columns of cards; one column when the window is narrow. -->
     <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
 
@@ -189,4 +195,5 @@
 
     </ui:CardColumns>
   </ScrollViewer>
+  </Panel>
 </UserControl>

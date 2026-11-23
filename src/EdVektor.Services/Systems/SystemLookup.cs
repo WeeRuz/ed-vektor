@@ -434,6 +434,23 @@ public sealed class SystemLookup : IAsyncDisposable
 
     // ---- Cache file -------------------------------------------------------------------------------
 
+    /// <summary>Forgets every kept answer and deletes the cache file (System › Storage). Systems are asked again.</summary>
+    public void ClearCache()
+    {
+        lock (_lock)
+        {
+            _edsmCache.Clear();
+            _spanshCache.Clear();
+            _dirty = false;
+            try { if (_cacheFile is not null && File.Exists(_cacheFile)) File.Delete(_cacheFile); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"System lookups: could not delete the cache: {ex.Message}");
+            }
+        }
+        Changed?.Invoke();
+    }
+
     private void Save()
     {
         if (_cacheFile is null) return;
