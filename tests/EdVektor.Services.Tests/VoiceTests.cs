@@ -351,6 +351,17 @@ public class ModelInstallerTests
     }
 
     [Fact]
+    public void Older_cpus_without_avx2_use_all_their_cores()
+    {
+        Assert.Equal(4, VoiceThreads.For(16, fastMaths: true));
+        Assert.Equal(2, VoiceThreads.For(4, fastMaths: true));
+        Assert.Equal(2, VoiceThreads.For(1, fastMaths: true));
+        Assert.Equal(8, VoiceThreads.For(8, fastMaths: false));
+        Assert.Equal(8, VoiceThreads.For(16, fastMaths: false));
+        Assert.Equal(4, VoiceThreads.For(4, fastMaths: false));
+    }
+
+    [Fact]
     public void Only_piper_voices_free_to_use_are_offered()
     {
         Assert.Equal(["cori", "ljspeech"], PiperVoices.All.Select(v => v.Id));

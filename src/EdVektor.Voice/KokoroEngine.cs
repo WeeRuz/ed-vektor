@@ -37,8 +37,7 @@ public sealed class KokoroEngine : IDisposable
         config.Model.Kokoro.Lexicon = Path.Combine(folder, british ? "lexicon-gb-en.txt" : "lexicon-us-en.txt");
         // espeak-ng's names: "en" is British English, "en-us" American.
         config.Model.Kokoro.Lang = british ? "en" : "en-us";
-        // Half the cores, 2 to 4: the game runs beside it, and more than 4 hardly helps Kokoro.
-        config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
+        config.Model.NumThreads = VoiceThreads.Count;
         config.Model.Provider = "cpu";
         config.MaxNumSentences = 1;
 
@@ -87,4 +86,20 @@ public sealed class KokoroEngine : IDisposable
         _tts = null;
         _loadedKey = null;
     }
+}
+
+/// <summary>How many threads Kokoro and Piper work with.</summary>
+public static class VoiceThreads
+{
+    /// <summary>
+    /// Half the cores, 2 to 4, so the game keeps the rest; more than 4 hardly helps on a CPU with AVX2. A CPU without
+    /// AVX2 (an AMD FX 8350, say) is several times slower per thread and its eight cores share four maths units, so
+    /// there all cores up to 8 are used: measured on an FX 8350, Piper went from 0.30 to 0.23 s and Kokoro from 2.4 to
+    /// 2.0 s for a short line.
+    /// </summary>
+    public static int Count { get; } = For(Environment.ProcessorCount, System.Runtime.Intrinsics.X86.Avx2.IsSupported
+                                                                        || System.Runtime.Intrinsics.Arm.AdvSimd.IsSupported);
+
+    internal static int For(int cores, bool fastMaths) =>
+        fastMaths ? Math.Clamp(cores / 2, 2, 4) : Math.Clamp(cores, 2, 8);
 }
