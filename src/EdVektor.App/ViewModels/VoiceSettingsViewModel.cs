@@ -6,7 +6,7 @@ using EdVektor.Voice;
 namespace EdVektor.App.ViewModels;
 
 /// <summary>
-/// Settings › Voice: KittenTTS or the Windows voice, the download (with progress), every voice with a play button,
+/// System › Alerts › Voice: KittenTTS or the Windows voice, the download (with progress), every voice with a play button,
 /// speed and volume, own voices mixed from KittenTTS's, and how to get Windows' natural voices. Everything is saved at once and kept between runs.
 /// Only the voice itself: spoken alerts come later.
 /// </summary>

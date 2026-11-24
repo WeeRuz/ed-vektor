@@ -10,7 +10,7 @@ public sealed class VoiceSettings
 
     /// <summary>
     /// The voice is on: KittenTTS is started in the background when the app starts and kept ready, so a line is spoken
-    /// at once. Off: nothing is kept in memory (trying voices in Settings still works).
+    /// at once. Off: nothing is kept in memory (trying voices in System › Alerts still works).
     /// </summary>
     public bool Enabled { get; set; } = true;
 
