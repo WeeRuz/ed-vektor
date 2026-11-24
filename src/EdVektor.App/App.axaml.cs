@@ -25,6 +25,9 @@ public partial class App : Application
             var window = new MainWindow { DataContext = new MainViewModel(settings, journal, api, connections) };
             WindowPlacementKeeper.Attach(window, settings);
             desktop.MainWindow = window;
+            // The overlays open a moment after the window, so the first page is not kept waiting.
+            window.Opened += (_, _) => DispatcherTimer.RunOnce(
+                () => (window.DataContext as MainViewModel)?.Overlays.Start(window), TimeSpan.FromSeconds(1.5));
             // The galaxy map's picture and regions are ready (from the cache, or painted) before the page is opened.
             _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ =>
             {
@@ -37,6 +40,7 @@ public partial class App : Application
                 Task.Run(() => connections.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(5));
                 journal.Dispose();
                 (window.DataContext as MainViewModel)?.Voice.Dispose();
+                (window.DataContext as MainViewModel)?.Overlays.Dispose();
                 settings.Save();
             };
 

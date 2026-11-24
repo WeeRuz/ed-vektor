@@ -1,0 +1,201 @@
+using Avalonia;
+using EdVektor.App.Services;
+using EdVektor.App.ViewModels;
+using EdVektor.Journal;
+
+namespace EdVektor.App.Overlays;
+
+/// <summary>
+/// What the Next jump overlay shows: the next system on the current route (the game's, or one from a planner), its
+/// star and whether it can be scooped, what EDSM and Spansh know about it, the jumps and light years left, and the
+/// stars after it. Follows <see cref="RouteService"/>, so it is the same route as Cockpit › Route.
+/// Layout: Overlays/Layouts/next-jump.axaml.
+/// </summary>
+public sealed class NextJumpOverlay : ObservableObject
+{
+    public const string Key = "next-jump";
+
+    public static readonly OverlayDefinition Definition = new(Key, "Next jump",
+        "The next system on your route: its star, scoopable or not, who found it, jumps and light years left, and the stars after it.",
+        "next-jump.axaml", new Point(0.03, 0.30));
+
+    /// <summary>How many stars after the next one are shown as dots.</summary>
+    public const int AheadCount = 8;
+
+    private readonly RouteService _routes;
+
+    public NextJumpOverlay(RouteService routes)
+    {
+        _routes = routes;
+        routes.Changed += Rebuild;
+        routes.LookupsChanged += () =>
+        {
+            Next?.Refresh();
+            RaiseLookups();
+        };
+        Rebuild();
+    }
+
+    /// <summary>The next stop as Route's list has it (EDSM, Spansh, your visits); null when there is none.</summary>
+    public RouteStopRow? Next { get; private set; }
+
+    public bool HasNext => Next is not null;
+    public bool HasNoNext => Next is null;
+
+    /// <summary>Why there is no next jump.</summary>
+    public string EmptyText => !_routes.IsReady ? "Reading the journal…"
+        : _routes.Active.IsEmpty ? "No route plotted"
+        : "Arrived at " + (_routes.Active.Stops[^1].Name);
+
+    public string Name => Next?.Name ?? "";
+
+    /// <summary>"K", "DA", "N"... the star class as the game writes it, short.</summary>
+    public string StarClass => Next?.Stop.StarClass switch
+    {
+        null or "" => Next?.Stop.IsNeutron == true ? "N" : "?",
+        "SupermassiveBlackHole" => "SMBH",
+        var c when c.Contains('_') => c[..c.IndexOf('_')],
+        var c => c,
+    };
+
+    public string StarText => Next is null ? "" : Next.StarText is { Length: > 0 } s ? s : "Star not known";
+
+    public bool IsScoopable => Next?.Stop.IsScoopable == true;
+    public bool IsBoost => Next?.IsBoost == true;
+    public bool IsNotScoopable => Next is not null && !IsScoopable && !IsBoost && Next.Stop.StarClass is { Length: > 0 };
+
+    /// <summary>The planner says: refuel here.</summary>
+    public bool IsRefuel => Next?.IsRefuel == true;
+
+    public string ScoopText => Next is null ? ""
+        : IsRefuel ? "REFUEL HERE"
+        : Next.Stop.IsNeutron ? "NEUTRON · BOOST"
+        : Next.Stop.IsWhiteDwarf ? "WHITE DWARF · BOOST"
+        : IsScoopable ? "SCOOPABLE"
+        : Next.Stop.StarClass is { Length: > 0 } ? "NOT SCOOPABLE"
+        : "";
+
+    public string JumpText => Next?.JumpText ?? "";
+
+    /// <summary>"12 jumps left", "Last jump", "Loop, 5 stops".</summary>
+    public string JumpsLeftText
+    {
+        get
+        {
+            var n = _routes.IsLoop ? _routes.Ahead.Count : _routes.Remaining.Count;
+            if (_routes.IsLoop) return n == 1 ? "Loop · 1 stop" : $"Loop · {n} stops";
+            return n <= 1 ? "Last jump" : $"{n} jumps left";
+        }
+    }
+
+    public string DistanceLeftText { get; private set; } = "";
+    public bool HasDistanceLeft => DistanceLeftText.Length > 0;
+
+    public string DestinationText => _routes.IsLoop || _routes.Active.IsEmpty ? "" : _routes.Active.Stops[^1].Name;
+    public bool HasDestination => DestinationText.Length > 0 && Remaining.Count > 1;
+
+    /// <summary>"In-game route", or the planner that made it.</summary>
+    public string SourceText => _routes.Active.Source;
+
+    // ---- EDSM, Spansh and you ----
+
+    public string DiscovererText => Next?.DiscovererText ?? "";
+    public bool HasDiscoverer => DiscovererText.Length > 0;
+    public bool IsOtherPlayer => Next?.IsOtherPlayer == true;
+    public bool IsYou => Next?.IsYou == true;
+    public bool IsUnknownToBoth => Next?.IsUnknownToBoth == true;
+
+    /// <summary>"12 bodies" on EDSM, "Not on EDSM", "checking…".</summary>
+    public string BodiesText => Next is null || !_routes.Lookup.EdsmOn ? "" : "EDSM " + Next.EdsmText;
+    public bool HasBodies => BodiesText.Length > 0;
+    public bool IsMissingBodies => Next?.IsEdsmMissingBodies == true;
+
+    public string VisitText => Next?.VisitText ?? "";
+    public bool IsNewToYou => Next is not null && !Next.IsVisited;
+
+    // ---- The stars after it ----
+
+    public IReadOnlyList<AheadStar> Ahead { get; private set; } = [];
+    public bool HasAhead => Ahead.Count > 0;
+
+    /// <summary>"3 of the next 8 can't be scooped" when it matters.</summary>
+    public string AheadText
+    {
+        get
+        {
+            if (Ahead.Count == 0) return "";
+            var dry = Ahead.Count(a => !a.IsScoopable && !a.IsBoost && a.Known);
+            return dry == 0 ? $"next {Ahead.Count}: all scoopable" : $"next {Ahead.Count}: {dry} not scoopable";
+        }
+    }
+
+    private IReadOnlyList<RouteStop> Remaining => _routes.IsLoop ? [.. _routes.Ahead.Select(a => a.Stop)] : _routes.Remaining;
+
+    private void Rebuild()
+    {
+        var remaining = Remaining;
+        if (!_routes.IsReady || remaining.Count == 0)
+        {
+            Next = null;
+            Ahead = [];
+            DistanceLeftText = "";
+        }
+        else
+        {
+            var stops = _routes.Active.Stops;
+            var here = _routes.CurrentIndex >= 0 && _routes.CurrentIndex < stops.Count ? stops[_routes.CurrentIndex] : null;
+            var next = remaining[0];
+            var index = _routes.IsLoop ? 1 : stops.ToList().IndexOf(next);
+            Next = new RouteStopRow(next, index, here?.DistanceTo(next), false, true, true, true, _routes);
+
+            double total = 0;
+            var previous = here;
+            foreach (var stop in remaining)
+            {
+                if (previous?.DistanceTo(stop) is { } d) total += d;
+                previous = stop;
+            }
+            DistanceLeftText = total > 0 ? NavigationViewModel.Ly(total) : "";
+            Ahead = [.. remaining.Skip(1).Take(AheadCount).Select(s => new AheadStar(s))];
+        }
+        foreach (var n in new[]
+                 {
+                     nameof(Next), nameof(HasNext), nameof(HasNoNext), nameof(EmptyText), nameof(Name), nameof(StarClass), nameof(StarText),
+                     nameof(IsScoopable), nameof(IsBoost), nameof(IsNotScoopable), nameof(IsRefuel), nameof(ScoopText), nameof(JumpText),
+                     nameof(JumpsLeftText), nameof(DistanceLeftText), nameof(HasDistanceLeft), nameof(DestinationText), nameof(HasDestination),
+                     nameof(SourceText), nameof(VisitText), nameof(IsNewToYou), nameof(Ahead), nameof(HasAhead), nameof(AheadText),
+                 })
+            OnPropertyChanged(n);
+        RaiseLookups();
+    }
+
+    private void RaiseLookups()
+    {
+        foreach (var n in new[]
+                 {
+                     nameof(DiscovererText), nameof(HasDiscoverer), nameof(IsOtherPlayer), nameof(IsYou), nameof(IsUnknownToBoth),
+                     nameof(BodiesText), nameof(HasBodies), nameof(IsMissingBodies),
+                 })
+            OnPropertyChanged(n);
+    }
+}
+
+/// <summary>One star further down the route, drawn as a small marker.</summary>
+public sealed class AheadStar(RouteStop stop)
+{
+    public string Name => stop.Name;
+    public bool Known => stop.StarClass is { Length: > 0 } || stop.Hints is not null;
+    public bool IsScoopable => stop.IsScoopable;
+    public bool IsBoost => stop.IsNeutron || stop.IsWhiteDwarf;
+    public bool IsNotScoopable => Known && !IsScoopable && !IsBoost;
+    public bool IsRefuel => stop.Hints?.Refuel == true;
+    public string Letter => stop.StarClass switch
+    {
+        null or "" => stop.IsNeutron ? "N" : "·",
+        "SupermassiveBlackHole" => "BH",
+        var c when c.Contains('_') => c[..1],
+        var c when c.Length > 2 => c[..2],
+        var c => c,
+    };
+    public string Tip => stop.Name + (stop.StarClass is { Length: > 0 } c ? " · " + RouteStopRow.StarName(c) : "");
+}
