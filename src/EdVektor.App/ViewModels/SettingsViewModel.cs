@@ -4,12 +4,9 @@ using EdVektor.Journal;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>Settings, in two tabs: General (journal folder, menu, status bar...) and Voice.</summary>
-public sealed class SettingsViewModel : ObservableObject, IPageTabs
+/// <summary>Settings: the journal folder, the menu, the status bar and how systems are drawn. The voice is in System › Alerts.</summary>
+public sealed class SettingsViewModel : ObservableObject
 {
-    public const string GeneralTab = "general";
-    public const string VoiceTab = "voice";
-    private PageTabViewModel _tab;
 
     private readonly SettingsStore _store;
     private readonly JournalService _journal;
@@ -20,16 +17,6 @@ public sealed class SettingsViewModel : ObservableObject, IPageTabs
     public SettingsViewModel(SettingsStore store, JournalService journal, MainViewModel shell)
     {
         _shell = shell;
-        Voice = new VoiceSettingsViewModel(shell.Voice, store);
-        Tabs =
-        [
-            new(GeneralTab, "General", "The journal folder, the menu, the status bar and how systems are drawn.", Select),
-            new(VoiceTab, "Voice", "The voice the app speaks with: KittenTTS or the Windows voice.", Select),
-        ];
-        var saved = store.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Settings));
-        _tab = Tabs.FirstOrDefault(t => t.Key == saved) ?? Tabs[0];
-        _tab.IsSelected = true;
-        if (IsVoiceTab) Voice.WarmUp();
         UseTabsCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Tabs);
         UseRailCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Rail);
         UseDockCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Dock);
@@ -89,27 +76,6 @@ public sealed class SettingsViewModel : ObservableObject, IPageTabs
         {
             if (e.PropertyName is nameof(JournalService.Folder)) OnPropertyChanged(nameof(IsChanged));
         };
-    }
-
-    // ---- Tabs ----
-    public IReadOnlyList<PageTabViewModel> Tabs { get; }
-    public VoiceSettingsViewModel Voice { get; }
-    public bool IsGeneralTab => _tab.Key == GeneralTab;
-    public bool IsVoiceTab => _tab.Key == VoiceTab;
-
-    public void ShowVoiceTab() => Select(Tabs.First(t => t.Key == VoiceTab));
-
-    private void Select(PageTabViewModel tab)
-    {
-        if (tab == _tab) return;
-        _tab.IsSelected = false;
-        _tab = tab;
-        tab.IsSelected = true;
-        OnPropertyChanged(nameof(IsGeneralTab));
-        OnPropertyChanged(nameof(IsVoiceTab));
-        if (IsVoiceTab) Voice.WarmUp();
-        _store.Current.SectionPages[nameof(SectionId.Settings)] = tab.Key;
-        _store.Save();
     }
 
     // ---- System view ----

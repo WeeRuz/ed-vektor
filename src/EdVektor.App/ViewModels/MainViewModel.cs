@@ -78,7 +78,7 @@ public sealed class MainViewModel : ObservableObject
 
     public JournalService Journal { get; }
 
-    /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (Settings › Voice).</summary>
+    /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (System › Alerts › Voice).</summary>
     public EdVektor.Voice.VoiceService Voice { get; }
 
     /// <summary>How systems are drawn on Exploration and Body (Settings).</summary>
@@ -347,11 +347,11 @@ public sealed class MainViewModel : ObservableObject
         SwitcherHighlight = SwitcherResults.FirstOrDefault();
     }
 
-    /// <summary>Settings, on its Voice tab.</summary>
+    /// <summary>System › Alerts, on its Voice tab.</summary>
     private void OpenVoiceSettings()
     {
-        Navigate(SectionId.Settings);
-        (PageFor(Item(SectionId.Settings)) as SettingsViewModel)?.ShowVoiceTab();
+        Navigate(SectionId.Alerts);
+        (PageFor(Item(SectionId.Alerts)) as AlertsViewModel)?.ShowVoiceTab();
     }
 
     // ---- Helpers ----------------------------------------------------------------------------
@@ -381,6 +381,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
+                SectionId.Alerts => new AlertsViewModel(Voice, _settings),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };
