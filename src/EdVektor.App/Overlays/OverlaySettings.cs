@@ -9,6 +9,12 @@ public sealed class OverlaySettings
     /// <summary>Overlays only show while Elite Dangerous is the window in front (or while they are being moved).</summary>
     public bool OnlyWithGame { get; set; } = true;
 
+    /// <summary>
+    /// The overlay list: the overlays that sit in it are shown one under the other in one window, which has this
+    /// place, size and opacity (its <see cref="OverlayItemSettings.Enabled"/> is not used).
+    /// </summary>
+    public OverlayItemSettings List { get; set; } = new();
+
     /// <summary>Each overlay by its key.</summary>
     public Dictionary<string, OverlayItemSettings> Items { get; set; } = [];
 
@@ -21,6 +27,8 @@ public sealed class OverlaySettings
     public OverlaySettings Normalize()
     {
         Items ??= [];
+        List ??= new OverlayItemSettings();
+        List.Normalize();
         foreach (var item in Items.Values) item?.Normalize();
         return this;
     }
@@ -36,6 +44,12 @@ public sealed class OverlayItemSettings
     /// <summary>Null until the overlay has been moved: it opens at its default place.</summary>
     public int? X { get; set; }
     public int? Y { get; set; }
+
+    /// <summary>In the overlay list (true) or placed on its own (false); null until chosen: the overlay's default.</summary>
+    public bool? Docked { get; set; }
+
+    /// <summary>Its place in the overlay list, top first.</summary>
+    public int Order { get; set; }
 
     public double Scale { get; set; } = 1.0;
     public double Opacity { get; set; } = 1.0;

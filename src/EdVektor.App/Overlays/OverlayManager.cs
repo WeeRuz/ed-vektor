@@ -21,11 +21,12 @@ namespace EdVektor.App.Overlays;
 /// goes flush against the nearest edge (<see cref="OverlayEntry.Edge"/>).
 /// </param>
 /// <param name="IconKey">Its icon on System › HUD overlays (a key in Assets/Icons.axaml).</param>
+/// <param name="DockedByDefault">Starts in the overlay list rather than on its own (never for edge overlays).</param>
 public sealed record OverlayDefinition(string Key, string Title, string Description, string LayoutFile, Point DefaultPlace,
-    bool EnabledByDefault = true, bool SnapToEdge = false, string IconKey = "Icon.Overlays");
+    bool EnabledByDefault = true, bool SnapToEdge = false, string IconKey = "Icon.Overlays", bool DockedByDefault = true);
 
 /// <summary>One overlay: what it is, its layout, its settings, its data and (while it is on) its window.</summary>
-public sealed class OverlayEntry
+public sealed class OverlayEntry : IOverlayHost
 {
     private readonly OverlayManager _manager;
 
@@ -46,6 +47,24 @@ public sealed class OverlayEntry
     public object Data { get; }
 
     public OverlayWindow? Window { get; internal set; }
+
+    public string Title => Definition.Title;
+    public bool SnapToEdge => Definition.SnapToEdge;
+
+    /// <summary>It can go into the overlay list (not the toasts, which sit against a screen edge).</summary>
+    public bool CanDock => !Definition.SnapToEdge;
+
+    /// <summary>It is in the overlay list rather than placed on its own.</summary>
+    public bool IsDocked => CanDock && (Settings.Docked ?? Definition.DockedByDefault);
+
+    public Control? Build()
+    {
+        if (Layout.Build() is not { } c) return null;
+        c.DataContext = Data;
+        return c;
+    }
+
+    public void Dropped(OverlayWindow window) => _manager.DropOnList(this, window);
 
     /// <summary>Shows even while the game is not in front, whatever the overlays' rule says (the toasts' own setting).</summary>
     public Func<bool>? ShowAlways { get; set; }
@@ -71,7 +90,7 @@ public sealed class OverlayEntry
     public event Action<ScreenEdge>? EdgeChanged;
 
     /// <summary>The window opened, was dropped or changed size: put it flush against the nearest edge.</summary>
-    internal void Snap()
+    public void Snap()
     {
         if (!Definition.SnapToEdge || Window is not { } w) return;
         if (Settings.X is null) w.Position = _manager.DefaultPosition(this);
@@ -94,12 +113,12 @@ public sealed class OverlayEntry
     private bool _edgeTold;
 
     /// <summary>Where the window would go against its nearest edge (while it is dragged by hand).</summary>
-    internal PixelPoint? SnapPlace(OverlayWindow w) => _manager.SnapPlace(w)?.Position;
+    public PixelPoint? SnapPlace(OverlayWindow w) => _manager.SnapPlace(w)?.Position;
 
     /// <summary>Size or opacity changed (the wheel in edit mode, or the page).</summary>
     public event Action? LookChanged;
 
-    internal void Moved(PixelPoint position)
+    public void Moved(PixelPoint position)
     {
         Settings.X = position.X;
         Settings.Y = position.Y;
@@ -167,6 +186,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
             if (fresh) item.Enabled = o.Definition.EnabledByDefault;
             return new OverlayEntry(this, o.Definition, item, o.Data);
         }).ToList();
+        List = new OverlayList(this);
         _save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         _save.Tick += (_, _) => { _save.Stop(); _store.Save(); };
         _watchGame = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
@@ -176,6 +196,13 @@ public sealed class OverlayManager : ObservableObject, IDisposable
     public OverlaySettings Settings { get; }
     public IReadOnlyList<OverlayEntry> Entries { get; }
 
+    /// <summary>The overlay list the overlays that are not placed on their own sit in.</summary>
+    public OverlayList List { get; }
+
+    /// <summary>An overlay went into the list, out of it, or moved in it. On the UI thread.</summary>
+    public event Action? ListChanged;
+
+    internal void RaiseListChanged() => ListChanged?.Invoke();
     /// <summary>Overlays can be dragged and resized; they show whether or not the game is in front.</summary>
     public bool IsEditing
     {
@@ -185,6 +212,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
             if (!value) EditingOnly = null;
             if (!Set(ref _editing, value)) return;
             foreach (var e in Entries) e.Window?.SetEditing(IsBeingMoved(e));
+            List.Window?.SetEditing(IsListMoved);
             if (!value) foreach (var e in Entries) e.Snap();
             Update();
         }
@@ -208,6 +236,10 @@ public sealed class OverlayManager : ObservableObject, IDisposable
 
     /// <summary>The overlay has its frame and can be dragged now.</summary>
     public bool IsBeingMoved(OverlayEntry e) => IsEditing && (EditingOnly is null || EditingOnly == e.Definition.Key);
+
+    /// <summary>The overlay list has its frame: all are moved, the list's own Move, or one of the overlays in it.</summary>
+    public bool IsListMoved => IsEditing && (EditingOnly is null || EditingOnly == OverlayList.Key
+        || List.Members.Any(m => m.Definition.Key == EditingOnly));
 
     public bool Enabled
     {
@@ -255,7 +287,11 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         foreach (var e in Entries)
         {
             var entry = e;
-            entry.Layout.Changed += () => entry.Window?.Rebuild();
+            entry.Layout.Changed += () =>
+            {
+                entry.Window?.Rebuild();
+                if (entry.IsDocked) List.Window?.Rebuild();
+            };
             entry.Layout.Start();
         }
         if (OperatingSystem.IsWindows() && main.TryGetPlatformHandle()?.Handle is { } hwnd)
@@ -281,7 +317,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         foreach (var e in Entries)
         {
             var shown = rule || e.ShownAnyway;
-            var wanted = Enabled && e.Settings.Enabled;
+            var wanted = Enabled && e.Settings.Enabled && !e.IsDocked;
             if (wanted && e.Window is null)
             {
                 var w = new OverlayWindow(e) { Position = Place(e) };
@@ -297,6 +333,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
             }
             else e.Window?.SetShown(shown);
         }
+        UpdateList(rule);
         OnPropertyChanged(nameof(StatusText));
     }
 
@@ -311,6 +348,110 @@ public sealed class OverlayManager : ObservableObject, IDisposable
             false => "Overlays show when Elite Dangerous is the window in front.",
             null => "Overlays are showing (which window is in front can only be told on Windows).",
         };
+
+    /// <summary>The overlay list's window: there while an overlay in it is switched on.</summary>
+    private void UpdateList(bool rule)
+    {
+        var shownItems = List.Shown;
+        var wanted = Enabled && shownItems.Count > 0;
+        var shown = rule || shownItems.Any(e => e.ShownAnyway);
+        if (wanted && List.Window is null)
+        {
+            var w = new OverlayWindow(List) { Position = ListPlace() };
+            List.Window = w;
+            w.SetEditing(IsListMoved);
+            w.SetShown(shown);
+            w.Show();
+        }
+        else if (!wanted && List.Window is { } open)
+        {
+            List.Window = null;
+            open.Close();
+        }
+        else if (List.Window is { } w)
+        {
+            if (List.NeedsRebuild) w.Rebuild();
+            w.SetEditing(IsListMoved);
+            w.SetShown(shown);
+        }
+    }
+
+    /// <summary>Puts an overlay into the overlay list (at <paramref name="index"/> among its members, or last) or takes it out.</summary>
+    public void SetDocked(OverlayEntry e, bool docked, int? index = null)
+    {
+        if (!e.CanDock) return;
+        if (docked)
+        {
+            var members = List.Members.Where(m => m != e).ToList();
+            members.Insert(Math.Clamp(index ?? members.Count, 0, members.Count), e);
+            e.Settings.Docked = true;
+            for (var i = 0; i < members.Count; i++) members[i].Settings.Order = i;
+        }
+        else
+        {
+            if (!e.IsDocked) return;
+            // Never placed on its own before: it opens beside the list, not on top of it.
+            if (e.Settings.X is null && List.Window is { } lw)
+            {
+                var r = lw.ScreenRect;
+                var place = OverlayWindow.Grid(new PixelPoint(r.Right + 10, r.Y));
+                e.Settings.X = place.X;
+                e.Settings.Y = place.Y;
+            }
+            e.Settings.Docked = false;
+        }
+        SaveSoon();
+        Update();
+        ListChanged?.Invoke();
+    }
+
+    /// <summary>Moves an overlay up (-1) or down (+1) in the overlay list.</summary>
+    public void MoveInList(OverlayEntry e, int step)
+    {
+        var members = List.Members.ToList();
+        var i = members.IndexOf(e);
+        var j = i + step;
+        if (i < 0 || j < 0 || j >= members.Count) return;
+        (members[i], members[j]) = (members[j], members[i]);
+        for (var k = 0; k < members.Count; k++) members[k].Settings.Order = k;
+        SaveSoon();
+        Update();
+        ListChanged?.Invoke();
+    }
+
+    /// <summary>An overlay placed on its own was dropped on the overlay list: it goes in where it was dropped.</summary>
+    internal void DropOnList(OverlayEntry e, OverlayWindow window)
+    {
+        if (!e.CanDock || e.IsDocked || List.DropIndex(window.ScreenRect) is not { } shownIndex) return;
+        var shown = List.Shown;
+        var members = List.Members;
+        var index = shownIndex < shown.Count ? members.ToList().IndexOf(shown[shownIndex]) : members.Count;
+        // Not from inside the window's own drag handling: docking closes that window.
+        Dispatcher.UIThread.Post(() =>
+        {
+            // Where it was dropped is on the list: taken out again, it opens beside the list instead.
+            e.Settings.X = e.Settings.Y = null;
+            SetDocked(e, true, index);
+        });
+    }
+
+    internal PixelPoint ListPlace()
+    {
+        if (Settings.List is { X: { } x, Y: { } y } && _main is not null)
+        {
+            var areas = _main.Screens.All.Select(s => new ScreenRect(s.Bounds.X, s.Bounds.Y, s.Bounds.Width, s.Bounds.Height)).ToList();
+            if (WindowPlacementFit.Fit(new ScreenRect(x, y, 160, 40), areas) is { } fit) return new PixelPoint(fit.X, fit.Y);
+        }
+        return DefaultListPosition();
+    }
+
+    internal PixelPoint DefaultListPosition()
+    {
+        var screen = _main?.Screens.Primary ?? _main?.Screens.All.FirstOrDefault();
+        if (screen is null) return new PixelPoint(60, 200);
+        var a = screen.WorkingArea;
+        return OverlayWindow.Grid(new PixelPoint(a.X + (int)(a.Width * OverlayList.DefaultPlace.X), a.Y + (int)(a.Height * OverlayList.DefaultPlace.Y)));
+    }
 
     internal PixelPoint Place(OverlayEntry e)
     {
@@ -420,6 +561,8 @@ public sealed class OverlayManager : ObservableObject, IDisposable
             e.Window = null;
             e.Layout.Dispose();
         }
+        List.Window?.Close();
+        List.Window = null;
         _store.Save();
     }
 }
