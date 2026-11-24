@@ -58,6 +58,11 @@ public sealed class MainViewModel : ObservableObject
         ]);
         Alerts.ToastEntry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.ToastOverlay.Key);
         Alerts.ToastEntry.ShowAlways = () => Alerts.Settings.ShowWithoutGame;
+        Overlays.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EdVektor.App.Overlays.OverlayManager.IsEditing))
+                Alerts.Moving(Overlays.IsBeingMoved(Alerts.ToastEntry));
+        };
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();

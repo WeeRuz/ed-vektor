@@ -84,11 +84,46 @@ public sealed class OverlayWindow : Window
         {
             _hwnd = hwnd;
             _topmost.Start();
+            if (_entry.Definition.SnapToEdge) Win32Properties.AddWndProcHookCallback(this, SnapHook);
         }
         SetEditing(_editing);
         SetShown(_shown);
-        // Its size is known once laid out.
-        Dispatcher.UIThread.Post(() => _entry.Opened(this), DispatcherPriority.Loaded);
+        if (_entry.Definition.SnapToEdge)
+        {
+            // Its size is known once laid out; a new size (bigger, more toasts) keeps it flush against its edge.
+            Dispatcher.UIThread.Post(_entry.Snap, DispatcherPriority.Loaded);
+            SizeChanged += (_, _) => Dispatcher.UIThread.Post(_entry.Snap, DispatcherPriority.Loaded);
+        }
+    }
+
+    /// <summary>
+    /// While Windows drags it, the window is held against the nearest screen edge (WM_MOVING lets the rectangle be
+    /// changed on the way); when the drag ends it is saved and the edge told (WM_EXITSIZEMOVE).
+    /// </summary>
+    private IntPtr SnapHook(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const uint WM_MOVING = 0x0216, WM_EXITSIZEMOVE = 0x0232;
+        if (msg == WM_MOVING && lParam != IntPtr.Zero)
+        {
+            var r = System.Runtime.InteropServices.Marshal.PtrToStructure<OverlayWin32.RECT>(lParam);
+            var size = new PixelSize(r.Right - r.Left, r.Bottom - r.Top);
+            var centre = new PixelPoint(r.Left + size.Width / 2, r.Top + size.Height / 2);
+            if ((Screens.ScreenFromPoint(centre) ?? Screens.Primary) is { } screen)
+            {
+                var b = screen.Bounds;
+                var place = EdVektor.Services.Ui.EdgeSnap.Place(new EdVektor.Services.Ui.ScreenRect(r.Left, r.Top, size.Width, size.Height),
+                    new EdVektor.Services.Ui.ScreenRect(b.X, b.Y, b.Width, b.Height));
+                r = new OverlayWin32.RECT { Left = place.X, Top = place.Y, Right = place.X + size.Width, Bottom = place.Y + size.Height };
+                System.Runtime.InteropServices.Marshal.StructureToPtr(r, lParam, false);
+                handled = true;
+                return new IntPtr(1);
+            }
+        }
+        else if (msg == WM_EXITSIZEMOVE)
+        {
+            Dispatcher.UIThread.Post(_entry.Snap);
+        }
+        return IntPtr.Zero;
     }
 
     protected override void OnClosed(EventArgs e)
@@ -177,6 +212,7 @@ public sealed class OverlayWindow : Window
         if (_dragFrom is not { } from) return;
         var now = this.PointToScreen(e.GetPosition(this));
         Position = new PixelPoint(_dragStart.X + now.X - from.X, _dragStart.Y + now.Y - from.Y);
+        if (_entry.Definition.SnapToEdge && _entry.SnapPlace(this) is { } snap) Position = snap;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -185,6 +221,7 @@ public sealed class OverlayWindow : Window
         if (_dragFrom is null) return;
         _dragFrom = null;
         e.Pointer.Capture(null);
+        _entry.Snap();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

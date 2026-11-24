@@ -6,13 +6,15 @@
   Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoldBrush, GoodBrush, WarnBrush, BadBrush,
   TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
 
-  The strip has a fixed size and is see-through; the toasts move inside it. ui:ToastStack lays them out newest at the
-  top, slides a new one in from the side while the older ones glide down, and glides a toast whose time is up behind
-  the others and out over the top. Keep the root's Width and Height bound so the
+  The strip has a fixed size and is see-through; the toasts move inside it. ui:ToastStack lays them out newest nearest
+  the edge, slides a new one in from that edge while the older ones glide aside, and glides a toast whose time is up
+  behind the others and out over the top. Keep the root's Width and Height bound so the
   window never resizes while toasts move.
 
   What you can bind to:
-    AreaWidth, AreaHeight, FromLeft         the strip's size; slide in from the left instead of the right
+    AreaWidth, AreaHeight                   the strip's size
+    Edge                                    Right, Left, Top or Bottom: the screen edge the strip is against (Move on
+                                            System › Alerts › Toasts); toasts come in from it
     Toasts (list), each with:
       Caption                               "EXPLORATION", "EXOBIOLOGY", "NAVIGATION"...
       Title, Text, HasText                  "Earth-like world · A 3", "First discovery · not mapped by anyone"
@@ -77,7 +79,7 @@
   <ItemsControl ItemsSource="{Binding Toasts}">
     <ItemsControl.ItemsPanel>
       <ItemsPanelTemplate>
-        <ui:ToastStack Spacing="8" FromLeft="{Binding FromLeft}" />
+        <ui:ToastStack Spacing="8" Edge="{Binding Edge}" />
       </ItemsPanelTemplate>
     </ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate>

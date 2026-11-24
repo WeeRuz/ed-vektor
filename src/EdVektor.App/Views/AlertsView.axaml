@@ -125,7 +125,7 @@
               <ToggleButton Grid.Column="2" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Toast.Enabled}" ToolTip.Tip="Toasts on or off (the voice still speaks)" />
             </Grid>
             <TextBlock Classes="dim" TextWrapping="Wrap"
-                       Text="A new toast slides in at the top from the edge of the screen and the older ones glide down. Each stays its full time, then glides up behind the others and away. When the strip is full, the next one waits for room." />
+                       Text="A new toast slides in from the edge of the screen, nearest the edge, and the older ones glide aside. Each stays its full time, then glides up behind the others and away. When the strip is full, the next one waits for room." />
 
             <Grid ColumnDefinitions="110,*,70" Margin="0,4,0,0">
               <TextBlock Classes="dim" VerticalAlignment="Center" Text="Shown for" />
@@ -154,10 +154,12 @@
 
             <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
               <StackPanel>
-                <TextBlock Text="Slide in from the left" />
-                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="For a strip at the left edge of the screen. Off: from the right." />
+                <TextBlock Text="Place" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding EdgeText}" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                           Text="Move gives the strip a frame with example toasts. Drag it anywhere: it stays against the nearest edge of the screen, and toasts come in from that edge. The wheel makes it bigger or smaller." />
               </StackPanel>
-              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding FromLeft}" />
+              <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center" Command="{Binding MoveCommand}" Content="{Binding MoveButtonText}" />
             </Grid>
             <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
               <StackPanel>
@@ -171,13 +173,11 @@
             <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
 
             <WrapPanel ItemSpacing="8" LineSpacing="8">
-              <Button Classes="primary" Command="{Binding TestStackCommand}" Content="Try three toasts"
+              <Button Classes="flat" Command="{Binding TestStackCommand}" Content="Try three toasts"
                       ToolTip.Tip="Three example toasts over the screen, one after another, with their voice" />
               <Button Classes="flat" Command="{Binding Toast.ResetPlaceCommand}" Content="Reset position"
                       ToolTip.Tip="Back against the right edge of the screen" />
             </WrapPanel>
-            <TextBlock Classes="caption dim" TextWrapping="Wrap"
-                       Text="Move the strip with Move overlays on System › HUD overlays (or Ctrl+Alt+O in the game). Keep it against the screen's edge, so toasts slide in from outside the screen." />
 
             <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
             <TextBlock Classes="caption faint" Text="LAYOUT" />
@@ -198,7 +198,7 @@
               <ui:Glyph Data="{StaticResource Icon.Overlays}" Foreground="{StaticResource AccentBrush}" />
               <TextBlock Classes="headline" VerticalAlignment="Center" Text="Preview" />
             </StackPanel>
-            <TextBlock Classes="dim" TextWrapping="Wrap" Text="The toast strip with example toasts, newest at the top, from the same layout as in the game." />
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="The toast strip with example toasts, newest nearest the edge, from the same layout as in the game." />
             <Border Background="#05070A" Padding="24" Margin="0,4,0,0" ClipToBounds="True">
               <LayoutTransformControl HorizontalAlignment="Left">
                 <LayoutTransformControl.LayoutTransform>
