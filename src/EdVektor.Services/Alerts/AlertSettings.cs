@@ -9,13 +9,19 @@ public sealed class AlertSettings
     /// <summary>All alerts on or off.</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>How long a toast stays before it fades, in seconds.</summary>
+    /// <summary>How long a toast stays before it glides away, in seconds.</summary>
     public double Seconds { get; set; } = 7;
 
-    /// <summary>How many toasts are on screen at once; more push the oldest out.</summary>
+    /// <summary>How many toasts are on screen at once; more wait for room.</summary>
     public int MaxShown { get; set; } = 3;
 
-    /// <summary>Toasts slide in from the left (the strip is at the left edge) instead of the right.</summary>
+    /// <summary>
+    /// The screen edge the toast strip sits against, and so the side toasts come in from. Set by moving the strip
+    /// (System › Alerts › Toasts › Move): it snaps to the nearest edge.
+    /// </summary>
+    public EdVektor.Services.Ui.ScreenEdge Edge { get; set; } = EdVektor.Services.Ui.ScreenEdge.Right;
+
+    /// <summary>Old setting (before the strip could be moved): from the left. Read once into <see cref="Edge"/>.</summary>
     public bool FromLeft { get; set; }
 
     /// <summary>
@@ -41,6 +47,12 @@ public sealed class AlertSettings
     public AlertSettings Normalize()
     {
         Kinds ??= [];
+        if (FromLeft)
+        {
+            if (Edge == EdVektor.Services.Ui.ScreenEdge.Right) Edge = EdVektor.Services.Ui.ScreenEdge.Left;
+            FromLeft = false;
+        }
+        if (!Enum.IsDefined(Edge)) Edge = EdVektor.Services.Ui.ScreenEdge.Right;
         foreach (var key in Kinds.Where(k => k.Value is null).Select(k => k.Key).ToList()) Kinds.Remove(key);
         Seconds = double.IsFinite(Seconds) ? Math.Clamp(Seconds, MinSeconds, MaxSeconds) : 7;
         MaxShown = Math.Clamp(MaxShown, MinShown, MaxShownLimit);

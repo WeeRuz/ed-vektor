@@ -29,7 +29,7 @@ public sealed class ToastOverlay : ObservableObject
 
     public static readonly OverlayDefinition Definition = new(Key, "Toasts",
         "Alerts as small notes that slide in at the edge of the screen and fade away after a while.",
-        "toasts.axaml", new Point(0.0, 0.12), AnchorRight: true);
+        "toasts.axaml", new Point(0.0, 0.12), SnapToEdge: true);
 
     /// <summary>At most this many toasts wait for room; more are dropped (they are still in the log).</summary>
     public const int MaxWaiting = 10;
@@ -47,13 +47,17 @@ public sealed class ToastOverlay : ObservableObject
 
     public double AreaWidth => Width;
     public double AreaHeight => RoomPerToast * _settings.MaxShown;
-    public bool FromLeft => _settings.FromLeft;
+    /// <summary>The screen edge the strip sits against: toasts come in from it.</summary>
+    public EdVektor.Services.Ui.ScreenEdge Edge => _settings.Edge;
+
+    /// <summary>Kept for layouts made before the strip could be moved: always false now (see <see cref="Edge"/>).</summary>
+    public bool FromLeft => false;
 
     /// <summary>The settings changed (how many, which side): the strip takes its new size.</summary>
     public void SettingsChanged()
     {
         OnPropertyChanged(nameof(AreaHeight));
-        OnPropertyChanged(nameof(FromLeft));
+        OnPropertyChanged(nameof(Edge));
         ShowWaiting();
     }
 

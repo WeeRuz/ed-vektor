@@ -56,7 +56,48 @@ public sealed class AlertService : ObservableObject
     public ToastOverlay Toasts { get; }
 
     /// <summary>The toast overlay in the overlay engine; set once the engine is made.</summary>
-    public OverlayEntry? ToastEntry { get; set; }
+    public OverlayEntry? ToastEntry
+    {
+        get => _toastEntry;
+        set
+        {
+            _toastEntry = value;
+            if (value is null) return;
+            // Moved against another edge: toasts come in from there now.
+            value.EdgeChanged += edge =>
+            {
+                if (Settings.Edge == edge) return;
+                Settings.Edge = edge;
+                Toasts.SettingsChanged();
+                _store.Save();
+                OnPropertyChanged(nameof(Edge));
+            };
+        }
+    }
+
+    private OverlayEntry? _toastEntry;
+
+    /// <summary>The screen edge the toast strip is against.</summary>
+    public EdVektor.Services.Ui.ScreenEdge Edge => Settings.Edge;
+
+    /// <summary>
+    /// The strip is being moved (or not any more): while it is, it holds example toasts, so you see where they will
+    /// be; they go when you are done.
+    /// </summary>
+    public void Moving(bool moving)
+    {
+        if (moving == _moving) return;
+        _moving = moving;
+        if (moving)
+        {
+            var now = DateTimeOffset.Now;
+            Toasts.ShowStill(new[] { AlertKind.NotScoopable, AlertKind.BioSignals, AlertKind.ValuableBody }
+                .TakeLast(Settings.MaxShown).Select(k => Sample(k, now)));
+        }
+        else Toasts.Clear();
+    }
+
+    private bool _moving;
 
     /// <summary>Alerts given, newest first (at most <see cref="LogSize"/>).</summary>
     public ObservableCollection<LoggedAlert> Log { get; } = [];

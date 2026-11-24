@@ -15,12 +15,13 @@ namespace EdVektor.App.Overlays;
 /// <param name="LayoutFile">Its layout (Overlays/Layouts in the source, overlays\ in the data folder once edited).</param>
 /// <param name="DefaultPlace">Where it first opens, as a fraction of the main screen's working area (top-left corner).</param>
 /// <param name="EnabledByDefault">Switched on until you switch it off.</param>
-/// <param name="AnchorRight">
-/// It first opens against the right edge: <paramref name="DefaultPlace"/>.X is then the gap to the right edge, as a
-/// fraction of the working area (the toast strip, so toasts slide in from the screen's edge).
+/// <param name="SnapToEdge">
+/// It sits against an edge of the screen (the toast strip, so toasts slide in from outside the screen): it first
+/// opens against the right edge (<paramref name="DefaultPlace"/>.Y down from the top), and wherever it is dropped it
+/// goes flush against the nearest edge (<see cref="OverlayEntry.Edge"/>).
 /// </param>
 public sealed record OverlayDefinition(string Key, string Title, string Description, string LayoutFile, Point DefaultPlace,
-    bool EnabledByDefault = true, bool AnchorRight = false);
+    bool EnabledByDefault = true, bool SnapToEdge = false);
 
 /// <summary>One overlay: what it is, its layout, its settings, its data and (while it is on) its window.</summary>
 public sealed class OverlayEntry
@@ -62,11 +63,37 @@ public sealed class OverlayEntry
 
     internal bool ShownAnyway => ShowAlways?.Invoke() == true || ForcedUntil > DateTime.UtcNow;
 
-    /// <summary>The window opened: one that is anchored to the right edge is placed now that its size is known.</summary>
-    internal void Opened(OverlayWindow window)
+    /// <summary>The edge it sits against (overlays that <see cref="OverlayDefinition.SnapToEdge"/>).</summary>
+    public ScreenEdge Edge { get; private set; } = ScreenEdge.Right;
+
+    /// <summary>It was put against another edge (or first placed). On the UI thread.</summary>
+    public event Action<ScreenEdge>? EdgeChanged;
+
+    /// <summary>The window opened, was dropped or changed size: put it flush against the nearest edge.</summary>
+    internal void Snap()
     {
-        if (Definition.AnchorRight && Settings.X is null) window.Position = _manager.DefaultPosition(this);
+        if (!Definition.SnapToEdge || Window is not { } w) return;
+        if (Settings.X is null) w.Position = _manager.DefaultPosition(this);
+        if (_manager.SnapPlace(w) is not { } snap) return;
+        if (w.Position != snap.Position) w.Position = snap.Position;
+        if (Settings.X != snap.Position.X || Settings.Y != snap.Position.Y)
+        {
+            Settings.X = snap.Position.X;
+            Settings.Y = snap.Position.Y;
+            _manager.SaveSoon();
+        }
+        if (snap.Edge != Edge || !_edgeTold)
+        {
+            _edgeTold = true;
+            Edge = snap.Edge;
+            EdgeChanged?.Invoke(snap.Edge);
+        }
     }
+
+    private bool _edgeTold;
+
+    /// <summary>Where the window would go against its nearest edge (while it is dragged by hand).</summary>
+    internal PixelPoint? SnapPlace(OverlayWindow w) => _manager.SnapPlace(w)?.Position;
 
     /// <summary>Size or opacity changed (the wheel in edit mode, or the page).</summary>
     public event Action? LookChanged;
@@ -103,6 +130,7 @@ public sealed class OverlayEntry
     {
         Settings.X = Settings.Y = null;
         if (Window is { } w) w.Position = _manager.DefaultPosition(this);
+        Snap();
         _manager.SaveSoon();
     }
 }
@@ -153,11 +181,32 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         get => _editing;
         set
         {
+            if (!value) EditingOnly = null;
             if (!Set(ref _editing, value)) return;
-            foreach (var e in Entries) e.Window?.SetEditing(value);
+            foreach (var e in Entries) e.Window?.SetEditing(IsBeingMoved(e));
+            if (!value) foreach (var e in Entries) e.Snap();
             Update();
         }
     }
+
+    /// <summary>Only this overlay is being moved (its own Move button); null when all are (or none).</summary>
+    public string? EditingOnly { get; private set; }
+
+    /// <summary>Moves only the overlay with <paramref name="key"/> (or stops moving).</summary>
+    public void ToggleEditing(string key)
+    {
+        if (IsEditing)
+        {
+            IsEditing = false;
+            return;
+        }
+        if (!Enabled) Enabled = true;
+        EditingOnly = key;
+        IsEditing = true;
+    }
+
+    /// <summary>The overlay has its frame and can be dragged now.</summary>
+    public bool IsBeingMoved(OverlayEntry e) => IsEditing && (EditingOnly is null || EditingOnly == e.Definition.Key);
 
     public bool Enabled
     {
@@ -236,7 +285,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
             {
                 var w = new OverlayWindow(e) { Position = Place(e) };
                 e.Window = w;
-                w.SetEditing(IsEditing);
+                w.SetEditing(IsBeingMoved(e));
                 w.SetShown(shown); // applied when the window opens: hidden at once if the game is not in front
                 w.Show();
             }
@@ -278,13 +327,32 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         var screen = _main?.Screens.Primary ?? _main?.Screens.All.FirstOrDefault();
         if (screen is null) return new PixelPoint(60, 200);
         var a = screen.WorkingArea;
-        if (e.Definition.AnchorRight)
+        if (e.Definition.SnapToEdge)
         {
             var w = e.Window is { } win ? (int)Math.Ceiling(win.Bounds.Width * win.RenderScaling) : 0;
-            return new PixelPoint(a.Right - w - (int)(a.Width * e.Definition.DefaultPlace.X),
-                a.Y + (int)(a.Height * e.Definition.DefaultPlace.Y));
+            var b = screen.Bounds;
+            return new PixelPoint(b.Right - w, a.Y + (int)(a.Height * e.Definition.DefaultPlace.Y));
         }
         return new PixelPoint(a.X + (int)(a.Width * e.Definition.DefaultPlace.X), a.Y + (int)(a.Height * e.Definition.DefaultPlace.Y));
+    }
+
+    /// <summary>
+    /// Where a window goes flush against the nearest edge of the screen it is mostly on (the whole screen, not the
+    /// working area: the game covers the taskbar), kept inside that screen along the edge.
+    /// </summary>
+    internal (PixelPoint Position, ScreenEdge Edge)? SnapPlace(Window w)
+    {
+        if (_main is null) return null;
+        var width = (int)Math.Ceiling(w.Bounds.Width * w.RenderScaling);
+        var height = (int)Math.Ceiling(w.Bounds.Height * w.RenderScaling);
+        if (width <= 0 || height <= 0) return null;
+        var p = w.Position;
+        var centre = new PixelPoint(p.X + width / 2, p.Y + height / 2);
+        var screen = _main.Screens.ScreenFromPoint(centre) ?? _main.Screens.Primary ?? _main.Screens.All.FirstOrDefault();
+        if (screen is null) return null;
+        var place = EdgeSnap.Place(new ScreenRect(p.X, p.Y, width, height),
+            new ScreenRect(screen.Bounds.X, screen.Bounds.Y, screen.Bounds.Width, screen.Bounds.Height));
+        return (new PixelPoint(place.X, place.Y), place.Edge);
     }
 
     internal void SaveSoon()
@@ -325,6 +393,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
             case HotkeyEdit:
                 handled = true;
                 if (!Enabled) Enabled = true;
+                EditingOnly = null;
                 IsEditing = !IsEditing;
                 break;
             case HotkeyHide:

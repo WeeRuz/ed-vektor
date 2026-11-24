@@ -5,6 +5,7 @@ using EdVektor.App.Navigation;
 using EdVektor.App.Overlays;
 using EdVektor.App.Services;
 using EdVektor.Services.Alerts;
+using EdVektor.Services.Ui;
 using EdVektor.Voice;
 
 namespace EdVektor.App.ViewModels;
@@ -51,6 +52,21 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
         ClearLogCommand = new RelayCommand(alerts.ClearLog);
         HushCommand = new RelayCommand(alerts.Hush);
         TestStackCommand = new RelayCommand(TestStack);
+        MoveCommand = new RelayCommand(() => overlays.ToggleEditing(ToastOverlay.Key));
+        overlays.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(OverlayManager.IsEditing)) return;
+            OnPropertyChanged(nameof(IsMoving));
+            OnPropertyChanged(nameof(MoveButtonText));
+        };
+        alerts.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(AlertService.Edge)) return;
+            OnPropertyChanged(nameof(EdgeText));
+            _preview.SettingsChanged();
+            _previewControl = null;
+            OnPropertyChanged(nameof(Preview));
+        };
         alerts.Log.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoLog));
         Voice.PropertyChanged += (_, e) =>
         {
@@ -138,20 +154,19 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
     public double MinShown => AlertSettings.MinShown;
     public double MaxShownLimit => AlertSettings.MaxShownLimit;
 
-    public bool FromLeft
+    /// <summary>Moves the toast strip (only it); it snaps to the nearest screen edge.</summary>
+    public RelayCommand MoveCommand { get; }
+    public bool IsMoving => _overlays.IsBeingMoved(_toastEntry);
+    public string MoveButtonText => IsMoving ? "Done moving" : "Move";
+
+    /// <summary>"Against the right edge: toasts slide in from the right."</summary>
+    public string EdgeText => _alerts.Edge switch
     {
-        get => _alerts.Settings.FromLeft;
-        set
-        {
-            if (_alerts.Settings.FromLeft == value) return;
-            _alerts.Settings.FromLeft = value;
-            _alerts.SettingsChanged();
-            _preview.SettingsChanged();
-            _previewControl = null;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(Preview));
-        }
-    }
+        ScreenEdge.Left => "Against the left edge: toasts slide in from the left.",
+        ScreenEdge.Top => "Against the top edge: toasts slide down from the top.",
+        ScreenEdge.Bottom => "Against the bottom edge: toasts slide up from the bottom, newest at the bottom.",
+        _ => "Against the right edge: toasts slide in from the right.",
+    };
 
     public bool ShowWithoutGame
     {
