@@ -52,6 +52,7 @@
     <ui:CachedViewTemplate DataType="{x:Type vm:MarketDataViewModel}" ViewType="{x:Type views:MarketDataView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:AlertsViewModel}" ViewType="{x:Type views:AlertsView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:StorageViewModel}" ViewType="{x:Type views:StorageView}" />
+    <ui:CachedViewTemplate DataType="{x:Type vm:OverlaysViewModel}" ViewType="{x:Type views:OverlaysView}" />
     <DataTemplate DataType="vm:SettingsViewModel">
       <views:SettingsView />
     </DataTemplate>

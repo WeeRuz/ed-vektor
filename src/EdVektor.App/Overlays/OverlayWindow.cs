@@ -1,0 +1,195 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+
+namespace EdVektor.App.Overlays;
+
+/// <summary>
+/// One overlay on screen: a frameless, transparent, always-on-top window over the game. Locked (normal), mouse clicks
+/// go straight through to the game and the window never takes focus. While overlays are being moved (edit mode) it
+/// gets a frame and its name, can be dragged, and the mouse wheel makes it bigger or smaller.
+/// </summary>
+public sealed class OverlayWindow : Window
+{
+    private readonly OverlayEntry _entry;
+    private readonly LayoutTransformControl _scaler = new();
+    private readonly ContentControl _host = new() { HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Border _frame;
+    private readonly Border _tag;
+    private readonly TextBlock _tagText;
+    private readonly DispatcherTimer _topmost;
+    private IntPtr _hwnd;
+    private bool _editing;
+    private bool _shown = true;
+
+    public OverlayWindow(OverlayEntry entry)
+    {
+        _entry = entry;
+        Title = "ED Vektor overlay: " + entry.Definition.Title;
+        WindowDecorations = WindowDecorations.None;
+        Background = Brushes.Transparent;
+        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        Topmost = true;
+        ShowInTaskbar = false;
+        ShowActivated = false;
+        CanResize = false;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+
+        _tagText = new TextBlock { FontSize = 11, Text = entry.Definition.Title.ToUpperInvariant() + "  ·  drag to move, wheel to resize" };
+        _tagText.Bind(TextBlock.FontFamilyProperty, this.GetResourceObservable("LabelFont"));
+        _tagText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("OnAccentBrush"));
+        _tag = new Border { Padding = new Thickness(6, 2), HorizontalAlignment = HorizontalAlignment.Left, Child = _tagText, IsVisible = false };
+        _tag.Bind(Border.BackgroundProperty, this.GetResourceObservable("AccentBrush"));
+
+        _scaler.Child = _host;
+        _frame = new Border { Padding = new Thickness(2), BorderThickness = new Thickness(0), Child = _scaler };
+        // A hair of near-invisible fill in edit mode, so the whole frame can be grabbed, not only the drawn parts.
+        Content = new StackPanel { Children = { _tag, _frame } };
+
+        _topmost = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        // The game (and Windows) sometimes push other windows above a topmost one: put it back on top now and then.
+        _topmost.Tick += (_, _) => ReassertTopmost();
+
+        PositionChanged += (_, _) => { if (_editing) entry.Moved(Position); };
+        Rebuild();
+        ApplyLook();
+    }
+
+    /// <summary>Builds the overlay's content again from its layout (after the layout file changed).</summary>
+    public void Rebuild()
+    {
+        if (_entry.Layout.Build() is { } content)
+        {
+            content.DataContext = _entry.Data;
+            _host.Content = content;
+        }
+    }
+
+    /// <summary>Size and opacity from the settings.</summary>
+    public void ApplyLook()
+    {
+        var s = _entry.Settings;
+        _scaler.LayoutTransform = new ScaleTransform(s.Scale, s.Scale);
+        _host.Opacity = s.Opacity;
+    }
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle()?.Handle is { } hwnd)
+        {
+            _hwnd = hwnd;
+            _topmost.Start();
+        }
+        SetEditing(_editing);
+        SetShown(_shown);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _topmost.Stop();
+        base.OnClosed(e);
+    }
+
+    /// <summary>Edit mode: a frame, its name, dragging and the wheel. Otherwise clicks go through.</summary>
+    public void SetEditing(bool editing)
+    {
+        _editing = editing;
+        _tag.IsVisible = editing;
+        _frame.BorderThickness = new Thickness(editing ? 1 : 0);
+        if (editing)
+        {
+            _frame.Bind(Border.BorderBrushProperty, this.GetResourceObservable("AccentBrush"));
+            _frame.Background = new SolidColorBrush(Color.FromArgb(0x30, 0x3D, 0xD9, 0xEB));
+        }
+        else
+        {
+            _frame.BorderBrush = null;
+            _frame.Background = null;
+        }
+        SetClickThrough(!editing);
+    }
+
+    /// <summary>Shows or hides the window without taking focus from the game.</summary>
+    public void SetShown(bool shown)
+    {
+        _shown = shown;
+        if (_hwnd != IntPtr.Zero)
+        {
+            OverlayWin32.ShowWindow(_hwnd, shown ? OverlayWin32.SW_SHOWNOACTIVATE : OverlayWin32.SW_HIDE);
+            if (shown) ReassertTopmost();
+        }
+        else if (IsVisible != shown)
+        {
+            if (shown) Show(); else Hide();
+        }
+    }
+
+    private void SetClickThrough(bool on)
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        var ex = (long)OverlayWin32.GetWindowLongPtr(_hwnd, OverlayWin32.GWL_EXSTYLE);
+        var wasLayered = (ex & OverlayWin32.WS_EX_LAYERED) != 0;
+        ex |= OverlayWin32.WS_EX_LAYERED | OverlayWin32.WS_EX_TOOLWINDOW | OverlayWin32.WS_EX_NOACTIVATE;
+        ex = on ? ex | OverlayWin32.WS_EX_TRANSPARENT : ex & ~OverlayWin32.WS_EX_TRANSPARENT;
+        OverlayWin32.SetWindowLongPtr(_hwnd, OverlayWin32.GWL_EXSTYLE, new IntPtr(ex));
+        // A layered window stays invisible until its attributes are set once. Per-pixel transparency still comes
+        // from Avalonia.
+        if (!wasLayered) OverlayWin32.SetLayeredWindowAttributes(_hwnd, 0, 255, OverlayWin32.LWA_ALPHA);
+        OverlayWin32.SetWindowPos(_hwnd, OverlayWin32.HWND_TOPMOST, 0, 0, 0, 0,
+            OverlayWin32.SWP_NOMOVE | OverlayWin32.SWP_NOSIZE | OverlayWin32.SWP_NOACTIVATE | OverlayWin32.SWP_FRAMECHANGED);
+    }
+
+    private void ReassertTopmost()
+    {
+        if (_hwnd != IntPtr.Zero && _shown)
+            OverlayWin32.SetWindowPos(_hwnd, OverlayWin32.HWND_TOPMOST, 0, 0, 0, 0,
+                OverlayWin32.SWP_NOMOVE | OverlayWin32.SWP_NOSIZE | OverlayWin32.SWP_NOACTIVATE);
+    }
+
+    // Dragging by hand where the system's own move (BeginMoveDrag) is not there (Linux without a window manager).
+    private PixelPoint? _dragFrom;
+    private PixelPoint _dragStart;
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (!_editing || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (OperatingSystem.IsWindows())
+        {
+            BeginMoveDrag(e);
+            return;
+        }
+        _dragFrom = this.PointToScreen(e.GetPosition(this));
+        _dragStart = Position;
+        e.Pointer.Capture(this);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_dragFrom is not { } from) return;
+        var now = this.PointToScreen(e.GetPosition(this));
+        Position = new PixelPoint(_dragStart.X + now.X - from.X, _dragStart.Y + now.Y - from.Y);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (_dragFrom is null) return;
+        _dragFrom = null;
+        e.Pointer.Capture(null);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        if (!_editing || e.Delta.Y == 0) return;
+        _entry.SetScale(_entry.Settings.Scale + (e.Delta.Y > 0 ? 0.05 : -0.05));
+        e.Handled = true;
+    }
+}
