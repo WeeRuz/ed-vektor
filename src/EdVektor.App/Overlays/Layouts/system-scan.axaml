@@ -1,0 +1,140 @@
+<!--
+  ED Vektor overlay: System scan.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, GoldBrush,
+  UnmappedBrush, TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}):
+    HasSystem / HasNoSystem, EmptyText      a system, or why there is none
+    Name                                    the system you are in
+    BodiesText, BodiesCaption               "12 / 20" and "8 left in the FSS"; "All 20" and "every body found"
+    Progress, IsComplete, IsCounted         0-100 for the bar; all found; the discovery scan has counted them
+    ValueText, MappedValueText              "≈ 4.2M CR" now, and "≈ 6.1M CR mapped" with every planet mapped
+    FirstsText/HasFirsts, BioText/HasBio, GeoText/HasGeo, OtherText/HasOther   "3 firsts", "5 bio", "2 geo", "4 signals"
+    Bodies (list), HasBodies, MoreText      high value and bio planets, most valuable first:
+                                            Name ("A 3"), Type, ValueText, IsHighValue, IsMapped/IsNotMapped, MappedText,
+                                            IsFirst, IsUnmappedByAll, HasBio, BioText, IsLandable
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,10"
+        Background="#D90A0E13"
+        BorderBrush="#663DD9EB"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+
+    <!-- The scan bar: cyan while there is more to find, green when every body is found. -->
+    <Style Selector="ProgressBar">
+      <Setter Property="Height" Value="4" />
+      <Setter Property="MinHeight" Value="4" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Background" Value="#263DD9EB" />
+    </Style>
+    <Style Selector="ProgressBar.done"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="ProgressBar.uncounted"><Setter Property="Background" Value="#14FFFFFF" /></Style>
+
+    <!-- Little tags: firsts gold, bio green, geo signal orange, other signals dim. -->
+    <Style Selector="Border.tag">
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="Background" Value="#10FFFFFF" />
+    </Style>
+    <Style Selector="Border.tag TextBlock"><Setter Property="FontSize" Value="11" /></Style>
+    <Style Selector="Border.tag.first"><Setter Property="BorderBrush" Value="{DynamicResource GoldBrush}" /></Style>
+    <Style Selector="Border.tag.bio"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="Border.tag.geo"><Setter Property="BorderBrush" Value="{DynamicResource SignalBrush}" /></Style>
+    <Style Selector="Border.tag.other"><Setter Property="BorderBrush" Value="{DynamicResource FaintBrush}" /></Style>
+
+    <!-- A body row: gold name when high value; MAP in violet until it is mapped, then MAPPED in green. -->
+    <Style Selector="TextBlock.body.high"><Setter Property="Foreground" Value="{DynamicResource GoldBrush}" /></Style>
+    <Style Selector="TextBlock.map">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource UnmappedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.map.done"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="Ellipse.dot"><Setter Property="Width" Value="6" /><Setter Property="Height" Value="6" /></Style>
+    <Style Selector="Ellipse.dot.first"><Setter Property="Fill" Value="{DynamicResource GoldBrush}" /></Style>
+    <Style Selector="Ellipse.dot.bio"><Setter Property="Fill" Value="{DynamicResource GoodBrush}" /></Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <!-- Heading: what this is, and the scan count. -->
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="SYSTEM SCAN" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding BodiesCaption}" IsVisible="{Binding HasSystem}" />
+    </Grid>
+
+    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoSystem}" />
+
+    <StackPanel Spacing="7" IsVisible="{Binding HasSystem}">
+      <!-- System name and how many bodies are scanned -->
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+        <TextBlock Grid.Column="1" Classes="mono" FontSize="14" Margin="8,0,0,0" Text="{Binding BodiesText}" />
+      </Grid>
+      <ProgressBar Value="{Binding Progress}" Maximum="100" Classes.done="{Binding IsComplete}" Classes.uncounted="{Binding !IsCounted}" />
+
+      <!-- What it is worth -->
+      <Grid ColumnDefinitions="Auto,*">
+        <TextBlock Classes="mono" FontSize="14" Foreground="{DynamicResource GoldBrush}" Text="{Binding ValueText}" />
+        <TextBlock Grid.Column="1" Classes="dim" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   Text="{Binding MappedValueText}" IsVisible="{Binding HasMappedValue}" />
+      </Grid>
+
+      <!-- Firsts and signals -->
+      <WrapPanel ItemSpacing="6" LineSpacing="4">
+        <Border Classes="tag first" IsVisible="{Binding HasFirsts}"><TextBlock Text="{Binding FirstsText}" /></Border>
+        <Border Classes="tag bio" IsVisible="{Binding HasBio}"><TextBlock Text="{Binding BioText}" /></Border>
+        <Border Classes="tag geo" IsVisible="{Binding HasGeo}"><TextBlock Text="{Binding GeoText}" /></Border>
+        <Border Classes="tag other" IsVisible="{Binding HasOther}"><TextBlock Classes="dim" Text="{Binding OtherText}" /></Border>
+      </WrapPanel>
+
+      <!-- Bodies worth your time -->
+      <Border Height="1" Background="#263DD9EB" Margin="0,1" IsVisible="{Binding HasBodies}" />
+      <ItemsControl ItemsSource="{Binding Bodies}" IsVisible="{Binding HasBodies}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Grid ColumnDefinitions="44,*,Auto,52">
+              <TextBlock Classes="mono body" Classes.high="{Binding IsHighValue}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <!-- Gold dot: first discovered by you. Green dot: life on it. -->
+              <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,*" Margin="4,0">
+                <Ellipse Classes="dot first" Margin="0,0,4,0" IsVisible="{Binding IsFirst}" VerticalAlignment="Center" />
+                <Ellipse Grid.Column="1" Classes="dot bio" Margin="0,0,4,0" IsVisible="{Binding HasBio}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Classes="dim" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding Type}" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock Grid.Column="2" Classes="mono" FontSize="11" Margin="6,0" VerticalAlignment="Center" Text="{Binding ValueText}" />
+              <TextBlock Grid.Column="3" Classes="map" Classes.done="{Binding IsMapped}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                         Text="{Binding MappedText}" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="dim" FontSize="10" Text="{Binding MoreText}" IsVisible="{Binding HasMore}" />
+    </StackPanel>
+  </StackPanel>
+</Border>

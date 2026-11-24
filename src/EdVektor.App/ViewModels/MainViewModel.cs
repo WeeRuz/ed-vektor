@@ -54,6 +54,7 @@ public sealed class MainViewModel : ObservableObject
         Overlays = new EdVektor.App.Overlays.OverlayManager(settings,
         [
             (EdVektor.App.Overlays.NextJumpOverlay.Definition, new EdVektor.App.Overlays.NextJumpOverlay(Routes)),
+            (EdVektor.App.Overlays.SystemScanOverlay.Definition, new EdVektor.App.Overlays.SystemScanOverlay(CurrentSystem)),
             (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
         ]);
         Alerts.ToastEntry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.ToastOverlay.Key);
