@@ -112,15 +112,9 @@ public sealed class OverlayWindow : Window
         {
             var r = System.Runtime.InteropServices.Marshal.PtrToStructure<OverlayWin32.RECT>(lParam);
             var size = new PixelSize(r.Right - r.Left, r.Bottom - r.Top);
-            // On a 5 px grid while it is dragged.
-            var grid = Grid(new PixelPoint(r.Left, r.Top));
-            r = new OverlayWin32.RECT { Left = grid.X, Top = grid.Y, Right = grid.X + size.Width, Bottom = grid.Y + size.Height };
-            if (!_entry.Definition.SnapToEdge)
-            {
-                System.Runtime.InteropServices.Marshal.StructureToPtr(r, lParam, false);
-                handled = true;
-                return new IntPtr(1);
-            }
+            // Only edge overlays are held while dragged; the 5 px grid is applied when the mouse is let go
+            // (snapping on the way made the window lag behind the mouse, Linus 2026-11-24).
+            if (!_entry.Definition.SnapToEdge) return IntPtr.Zero;
             var centre = new PixelPoint(r.Left + size.Width / 2, r.Top + size.Height / 2);
             if ((Screens.ScreenFromPoint(centre) ?? Screens.Primary) is { } screen)
             {
@@ -133,15 +127,23 @@ public sealed class OverlayWindow : Window
                 return new IntPtr(1);
             }
         }
-        else if (msg == WM_EXITSIZEMOVE && _entry.Definition.SnapToEdge)
+        else if (msg == WM_EXITSIZEMOVE)
         {
-            Dispatcher.UIThread.Post(_entry.Snap);
+            Dispatcher.UIThread.Post(SnapToGrid);
         }
         return IntPtr.Zero;
     }
 
     /// <summary>Overlays move in steps of this many screen pixels (Linus 2026-11-24), so they line up easily.</summary>
     public const int GridStep = 5;
+
+    /// <summary>The drag ended: onto the 5 px grid, then (edge overlays) flush against the nearest edge.</summary>
+    private void SnapToGrid()
+    {
+        var grid = Grid(Position);
+        if (grid != Position) Position = grid;
+        _entry.Snap();
+    }
 
     internal static PixelPoint Grid(PixelPoint p) =>
         new((int)Math.Round(p.X / (double)GridStep) * GridStep, (int)Math.Round(p.Y / (double)GridStep) * GridStep);
@@ -230,7 +232,7 @@ public sealed class OverlayWindow : Window
         base.OnPointerMoved(e);
         if (_dragFrom is not { } from) return;
         var now = this.PointToScreen(e.GetPosition(this));
-        Position = Grid(new PixelPoint(_dragStart.X + now.X - from.X, _dragStart.Y + now.Y - from.Y));
+        Position = new PixelPoint(_dragStart.X + now.X - from.X, _dragStart.Y + now.Y - from.Y);
         if (_entry.Definition.SnapToEdge && _entry.SnapPlace(this) is { } snap) Position = snap;
     }
 
@@ -240,7 +242,7 @@ public sealed class OverlayWindow : Window
         if (_dragFrom is null) return;
         _dragFrom = null;
         e.Pointer.Capture(null);
-        _entry.Snap();
+        SnapToGrid();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
