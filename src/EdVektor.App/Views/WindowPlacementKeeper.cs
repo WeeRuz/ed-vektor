@@ -101,10 +101,32 @@ public sealed class WindowPlacementKeeper
                 break;
             case WindowState.Maximized or WindowState.FullScreen:
                 _maximized = true;
+                FollowMaximised();
                 break;
             // Minimised: keep what it was before, so it comes back as it was.
         }
     }
+
+    /// <summary>
+    /// A maximised window dragged (or Win+Shift+arrow'd) to another monitor stays maximised there, but the place it
+    /// returns to was still on the first monitor, so it opened there next time. Move that place along with it.
+    /// </summary>
+    private void FollowMaximised()
+    {
+        if (!_haveNormal) return;
+        var screens = _window.Screens;
+        var scaling = _window.RenderScaling;
+        var size = new PixelSize((int)(_window.ClientSize.Width * scaling), (int)(_window.ClientSize.Height * scaling));
+        var now = screens.ScreenFromPoint(new PixelPoint(_window.Position.X + size.Width / 2, _window.Position.Y + size.Height / 2));
+        var normalSize = new PixelSize((int)Math.Round(_normalSize.Width * scaling), (int)Math.Round(_normalSize.Height * scaling));
+        var normal = new ScreenRect(_normalPosition.X, _normalPosition.Y, normalSize.Width, normalSize.Height);
+        var was = screens.All.MaxBy(s => Rect(s.WorkingArea).OverlapArea(normal));
+        if (now is null || was is null || now.Equals(was) || Rect(now.WorkingArea) == Rect(was.WorkingArea)) return;
+        var moved = WindowPlacementFit.MoveTo(normal, Rect(was.WorkingArea), Rect(now.WorkingArea));
+        _normalPosition = new PixelPoint(moved.X, moved.Y);
+    }
+
+    private static ScreenRect Rect(PixelRect r) => new(r.X, r.Y, r.Width, r.Height);
 
     /// <summary>Puts the current placement in the settings; true when it changed.</summary>
     private bool Store()

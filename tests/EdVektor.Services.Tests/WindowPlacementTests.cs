@@ -53,4 +53,22 @@ public class WindowPlacementTests
         Assert.Null(WindowPlacementFit.Fit(new ScreenRect(0, 0, 0, 0), [Left]));
         Assert.Null(WindowPlacementFit.Fit(new ScreenRect(0, 0, 800, 600), []));
     }
+
+    [Fact]
+    public void Maximised_window_moved_to_another_monitor_takes_its_restore_place_along()
+    {
+        // Linus 2026-11-24: maximised on the left monitor, moved to the right one, reopened on the left.
+        var normal = new ScreenRect(-8, 190, 958, 578);
+        var moved = WindowPlacementFit.MoveTo(normal, Left, Right);
+        Assert.Equal(new ScreenRect(1920, 190, 958, 578), moved);
+        Assert.NotNull(WindowPlacementFit.Fit(moved, [Left, Right]));
+        Assert.Equal(Right, new[] { Left, Right }.MaxBy(a => a.OverlapArea(moved)));
+    }
+
+    [Fact]
+    public void Restore_place_moved_to_a_smaller_monitor_fits_inside_it()
+    {
+        var moved = WindowPlacementFit.MoveTo(new ScreenRect(2000, 300, 2400, 1300), Right, Left);
+        Assert.Equal(new ScreenRect(0, 0, 1920, 1040), moved);
+    }
 }
