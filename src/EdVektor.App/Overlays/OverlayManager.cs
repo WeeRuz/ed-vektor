@@ -20,8 +20,9 @@ namespace EdVektor.App.Overlays;
 /// opens against the right edge (<paramref name="DefaultPlace"/>.Y down from the top), and wherever it is dropped it
 /// goes flush against the nearest edge (<see cref="OverlayEntry.Edge"/>).
 /// </param>
+/// <param name="IconKey">Its icon on System › HUD overlays (a key in Assets/Icons.axaml).</param>
 public sealed record OverlayDefinition(string Key, string Title, string Description, string LayoutFile, Point DefaultPlace,
-    bool EnabledByDefault = true, bool SnapToEdge = false);
+    bool EnabledByDefault = true, bool SnapToEdge = false, string IconKey = "Icon.Overlays");
 
 /// <summary>One overlay: what it is, its layout, its settings, its data and (while it is on) its window.</summary>
 public sealed class OverlayEntry
