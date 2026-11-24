@@ -41,6 +41,9 @@ public sealed class AppSettings
 
     /// <summary>The in-game overlays: on or off, and each one's place, size and opacity.</summary>
     public EdVektor.App.Overlays.OverlaySettings Overlays { get; set; } = new();
+
+    /// <summary>Toasts and spoken alerts (System › Alerts).</summary>
+    public EdVektor.Services.Alerts.AlertSettings Alerts { get; set; } = new();
 }
 
 /// <summary>
@@ -114,6 +117,7 @@ public sealed class SettingsStore
                 settings.SectionPages ??= [];
                 settings.Voice = (settings.Voice ?? new EdVektor.Voice.VoiceSettings()).Normalize();
                 settings.Overlays = (settings.Overlays ?? new EdVektor.App.Overlays.OverlaySettings()).Normalize();
+                settings.Alerts = (settings.Alerts ?? new EdVektor.Services.Alerts.AlertSettings()).Normalize();
                 return settings;
             }
         }

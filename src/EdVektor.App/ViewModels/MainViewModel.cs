@@ -35,9 +35,6 @@ public sealed class MainViewModel : ObservableObject
         Api = api;
         StatusBar = new StatusBarViewModel(journal, api);
         Routes = new RouteService(journal, connections.Lookup);
-        // The in-game overlays. Their windows open once the main window is up (App), not here.
-        Overlays = new EdVektor.App.Overlays.OverlayManager(settings,
-            [(EdVektor.App.Overlays.NextJumpOverlay.Definition, new EdVektor.App.Overlays.NextJumpOverlay(Routes))]);
         CurrentSystem = new CurrentSystemService(journal, connections.Lookup);
         ExplorationHistory = new ExplorationHistoryService(journal);
         Exobiology = new ExobiologyService(journal);
@@ -50,6 +47,17 @@ public sealed class MainViewModel : ObservableObject
         Voice = new EdVektor.Voice.VoiceService(settings.Current.Voice, new EdVektor.Voice.ModelInstaller());
         // With the voice on, KittenTTS is loaded in the background soon after start and kept ready to speak at once.
         _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => Voice.KeepReadyAsync(), TaskScheduler.Default);
+        // Toasts and spoken alerts (System › Alerts), and what watches the system and the route for them.
+        Alerts = new AlertService(settings, Voice);
+        AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
+        // The in-game overlays. Their windows open once the main window is up (App), not here.
+        Overlays = new EdVektor.App.Overlays.OverlayManager(settings,
+        [
+            (EdVektor.App.Overlays.NextJumpOverlay.Definition, new EdVektor.App.Overlays.NextJumpOverlay(Routes)),
+            (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
+        ]);
+        Alerts.ToastEntry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.ToastOverlay.Key);
+        Alerts.ToastEntry.ShowAlways = () => Alerts.Settings.ShowWithoutGame;
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
@@ -83,6 +91,12 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (System › Alerts › Voice).</summary>
     public EdVektor.Voice.VoiceService Voice { get; }
+
+    /// <summary>Toasts and spoken alerts: anything with something to tell hands an alert to <see cref="AlertService.Fire"/>.</summary>
+    public AlertService Alerts { get; }
+
+    /// <summary>Gives alerts for the current system and the route.</summary>
+    public AlertWatcher AlertWatcher { get; }
 
     /// <summary>How systems are drawn on Exploration and Body (Settings).</summary>
     public SystemViewOption SystemView { get; }
@@ -387,7 +401,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
-                SectionId.Alerts => new AlertsViewModel(Voice, _settings),
+                SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays),
                 SectionId.Overlays => new OverlaysViewModel(Overlays),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
