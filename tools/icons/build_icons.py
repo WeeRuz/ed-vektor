@@ -245,6 +245,8 @@ ICONS = {
     "Storage": " ".join([rect(3.5, 7, 17, 10), line(3.5, 12, 20.5, 12), line(14, 14.5, 17.5, 14.5), line(6.5, 14.5, 6.6, 14.5)]),
     # Stop: a square (stop speaking)
     "Stop": rect(6.5, 6.5, 11, 11),
+    # Alerts: a bell (System › Alerts)
+    "Alerts": "M6,16.5 L6,11 A6,6 0 0 1 18,11 L18,16.5 L19.5,18.5 L4.5,18.5 Z M10,21 L14,21 M12,3 L12,5",
     # MarketData: a stack of stored prices (a database drum)
     "MarketData": "M5,6 A7,2.6 0 1 0 19,6 A7,2.6 0 1 0 5,6 M5,6 L5,18 A7,2.6 0 0 0 19,18 L19,6 M5,12 A7,2.6 0 0 0 19,12",
 }

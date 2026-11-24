@@ -55,7 +55,7 @@ EDAstro gives them, with a link to each entry's page and the credit on the map p
   MIT. They ship inside the exe.
 - **KittenTTS** ([KittenML/KittenTTS](https://github.com/KittenML/KittenTTS)) v0.8, the voice model and its eight
   voices: Apache License 2.0. It is not bundled: the app downloads sherpa-onnx's build of it from GitHub when you ask
-  it to (Settings › Voice) and keeps it in `%LOCALAPPDATA%\EDVektor\voice`, with the model's own LICENSE file beside it.
+  it to (System › Alerts › Voice) and keeps it in `%LOCALAPPDATA%\EDVektor\voice`, with the model's own LICENSE file beside it.
 - **espeak-ng** ([espeak-ng/espeak-ng](https://github.com/espeak-ng/espeak-ng)) works out how to say every word for
   KittenTTS (system names too). It is part of the sherpa-onnx 1.x library and its data comes with the download.
   espeak-ng is licensed under the GNU GPL v3.

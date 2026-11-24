@@ -5,7 +5,7 @@
              xmlns:voice="using:EdVektor.Voice"
              x:Class="EdVektor.App.Views.VoiceSettingsView"
              x:DataType="vm:VoiceSettingsViewModel">
-  <!-- Settings › Voice: the engine and its download, trying voices, speed and volume, the voice list, own voices (mixes) and Windows' voices. -->
+  <!-- System › Alerts › Voice: the engine and its download, trying voices, speed and volume, the voice list, own voices (mixes) and Windows' voices. -->
   <UserControl.Styles>
     <Style Selector="Border.voiceRow">
       <Setter Property="Padding" Value="4,3" />

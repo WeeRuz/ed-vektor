@@ -31,10 +31,10 @@ public sealed class StorageViewModel : ObservableObject
         Removable =
         [
             new StorageRowViewModel(this, "KittenTTS voice",
-                "The voice model from Settings › Voice. Removed, the Windows voice speaks until you download it again there.",
+                "The voice model from System › Alerts › Voice. Removed, the Windows voice speaks until you download it again there.",
                 () => SizeOf(voice.Installer.Root),
                 async () => await voice.RemoveAllAsync(),
-                openVoice is null ? null : ("Voice settings", openVoice)),
+                openVoice is null ? null : ("Voice", openVoice)),
             new StorageRowViewModel(this, "System lookups",
                 "EDSM and Spansh answers for the systems on your route, kept a day so they are not asked twice. Removed, they are asked again as you fly.",
                 () => SizeOf(Path.Combine(data, "system-lookups.json")),
