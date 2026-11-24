@@ -87,6 +87,8 @@ public sealed class OverlayWindow : Window
         }
         SetEditing(_editing);
         SetShown(_shown);
+        // Its size is known once laid out.
+        Dispatcher.UIThread.Post(() => _entry.Opened(this), DispatcherPriority.Loaded);
     }
 
     protected override void OnClosed(EventArgs e)

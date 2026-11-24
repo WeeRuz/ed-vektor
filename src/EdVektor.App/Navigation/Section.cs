@@ -91,7 +91,7 @@ public static class Sections
         new(SectionId.MarketData, "Market data", "System", "Icon.MarketData",
             "The price book behind Market: what it holds, how old it is, the live feed, and tidying it.", "database feed eddn prices price book market data storage cache"),
         new(SectionId.Alerts, "Alerts", "System", "Icon.Alerts",
-            "How the app tells you things: the voice it speaks with.", "alerts voice speech tts kitten kittentts speak windows natural sapi mix own voices"),
+            "How the app tells you things: toasts at the edge of the screen and a voice that speaks.", "alerts toasts notifications spoken valuable bio scoopable voice speech tts kitten kittentts speak windows natural sapi mix own voices"),
         new(SectionId.Storage, "Storage", "System", "Icon.Storage",
             "What ED Vektor keeps on disk, how big it is, and removing what can be fetched again.", "disk space size cache delete remove clean files data folder kitten kittentts voice download"),
         new(SectionId.Settings, "Settings", "System", "Icon.Settings",
