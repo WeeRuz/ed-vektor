@@ -122,6 +122,26 @@ public class VoiceServiceTests
     }
 }
 
+public class SpeechTextTests
+{
+    [Theory]
+    [InlineData("Colonia A 3 has an Earth-like world.", "Colonia eh 3 has an Earth-like world.")]
+    [InlineData("Landing on B 2 a.", "Landing on bee 2 eh.")]
+    [InlineData("Jumping to Sol, star A.", "Jumping to Sol, star eh.")]
+    [InlineData("Scan AB 1 next.", "Scan eh bee 1 next.")]
+    [InlineData("Found a planet, a big one.", "Found a planet, a big one.")]
+    [InlineData("I think I 4 is landable.", "I think eye 4 is landable.")]
+    [InlineData("HIP 12345 is next.", "HIP 12345 is next.")]
+    [InlineData("Eol Prou RS-T d3-94 A 1", "Eol Prou ar ess tee dee 3 dash 94 eh 1")]
+    [InlineData("Dryeia Prao SP-A B20-0", "Dryeia Prao ess pee eh bee 20 dash 0")]
+    [InlineData("Jump to Dryeia Prao SP-A b20-0.", "Jump to Dryeia Prao ess pee eh bee 20 dash 0.")]
+    [InlineData("Synuefe AA-A h1 is next", "Synuefe eh eh eh aitch 1 is next")]
+    [InlineData("A well-known system.", "A well-known system.")]
+    [InlineData("Frame shift drive charging.", "Frame shift drive charging.")]
+    public void Lone_letters_in_names_are_said_as_letters(string line, string said) =>
+        Assert.Equal(said, SpeechText.ForKitten(line));
+}
+
 public class VoiceMixTests
 {
     private static VoiceMix Mix(params (string Voice, double Weight)[] parts) =>
