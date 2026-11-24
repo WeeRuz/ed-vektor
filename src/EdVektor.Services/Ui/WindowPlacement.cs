@@ -61,4 +61,18 @@ public static class WindowPlacementFit
         var y = Math.Clamp(window.Y, home.Y, home.Bottom - height);
         return new ScreenRect(x, y, width, height);
     }
+
+    /// <summary>
+    /// The normal (restored) place of a window that was maximised and then moved to another monitor while maximised:
+    /// the same place relative to the new monitor's working area, kept inside it. Restore (and the next start) then
+    /// open it on the monitor it was last on, not the one it was first maximised on.
+    /// </summary>
+    public static ScreenRect MoveTo(ScreenRect window, ScreenRect from, ScreenRect to)
+    {
+        var width = Math.Min(window.Width, to.Width);
+        var height = Math.Min(window.Height, to.Height);
+        var x = Math.Clamp(to.X + (window.X - from.X), to.X, to.Right - width);
+        var y = Math.Clamp(to.Y + (window.Y - from.Y), to.Y, to.Bottom - height);
+        return new ScreenRect(x, y, width, height);
+    }
 }
