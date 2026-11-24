@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:views="using:EdVektor.App.Views"
+             x:Class="EdVektor.App.Views.AlertsView"
+             x:DataType="vm:AlertsViewModel">
+  <!-- System › Alerts. Tabs: Voice (toasts and spoken alerts come later). -->
+  <Panel>
+    <Panel IsVisible="{Binding IsVoiceTab}">
+      <views:VoiceSettingsView DataContext="{Binding Voice}" />
+    </Panel>
+  </Panel>
+</UserControl>
