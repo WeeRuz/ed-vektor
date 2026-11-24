@@ -38,6 +38,9 @@ public sealed class AppSettings
 
     /// <summary>The voice: KittenTTS or the Windows voice, which voice, speed and volume.</summary>
     public EdVektor.Voice.VoiceSettings Voice { get; set; } = new();
+
+    /// <summary>The in-game overlays: on or off, and each one's place, size and opacity.</summary>
+    public EdVektor.App.Overlays.OverlaySettings Overlays { get; set; } = new();
 }
 
 /// <summary>
@@ -110,6 +113,7 @@ public sealed class SettingsStore
                 settings.Accounts = (settings.Accounts ?? new AccountSettings()).Normalize();
                 settings.SectionPages ??= [];
                 settings.Voice = (settings.Voice ?? new EdVektor.Voice.VoiceSettings()).Normalize();
+                settings.Overlays = (settings.Overlays ?? new EdVektor.App.Overlays.OverlaySettings()).Normalize();
                 return settings;
             }
         }

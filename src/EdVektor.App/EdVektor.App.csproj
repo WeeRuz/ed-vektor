@@ -21,12 +21,22 @@
     <PackageReference Include="Avalonia" Version="12.1.6" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <!-- Reads overlay layouts (.axaml) while the app runs, so they can be changed live. -->
+    <PackageReference Include="Avalonia.Markup.Xaml.Loader" Version="12.1.6" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Bundled typefaces (SIL Open Font License, see the OFL-*.txt files beside them). -->
     <AvaloniaResource Include="Assets\Fonts\*.ttf" />
     <AvaloniaResource Include="Assets\EdVektor.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Overlay layouts are read at runtime, not compiled: built into the exe as resources. -->
+    <AvaloniaXaml Remove="Overlays\Layouts\**" />
+    <EmbeddedResource Include="Overlays\Layouts\*.axaml" LogicalName="OverlayLayout.%(Filename)%(Extension)" />
+    <!-- While developing, the layouts are read (and watched) in the source tree, so a change shows at once. -->
+    <AssemblyMetadata Include="OverlayLayoutSourceDir" Value="$(MSBuildProjectDirectory)$([System.IO.Path]::DirectorySeparatorChar)Overlays$([System.IO.Path]::DirectorySeparatorChar)Layouts" />
   </ItemGroup>
 
   <ItemGroup>

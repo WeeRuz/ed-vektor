@@ -35,6 +35,9 @@ public sealed class MainViewModel : ObservableObject
         Api = api;
         StatusBar = new StatusBarViewModel(journal, api);
         Routes = new RouteService(journal, connections.Lookup);
+        // The in-game overlays. Their windows open once the main window is up (App), not here.
+        Overlays = new EdVektor.App.Overlays.OverlayManager(settings,
+            [(EdVektor.App.Overlays.NextJumpOverlay.Definition, new EdVektor.App.Overlays.NextJumpOverlay(Routes))]);
         CurrentSystem = new CurrentSystemService(journal, connections.Lookup);
         ExplorationHistory = new ExplorationHistoryService(journal);
         Exobiology = new ExobiologyService(journal);
@@ -86,6 +89,9 @@ public sealed class MainViewModel : ObservableObject
     public ApiActivity Api { get; }
     public Connections Connections { get; }
     public StatusBarViewModel StatusBar { get; }
+
+    /// <summary>The in-game overlays (System › HUD overlays).</summary>
+    public EdVektor.App.Overlays.OverlayManager Overlays { get; }
 
     /// <summary>The current route: the game's, or one another page hands over (<see cref="RouteService.Feed"/>).</summary>
     public RouteService Routes { get; }
@@ -382,6 +388,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
                 SectionId.Alerts => new AlertsViewModel(Voice, _settings),
+                SectionId.Overlays => new OverlaysViewModel(Overlays),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };
