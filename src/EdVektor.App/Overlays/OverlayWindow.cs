@@ -127,7 +127,7 @@ public sealed class OverlayWindow : Window
                 return new IntPtr(1);
             }
         }
-        else if (msg == WM_EXITSIZEMOVE)
+        else if (msg == WM_EXITSIZEMOVE && _entry.Definition.SnapToEdge)
         {
             Dispatcher.UIThread.Post(SnapToGrid);
         }
@@ -232,7 +232,7 @@ public sealed class OverlayWindow : Window
         base.OnPointerMoved(e);
         if (_dragFrom is not { } from) return;
         var now = this.PointToScreen(e.GetPosition(this));
-        Position = new PixelPoint(_dragStart.X + now.X - from.X, _dragStart.Y + now.Y - from.Y);
+        Position = Grid(new PixelPoint(_dragStart.X + now.X - from.X, _dragStart.Y + now.Y - from.Y));
         if (_entry.Definition.SnapToEdge && _entry.SnapPlace(this) is { } snap) Position = snap;
     }
 
