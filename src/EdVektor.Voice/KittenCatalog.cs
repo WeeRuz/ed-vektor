@@ -59,6 +59,16 @@ public static class KittenVoices
 {
     public const int SlotCount = 8;
 
+    /// <summary>Floats in one voice's style table in voices.bin (400 rows of 256).</summary>
+    public const int StyleFloats = 400 * 256;
+
+    /// <summary>
+    /// Own voices (mixes) live in a copy of voices.bin: sherpa-onnx wants exactly eight voices, so a mix takes a slot.
+    /// Slots 0-6 hold the saved mixes, slot 7 the mix being edited.
+    /// </summary>
+    public const int MaxMixes = 7;
+    public const int DraftSlot = 7;
+
     public static IReadOnlyList<KittenVoice> All { get; } =
     [
         new("jasper", 0, "Jasper", false, "expr-voice-2-m"),
