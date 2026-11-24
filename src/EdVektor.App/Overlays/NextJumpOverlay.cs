@@ -17,7 +17,7 @@ public sealed class NextJumpOverlay : ObservableObject
 
     public static readonly OverlayDefinition Definition = new(Key, "Next jump",
         "The next system on your route: its star, scoopable or not, who found it, jumps and light years left, and the stars after it.",
-        "next-jump.axaml", new Point(0.03, 0.30));
+        "next-jump.axaml", new Point(0.03, 0.30), IconKey: "Icon.Navigation");
 
     /// <summary>How many stars after the next one are shown as dots.</summary>
     public const int AheadCount = 8;
