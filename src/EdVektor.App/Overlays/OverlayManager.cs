@@ -15,7 +15,12 @@ namespace EdVektor.App.Overlays;
 /// <param name="LayoutFile">Its layout (Overlays/Layouts in the source, overlays\ in the data folder once edited).</param>
 /// <param name="DefaultPlace">Where it first opens, as a fraction of the main screen's working area (top-left corner).</param>
 /// <param name="EnabledByDefault">Switched on until you switch it off.</param>
-public sealed record OverlayDefinition(string Key, string Title, string Description, string LayoutFile, Point DefaultPlace, bool EnabledByDefault = true);
+/// <param name="AnchorRight">
+/// It first opens against the right edge: <paramref name="DefaultPlace"/>.X is then the gap to the right edge, as a
+/// fraction of the working area (the toast strip, so toasts slide in from the screen's edge).
+/// </param>
+public sealed record OverlayDefinition(string Key, string Title, string Description, string LayoutFile, Point DefaultPlace,
+    bool EnabledByDefault = true, bool AnchorRight = false);
 
 /// <summary>One overlay: what it is, its layout, its settings, its data and (while it is on) its window.</summary>
 public sealed class OverlayEntry
@@ -39,6 +44,29 @@ public sealed class OverlayEntry
     public object Data { get; }
 
     public OverlayWindow? Window { get; internal set; }
+
+    /// <summary>Shows even while the game is not in front, whatever the overlays' rule says (the toasts' own setting).</summary>
+    public Func<bool>? ShowAlways { get; set; }
+
+    /// <summary>Shown whatever the rules say until then (a test toast while you are on the app's page).</summary>
+    internal DateTime ForcedUntil { get; private set; }
+
+    /// <summary>Shows the overlay for a while even if the game is not in front (trying it from the app).</summary>
+    public void ForceShow(TimeSpan time)
+    {
+        var until = DateTime.UtcNow + time;
+        if (until > ForcedUntil) ForcedUntil = until;
+        _manager.Update();
+        Avalonia.Threading.DispatcherTimer.RunOnce(_manager.Update, time + TimeSpan.FromMilliseconds(100));
+    }
+
+    internal bool ShownAnyway => ShowAlways?.Invoke() == true || ForcedUntil > DateTime.UtcNow;
+
+    /// <summary>The window opened: one that is anchored to the right edge is placed now that its size is known.</summary>
+    internal void Opened(OverlayWindow window)
+    {
+        if (Definition.AnchorRight && Settings.X is null) window.Position = _manager.DefaultPosition(this);
+    }
 
     /// <summary>Size or opacity changed (the wheel in edit mode, or the page).</summary>
     public event Action? LookChanged;
@@ -199,9 +227,10 @@ public sealed class OverlayManager : ObservableObject, IDisposable
     public void Update()
     {
         if (!_started) return;
-        var shown = IsEditing || !OnlyWithGame || GameInFront != false;
+        var rule = IsEditing || !OnlyWithGame || GameInFront != false;
         foreach (var e in Entries)
         {
+            var shown = rule || e.ShownAnyway;
             var wanted = Enabled && e.Settings.Enabled;
             if (wanted && e.Window is null)
             {
@@ -249,6 +278,12 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         var screen = _main?.Screens.Primary ?? _main?.Screens.All.FirstOrDefault();
         if (screen is null) return new PixelPoint(60, 200);
         var a = screen.WorkingArea;
+        if (e.Definition.AnchorRight)
+        {
+            var w = e.Window is { } win ? (int)Math.Ceiling(win.Bounds.Width * win.RenderScaling) : 0;
+            return new PixelPoint(a.Right - w - (int)(a.Width * e.Definition.DefaultPlace.X),
+                a.Y + (int)(a.Height * e.Definition.DefaultPlace.Y));
+        }
         return new PixelPoint(a.X + (int)(a.Width * e.Definition.DefaultPlace.X), a.Y + (int)(a.Height * e.Definition.DefaultPlace.Y));
     }
 

@@ -1,11 +1,218 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:svc="using:EdVektor.App.Services"
              xmlns:views="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.AlertsView"
              x:DataType="vm:AlertsViewModel">
-  <!-- System › Alerts. Tabs: Voice (toasts and spoken alerts come later). -->
+  <!-- System › Alerts. Tabs: Alerts (what is told, toast and voice switches, log), Toasts (how they show), Voice. -->
+  <UserControl.Resources>
+    <StaticResource x:Key="SliderTrackValueFill" ResourceKey="AccentBrush" />
+    <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="AccentBrush" />
+    <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="AccentBrush" />
+    <StaticResource x:Key="SliderThumbBackground" ResourceKey="AccentBrush" />
+    <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="AccentBrush" />
+    <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="AccentBrush" />
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Border.toneBar">
+      <Setter Property="Width" Value="3" />
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.toneBar.gold"><Setter Property="Background" Value="{StaticResource GoldBrush}" /></Style>
+    <Style Selector="Border.toneBar.good"><Setter Property="Background" Value="{StaticResource GoodBrush}" /></Style>
+    <Style Selector="Border.toneBar.warn"><Setter Property="Background" Value="{StaticResource WarnBrush}" /></Style>
+    <Style Selector="Border.toneBar.bad"><Setter Property="Background" Value="{StaticResource BadBrush}" /></Style>
+    <Style Selector="TextBlock.logValue"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Style>
+    <Style Selector="TextBlock.logValue.gold"><Setter Property="Foreground" Value="{StaticResource GoldBrush}" /></Style>
+    <Style Selector="TextBlock.logValue.good"><Setter Property="Foreground" Value="{StaticResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.logValue.warn"><Setter Property="Foreground" Value="{StaticResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.logValue.bad"><Setter Property="Foreground" Value="{StaticResource BadBrush}" /></Style>
+  </UserControl.Styles>
+
   <Panel>
+    <!-- ===== Alerts ===== -->
+    <ScrollViewer IsVisible="{Binding IsAlertsTab}">
+      <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
+
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ui:Glyph Data="{StaticResource Icon.Alerts}" Foreground="{StaticResource AccentBrush}" />
+              <TextBlock Grid.Column="1" Classes="headline" Margin="10,0" VerticalAlignment="Center" Text="Alerts" />
+              <ToggleButton Grid.Column="2" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Enabled}" ToolTip.Tip="All alerts on or off" />
+            </Grid>
+            <TextBlock Classes="dim" TextWrapping="Wrap"
+                       Text="What the app tells you about while you play. Each alert can come as a toast (a note at the edge of the screen), out loud, or both. Test shows and speaks an example." />
+            <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" IsVisible="{Binding VoiceOff}"
+                       Text="The voice is off on the Voice tab, so alerts are not spoken (Test still speaks)." />
+
+            <Grid ColumnDefinitions="*,64,64,Auto" Margin="0,6,0,0">
+              <TextBlock Classes="caption faint" Text="ALERT" />
+              <TextBlock Grid.Column="1" Classes="caption faint" HorizontalAlignment="Center" Text="TOAST" />
+              <TextBlock Grid.Column="2" Classes="caption faint" HorizontalAlignment="Center" Text="VOICE" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Kinds}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AlertKindRowViewModel">
+                  <Grid Classes="settingRow" ColumnDefinitions="*,64,64,Auto" Margin="0,0,0,8">
+                    <StackPanel Spacing="1">
+                      <TextBlock Classes="caption" Foreground="{StaticResource AccentBrush}" Text="{Binding Group}" />
+                      <TextBlock Text="{Binding Title}" />
+                      <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Example}" />
+                    </StackPanel>
+                    <ToggleButton Grid.Column="1" Classes="switch" HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Toast}" ToolTip.Tip="Show a toast" />
+                    <ToggleButton Grid.Column="2" Classes="switch" HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Voice}" ToolTip.Tip="Say it out loud" />
+                    <Button Grid.Column="3" Classes="flat" VerticalAlignment="Center" Command="{Binding TestCommand}" Content="Test"
+                            ToolTip.Tip="Shows and speaks an example, whatever the switches say" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                       Text="Valuable body uses the High value bodies amount in Settings and counts mapping and exobiology in. When a valuable body has biological signals, one alert tells both." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ui:Glyph Data="{StaticResource Icon.Logbook}" Foreground="{StaticResource AccentBrush}" />
+              <TextBlock Grid.Column="1" Classes="headline" Margin="10,0" VerticalAlignment="Center" Text="Latest alerts" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button Classes="flat" Command="{Binding HushCommand}" Content="Hush" ToolTip.Tip="Takes the toasts away and stops the voice" />
+                <Button Classes="flat" Command="{Binding ClearLogCommand}" Content="Clear" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoLog}"
+                       Text="No alerts yet. They are listed here as they come, and kept after a restart." />
+            <ItemsControl ItemsSource="{Binding Log}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="svc:LoggedAlert">
+                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+                    <Border Classes="toneBar" Classes.gold="{Binding IsGold}" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}" />
+                    <StackPanel Grid.Column="1" Margin="10,0" Spacing="1">
+                      <TextBlock Classes="caption dim">
+                        <Run Text="{Binding GroupText}" />
+                        <Run Text="  ·  " />
+                        <Run Text="{Binding TimeText}" />
+                      </TextBlock>
+                      <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding Title}" />
+                      <TextBlock Classes="caption dim" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasText}" Text="{Binding Text}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="mono logValue" VerticalAlignment="Center"
+                               Classes.gold="{Binding IsGold}" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"
+                               Text="{Binding ValueText}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+    </ScrollViewer>
+
+    <!-- ===== Toasts ===== -->
+    <ScrollViewer IsVisible="{Binding IsToastsTab}">
+      <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
+
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ui:Glyph Data="{StaticResource Icon.Overlays}" Foreground="{StaticResource AccentBrush}" />
+              <TextBlock Grid.Column="1" Classes="headline" Margin="10,0" VerticalAlignment="Center" Text="Toasts" />
+              <ToggleButton Grid.Column="2" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Toast.Enabled}" ToolTip.Tip="Toasts on or off (the voice still speaks)" />
+            </Grid>
+            <TextBlock Classes="dim" TextWrapping="Wrap"
+                       Text="A new toast slides in at the top from the edge of the screen and the older ones glide down. Each stays its full time, then glides up behind the others and away. When the strip is full, the next one waits for room." />
+
+            <Grid ColumnDefinitions="110,*,70" Margin="0,4,0,0">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Shown for" />
+              <Slider Grid.Column="1" Minimum="{Binding MinSeconds}" Maximum="{Binding MaxSeconds}" Value="{Binding Seconds}"
+                      SmallChange="1" LargeChange="2" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SecondsText}" />
+            </Grid>
+            <Grid ColumnDefinitions="110,*,70">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="At once" />
+              <Slider Grid.Column="1" Minimum="{Binding MinShown}" Maximum="{Binding MaxShownLimit}" Value="{Binding MaxShown}"
+                      SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding MaxShownText}" />
+            </Grid>
+            <Grid ColumnDefinitions="110,*,70">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Size" />
+              <Slider Grid.Column="1" Minimum="{Binding Toast.MinScale}" Maximum="{Binding Toast.MaxScale}" Value="{Binding Toast.Scale}"
+                      SmallChange="0.05" LargeChange="0.25" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding Toast.ScaleText}" />
+            </Grid>
+            <Grid ColumnDefinitions="110,*,70">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Opacity" />
+              <Slider Grid.Column="1" Minimum="{Binding Toast.MinOpacity}" Maximum="1" Value="{Binding Toast.Opacity}"
+                      SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding Toast.OpacityText}" />
+            </Grid>
+
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+              <StackPanel>
+                <TextBlock Text="Slide in from the left" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="For a strip at the left edge of the screen. Off: from the right." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding FromLeft}" />
+            </Grid>
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Show without the game in front" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                           Text="Off: toasts follow the overlays and only show with Elite Dangerous in front. The voice speaks either way." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding ShowWithoutGame}" />
+            </Grid>
+
+            <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Classes="primary" Command="{Binding TestStackCommand}" Content="Try three toasts"
+                      ToolTip.Tip="Three example toasts over the screen, one after another, with their voice" />
+              <Button Classes="flat" Command="{Binding Toast.ResetPlaceCommand}" Content="Reset position"
+                      ToolTip.Tip="Back against the right edge of the screen" />
+            </WrapPanel>
+            <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                       Text="Move the strip with Move overlays on System › HUD overlays (or Ctrl+Alt+O in the game). Keep it against the screen's edge, so toasts slide in from outside the screen." />
+
+            <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+            <TextBlock Classes="caption faint" Text="LAYOUT" />
+            <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Toast.LayoutText}" />
+            <TextBlock Classes="caption" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" IsVisible="{Binding Toast.HasError}" Text="{Binding Toast.ErrorText}" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Classes="flat" Command="{Binding Toast.EditLayoutCommand}" Content="Edit layout"
+                      ToolTip.Tip="Opens the toasts' layout file (.axaml) in your editor; save it and the toasts change at once" />
+              <Button Classes="flat" Command="{Binding Toast.UseBuiltInCommand}" Content="Back to built-in" IsVisible="{Binding Toast.IsCustom}" />
+              <Button Classes="flat" Command="{Binding Toast.OpenFolderCommand}" Content="Open folder" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ui:Glyph Data="{StaticResource Icon.Overlays}" Foreground="{StaticResource AccentBrush}" />
+              <TextBlock Classes="headline" VerticalAlignment="Center" Text="Preview" />
+            </StackPanel>
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="The toast strip with example toasts, newest at the top, from the same layout as in the game." />
+            <Border Background="#05070A" Padding="24" Margin="0,4,0,0" ClipToBounds="True">
+              <LayoutTransformControl HorizontalAlignment="Left">
+                <LayoutTransformControl.LayoutTransform>
+                  <ScaleTransform ScaleX="{Binding Toast.Scale}" ScaleY="{Binding Toast.Scale}" />
+                </LayoutTransformControl.LayoutTransform>
+                <ContentControl Content="{Binding Preview}" Opacity="{Binding Toast.Opacity}" />
+              </LayoutTransformControl>
+            </Border>
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+    </ScrollViewer>
+
+    <!-- ===== Voice ===== -->
     <Panel IsVisible="{Binding IsVoiceTab}">
       <views:VoiceSettingsView DataContext="{Binding Voice}" />
     </Panel>
