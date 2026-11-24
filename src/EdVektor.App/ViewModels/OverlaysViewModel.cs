@@ -15,7 +15,8 @@ public sealed class OverlaysViewModel : ObservableObject
     public OverlaysViewModel(OverlayManager manager)
     {
         _manager = manager;
-        Items = [.. manager.Entries.Select(e => new OverlayItemViewModel(e, manager))];
+        // The toasts have their own page (System › Alerts › Toasts).
+        Items = [.. manager.Entries.Where(e => e.Definition.Key != ToastOverlay.Key).Select(e => new OverlayItemViewModel(e, manager))];
         ToggleEditCommand = new RelayCommand(() =>
         {
             if (!manager.Enabled) manager.Enabled = true;
@@ -41,9 +42,6 @@ public sealed class OverlaysViewModel : ObservableObject
     }
 
     public IReadOnlyList<OverlayItemViewModel> Items { get; }
-
-    /// <summary>The Next jump overlay (the page lays its cards out by name).</summary>
-    public OverlayItemViewModel NextJump => Items.First(i => i.Key == NextJumpOverlay.Key);
 
     public bool Enabled { get => _manager.Enabled; set => _manager.Enabled = value; }
     public bool OnlyWithGame { get => _manager.OnlyWithGame; set => _manager.OnlyWithGame = value; }
@@ -86,6 +84,8 @@ public sealed class OverlayItemViewModel : ObservableObject
     public string Key => _entry.Definition.Key;
     public string Title => _entry.Definition.Title;
     public string Description => _entry.Definition.Description;
+    public Avalonia.Media.Geometry? Icon =>
+        Avalonia.Application.Current?.TryGetResource(_entry.Definition.IconKey, null, out var g) == true ? g as Avalonia.Media.Geometry : null;
 
     public bool Enabled
     {

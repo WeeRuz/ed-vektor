@@ -4,7 +4,7 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.OverlaysView"
              x:DataType="vm:OverlaysViewModel">
-  <!-- System › HUD overlays: the overlays over the game. Left: switches and each overlay's settings. Right: live previews. -->
+  <!-- System › HUD overlays: the overlays over the game. The switches across the top, then a row per overlay: its settings, and beside it a live preview. -->
   <UserControl.Resources>
     <!-- Sliders in the app's ice cyan. -->
     <StaticResource x:Key="SliderTrackValueFill" ResourceKey="AccentBrush" />
@@ -16,110 +16,127 @@
   </UserControl.Resources>
 
   <ScrollViewer>
-    <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
+    <StackPanel MaxWidth="1760" Spacing="16" Margin="0,0,16,0">
 
-      <!-- ===== All overlays ===== -->
-      <Border Classes="card" ui:CardColumns.Column="0">
-        <StackPanel Spacing="10">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <ui:Glyph Data="{StaticResource Icon.Overlays}" Foreground="{StaticResource AccentBrush}" />
-            <TextBlock Classes="headline" VerticalAlignment="Center" Text="HUD overlays" />
-          </StackPanel>
-          <TextBlock Classes="dim" TextWrapping="Wrap"
-                     Text="Small panels over the game. Clicks go straight through them to the game, and they never take its focus. Run the game in Borderless (Options › Graphics › Display): in exclusive fullscreen Windows shows nothing on top of it." />
-
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-            <StackPanel>
-              <TextBlock Text="Overlays on" />
-              <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="All overlays at once. Ctrl+Alt+H switches them from inside the game." />
+      <!-- ===== All overlays (the whole width) ===== -->
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="40">
+          <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ui:Glyph Data="{StaticResource Icon.Overlays}" Foreground="{StaticResource AccentBrush}" />
+              <TextBlock Classes="headline" VerticalAlignment="Center" Text="HUD overlays" />
             </StackPanel>
-            <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Enabled}" />
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel>
-              <TextBlock Text="Only while the game is in front" />
-              <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="Hidden when you switch to another window, this one included. Off: always on top." />
+            <TextBlock Classes="dim" TextWrapping="Wrap"
+                       Text="Small panels over the game. Clicks go straight through them to the game, and they never take its focus. Run the game in Borderless (Options › Graphics › Display): in exclusive fullscreen Windows shows nothing on top of it." />
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+              <StackPanel>
+                <TextBlock Text="Overlays on" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="All overlays at once. Ctrl+Alt+H switches them from inside the game." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Enabled}" />
+            </Grid>
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Only while the game is in front" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="Hidden when you switch to another window, this one included. Off: always on top." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding OnlyWithGame}" />
+            </Grid>
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Spacing="10">
+            <TextBlock Classes="caption faint" Text="MOVING THEM" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Button Classes="primary" Command="{Binding ToggleEditCommand}" Content="{Binding EditButtonText}"
+                      ToolTip.Tip="Overlays get a frame and can be dragged; the mouse wheel makes them bigger or smaller" />
+              <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="or Ctrl+Alt+O in the game" />
             </StackPanel>
-            <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding OnlyWithGame}" />
-          </Grid>
-
-          <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
-
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <Button Classes="primary" Command="{Binding ToggleEditCommand}" Content="{Binding EditButtonText}"
-                    ToolTip.Tip="Overlays get a frame and can be dragged; the mouse wheel makes them bigger or smaller" />
-            <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="or Ctrl+Alt+O in the game" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource AccentBrush}" />
+              <TextBlock Classes="caption dim" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" />
+            </StackPanel>
+            <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" IsVisible="{Binding HotkeysFailed}"
+                       Text="Ctrl+Alt+O or Ctrl+Alt+H could not be set up: another program already uses them. The buttons here still work." />
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="Drag an overlay to move it, scroll on it to make it bigger or smaller. The toasts have their own settings under System › Alerts › Toasts." />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource AccentBrush}" />
-            <TextBlock Classes="caption dim" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" />
-          </StackPanel>
-          <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" IsVisible="{Binding HotkeysFailed}"
-                     Text="Ctrl+Alt+O or Ctrl+Alt+H could not be set up: another program already uses them. The buttons here still work." />
-        </StackPanel>
+        </Grid>
       </Border>
 
-      <!-- ===== Next jump: settings ===== -->
-      <Border Classes="card" ui:CardColumns.Column="0" DataContext="{Binding NextJump}" x:DataType="vm:OverlayItemViewModel">
-        <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <ui:Glyph Data="{StaticResource Icon.Navigation}" Foreground="{StaticResource AccentBrush}" />
-            <TextBlock Grid.Column="1" Classes="headline" Margin="10,0" VerticalAlignment="Center" Text="{Binding Title}" />
-            <ToggleButton Grid.Column="2" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Enabled}" ToolTip.Tip="This overlay on or off" />
-          </Grid>
-          <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding Description}" />
+      <!-- ===== One row per overlay: settings | preview, equally tall ===== -->
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:OverlayItemViewModel">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
 
-          <Grid ColumnDefinitions="90,*,60" Margin="0,4,0,0">
-            <TextBlock Classes="dim" VerticalAlignment="Center" Text="Size" />
-            <Slider Grid.Column="1" Minimum="{Binding MinScale}" Maximum="{Binding MaxScale}" Value="{Binding Scale}"
-                    SmallChange="0.05" LargeChange="0.25" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding ScaleText}" />
-          </Grid>
-          <Grid ColumnDefinitions="90,*,60">
-            <TextBlock Classes="dim" VerticalAlignment="Center" Text="Opacity" />
-            <Slider Grid.Column="1" Minimum="{Binding MinOpacity}" Maximum="1" Value="{Binding Opacity}"
-                    SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding OpacityText}" />
-          </Grid>
+              <!-- Settings -->
+              <Border Classes="card">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <ui:Glyph Data="{Binding Icon}" Foreground="{StaticResource AccentBrush}" />
+                    <TextBlock Grid.Column="1" Classes="headline" Margin="10,0" VerticalAlignment="Center" Text="{Binding Title}" />
+                    <ToggleButton Grid.Column="2" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Enabled}" ToolTip.Tip="This overlay on or off" />
+                  </Grid>
+                  <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding Description}" />
 
-          <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+                  <Grid ColumnDefinitions="90,*,60" Margin="0,4,0,0">
+                    <TextBlock Classes="dim" VerticalAlignment="Center" Text="Size" />
+                    <Slider Grid.Column="1" Minimum="{Binding MinScale}" Maximum="{Binding MaxScale}" Value="{Binding Scale}"
+                            SmallChange="0.05" LargeChange="0.25" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding ScaleText}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="90,*,60">
+                    <TextBlock Classes="dim" VerticalAlignment="Center" Text="Opacity" />
+                    <Slider Grid.Column="1" Minimum="{Binding MinOpacity}" Maximum="1" Value="{Binding Opacity}"
+                            SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding OpacityText}" />
+                  </Grid>
 
-          <TextBlock Classes="caption faint" Text="LAYOUT" />
-          <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding LayoutText}" />
-          <TextBlock Classes="caption" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" IsVisible="{Binding HasError}" Text="{Binding ErrorText}" />
-          <WrapPanel ItemSpacing="8" LineSpacing="8">
-            <Button Classes="flat" Command="{Binding EditLayoutCommand}" Content="Edit layout"
-                    ToolTip.Tip="Opens the overlay's layout file (.axaml) in your editor; save it and the overlay changes at once" />
-            <Button Classes="flat" Command="{Binding UseBuiltInCommand}" Content="Back to built-in" IsVisible="{Binding IsCustom}"
-                    ToolTip.Tip="Use the built-in layout again. Your file is kept beside it as .bak" />
-            <Button Classes="flat" Command="{Binding OpenFolderCommand}" Content="Open folder" />
-            <Button Classes="flat" Command="{Binding ResetPlaceCommand}" Content="Reset position"
-                    ToolTip.Tip="Back to where it first opened" />
-          </WrapPanel>
-        </StackPanel>
-      </Border>
+                  <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
 
-      <!-- ===== Next jump: preview ===== -->
-      <Border Classes="card" ui:CardColumns.Column="1" DataContext="{Binding NextJump}" x:DataType="vm:OverlayItemViewModel">
-        <StackPanel Spacing="10">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <ui:Glyph Data="{StaticResource Icon.Overlays}" Foreground="{StaticResource AccentBrush}" />
-            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Preview" />
-          </StackPanel>
-          <TextBlock Classes="dim" TextWrapping="Wrap"
-                     Text="Next jump as it looks in the game, live: the same layout and the same route as Cockpit › Route." />
-          <!-- A dark backdrop, close to space behind the overlay. -->
-          <Border Background="#05070A" Padding="24" Margin="0,4,0,0" ClipToBounds="True">
-            <LayoutTransformControl HorizontalAlignment="Left">
-              <LayoutTransformControl.LayoutTransform>
-                <ScaleTransform ScaleX="{Binding Scale}" ScaleY="{Binding Scale}" />
-              </LayoutTransformControl.LayoutTransform>
-              <ContentControl Content="{Binding Preview}" Opacity="{Binding Opacity}" />
-            </LayoutTransformControl>
-          </Border>
-        </StackPanel>
-      </Border>
+                  <TextBlock Classes="caption faint" Text="LAYOUT" />
+                  <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding LayoutText}" />
+                  <TextBlock Classes="caption" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" IsVisible="{Binding HasError}" Text="{Binding ErrorText}" />
+                  <WrapPanel ItemSpacing="8" LineSpacing="8">
+                    <Button Classes="flat" Command="{Binding EditLayoutCommand}" Content="Edit layout"
+                            ToolTip.Tip="Opens the overlay's layout file (.axaml) in your editor; save it and the overlay changes at once" />
+                    <Button Classes="flat" Command="{Binding UseBuiltInCommand}" Content="Back to built-in" IsVisible="{Binding IsCustom}"
+                            ToolTip.Tip="Use the built-in layout again. Your file is kept beside it as .bak" />
+                    <Button Classes="flat" Command="{Binding OpenFolderCommand}" Content="Open folder" />
+                    <Button Classes="flat" Command="{Binding ResetPlaceCommand}" Content="Reset position"
+                            ToolTip.Tip="Back to where it first opened" />
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
 
-    </ui:CardColumns>
+              <!-- Preview -->
+              <Border Grid.Column="1" Classes="card">
+                <StackPanel Spacing="10">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ui:Glyph Data="{StaticResource Icon.Overlays}" Foreground="{StaticResource AccentBrush}" />
+                    <TextBlock Classes="headline" VerticalAlignment="Center" Text="Preview" />
+                  </StackPanel>
+                  <TextBlock Classes="dim" TextWrapping="Wrap" Text="As it looks in the game, live: the same layout and the same data." />
+                  <!-- A dark backdrop, close to space behind the overlay. -->
+                  <Border Background="#05070A" Padding="24" Margin="0,4,0,0" ClipToBounds="True">
+                    <LayoutTransformControl HorizontalAlignment="Left">
+                      <LayoutTransformControl.LayoutTransform>
+                        <ScaleTransform ScaleX="{Binding Scale}" ScaleY="{Binding Scale}" />
+                      </LayoutTransformControl.LayoutTransform>
+                      <ContentControl Content="{Binding Preview}" Opacity="{Binding Opacity}" />
+                    </LayoutTransformControl>
+                  </Border>
+                </StackPanel>
+              </Border>
+
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+    </StackPanel>
   </ScrollViewer>
 </UserControl>

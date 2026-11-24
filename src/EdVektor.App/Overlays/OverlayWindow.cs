@@ -42,13 +42,18 @@ public sealed class OverlayWindow : Window
         _tagText = new TextBlock { FontSize = 11, Text = entry.Definition.Title.ToUpperInvariant() + "  ·  drag to move, wheel to resize" };
         _tagText.Bind(TextBlock.FontFamilyProperty, this.GetResourceObservable("LabelFont"));
         _tagText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("OnAccentBrush"));
-        _tag = new Border { Padding = new Thickness(6, 2), HorizontalAlignment = HorizontalAlignment.Left, Child = _tagText, IsVisible = false };
+        // Inside the overlay's own area (top-left, over its content), so moving it never makes the window taller.
+        _tag = new Border
+        {
+            Padding = new Thickness(6, 2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(1), Child = _tagText, IsVisible = false, IsHitTestVisible = false,
+        };
         _tag.Bind(Border.BackgroundProperty, this.GetResourceObservable("AccentBrush"));
 
         _scaler.Child = _host;
-        _frame = new Border { Padding = new Thickness(2), BorderThickness = new Thickness(0), Child = _scaler };
-        // A hair of near-invisible fill in edit mode, so the whole frame can be grabbed, not only the drawn parts.
-        Content = new StackPanel { Children = { _tag, _frame } };
+        // The frame's border is always there (transparent when locked), so the size is the same moved or not.
+        _frame = new Border { Padding = new Thickness(2), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Child = _scaler };
+        Content = new Panel { Children = { _frame, _tag } };
 
         _topmost = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         // The game (and Windows) sometimes push other windows above a topmost one: put it back on top now and then.
@@ -84,7 +89,7 @@ public sealed class OverlayWindow : Window
         {
             _hwnd = hwnd;
             _topmost.Start();
-            if (_entry.Definition.SnapToEdge) Win32Properties.AddWndProcHookCallback(this, SnapHook);
+            Win32Properties.AddWndProcHookCallback(this, SnapHook);
         }
         SetEditing(_editing);
         SetShown(_shown);
@@ -107,6 +112,15 @@ public sealed class OverlayWindow : Window
         {
             var r = System.Runtime.InteropServices.Marshal.PtrToStructure<OverlayWin32.RECT>(lParam);
             var size = new PixelSize(r.Right - r.Left, r.Bottom - r.Top);
+            // On a 5 px grid while it is dragged.
+            var grid = Grid(new PixelPoint(r.Left, r.Top));
+            r = new OverlayWin32.RECT { Left = grid.X, Top = grid.Y, Right = grid.X + size.Width, Bottom = grid.Y + size.Height };
+            if (!_entry.Definition.SnapToEdge)
+            {
+                System.Runtime.InteropServices.Marshal.StructureToPtr(r, lParam, false);
+                handled = true;
+                return new IntPtr(1);
+            }
             var centre = new PixelPoint(r.Left + size.Width / 2, r.Top + size.Height / 2);
             if ((Screens.ScreenFromPoint(centre) ?? Screens.Primary) is { } screen)
             {
@@ -119,12 +133,18 @@ public sealed class OverlayWindow : Window
                 return new IntPtr(1);
             }
         }
-        else if (msg == WM_EXITSIZEMOVE)
+        else if (msg == WM_EXITSIZEMOVE && _entry.Definition.SnapToEdge)
         {
             Dispatcher.UIThread.Post(_entry.Snap);
         }
         return IntPtr.Zero;
     }
+
+    /// <summary>Overlays move in steps of this many screen pixels (Linus 2026-11-24), so they line up easily.</summary>
+    public const int GridStep = 5;
+
+    internal static PixelPoint Grid(PixelPoint p) =>
+        new((int)Math.Round(p.X / (double)GridStep) * GridStep, (int)Math.Round(p.Y / (double)GridStep) * GridStep);
 
     protected override void OnClosed(EventArgs e)
     {
@@ -137,7 +157,6 @@ public sealed class OverlayWindow : Window
     {
         _editing = editing;
         _tag.IsVisible = editing;
-        _frame.BorderThickness = new Thickness(editing ? 1 : 0);
         if (editing)
         {
             _frame.Bind(Border.BorderBrushProperty, this.GetResourceObservable("AccentBrush"));
@@ -145,7 +164,7 @@ public sealed class OverlayWindow : Window
         }
         else
         {
-            _frame.BorderBrush = null;
+            _frame.BorderBrush = Brushes.Transparent;
             _frame.Background = null;
         }
         SetClickThrough(!editing);
@@ -211,7 +230,7 @@ public sealed class OverlayWindow : Window
         base.OnPointerMoved(e);
         if (_dragFrom is not { } from) return;
         var now = this.PointToScreen(e.GetPosition(this));
-        Position = new PixelPoint(_dragStart.X + now.X - from.X, _dragStart.Y + now.Y - from.Y);
+        Position = Grid(new PixelPoint(_dragStart.X + now.X - from.X, _dragStart.Y + now.Y - from.Y));
         if (_entry.Definition.SnapToEdge && _entry.SnapPlace(this) is { } snap) Position = snap;
     }
 
