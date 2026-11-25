@@ -13,14 +13,11 @@
     IsScoopable, IsBoost, IsNotScoopable    scoopable / neutron or white dwarf / neither
     IsRefuel, ScoopText                     planner says refuel here; "SCOOPABLE", "NEUTRON · BOOST", "NOT SCOOPABLE"...
     JumpText                                length of the next jump ("42.3 ly")
-    JumpsLeftText, DistanceLeftText         "12 jumps left", "486 ly"
-    DestinationText, HasDestination         the route's last system
-    SourceText                              "In-game route", or the planner the route came from
     DiscovererText, IsOtherPlayer, IsYou    who found it, from EDSM
     BodiesText, IsMissingBodies             "EDSM 12 bodies", "EDSM Not on EDSM"; EDSM lacks bodies
     IsUnknownToBoth                         neither EDSM nor Spansh knows the system
     VisitText, IsNewToYou                   "New to you", "3× · last 2026-11-02"
-    Ahead (list), HasAhead, AheadText       the stars after it: Letter, IsScoopable, IsBoost, IsNotScoopable, Tip
+  The route itself (jumps left, the stars after it, the destination) is the Route overlay: route.axaml.
 -->
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -95,10 +92,9 @@
   </Border.Styles>
 
   <StackPanel Spacing="7">
-    <!-- Heading: what this is, and how far there is still to go. -->
+    <!-- Heading (jumps left, the stars after it and the destination are in the Route overlay). -->
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Classes="caption" Text="NEXT JUMP" />
-      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding JumpsLeftText}" IsVisible="{Binding HasNext}" />
     </Grid>
 
     <!-- No next jump -->
@@ -142,30 +138,5 @@
       </TextBlock>
     </WrapPanel>
 
-    <!-- The stars after it -->
-    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasAhead}">
-      <ItemsControl ItemsSource="{Binding Ahead}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <Border Classes="dot" Classes.scoop="{Binding IsScoopable}" Classes.boost="{Binding IsBoost}" Classes.dry="{Binding IsNotScoopable}">
-              <TextBlock Text="{Binding Letter}" />
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <TextBlock Grid.Column="1" Classes="dim" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding AheadText}" />
-    </Grid>
-
-    <!-- Light years left and where the route ends -->
-    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasDestination}">
-      <TextBlock Classes="mono dim" Text="{Binding DistanceLeftText}" />
-      <TextBlock Grid.Column="1" Classes="dim" Margin="8,0,0,0" TextTrimming="CharacterEllipsis">
-        <Run Text="→" Foreground="{DynamicResource AccentBrush}" />
-        <Run Text="{Binding DestinationText}" />
-      </TextBlock>
-    </Grid>
   </StackPanel>
 </Border>
