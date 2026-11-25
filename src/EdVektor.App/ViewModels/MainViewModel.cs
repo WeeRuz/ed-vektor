@@ -51,9 +51,12 @@ public sealed class MainViewModel : ObservableObject
         Alerts = new AlertService(settings, Voice);
         AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
         // The in-game overlays. Their windows open once the main window is up (App), not here.
+        // Next jump and Route show the same data, each with its own layout.
+        var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
         Overlays = new EdVektor.App.Overlays.OverlayManager(settings,
         [
-            (EdVektor.App.Overlays.NextJumpOverlay.Definition, new EdVektor.App.Overlays.NextJumpOverlay(Routes)),
+            (EdVektor.App.Overlays.NextJumpOverlay.Definition, nextJump),
+            (EdVektor.App.Overlays.RouteOverlay.Definition, nextJump),
             (EdVektor.App.Overlays.SystemScanOverlay.Definition, new EdVektor.App.Overlays.SystemScanOverlay(CurrentSystem)),
             (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
         ]);
