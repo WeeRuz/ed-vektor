@@ -1,0 +1,98 @@
+<!--
+  ED Vektor overlay: Sampling.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, EliteOrangeBrush,
+  TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}) — the same data as Scanners › Exobiology › Sampling:
+    HasSample / HasNoSample                 a plant being sampled
+    Species, ColourText, HasColour          "Stratum Tectonicas", "Lime"
+    BodyText, ValueText, IsFirstFootfall    the planet, what it pays (×5 on first footfall)
+    Stage, Sample1..3, StageText            samples taken, "Sample 2 of 3" / "Analysed"
+    IsOpen, IsComplete
+    Range, RangeText                        the colony range in metres
+    HasRadar, Marks                         the radar (ui:SampleRadar Marks="{Binding Marks}" Range="{Binding Range}")
+    DistanceText, IsFarEnough, IsTooClose   "182 m · OK to sample" / "64 m · too close"
+    MoveText, HasMoveText                   "Move another 86 m away from the nearest sample."
+    NoRadarText, HasNoRadarText             why there is no radar yet
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:EdVektor.App.Controls"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,10"
+        Background="#D90A0E13"
+        BorderBrush="#663DD9EB"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+    <Style Selector="TextBlock.good"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.bad"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
+    <Style Selector="TextBlock.warn"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.gold"><Setter Property="Foreground" Value="{DynamicResource GoldBrush}" /></Style>
+
+    <!-- The three samples -->
+    <Style Selector="Ellipse.pip">
+      <Setter Property="Width" Value="12" />
+      <Setter Property="Height" Value="12" />
+      <Setter Property="StrokeThickness" Value="2" />
+      <Setter Property="Stroke" Value="{DynamicResource FaintBrush}" />
+    </Style>
+    <Style Selector="Ellipse.pip.done">
+      <Setter Property="Fill" Value="{DynamicResource GoodBrush}" />
+      <Setter Property="Stroke" Value="{DynamicResource GoodBrush}" />
+    </Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <!-- Heading, and the samples taken -->
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="SAMPLING" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" IsVisible="{Binding HasSample}">
+        <Ellipse Classes="pip" Classes.done="{Binding Sample1}" />
+        <Ellipse Classes="pip" Classes.done="{Binding Sample2}" />
+        <Ellipse Classes="pip" Classes.done="{Binding Sample3}" />
+      </StackPanel>
+    </Grid>
+
+    <TextBlock Classes="dim" Text="Nothing being sampled" IsVisible="{Binding HasNoSample}" />
+
+    <!-- The plant and what it pays -->
+    <StackPanel Spacing="2" IsVisible="{Binding HasSample}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Species}" />
+        <TextBlock Grid.Column="1" Classes="mono gold" FontSize="13" VerticalAlignment="Center" Margin="8,0,0,0" Text="{Binding ValueText}" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="dim" TextTrimming="CharacterEllipsis" Text="{Binding StageText}" />
+        <TextBlock Grid.Column="1" Classes="dim mono" FontSize="11" Text="{Binding Range, StringFormat='range {0:0} m'}" />
+      </Grid>
+    </StackPanel>
+
+    <!-- Far enough from the earlier samples? -->
+    <StackPanel Spacing="2" IsVisible="{Binding HasRadar}">
+      <TextBlock Classes="mono" FontSize="14" Text="{Binding DistanceText}" Classes.good="{Binding IsFarEnough}" Classes.bad="{Binding IsTooClose}" />
+      <TextBlock Classes="warn" FontSize="11" TextWrapping="Wrap" Text="{Binding MoveText}" IsVisible="{Binding HasMoveText}" />
+    </StackPanel>
+    <ui:SampleRadar Height="200" Marks="{Binding Marks}" Range="{Binding Range}" IsVisible="{Binding HasRadar}" />
+
+    <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding NoRadarText}" IsVisible="{Binding HasNoRadarText}" />
+    <TextBlock Classes="good" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding IsComplete}" Text="All three samples in. Sell at Vista Genomics." />
+  </StackPanel>
+</Border>
