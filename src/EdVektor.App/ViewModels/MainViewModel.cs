@@ -44,6 +44,7 @@ public sealed class MainViewModel : ObservableObject
         Boxels = new BoxelService(journal, Routes);
         Travel = new TravelService(journal);
         SystemView = new SystemViewOption(settings);
+        Notable = new NotableOption(settings);
         // The voice engine. Nothing is loaded until something is spoken (or the Voice page warms it up).
         Voice = new EdVektor.Voice.VoiceService(settings.Current.Voice, new EdVektor.Voice.ModelInstaller());
         // With the voice on, KittenTTS is loaded in the background soon after start and kept ready to speak at once.
@@ -62,6 +63,7 @@ public sealed class MainViewModel : ObservableObject
             (EdVektor.App.Overlays.BiologyOverlay.Definition, new EdVektor.App.Overlays.BiologyOverlay(CurrentSystem, Journal)),
             (EdVektor.App.Overlays.SamplingOverlay.Definition, new SamplingViewModel(Sampling, CurrentSystem)),
             (EdVektor.App.Overlays.TodoOverlay.Definition, new TodoViewModel(CurrentSystem, _ => { })),
+            (EdVektor.App.Overlays.NotableBodiesOverlay.Definition, new EdVektor.App.Overlays.NotableBodiesOverlay(CurrentSystem, Notable, SystemView)),
             (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
         ]);
         Alerts.ToastEntry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.ToastOverlay.Key);
@@ -113,6 +115,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>How systems are drawn on Exploration and Body (Settings).</summary>
     public SystemViewOption SystemView { get; }
+
+    /// <summary>What makes a body notable (Settings › Notable bodies).</summary>
+    public NotableOption Notable { get; }
     public ApiActivity Api { get; }
     public Connections Connections { get; }
     public StatusBarViewModel StatusBar { get; }
