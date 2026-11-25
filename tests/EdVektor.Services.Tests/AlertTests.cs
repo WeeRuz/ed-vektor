@@ -83,7 +83,7 @@ public class AlertTests
         Assert.Equal(AlertKind.BioSignals, both.Kind);
         Assert.Equal(AlertTone.Gold, both.Tone);
         Assert.StartsWith("2 biological signals on A 4.", both.Speech);
-        Assert.Contains("Mapping adds ", both.Speech);
+        Assert.Contains(" mapped and sampled.", both.Speech);
         Assert.DoesNotContain("when mapped", both.Speech);
     }
 

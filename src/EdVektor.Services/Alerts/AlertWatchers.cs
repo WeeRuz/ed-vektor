@@ -88,8 +88,7 @@ public sealed class ExplorationAlerts
     }
 
     /// <summary>
-    /// Biological signals on a body: the biology's likely worth first (it has to be sampled), then what mapping the
-    /// body is worth. <paramref name="valuable"/>: the whole body is over the high value line (gold).
+    /// Biological signals on a body, and what it is likely worth mapped and sampled, as one sum. <paramref name="valuable"/>: the whole body is over the high value line (gold).
     /// </summary>
     internal static Alert Bio(ScannedBody body, string name, DateTimeOffset now,
         AlertKind? kind = null, bool valuable = false)
@@ -103,10 +102,10 @@ public sealed class ExplorationAlerts
         var estimate = body.BioEstimate + body.BioValue;
         var unmapped = body.IsPlanet && !body.Mapped && body.MappedValue is { } m && m > body.Value;
         var map = unmapped ? body.MappedValue!.Value : 0;
-        if (unmapped) notes.Add($"mapping {AlertWords.Credits(map)}");
-        var speech = $"{signals} on {name}." + (estimate > 0 ? $" Likely worth {AlertWords.Spoken(estimate)} sampled." : "")
-                     + (unmapped ? $" Mapping adds {AlertWords.Spoken(map)}." : "");
+        // One sum: the planet has to be mapped to find the biology anyway (WeeRuz 2026-11-25).
         var total = estimate + map;
+        var speech = $"{signals} on {name}." +
+                     (total > 0 ? $" Likely worth {AlertWords.Spoken(total)}{(unmapped ? " mapped and sampled" : " sampled")}." : "");
         return new Alert(kind ?? AlertKind.BioSignals, $"{(n == 1 ? "1 bio signal" : $"{n} bio signals")} · {name}", Sentence(notes), speech,
             valuable ? AlertTone.Gold : AlertTone.Good, total > 0 ? "≈" + AlertWords.Credits(total) : null, now);
     }
