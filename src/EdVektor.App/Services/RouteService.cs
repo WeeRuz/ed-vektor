@@ -49,6 +49,9 @@ public sealed class RouteService : IDisposable
     public PlannedRoute Active => _tracker.Active;
     public bool IsGameRoute => _tracker.FedRoute is null;
     public bool HasGameRoute => !_tracker.GameRoute.IsEmpty;
+
+    /// <summary>The route the game plotted (NavRoute.json), even while a fed route is shown.</summary>
+    public PlannedRoute GameRoute => _tracker.GameRoute;
     public string? SystemName => _tracker.SystemName;
     public int CurrentIndex => _tracker.CurrentIndex;
     public IReadOnlyList<RouteStop> Remaining => _tracker.Remaining;
@@ -61,6 +64,21 @@ public sealed class RouteService : IDisposable
     public void Feed(PlannedRoute route)
     {
         _tracker.Feed(route);
+        SavedState.Save(StateFile, _tracker.FedRoute);
+        Updated();
+    }
+
+    /// <summary>The route goes round (only a route from a planner can).</summary>
+    public bool IsLoop => _tracker.Active.Loop;
+
+    /// <summary>A looping route from the next stop on (see <see cref="RouteTracker.Ahead"/>).</summary>
+    public IReadOnlyList<(RouteStop Stop, int Index)> Ahead => _tracker.Ahead;
+
+    /// <summary>Switches looping on or off for the route from a planner; kept between runs.</summary>
+    public void SetLoop(bool on)
+    {
+        if (_tracker.FedRoute is not { } fed || fed.Loop == on) return;
+        _tracker.Feed(fed with { Loop = on });
         SavedState.Save(StateFile, _tracker.FedRoute);
         Updated();
     }

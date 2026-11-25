@@ -1,0 +1,204 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.GalaxyMapView"
+             x:DataType="vm:GalaxyMapViewModel">
+  <!-- Galaxy map: the map fills the page, layers, filters and the selected system in a panel on the right. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Grid.fact TextBlock">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="ToggleButton.layer">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.hit">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="8,5" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="*,Auto">
+    <!-- The map -->
+    <Border Classes="card" Padding="0" ClipToBounds="True">
+      <Grid>
+        <ui:GalaxyMapControl x:Name="Map" Scene="{Binding Scene}" Camera="{Binding Camera}" />
+        <!-- Camera buttons, top left -->
+        <Border Margin="12" Padding="4" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#E00E141B"
+                CornerRadius="{StaticResource ControlRadius}">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button Classes="flat outline small" Content="You" Command="{Binding CenterOnYouCommand}" IsEnabled="{Binding HasYou}"
+                  ToolTip.Tip="Fly to where you are" />
+          <Button Classes="flat outline small" Content="My travels" Command="{Binding FrameTravelsCommand}"
+                  ToolTip.Tip="Fit everything you have flown in the chosen period" />
+          <Button Classes="flat outline small" Content="Route" Command="{Binding FrameRouteCommand}" IsEnabled="{Binding HasRoute}"
+                  ToolTip.Tip="Fit the current route" />
+          <Button Classes="flat outline small" Content="Galaxy" Command="{Binding WholeGalaxyCommand}"
+                  ToolTip.Tip="Show the whole galaxy" />
+        </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- The panel -->
+    <ScrollViewer Grid.Column="1" Width="300" Margin="12,0,0,0" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12">
+        <!-- Search -->
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBox PlaceholderText="Find a system you visited, a pin or a landmark" Text="{Binding SearchText}" />
+            <ItemsControl ItemsSource="{Binding SearchHits}" IsVisible="{Binding HasSearchHits}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:MapSearchHit">
+                  <Button Classes="flat hit" Click="OnHit">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Target.Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Classes="caption faint" Margin="8,0,0,0" Text="{Binding Kind}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <!-- The selected system -->
+        <Border Classes="card" IsVisible="{Binding HasSelection}">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <SelectableTextBlock Classes="headline" FontSize="16" Text="{Binding SelectedName}" TextWrapping="Wrap" />
+                <TextBlock Classes="caption dim" Text="{Binding SelectedWhat}" TextWrapping="Wrap" IsVisible="{Binding SelectedWhat, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <SelectableTextBlock Classes="mono" FontSize="12" Foreground="{StaticResource AccentSoftBrush}" Text="{Binding SelectedSystem}"
+                                     TextWrapping="Wrap" IsVisible="{Binding HasSelectedSystem}" />
+              </StackPanel>
+              <Button Grid.Column="1" Classes="flat small" Content="✕" VerticalAlignment="Top" Command="{Binding ClearSelectionCommand}" ToolTip.Tip="Close" />
+            </Grid>
+            <TextBlock Classes="caption" Text="{Binding GecSummary}" TextWrapping="Wrap" IsVisible="{Binding IsGec}" />
+            <Grid Classes="fact" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+              <TextBlock Classes="th" Text="From you" Margin="0,0,12,4" />
+              <TextBlock Grid.Column="1" Classes="mono" Text="{Binding FromYouText}" />
+              <TextBlock Grid.Row="1" Classes="th" Text="From Sol" Margin="0,0,12,4" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Text="{Binding FromSolText}" />
+              <TextBlock Grid.Row="2" Classes="th" Text="From the core" Margin="0,0,12,4" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono" Text="{Binding FromCoreText}" />
+              <TextBlock Grid.Row="3" Classes="th" Text="X / Y / Z" Margin="0,0,12,4" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Classes="mono" Text="{Binding SelectedCoords}" TextWrapping="Wrap" />
+              <TextBlock Grid.Row="4" Classes="th" Text="Region" Margin="0,0,12,4" />
+              <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding RegionText}" TextWrapping="Wrap" />
+              <TextBlock Grid.Row="5" Classes="th" Text="Visits" Margin="0,0,12,0" />
+              <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding VisitsText}" />
+            </Grid>
+            <TextBlock Classes="caption" Foreground="{StaticResource GoldBrush}" Text="{Binding DataText}" IsVisible="{Binding HasDataText}" TextWrapping="Wrap" />
+            <WrapPanel>
+              <Button Classes="flat outline small" Margin="0,0,6,6" Content="Copy system" Tag="{Binding Selected.SystemName}" Click="OnCopy"
+                      ToolTip.Tip="To paste into the game's galaxy map" />
+              <Button Classes="flat outline small" Margin="0,0,6,6" Content="{Binding PinLabel}" Command="{Binding TogglePinCommand}"
+                      ToolTip.Tip="Pins stay on the map, and are kept between runs" />
+              <Button Classes="flat outline small" Margin="0,0,6,6" Content="Fly to" Command="{Binding FlyToSelectedCommand}" />
+              <Button Classes="flat outline small" Margin="0,0,6,6" Content="Open on EDAstro" Tag="{Binding GecUrl}" Click="OnLink"
+                      IsVisible="{Binding IsGec}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Period and colours -->
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="th" Text="Travels" />
+            <Border Classes="segmented" HorizontalAlignment="Left">
+              <ItemsControl ItemsSource="{Binding Periods}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:MapChoice">
+                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}"
+                            Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <TextBlock Classes="caption warn" Foreground="{StaticResource WarnBrush}" Text="{Binding PeriodNote}" IsVisible="{Binding HasPeriodNote}" TextWrapping="Wrap" />
+            <StackPanel Spacing="2">
+              <TextBlock Classes="mono" FontSize="12" Text="{Binding StatsText}" TextWrapping="Wrap" />
+              <TextBlock Classes="caption dim" Text="{Binding FarthestText}" TextWrapping="Wrap" />
+              <TextBlock Classes="caption" Foreground="{StaticResource AccentSoftBrush}" Text="{Binding YouRegionText}" TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock Classes="th" Text="Colour by" />
+            <Border Classes="segmented" HorizontalAlignment="Left">
+              <ItemsControl ItemsSource="{Binding Colorings}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:MapChoice">
+                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}"
+                            Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Legend}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:LegendItem">
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4">
+                    <Border Width="14" Height="3" Background="{Binding Brush}" VerticalAlignment="Center" />
+                    <TextBlock Classes="caption dim" Text="{Binding Label}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <!-- Layers -->
+        <Border Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="th" Text="Layers" Margin="0,0,0,4" />
+            <CheckBox IsChecked="{Binding ShowPath}" Content="My path" />
+            <CheckBox IsChecked="{Binding ShowSystems}" Content="Systems I visited" />
+            <CheckBox IsChecked="{Binding ShowRoute}" Content="Current route" />
+            <CheckBox IsChecked="{Binding ShowLandmarks}" Content="Landmarks" />
+            <CheckBox IsChecked="{Binding ShowPins}" Content="My pins" />
+            <CheckBox IsChecked="{Binding ShowRegions}" Content="Regions" />
+            <CheckBox IsChecked="{Binding SectorGrid}" Content="Sector grid (1,280 ly boxels)" />
+            <TextBlock Classes="caption dim" Text="Galaxy brightness" Margin="0,6,0,0" />
+            <Slider Minimum="0" Maximum="100" Value="{Binding GalaxyBrightness}" />
+            <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                       Text="The galaxy behind is drawn by the app to show its shape; it is not a chart of real stars." />
+          </StackPanel>
+        </Border>
+
+        <!-- EDAstro's Galactic Exploration Catalog -->
+        <Border Classes="card">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <CheckBox IsChecked="{Binding ShowGec}" Content="Points of interest (GEC)" />
+              <Button Grid.Column="1" Classes="flat small" Content="Refresh" Command="{Binding RefreshGecCommand}"
+                      ToolTip.Tip="Read the catalog from EDAstro again (it is otherwise read once a week)" />
+            </Grid>
+            <TextBlock Classes="caption dim" Text="{Binding GecStatus}" TextWrapping="Wrap" Classes.warn="{Binding GecHasError}" />
+            <ItemsControl ItemsSource="{Binding GecTypes}" IsVisible="{Binding ShowGec}" Margin="8,2,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:GecTypeToggle">
+                  <CheckBox IsChecked="{Binding IsShown}" Content="{Binding Label}" FontSize="12" MinHeight="26" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                       Text="From the Galactic Exploration Catalog on EDAstro.com by CMDR Orvidius and its contributors, CC BY-NC-SA 3.0. Region map: EliteDangerousRegionMap by Ben Peddell (MIT)." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

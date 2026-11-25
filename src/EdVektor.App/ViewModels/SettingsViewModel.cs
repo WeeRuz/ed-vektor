@@ -4,9 +4,10 @@ using EdVektor.Journal;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>Settings: the journal folder, the menu layout and where the status bar is.</summary>
+/// <summary>Settings: the journal folder, the menu, the status bar and how systems are drawn. The voice is in System › Alerts.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
+
     private readonly SettingsStore _store;
     private readonly JournalService _journal;
     private string _folderInput;

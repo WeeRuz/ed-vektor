@@ -98,6 +98,82 @@ public class EddnMessagesTests
         Assert.EndsWith("/journal/1/test", (string)m.Envelope["$schemaRef"]!);
         Assert.Null(Message(m)["FuelUsed"]);
     }
+[Fact]
+    public void Navroute_comes_from_the_route_and_skips_a_cleared_one()
+    {
+        var ev = TestJournal.Live("""{"timestamp":"2026-11-20T10:05:00Z","event":"NavRoute","Route":[{"StarSystem":"Ross 775","SystemAddress":2871319274977,"StarPos":[1,2,3],"StarClass":"M"},{"StarSystem":"Sol","SystemAddress":10477373803,"StarPos":[0,0,0],"StarClass":"G"}]}""");
+        var m = EddnMessages.Build(ev, Release, false)!;
+        Assert.Equal("navroute/1", m.Schema);
+        var route = (JsonArray)Message(m)["Route"]!;
+        Assert.Equal(2, route.Count);
+        Assert.Equal("G", (string)route[1]!["StarClass"]!);
+        Assert.Null(EddnMessages.Build(TestJournal.Live("""{"timestamp":"2026-11-20T10:05:00Z","event":"NavRoute"}"""), Release, false));
+        Assert.Null(EddnMessages.Build(TestJournal.Live("""{"timestamp":"2026-11-20T10:05:00Z","event":"NavRoute","Route":[]}"""), Release, false));
+    }
+
+    [Fact]
+    public void Commodity_comes_from_market_json_without_limpets()
+    {
+        var ev = TestJournal.Live("""
+            {"timestamp":"2026-11-20T10:06:00Z","event":"Market","MarketID":128138744,"StationName":"Chelbin Service Station","StationType":"Orbis","StarSystem":"Wolf 397",
+             "Items":[{"id":1,"Name":"$gold_name;","Name_Localised":"Gold","Category":"$MARKET_category_metals;","BuyPrice":9400,"SellPrice":9300,"MeanPrice":9500,"StockBracket":2,"DemandBracket":0,"Stock":120,"Demand":0,"Consumer":false,"Producer":true,"Rare":false},
+                      {"id":2,"Name":"$drones_name;","Category":"$MARKET_category_nonmarketable;","BuyPrice":101,"SellPrice":101,"MeanPrice":101,"StockBracket":3,"DemandBracket":3,"Stock":9999,"Demand":9999}]}
+            """);
+        var m = EddnMessages.Build(ev, Release, false)!;
+        Assert.Equal("commodity/3", m.Schema);
+        var msg = Message(m);
+        Assert.Equal("Wolf 397", (string)msg["systemName"]!);
+        Assert.Equal(128138744, (long)msg["marketId"]!);
+        var gold = (JsonObject)((JsonArray)msg["commodities"]!).Single()!;
+        Assert.Equal("gold", (string)gold["name"]!);
+        Assert.Equal(9400, (long)gold["buyPrice"]!);
+        Assert.Equal(120, (long)gold["stock"]!);
+        Assert.DoesNotContain("_Localised", m.Envelope.ToJsonString());
+        // The Market event alone (without Market.json read in) is not sent.
+        Assert.Null(EddnMessages.Build(TestJournal.Live("""{"timestamp":"2026-11-20T10:06:00Z","event":"Market","MarketID":1,"StationName":"X","StarSystem":"Y"}"""), Release, false));
+    }
+
+    [Fact]
+    public void Fss_signals_of_a_system_go_as_one_message()
+    {
+        LiveEvent Signal(string json) => TestJournal.Live(json);
+        var batch = new[]
+        {
+            Signal("""{"timestamp":"2026-11-20T10:07:00Z","event":"FSSSignalDiscovered","SystemAddress":2871319274977,"SignalName":"$MULTIPLAYER_SCENARIO42_TITLE;","SignalName_Localised":"Nav Beacon","SignalType":"NavBeacon"}"""),
+            Signal("""{"timestamp":"2026-11-20T10:07:00Z","event":"FSSSignalDiscovered","SystemAddress":2871319274977,"SignalName":"X9Z-1QQ","SignalType":"FleetCarrier","IsStation":true}"""),
+            Signal("""{"timestamp":"2026-11-20T10:07:00Z","event":"FSSSignalDiscovered","SystemAddress":2871319274977,"SignalName":"$USS;","USSType":"$USS_Type_MissionTarget;","TimeRemaining":100.0}"""),
+            Signal("""{"timestamp":"2026-11-20T10:07:00Z","event":"FSSSignalDiscovered","SystemAddress":99999,"SignalName":"Elsewhere"}"""),
+        };
+        var m = EddnMessages.Signals(batch, Release, false)!;
+        Assert.Equal("fsssignaldiscovered/1", m.Schema);
+        var msg = Message(m);
+        Assert.Equal("Ross 775", (string)msg["StarSystem"]!);
+        Assert.NotNull(msg["StarPos"]);
+        var signals = (JsonArray)msg["signals"]!;
+        Assert.Equal(2, signals.Count);
+        Assert.Null(signals[0]!["event"]);
+        Assert.DoesNotContain("_Localised", m.Envelope.ToJsonString());
+        Assert.DoesNotContain("TimeRemaining", m.Envelope.ToJsonString());
+    }
+    [Fact]
+    public void Outfitting_and_shipyard_list_what_is_for_sale()
+    {
+        var o = Message(EddnMessages.Build(TestJournal.Live("""
+            {"timestamp":"2026-11-20T10:09:00Z","event":"Outfitting","MarketID":42,"StationName":"Abe Ring","StarSystem":"Sol","Horizons":true,
+             "Items":[{"id":1,"Name":"int_shieldgenerator_size2_class1","BuyPrice":1980},{"id":2,"Name":"hpt_pulselaser_fixed_small","BuyPrice":2200},
+                      {"id":3,"Name":"sidewinder_armour_grade1","BuyPrice":0},{"id":4,"Name":"int_planetapproachsuite","BuyPrice":500},{"id":5,"Name":"decal_explorer_ranger","BuyPrice":0}]}
+            """), Release, false)!);
+        Assert.Equal(["hpt_pulselaser_fixed_small", "int_shieldgenerator_size2_class1", "sidewinder_armour_grade1"], ((JsonArray)o["modules"]!).Select(n => (string)n!));
+        Assert.Equal("Sol", (string)o["systemName"]!);
+
+        var s = Message(EddnMessages.Build(TestJournal.Live("""
+            {"timestamp":"2026-11-20T10:09:00Z","event":"Shipyard","MarketID":42,"StationName":"Abe Ring","StarSystem":"Sol","Horizons":true,"AllowCobraMkIV":false,
+             "PriceList":[{"id":1,"ShipType":"sidewinder","ShipPrice":32000},{"id":2,"ShipType":"adder","ShipType_Localised":"Adder","ShipPrice":87808}]}
+            """), Release, false)!);
+        Assert.Equal(["adder", "sidewinder"], ((JsonArray)s["ships"]!).Select(n => (string)n!));
+        Assert.False((bool)s["allowCobraMkIV"]!);
+        Assert.Null(EddnMessages.Build(TestJournal.Live("""{"timestamp":"2026-11-20T10:09:00Z","event":"Shipyard","MarketID":42,"StationName":"Abe Ring","StarSystem":"Sol"}"""), Release, false));
+    }
 }
 
 public class EddnClientTests
@@ -176,17 +252,32 @@ public class EddnClientTests
     }
 
     [Fact]
-    public async Task Pausing_drops_the_queue_and_sends_nothing()
+    public async Task Pausing_the_live_feed_keeps_sharing()
     {
         var http = new FakeHttp();
         var reporter = new TestReporter();
-        await using var client = new EddnClient(new HttpClient(http), reporter, autoStart: false, listener: _ => null);
+        await using var client = new EddnClient(new HttpClient(http), reporter, new TestClock(DateTimeOffset.Parse("2026-11-20T10:02:01Z")), autoStart: false, listener: _ => null);
         client.Configure(Sharing());
         client.OnLiveEvents([Jump()]);
         client.Configure(Sharing(paused: true));
+        Assert.Equal(1, client.Queued);
+        client.OnLiveEvents([Jump()]);
+        Assert.Equal(2, client.Queued);
+        Assert.True(await client.SendNextAsync());
+        Assert.Single(http.Requests);
+    }
+    [Fact]
+    public async Task Fss_signals_are_batched_until_something_else_happens()
+    {
+        var http = new FakeHttp();
+        await using var client = new EddnClient(new HttpClient(http), new TestReporter(), new TestClock(DateTimeOffset.Parse("2026-11-20T10:08:00Z")), autoStart: false, listener: _ => null);
+        client.Configure(Sharing());
+        client.OnLiveEvents([
+            TestJournal.Live("""{"timestamp":"2026-11-20T10:07:00Z","event":"FSSSignalDiscovered","SystemAddress":2871319274977,"SignalName":"A"}"""),
+            TestJournal.Live("""{"timestamp":"2026-11-20T10:07:00Z","event":"FSSSignalDiscovered","SystemAddress":2871319274977,"SignalName":"B"}"""),
+        ]);
         Assert.Equal(0, client.Queued);
         client.OnLiveEvents([Jump()]);
-        Assert.False(await client.SendNextAsync());
-        Assert.Empty(http.Requests);
+        Assert.Equal(2, client.Queued);
     }
 }

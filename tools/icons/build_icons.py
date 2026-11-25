@@ -229,8 +229,26 @@ ICONS = {
     # Refused: a struck-through circle
     "Refused": circle(12, 12, 8) + " " + line(6.4, 17.6, 17.6, 6.4),
     "Folder": poly([(3, 19), (3, 5), (9.5, 5), (11.5, 7.5), (21, 7.5), (21, 19)]) + " " + line(3, 11, 21, 11),
+    # Boxel: a cube of space seen corner on, with one small cube of it marked
+    "Boxel": " ".join([poly([(12, 2.5), (20.5, 7.25), (20.5, 16.75), (12, 21.5), (3.5, 16.75), (3.5, 7.25)]),
+                       poly([(3.5, 7.25), (12, 12), (20.5, 7.25)], False), line(12, 12, 12, 21.5),
+                       poly([(12, 7.25), (16.25, 9.6), (12, 12), (7.75, 9.6)])]),
     # Scoop: a drop of fuel (stars you can fuel scoop)
     "Scoop": "M12,3 L6.6,12 A6.2,6.2 0 1 0 17.4,12 Z " + arc(12, 14.6, 3.4, 200, 250),
+    # Pin: a push pin, head up, needle down (orders pinned for the run planner)
+    "Pin": " ".join([poly([(8.5, 3), (15.5, 3), (14.5, 4.5), (14.5, 9.5), (17.5, 13), (6.5, 13), (9.5, 9.5), (9.5, 4.5)]),
+                     line(12, 13, 12, 21)]),
+    # Voice: a speaker with two sound waves (Settings › Voice)
+    "Voice": " ".join([poly([(3.5, 9.5), (7.5, 9.5), (12.5, 5), (12.5, 19), (7.5, 14.5), (3.5, 14.5)]),
+                       arc(13, 12, 3.5, -50, 50), arc(13, 12, 7, -50, 50)]),
+    # Storage: a drive with a light (System › Storage)
+    "Storage": " ".join([rect(3.5, 7, 17, 10), line(3.5, 12, 20.5, 12), line(14, 14.5, 17.5, 14.5), line(6.5, 14.5, 6.6, 14.5)]),
+    # Stop: a square (stop speaking)
+    "Stop": rect(6.5, 6.5, 11, 11),
+    # Alerts: a bell (System › Alerts)
+    "Alerts": "M6,16.5 L6,11 A6,6 0 0 1 18,11 L18,16.5 L19.5,18.5 L4.5,18.5 Z M10,21 L14,21 M12,3 L12,5",
+    # MarketData: a stack of stored prices (a database drum)
+    "MarketData": "M5,6 A7,2.6 0 1 0 19,6 A7,2.6 0 1 0 5,6 M5,6 L5,18 A7,2.6 0 0 0 19,18 L19,6 M5,12 A7,2.6 0 0 0 19,12",
 }
 
 

@@ -26,8 +26,37 @@ Required Notice: Copyright (c) 2026 bahuckel (https://bahuckel.com/projects/edex
   - **ED-DSN** ([ed-dsn.net](https://ed-dsn.net)): the colour-variant tables.
 - No species photographs from EDEXO are included.
 
+## Commodity names (FDevIDs)
+
+`src/EdVektor.Journal/Data/commodity.csv` and `rare_commodity.csv` come unchanged from EDCD's
+[FDevIDs](https://github.com/EDCD/FDevIDs): the game's own commodity ids, symbols, names and categories, collected by
+the community. The repository declares no licence; EDCD treats the data as free for all to use. Thanks to EDCD.
+
 ## Galaxy region map
 
 The galaxy region data inside `edexo-db.json` is from
 [EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap) by Ben Peddell, under the MIT
 licence: [licenses/region-map-LICENSE.txt](licenses/region-map-LICENSE.txt).
+It is also what draws the named regions on the galaxy map (Scanners › Galaxy map).
+
+## Galactic Exploration Catalog (EDAstro)
+
+The galaxy map's points of interest come from the
+[Galactic Exploration Catalog](https://edastro.com/gec/) on EDAstro.com by CMDR Orvidius and its contributors,
+licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The app reads them from
+EDAstro's API (`edastro.com/gec/json/all`) at most once a week and keeps a copy in the app's data folder
+(`gec-pois.json`). Nothing from the catalog is bundled with the app. The names, categories and summaries are shown as
+EDAstro gives them, with a link to each entry's page and the credit on the map page.
+
+## The voice (KittenTTS, sherpa-onnx, espeak-ng)
+
+- **sherpa-onnx** ([k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)), the speech engine inside the app,
+  with **ONNX Runtime** ([microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)): Apache License 2.0 and
+  MIT. They ship inside the exe.
+- **KittenTTS** ([KittenML/KittenTTS](https://github.com/KittenML/KittenTTS)) v0.8, the voice model and its eight
+  voices: Apache License 2.0. It is not bundled: the app downloads sherpa-onnx's build of it from GitHub when you ask
+  it to (System › Alerts › Voice) and keeps it in `%LOCALAPPDATA%\EDVektor\voice`, with the model's own LICENSE file beside it.
+- **espeak-ng** ([espeak-ng/espeak-ng](https://github.com/espeak-ng/espeak-ng)) works out how to say every word for
+  KittenTTS (system names too). It is part of the sherpa-onnx 1.x library and its data comes with the download.
+  espeak-ng is licensed under the GNU GPL v3.
+- **SharpZipLib** ([icsharpcode/SharpZipLib](https://github.com/icsharpcode/SharpZipLib)), to unpack the download: MIT.

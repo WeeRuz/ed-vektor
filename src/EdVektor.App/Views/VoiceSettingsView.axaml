@@ -1,0 +1,391 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             xmlns:voice="using:EdVektor.Voice"
+             x:Class="EdVektor.App.Views.VoiceSettingsView"
+             x:DataType="vm:VoiceSettingsViewModel">
+  <!-- System › Alerts › Voice: the engine and its download, trying voices, speed and volume, the voice list, own voices (mixes) and Windows' voices. -->
+  <UserControl.Styles>
+    <Style Selector="Border.voiceRow">
+      <Setter Property="Padding" Value="4,3" />
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+    </Style>
+    <Style Selector="Border.voiceRow.current">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Button.play">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.play ui|Glyph">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.play:disabled ui|Glyph">
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    </Style>
+    <Style Selector="Button.flat:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.flat:disabled">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="TextBlock.group">
+      <Setter Property="Margin" Value="0,8,0,2" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <!-- One KittenTTS voice: play, name, use. -->
+    <DataTemplate x:Key="VoiceRow" x:DataType="vm:VoiceRowViewModel">
+      <Border Classes="voiceRow" Classes.current="{Binding IsCurrent}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button Classes="flat play" Command="{Binding PlayCommand}"
+                  IsEnabled="{Binding $parent[UserControl].((vm:VoiceSettingsViewModel)DataContext).Installed}"
+                  ToolTip.Tip="Play the line (again to stop)">
+            <Panel>
+              <ui:Glyph Data="{StaticResource Icon.Play}" IsVisible="{Binding !IsPlaying}" />
+              <ui:Glyph Data="{StaticResource Icon.Stop}" IsVisible="{Binding IsPlaying}" />
+            </Panel>
+          </Button>
+          <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" Text="{Binding Name}" />
+          <Panel Grid.Column="2" Width="70" Margin="8,0,0,0">
+            <Button Classes="flat small" HorizontalAlignment="Right" Content="Use" Command="{Binding UseCommand}"
+                    IsVisible="{Binding !IsCurrent}" ToolTip.Tip="Make this the app's voice" />
+            <TextBlock Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
+                       Foreground="{StaticResource AccentBrush}" Text="In use" IsVisible="{Binding IsCurrent}" />
+          </Panel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
+
+      <!-- ===== The engine and the download ===== -->
+      <Border Classes="card" ui:CardColumns.Column="0">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Voice}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Voice" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="The voice the app speaks with. KittenTTS is a free voice (Apache 2.0) that runs on your own computer: no account, nothing is sent anywhere. The Windows voice needs no download, and with Windows' natural voices it sounds good too (see Windows voice)." />
+          <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+            <StackPanel>
+              <TextBlock Text="Voice on" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding EnabledText}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Enabled}" />
+          </Grid>
+          <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="flat segment" Classes.active="{Binding IsKitten}" Command="{Binding UseKittenCommand}" Content="KittenTTS" />
+              <Button Classes="flat segment" Classes.active="{Binding IsWindows}" Command="{Binding UseWindowsCommand}" Content="Windows voice" />
+            </StackPanel>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource GoodBrush}" IsVisible="{Binding EngineReady}" />
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource WarnBrush}" IsVisible="{Binding EngineNotReady}" />
+            <TextBlock Classes="caption dim" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding EngineStatus}" />
+          </StackPanel>
+
+          <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+
+          <TextBlock Classes="caption faint" Text="KITTENTTS DOWNLOAD" />
+          <Border Classes="segmented" HorizontalAlignment="Left" IsEnabled="{Binding !IsDownloading}">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="flat segment" Classes.active="{Binding Models[0].IsSelected}" Command="{Binding Models[0].SelectCommand}"
+                      Content="{Binding Models[0].Title}" ToolTip.Tip="{Binding Models[0].Description}" />
+              <Button Classes="flat segment" Classes.active="{Binding Models[1].IsSelected}" Command="{Binding Models[1].SelectCommand}"
+                      Content="{Binding Models[1].Title}" ToolTip.Tip="{Binding Models[1].Description}" />
+              <Button Classes="flat segment" Classes.active="{Binding Models[2].IsSelected}" Command="{Binding Models[2].SelectCommand}"
+                      Content="{Binding Models[2].Title}" ToolTip.Tip="{Binding Models[2].Description}" />
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding Model.Description}" />
+          <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding InstalledText}" />
+
+          <!-- Not downloaded -->
+          <Button Classes="primary" HorizontalAlignment="Left" Command="{Binding DownloadCommand}" Content="{Binding DownloadButtonText}"
+                  IsVisible="{Binding CanDownload}" />
+
+          <!-- Downloading -->
+          <StackPanel Spacing="6" IsVisible="{Binding IsDownloading}">
+            <ProgressBar Minimum="0" Maximum="1" Height="6" Value="{Binding DownloadFraction}" Foreground="{StaticResource AccentBrush}" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="caption dim" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" Text="{Binding DownloadText}" />
+              <Button Grid.Column="1" Classes="flat outline small" Content="Cancel" Command="{Binding CancelDownloadCommand}"
+                      ToolTip.Tip="Stop the download. Downloading again goes on from where it stopped." />
+            </Grid>
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasDownloadError}">
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource WarnBrush}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Text="{Binding DownloadError}" />
+          </StackPanel>
+
+          <!-- Downloaded -->
+          <Button Classes="flat outline small" HorizontalAlignment="Left" Content="Remove download" Command="{Binding RemoveCommand}"
+                  IsVisible="{Binding Installed}" ToolTip.Tip="Delete the KittenTTS files from this computer. The Windows voice speaks until you download it again." />
+        </StackPanel>
+      </Border>
+
+      <!-- ===== Try it: the line, speed and volume ===== -->
+      <Border Classes="card" ui:CardColumns.Column="0">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Play}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Try it" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="The line every play button says. Write anything you like; system names work too." />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Text="{Binding SampleText}" TextWrapping="Wrap" AcceptsReturn="False" MaxLength="400" />
+            <Button Grid.Column="1" Classes="flat small" Margin="8,0,0,0" VerticalAlignment="Center" Content="Default"
+                    Command="{Binding ResetSampleCommand}" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="primary" Command="{Binding PlayCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ui:Glyph Data="{StaticResource Icon.Play}" Width="14" Height="14" IsVisible="{Binding !IsPlayingCurrent}" />
+                <ui:Glyph Data="{StaticResource Icon.Stop}" Width="14" Height="14" IsVisible="{Binding IsPlayingCurrent}" />
+                <TextBlock VerticalAlignment="Center" Text="Play with the voice in use" />
+              </StackPanel>
+            </Button>
+            <Button Classes="flat outline" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsPlaying}" />
+            <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="{Binding BusyText}" IsVisible="{Binding IsBusy}" />
+          </StackPanel>
+          <TextBlock Classes="caption faint" Text="{Binding Timing}" IsVisible="{Binding HasTiming}" />
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasNote}">
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource WarnBrush}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Text="{Binding Note}" />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="70,*,60,Auto" RowDefinitions="Auto,Auto" Margin="0,6,0,0">
+            <TextBlock Classes="dim" VerticalAlignment="Center" Text="Speed" />
+            <Slider Grid.Column="1" Margin="8,0" Minimum="0.5" Maximum="4" VerticalAlignment="Center" Value="{Binding Speed}"
+                    ToolTip.Tip="How fast the voice speaks. 1.00× is normal.">
+                    <Slider.Resources>
+                      <StaticResource x:Key="SliderTrackValueFill" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderThumbBackground" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="AccentBrush" />
+                    </Slider.Resources>
+                  </Slider>
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" Text="{Binding SpeedText}" />
+            <Button Grid.Column="3" Classes="flat small" VerticalAlignment="Center" Content="Normal" Command="{Binding ResetSpeedCommand}" />
+            <TextBlock Grid.Row="1" Classes="dim" VerticalAlignment="Center" Text="Volume" />
+            <Slider Grid.Row="1" Grid.Column="1" Margin="8,0" Minimum="0" Maximum="100" VerticalAlignment="Center" Value="{Binding Volume}"
+                    ToolTip.Tip="How loud the voice is, on top of the Windows volume.">
+                    <Slider.Resources>
+                      <StaticResource x:Key="SliderTrackValueFill" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderThumbBackground" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="AccentBrush" />
+                      <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="AccentBrush" />
+                    </Slider.Resources>
+                  </Slider>
+            <TextBlock Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" Text="{Binding VolumeText}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- ===== The Windows voice ===== -->
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Voice}" Foreground="{StaticResource DimBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Windows voice" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Speaks until KittenTTS is downloaded, and if KittenTTS cannot start. Choose Windows voice above to always speak with it." />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding WindowsAvailable}">
+            <ComboBox Width="300" ItemsSource="{Binding WindowsVoices}" SelectedItem="{Binding SelectedWindowsVoice}" />
+            <Button Classes="flat play" Command="{Binding PlayWindowsCommand}" ToolTip.Tip="Play the line (again to stop)">
+              <Panel>
+                <ui:Glyph Data="{StaticResource Icon.Play}" IsVisible="{Binding !IsPlayingWindows}" />
+                <ui:Glyph Data="{StaticResource Icon.Stop}" IsVisible="{Binding IsPlayingWindows}" />
+              </Panel>
+            </Button>
+          </StackPanel>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding !WindowsAvailable}"
+                     Text="Only on Windows." />
+          <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding WindowsAvailable}">
+            <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="{Binding WindowsVoiceCount}" />
+            <Button Classes="flat small" Content="Look again" Command="{Binding RefreshWindowsVoicesCommand}"
+                    ToolTip.Tip="List the Windows voices again, after you have installed new ones" />
+          </StackPanel>
+
+          <StackPanel Spacing="6" IsVisible="{Binding WindowsAvailable}">
+            <TextBlock Classes="caption faint" Margin="0,6,0,0" Text="NATURAL VOICES (ARIA, JENNY, GUY, SONIA, RYAN…)" />
+            <TextBlock Classes="dim" TextWrapping="Wrap"
+                       Text="Windows 11 has natural voices that sound far better than the old ones and speak quickly even on older computers. Windows keeps them for Narrator, so a small free add-on is needed for other apps to use them:" />
+            <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,2,0,0">
+              <TextBlock Classes="dim" FontFamily="{StaticResource MonoFont}" Text="1." />
+              <TextBlock Grid.Column="1" TextWrapping="Wrap"
+                         Text="Download the voices: Windows Settings › Accessibility › Narrator › Narrator's voice › Add natural voices. Pick the ones you like (Aria, Jenny and Guy are American; Sonia and Ryan British)." />
+              <TextBlock Grid.Row="1" Classes="dim" Margin="0,6,0,0" FontFamily="{StaticResource MonoFont}" Text="2." />
+              <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" TextWrapping="Wrap"
+                         Text="Install NaturalVoiceSAPIAdapter (free, open source) from its GitHub page: download the installer from Releases, run it, choose the 64-bit version and turn on the local Narrator voices." />
+              <TextBlock Grid.Row="2" Classes="dim" Margin="0,6,0,0" FontFamily="{StaticResource MonoFont}" Text="3." />
+              <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,6,0,0" TextWrapping="Wrap"
+                         Text="Press Look again above. The new voices appear in the list, for example &quot;Microsoft Aria (Natural)&quot;. Choose one, and choose Windows voice at the top of the page." />
+              <TextBlock Grid.Row="3" Grid.Column="1" Classes="caption faint" Margin="0,6,0,0" TextWrapping="Wrap"
+                         Text="The add-on can also offer Microsoft's online voices: those send what is said to Microsoft and need the internet, so the local ones are the better choice. On Windows 10 only the online ones exist." />
+            </Grid>
+            <Button Classes="flat outline" HorizontalAlignment="Left" Margin="0,4,0,0" x:Name="AdapterButton"
+                    Tag="{x:Static vm:VoiceSettingsViewModel.NaturalVoicesAdapterUrl}"
+                    ToolTip.Tip="NaturalVoiceSAPIAdapter on GitHub, in your browser">
+              <TextBlock Text="NaturalVoiceSAPIAdapter on GitHub ↗" />
+            </Button>
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="Older Windows voices: Windows Settings › Time &amp; language › Speech › Add voices." />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- ===== The voices ===== -->
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Voice}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="KittenTTS voices" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap" Margin="0,6,0,0"
+                     Text="▶ says the line from Try it. Use makes it the app's voice. All eight are in the one download, so changing voice is instant." />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" IsVisible="{Binding NotInstalled}"
+                     Text="Download KittenTTS to play the voices here." />
+
+          <StackPanel IsVisible="{Binding HasOwnVoices}">
+            <TextBlock Classes="caption faint group" Text="OWN VOICES" />
+            <ItemsControl ItemsSource="{Binding OwnVoices}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:OwnVoiceRowViewModel">
+                  <Border Classes="voiceRow" Classes.current="{Binding IsCurrent}">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                      <Button Classes="flat play" Command="{Binding PlayCommand}"
+                              IsEnabled="{Binding $parent[UserControl].((vm:VoiceSettingsViewModel)DataContext).Installed}"
+                              ToolTip.Tip="Play the line (again to stop)">
+                        <Panel>
+                          <ui:Glyph Data="{StaticResource Icon.Play}" IsVisible="{Binding !IsPlaying}" />
+                          <ui:Glyph Data="{StaticResource Icon.Stop}" IsVisible="{Binding IsPlaying}" />
+                        </Panel>
+                      </Button>
+                      <StackPanel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="caption faint" Text="{Binding Recipe}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <Button Grid.Column="2" Classes="flat small" Content="Edit" Command="{Binding EditCommand}"
+                              ToolTip.Tip="Open it in Make your own voice" />
+                      <Button Grid.Column="3" Classes="flat small" Content="Delete" Command="{Binding DeleteCommand}" />
+                      <Panel Grid.Column="4" Width="70" Margin="8,0,0,0">
+                        <Button Classes="flat small" HorizontalAlignment="Right" Content="Use" Command="{Binding UseCommand}"
+                                IsVisible="{Binding !IsCurrent}" ToolTip.Tip="Make this the app's voice" />
+                        <TextBlock Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
+                                   Foreground="{StaticResource AccentBrush}" Text="In use" IsVisible="{Binding IsCurrent}" />
+                      </Panel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,24,*">
+            <StackPanel>
+              <TextBlock Classes="caption faint group" Text="FEMALE" />
+              <ItemsControl ItemsSource="{Binding Female}" ItemTemplate="{StaticResource VoiceRow}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Classes="caption faint group" Text="MALE" />
+              <ItemsControl ItemsSource="{Binding Male}" ItemTemplate="{StaticResource VoiceRow}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- ===== Own voices ===== -->
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Voice}" Foreground="{StaticResource GoldBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="{Binding EditorTitle}" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Blend KittenTTS voices into a voice of your own: 60 % Bella and 40 % Jasper gives a voice somewhere in between. Trying a changed mix loads it first, which takes a moment." />
+          <Grid ColumnDefinitions="70,*">
+            <TextBlock Classes="dim" VerticalAlignment="Center" Text="Name" />
+            <TextBox Grid.Column="1" Text="{Binding DraftName}" MaxLength="40" PlaceholderText="For example: Ship computer" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding DraftParts}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MixPartViewModel">
+                <Grid ColumnDefinitions="200,*,50,Auto">
+                  <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:MixPartViewModel.Choices}" SelectedItem="{Binding SelectedVoice}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="voice:KittenVoice">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding Name}" />
+                          <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding Description}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Slider Grid.Column="1" Margin="12,0" Minimum="0" Maximum="100" VerticalAlignment="Center" Value="{Binding Weight}">
+                    <Slider.Resources>
+                      <StaticResource x:Key="SliderTrackValueFill" ResourceKey="GoldBrush" />
+                      <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="GoldBrush" />
+                      <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="GoldBrush" />
+                      <StaticResource x:Key="SliderThumbBackground" ResourceKey="GoldBrush" />
+                      <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="GoldBrush" />
+                      <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="GoldBrush" />
+                    </Slider.Resources>
+                  </Slider>
+                  <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" Text="{Binding ShareText}" />
+                  <Button Grid.Column="3" Classes="flat small" Margin="6,0,0,0" VerticalAlignment="Center" Command="{Binding RemoveCommand}"
+                          ToolTip.Tip="Take this voice out of the mix">
+                    <ui:Glyph Data="{StaticResource Icon.Close}" Width="12" Height="12" />
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="flat outline small" HorizontalAlignment="Left" Content="+ Add a voice" Command="{Binding AddPartCommand}"
+                  IsVisible="{Binding CanAddPart}" />
+          <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding DraftRecipe}" />
+          <WrapPanel>
+            <Button Classes="flat outline" Margin="0,0,10,6" Command="{Binding TryDraftCommand}"
+                    IsEnabled="{Binding Installed}" ToolTip.Tip="Hear the mix say the line from Try it (again to stop)">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ui:Glyph Data="{StaticResource Icon.Play}" Width="14" Height="14" IsVisible="{Binding !IsPlayingDraft}" />
+                <ui:Glyph Data="{StaticResource Icon.Stop}" Width="14" Height="14" IsVisible="{Binding IsPlayingDraft}" />
+                <TextBlock VerticalAlignment="Center" Text="Try the mix" />
+              </StackPanel>
+            </Button>
+            <Button Classes="primary" Margin="0,0,10,6" Content="{Binding SaveDraftText}" Command="{Binding SaveDraftCommand}" />
+            <Button Classes="flat small" Margin="0,0,0,6" Content="Start a new one" Command="{Binding NewDraftCommand}" />
+          </WrapPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasDraftError}">
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource WarnBrush}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" Text="{Binding DraftError}" />
+          </StackPanel>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding OwnVoicesHint}" />
+        </StackPanel>
+      </Border>
+
+    </ui:CardColumns>
+  </ScrollViewer>
+</UserControl>

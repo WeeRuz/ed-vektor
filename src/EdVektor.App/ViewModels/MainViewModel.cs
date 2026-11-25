@@ -27,6 +27,9 @@ public sealed class MainViewModel : ObservableObject
     public MainViewModel(SettingsStore settings, JournalService journal, ApiActivity api, Connections connections)
     {
         _settings = settings;
+        // The exobiology database (megabytes of JSON) is read on first use, which is the first look at a planet with
+        // biological signals: read it in the background now, while the journal is read, so that look does not wait.
+        _ = Task.Run(() => EdVektor.Journal.Exo.ExoDb.Instance);
         Connections = connections;
         Journal = journal;
         Api = api;
@@ -35,7 +38,36 @@ public sealed class MainViewModel : ObservableObject
         CurrentSystem = new CurrentSystemService(journal, connections.Lookup);
         ExplorationHistory = new ExplorationHistoryService(journal);
         Exobiology = new ExobiologyService(journal);
+        DiscoveryLog = new DiscoveryLogService(journal);
+        Market = new MarketService(journal, connections.Prices);
+        Boxels = new BoxelService(journal, Routes);
+        Travel = new TravelService(journal);
         SystemView = new SystemViewOption(settings);
+        // The voice engine. Nothing is loaded until something is spoken (or the Voice page warms it up).
+        Voice = new EdVektor.Voice.VoiceService(settings.Current.Voice, new EdVektor.Voice.ModelInstaller());
+        // With the voice on, KittenTTS is loaded in the background soon after start and kept ready to speak at once.
+        _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => Voice.KeepReadyAsync(), TaskScheduler.Default);
+        // Toasts and spoken alerts (System › Alerts), and what watches the system and the route for them.
+        Alerts = new AlertService(settings, Voice);
+        AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
+        // The in-game overlays. Their windows open once the main window is up (App), not here.
+        // Next jump and Route show the same data, each with its own layout.
+        var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
+        Overlays = new EdVektor.App.Overlays.OverlayManager(settings,
+        [
+            (EdVektor.App.Overlays.NextJumpOverlay.Definition, nextJump),
+            (EdVektor.App.Overlays.RouteOverlay.Definition, nextJump),
+            (EdVektor.App.Overlays.SystemScanOverlay.Definition, new EdVektor.App.Overlays.SystemScanOverlay(CurrentSystem)),
+            (EdVektor.App.Overlays.BiologyOverlay.Definition, new EdVektor.App.Overlays.BiologyOverlay(CurrentSystem, Journal)),
+            (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
+        ]);
+        Alerts.ToastEntry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.ToastOverlay.Key);
+        Alerts.ToastEntry.ShowAlways = () => Alerts.Settings.ShowWithoutGame;
+        Overlays.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EdVektor.App.Overlays.OverlayManager.IsEditing))
+                Alerts.Moving(Overlays.IsBeingMoved(Alerts.ToastEntry));
+        };
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
@@ -55,17 +87,35 @@ public sealed class MainViewModel : ObservableObject
         _currentGroup.IsActive = true;
         _currentGroup.LastItem = _current;
 
+        // Pages that follow the whole journal are made at once, so they fill in while the journal is read in the
+        // background and are ready when opened.
+        PageFor(Item(SectionId.Discoveries));
+        PageFor(Item(SectionId.Market));
+        PageFor(Item(SectionId.MarketData));
+
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
     }
 
     public JournalService Journal { get; }
 
+    /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (System › Alerts › Voice).</summary>
+    public EdVektor.Voice.VoiceService Voice { get; }
+
+    /// <summary>Toasts and spoken alerts: anything with something to tell hands an alert to <see cref="AlertService.Fire"/>.</summary>
+    public AlertService Alerts { get; }
+
+    /// <summary>Gives alerts for the current system and the route.</summary>
+    public AlertWatcher AlertWatcher { get; }
+
     /// <summary>How systems are drawn on Exploration and Body (Settings).</summary>
     public SystemViewOption SystemView { get; }
     public ApiActivity Api { get; }
     public Connections Connections { get; }
     public StatusBarViewModel StatusBar { get; }
+
+    /// <summary>The in-game overlays (System › HUD overlays).</summary>
+    public EdVektor.App.Overlays.OverlayManager Overlays { get; }
 
     /// <summary>The current route: the game's, or one another page hands over (<see cref="RouteService.Feed"/>).</summary>
     public RouteService Routes { get; }
@@ -76,8 +126,20 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Every system scanned, from the whole journal (Exploration › History).</summary>
     public ExplorationHistoryService ExplorationHistory { get; }
 
+    /// <summary>Sales, deaths and footfalls, from the whole journal (Commander › Discoveries).</summary>
+    public DiscoveryLogService DiscoveryLog { get; }
+
+    /// <summary>Markets you opened, the hold and your trades (Economy › Market).</summary>
+    public MarketService Market { get; }
+
     /// <summary>Exobiology and the codex, from the whole journal (Scanners › Exobiology).</summary>
     public ExobiologyService Exobiology { get; }
+
+    /// <summary>Your path through the galaxy, from the whole journal (Scanners › Galaxy map).</summary>
+    public TravelService Travel { get; }
+
+    /// <summary>Boxel systems the game has shown to exist (Scanners › Boxel).</summary>
+    public BoxelService Boxels { get; }
 
     /// <summary>Where the status bar is; saved with the settings and applied at once.</summary>
     public StatusBarPlacement StatusBarPlacement
@@ -315,6 +377,13 @@ public sealed class MainViewModel : ObservableObject
         SwitcherHighlight = SwitcherResults.FirstOrDefault();
     }
 
+    /// <summary>System › Alerts, on its Voice tab.</summary>
+    private void OpenVoiceSettings()
+    {
+        Navigate(SectionId.Alerts);
+        (PageFor(Item(SectionId.Alerts)) as AlertsViewModel)?.ShowVoiceTab();
+    }
+
     // ---- Helpers ----------------------------------------------------------------------------
 
     private NavItemViewModel Item(SectionId id) => _items.First(i => i.Section.Id == id);
@@ -332,9 +401,18 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory),
                 SectionId.Exobiology => new ExobiologyViewModel(Exobiology, CurrentSystem, _settings, OpenBody,
                     new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory)),
+                SectionId.Boxel => new BoxelViewModel(Connections, CurrentSystem, Routes, Boxels, ExplorationHistory, ShowCurrentRoute,
+                    () => Navigate(SectionId.Accounts), _settings),
+                SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
+                SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
+                SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts), Routes, ShowCurrentRoute),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
                 SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
+                SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
+                SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
+                SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays),
+                SectionId.Overlays => new OverlaysViewModel(Overlays),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };

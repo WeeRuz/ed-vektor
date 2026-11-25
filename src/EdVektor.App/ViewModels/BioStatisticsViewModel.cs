@@ -5,7 +5,7 @@ using EdVektor.Journal;
 namespace EdVektor.App.ViewModels;
 
 /// <summary>
-/// Exobiology › Statistics: what you have analysed, sold, lost and still hold, by genus, and which species of the
+/// Exobiology › Exo-Stats: what you have analysed, sold, lost and still hold, by genus, and which species of the
 /// galaxy you have collected.
 /// </summary>
 public sealed class BioStatisticsViewModel : ObservableObject

@@ -14,6 +14,17 @@ public static class Format
     public static string CreditsShort(long value) => Short(value) + " CR";
 
     /// <summary>"1.2k", "34.5M".</summary>
+    /// <summary>"just now", "5 min ago", "3 h ago", "2 days ago".</summary>
+    public static string Ago(DateTimeOffset when, DateTimeOffset? now = null)
+    {
+        var d = (now ?? DateTimeOffset.UtcNow) - when;
+        if (d < TimeSpan.FromMinutes(1)) return "just now";
+        if (d < TimeSpan.FromHours(1)) return $"{(int)d.TotalMinutes} min ago";
+        if (d < TimeSpan.FromDays(1)) return $"{(int)d.TotalHours} h ago";
+        var days = (int)d.TotalDays;
+        return days == 1 ? "1 day ago" : $"{days} days ago";
+    }
+
     public static string Count(long value) => value < 1000 ? value.ToString(Inv) : Short(value);
 
     public static string Bytes(long bytes) => bytes switch
