@@ -51,6 +51,12 @@ public sealed class OverlayItemSettings
     /// <summary>Its place in the overlay list, top first.</summary>
     public int Order { get; set; }
 
+    /// <summary>Where in the game it shows (GameMode names); null until chosen: the overlay's default.</summary>
+    public List<string>? Modes { get; set; }
+
+    /// <summary>Left out while it has nothing to show; null until chosen: the overlay's default.</summary>
+    public bool? HideWhenEmpty { get; set; }
+
     public double Scale { get; set; } = 1.0;
     public double Opacity { get; set; } = 1.0;
 

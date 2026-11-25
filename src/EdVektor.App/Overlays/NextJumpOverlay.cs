@@ -17,7 +17,9 @@ public sealed class NextJumpOverlay : ObservableObject
 
     public static readonly OverlayDefinition Definition = new(Key, "Next jump",
         "The next system on your route: its star, scoopable or not, the jump, who found it and whether you have been there.",
-        "next-jump.axaml", new Point(0.03, 0.30), IconKey: "Icon.Navigation");
+        "next-jump.axaml", new Point(0.03, 0.30), IconKey: "Icon.Navigation",
+        DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.GalaxyMap],
+        IsEmpty: d => ((NextJumpOverlay)d).HasNoNext);
 
     /// <summary>How many stars after the next one are shown as dots.</summary>
     public const int AheadCount = 8;
@@ -190,7 +192,9 @@ public static class RouteOverlay
 
     public static readonly OverlayDefinition Definition = new(Key, "Route",
         "The route you are on: jumps and light years left, the stars ahead (scoopable or not) and where it ends.",
-        "route.axaml", new Point(0.03, 0.45), IconKey: "Icon.Navigation");
+        "route.axaml", new Point(0.03, 0.45), IconKey: "Icon.Navigation",
+        DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.GalaxyMap],
+        IsEmpty: d => ((NextJumpOverlay)d).HasNoNext, HidesWhenEmpty: true);
 }
 
 /// <summary>One star further down the route, drawn as a small marker.</summary>

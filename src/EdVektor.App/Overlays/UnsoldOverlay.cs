@@ -18,7 +18,9 @@ public sealed class UnsoldOverlay : ObservableObject
 
     public static readonly OverlayDefinition Definition = new(Key, "Unsold data",
         "What the data you carry is worth, lost if your ship is destroyed before you sell it: the total, cartographic data and exobiology.",
-        "unsold.axaml", new Point(0.03, 0.85), IconKey: "Icon.Cartographic");
+        "unsold.axaml", new Point(0.03, 0.85), IconKey: "Icon.Cartographic",
+        DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.Docked, EdVektor.Journal.GameMode.StationMenu],
+        IsEmpty: d => ((UnsoldOverlay)d).HasNone, HidesWhenEmpty: true);
 
     private readonly JournalService _journal;
 

@@ -12,6 +12,7 @@ namespace EdVektor.Journal;
 /// <param name="ExobiologyValue">Value of unsold exobiology samples, with the first footfall bonus (x5) where it applies.</param>
 /// <param name="ExobiologySamples">Analysed samples not sold yet.</param>
 /// <param name="ExobiologyFirstFootfall">Samples from bodies nobody had set foot on before you.</param>
+/// <param name="InMainMenu">The game is in its main menu (its main-menu music played), or closed (Shutdown).</param>
 public sealed record CommanderStatus(
     string? Commander,
     long? Credits,
@@ -24,7 +25,8 @@ public sealed record CommanderStatus(
     int CartographicFirstMapped,
     long ExobiologyValue,
     int ExobiologySamples,
-    int ExobiologyFirstFootfall)
+    int ExobiologyFirstFootfall,
+    bool InMainMenu = false)
 {
     public static readonly CommanderStatus Empty = new(null, null, null, null, 0, 0, 0, 0, 0, 0, 0, 0);
 }
@@ -61,13 +63,14 @@ public sealed class CommanderTracker : IJournalObserver
     private long? _credits;
     private string? _system;
     private string? _ship;
+    private bool _mainMenu;
     private CommanderStatus? _snapshot = CommanderStatus.Empty;
 
     private static readonly HashSet<string> Watched = new(StringComparer.Ordinal)
     {
         "Commander", "LoadGame", "Location", "FSDJump", "CarrierJump", "Loadout", "ShipyardSwap",
         "Scan", "SAAScanComplete", "FSSAllBodiesFound", "SellExplorationData", "MultiSellExplorationData",
-        "ScanOrganic", "SellOrganicData", "Died",
+        "ScanOrganic", "SellOrganicData", "Died", "Music", "Shutdown",
         // Credit changes
         "MarketBuy", "MarketSell", "RedeemVoucher", "MissionCompleted", "RefuelAll", "RefuelPartial",
         "Repair", "RepairAll", "BuyAmmo", "RestockVehicle", "BuyDrones", "SellDrones", "ShipyardBuy",
@@ -96,10 +99,17 @@ public sealed class CommanderTracker : IJournalObserver
         _snapshot = null;
         switch (eventName)
         {
+            case "Music":
+                _mainMenu = Str(e, "MusicTrack") == "MainMenu";
+                break;
+            case "Shutdown":
+                _mainMenu = true;
+                break;
             case "Commander":
                 _commander = Str(e, "Name") ?? _commander;
                 break;
             case "LoadGame":
+                _mainMenu = false;
                 _commander = Str(e, "Commander") ?? _commander;
                 _credits = Long(e, "Credits") ?? _credits;
                 _ship = Str(e, "ShipName") is { Length: > 0 } name ? name : Str(e, "Ship_Localised") ?? Str(e, "Ship") ?? _ship;
@@ -262,7 +272,7 @@ public sealed class CommanderTracker : IJournalObserver
 
         return new CommanderStatus(_commander, _credits, _system, _ship,
             carto, count, _bodies.Count, firstDiscovered, firstMapped,
-            _samples.Sum(s => s.Value), _samples.Count, _samples.Count(s => s.FirstFootfall));
+            _samples.Sum(s => s.Value), _samples.Count, _samples.Count(s => s.FirstFootfall), _mainMenu);
     }
 
     private void Add(long? amount)

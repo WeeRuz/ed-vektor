@@ -14,5 +14,7 @@ public static class SamplingOverlay
 
     public static readonly OverlayDefinition Definition = new(Key, "Sampling",
         "The plant you are sampling: samples taken, how far you are from the earlier ones against the colony range, and a radar.",
-        "sampling.axaml", new Point(0.03, 0.70), IconKey: "Icon.Exobiology");
+        "sampling.axaml", new Point(0.03, 0.70), IconKey: "Icon.Exobiology",
+        DefaultModes: [EdVektor.Journal.GameMode.Planet],
+        IsEmpty: d => ((ViewModels.SamplingViewModel)d).HasNoSample, HidesWhenEmpty: true);
 }
