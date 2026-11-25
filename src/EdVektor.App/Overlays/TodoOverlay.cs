@@ -13,5 +13,7 @@ public static class TodoOverlay
 
     public static readonly OverlayDefinition Definition = new(Key, "To-do",
         "What is left to do in the system: planets to map and biology to sample, with what each is still worth and a rough trip time.",
-        "todo.axaml", new Point(0.03, 0.80), IconKey: "Icon.Exploration");
+        "todo.axaml", new Point(0.03, 0.80), IconKey: "Icon.Exploration",
+        DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.Planet, EdVektor.Journal.GameMode.SystemMap, EdVektor.Journal.GameMode.Fss],
+        IsEmpty: d => ((ViewModels.TodoViewModel)d).HasNoShown, HidesWhenEmpty: true);
 }

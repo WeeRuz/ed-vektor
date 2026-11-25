@@ -16,7 +16,9 @@ public sealed class SystemScanOverlay : ObservableObject
 
     public static readonly OverlayDefinition Definition = new(Key, "System scan",
         "The system you are in: whether you have honked, and how many of its bodies you have scanned.",
-        "system-scan.axaml", new Point(0.03, 0.55), IconKey: "Icon.Exploration");
+        "system-scan.axaml", new Point(0.03, 0.55), IconKey: "Icon.Exploration",
+        DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.SystemMap, EdVektor.Journal.GameMode.Fss],
+        IsEmpty: d => ((SystemScanOverlay)d).HasNoSystem);
 
     private readonly CurrentSystemService _system;
 

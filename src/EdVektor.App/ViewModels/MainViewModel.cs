@@ -67,6 +67,9 @@ public sealed class MainViewModel : ObservableObject
             (EdVektor.App.Overlays.UnsoldOverlay.Definition, new EdVektor.App.Overlays.UnsoldOverlay(Journal)),
             (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
         ]);
+        // Where you are in the game decides which overlays show (HUD overlays › Contextual settings).
+        Overlays.Mode = Journal.Mode;
+        Journal.ModeChanged += () => Overlays.Mode = Journal.Mode;
         Alerts.ToastEntry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.ToastOverlay.Key);
         Alerts.ToastEntry.ShowAlways = () => Alerts.Settings.ShowWithoutGame;
         Overlays.PropertyChanged += (_, e) =>
@@ -425,7 +428,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
                 SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays),
-                SectionId.Overlays => new OverlaysViewModel(Overlays),
+                SectionId.Overlays => new OverlaysViewModel(Overlays, _settings),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };
