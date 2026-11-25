@@ -76,7 +76,8 @@
             <DataTemplate DataType="j:JournalEntry">
               <Grid ColumnDefinitions="170,230,*">
                 <TextBlock Classes="faint" Text="{Binding Timestamp.LocalDateTime, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" />
-                <TextBlock Grid.Column="1" Foreground="{StaticResource AccentSoftBrush}" Text="{Binding Event}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" HorizontalAlignment="Left" Foreground="{StaticResource AccentSoftBrush}" Text="{Binding Event}" TextTrimming="CharacterEllipsis"
+                           ui:Copy.OnClick="True" ui:Copy.Format="{}{{{0}}}" ToolTip.Tip="Click to copy as {Event}, for an own alert's When" />
                 <Panel Grid.Column="2">
                   <TextBlock Text="{Binding Activity}" TextTrimming="CharacterEllipsis"
                              IsVisible="{Binding $parent[ListBox].((vm:LogbookViewModel)DataContext).ShowActivity}" />
@@ -92,7 +93,8 @@
         <Border Grid.Column="1" Classes="card" Width="440" Margin="16,0,0,0" Padding="18" IsVisible="{Binding HasSelection}">
           <Grid RowDefinitions="Auto,Auto,*">
             <Grid ColumnDefinitions="*,Auto,Auto">
-              <TextBlock Classes="headline" VerticalAlignment="Center" Text="{Binding Selected.Event}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="headline" HorizontalAlignment="Left" VerticalAlignment="Center" Text="{Binding Selected.Event}" TextTrimming="CharacterEllipsis"
+                         ui:Copy.OnClick="True" ui:Copy.Format="{}{{{0}}}" ToolTip.Tip="Click to copy as {Event}, for an own alert's When" />
               <Button Grid.Column="1" Classes="flat small" x:Name="CopyJsonButton" ToolTip.Tip="Copy the JSON">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <ui:Glyph Data="{StaticResource Icon.Copy}" Width="14" Height="14" />

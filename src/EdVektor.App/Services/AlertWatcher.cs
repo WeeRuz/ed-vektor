@@ -14,6 +14,7 @@ public sealed class AlertWatcher
     private readonly AlertService _alerts;
     private readonly CurrentSystemService _system;
     private readonly RouteService _routes;
+    private readonly JournalService _journal;
     private readonly ExplorationAlerts _exploration = new();
     private readonly RouteAlerts _route = new();
     private bool _systemSeeded;
@@ -24,6 +25,9 @@ public sealed class AlertWatcher
         _alerts = alerts;
         _system = system;
         _routes = routes;
+        _journal = journal;
+        // Own alerts: after the current system has taken the same lines in (it listens first), so the body is known.
+        journal.LiveEntries += CustomEntries;
         // The history was read (again): what it holds is old news.
         journal.HistoryLoaded += _ =>
         {
@@ -73,5 +77,88 @@ public sealed class AlertWatcher
         var row = new RouteStopRow(next, 1, null, false, true, true, true, _routes);
         if (row.Edsm is null || row.IsSpanshPending) return; // wait for both answers
         if (_route.Lookup(next.Name, row.IsUnknownToBoth, row.IsEdsmMissingBodies, DateTimeOffset.Now) is { } a) _alerts.Fire(a);
+    }
+
+    // ---- Own alerts (System › Alerts › Make your own alert) ----
+
+    private void CustomEntries(IReadOnlyList<JournalEntry> entries)
+    {
+        var defs = _alerts.Settings.Custom;
+        if (defs.Count == 0 || !_alerts.Settings.Enabled) return;
+        foreach (var entry in entries)
+        {
+            var wanted = defs.Where(d => d.Events.Contains(entry.Event, StringComparer.OrdinalIgnoreCase)
+                                         && _alerts.Settings.Wants(d.Kind)).ToList();
+            if (wanted.Count == 0) continue;
+            if (Context(entry) is not { } c) continue;
+            foreach (var d in wanted)
+                if (CustomTemplate.Evaluate(d, c) is { } a) _alerts.Fire(a);
+        }
+    }
+
+    /// <summary>What an own alert's variables read for <paramref name="entry"/>; null when the line can't be read.</summary>
+    public AlertContext? Context(JournalEntry entry)
+    {
+        if (JournalFiles.ReadLine(entry) is not { } line) return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(line);
+            return new AlertContext(entry.Event, entry.Timestamp, doc.RootElement.Clone(), _system.Current, Facts());
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The newest journal line of one of <paramref name="events"/> (the builder's preview fills the line in from it);
+    /// null when the journal has none.
+    /// </summary>
+    public AlertContext? Latest(IReadOnlyList<string> events)
+    {
+        if (events.Count == 0) return null;
+        var all = _journal.Entries;
+        for (var i = all.Count - 1; i >= 0; i--)
+            if (events.Contains(all[i].Event, StringComparer.OrdinalIgnoreCase))
+                return Context(all[i]);
+        return null;
+    }
+
+    /// <summary>The commander, the ship and the route as the app knows them now.</summary>
+    public AlertFacts Facts()
+    {
+        var cmdr = _journal.Commander;
+        var next = Next;
+        var remaining = _routes.IsReady ? _routes.Remaining : [];
+        double? ly = null;
+        if (remaining.Count > 0)
+        {
+            double total = 0;
+            var stops = _routes.Active.Stops;
+            var previous = _routes.CurrentIndex >= 0 && _routes.CurrentIndex < stops.Count ? stops[_routes.CurrentIndex] : null;
+            foreach (var stop in remaining)
+            {
+                if (previous?.DistanceTo(stop) is { } d) total += d;
+                previous = stop;
+            }
+            ly = total > 0 ? total : null;
+        }
+        return new AlertFacts
+        {
+            Commander = cmdr.Commander,
+            Credits = cmdr.Credits,
+            Ship = cmdr.Ship,
+            UnsoldCartographic = cmdr.CartographicValue,
+            UnsoldExobiology = cmdr.ExobiologyValue,
+            UnsoldSamples = cmdr.ExobiologySamples,
+            NextSystem = next?.Name,
+            NextStar = next?.StarClass is { Length: > 0 } c ? c : next?.IsNeutron == true ? "N" : null,
+            NextScoopable = next is null || (next.StarClass is not { Length: > 0 } && next.Hints is null) ? null : next.IsScoopable,
+            JumpsLeft = _routes.IsReady && !_routes.Active.IsEmpty ? remaining.Count : null,
+            Destination = _routes.IsReady && !_routes.Active.IsEmpty && !_routes.IsLoop ? _routes.Active.Stops[^1].Name : null,
+            LightYearsLeft = ly,
+            HighValue = SystemViewOption.HighValueAt,
+        };
     }
 }

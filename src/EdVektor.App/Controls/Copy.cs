@@ -21,6 +21,16 @@ public static class Copy
     public static readonly AttachedProperty<bool> OnClickProperty =
         AvaloniaProperty.RegisterAttached<TextBlock, bool>("OnClick", typeof(Copy));
 
+    /// <summary>
+    /// Copies the text put into this format instead, e.g. <c>{}{{{0}}}</c> copies "{FSDJump}" (Logbook's event names,
+    /// for own alerts). The click still selects the row it is in.
+    /// </summary>
+    public static readonly AttachedProperty<string?> FormatProperty =
+        AvaloniaProperty.RegisterAttached<TextBlock, string?>("Format", typeof(Copy));
+
+    public static string? GetFormat(TextBlock t) => t.GetValue(FormatProperty);
+    public static void SetFormat(TextBlock t, string? value) => t.SetValue(FormatProperty, value);
+
     static Copy() => OnClickProperty.Changed.AddClassHandler<TextBlock>(OnChanged);
 
     public static bool GetOnClick(TextBlock t) => t.GetValue(OnClickProperty);
@@ -45,9 +55,10 @@ public static class Copy
     private static async void OnPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is not TextBlock t || !e.GetCurrentPoint(t).Properties.IsLeftButtonPressed) return;
-        e.Handled = true;
+        var format = GetFormat(t);
+        if (format is null) e.Handled = true;
         if (string.IsNullOrWhiteSpace(t.Text) || TopLevel.GetTopLevel(t)?.Clipboard is not { } clipboard) return;
-        await clipboard.SetTextAsync(t.Text.Trim());
+        await clipboard.SetTextAsync(format is null ? t.Text.Trim() : string.Format(format, t.Text.Trim()));
         Flash(t);
     }
 
