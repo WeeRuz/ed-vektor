@@ -10,7 +10,7 @@
     FssShort                                "HONK FIRST", "3 LEFT IN FSS", "FSS DONE"
     SummaryText                             "4 bodies · about 38.2M CR left to earn"
     Shown (list), HasNoShown, EmptyText     the first 8 tasks, or "Nothing left to do here"
-      Row.ShortName, DistanceText           "A 3", "1,204 ls"
+      Row.ShortName, Row.IsHighValue, DistanceText           "A 3", "1,204 ls"
       IsMap, HasBio, BioText                MAP, "BIO 1/3"
       WorthText, TravelText                 "12.4M CR", "~2 min"
     MoreText, HasMore                       "+3 more"
@@ -38,6 +38,9 @@
     </Style>
     <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
     <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+
+    <!-- A high value body (Settings › High value bodies): its name in gold, as everywhere in the app -->
+    <Style Selector="TextBlock.todoName.high"><Setter Property="Foreground" Value="{DynamicResource GoldBrush}" /></Style>
 
     <!-- MAP and BIO tags -->
     <Style Selector="Border.todoTag">
@@ -73,7 +76,7 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate>
           <Grid ColumnDefinitions="54,Auto,*,Auto,52">
-            <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Row.ShortName}" />
+            <TextBlock Classes="todoName" Classes.high="{Binding Row.IsHighValue}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Row.ShortName}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
               <Border Classes="todoTag map" IsVisible="{Binding IsMap}"><TextBlock Text="MAP" /></Border>
               <Border Classes="todoTag bio" IsVisible="{Binding HasBio}"><TextBlock Text="{Binding BioText}" /></Border>
