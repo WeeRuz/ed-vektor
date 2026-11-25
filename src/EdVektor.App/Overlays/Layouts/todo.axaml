@@ -39,7 +39,7 @@
     <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
     <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
 
-    <!-- A high value body (Settings › High value bodies): its name in gold, as everywhere in the app -->
+    <!-- A high value body (Settings › High value bodies): its name and value in gold, as everywhere in the app -->
     <Style Selector="TextBlock.todoName.high"><Setter Property="Foreground" Value="{DynamicResource GoldBrush}" /></Style>
 
     <!-- MAP and BIO tags -->
@@ -81,7 +81,7 @@
               <Border Classes="todoTag map" IsVisible="{Binding IsMap}"><TextBlock Text="MAP" /></Border>
               <Border Classes="todoTag bio" IsVisible="{Binding HasBio}"><TextBlock Text="{Binding BioText}" /></Border>
             </StackPanel>
-            <TextBlock Grid.Column="3" Classes="mono" Margin="8,0,0,0" Text="{Binding WorthText}" />
+            <TextBlock Grid.Column="3" Classes="mono todoName" Classes.high="{Binding Row.IsHighValue}" Margin="8,0,0,0" Text="{Binding WorthText}" />
             <TextBlock Grid.Column="4" Classes="mono dim" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding TravelText}" />
           </Grid>
         </DataTemplate>
