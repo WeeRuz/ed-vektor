@@ -5,16 +5,31 @@ using EdVektor.App.Overlays;
 namespace EdVektor.App.ViewModels;
 
 /// <summary>
-/// System › HUD overlays: overlays on or off, only with the game in front, moving them, and for each overlay its
-/// switch, size, opacity, place, layout file and a live preview.
+/// System › HUD overlays. Tabs: Overlay settings (overlays on or off, only with the game in front, moving them, and
+/// for each overlay its switch, size, opacity, place, layout file and a live preview) and Contextual settings (where
+/// in the game each overlay shows, and whether it hides while it has nothing to show).
 /// </summary>
-public sealed class OverlaysViewModel : ObservableObject
+public sealed class OverlaysViewModel : ObservableObject, IPageTabs
 {
-    private readonly OverlayManager _manager;
+    public const string SettingsTab = "settings", ContextTab = "contextual";
 
-    public OverlaysViewModel(OverlayManager manager)
+    private readonly OverlayManager _manager;
+    private readonly Services.SettingsStore? _store;
+    private PageTabViewModel _tab;
+
+    public OverlaysViewModel(OverlayManager manager, Services.SettingsStore? store = null)
     {
         _manager = manager;
+        _store = store;
+        Tabs =
+        [
+            new(SettingsTab, "Overlay settings", "Overlays on or off, their place, size and look.", Select),
+            new(ContextTab, "Contextual settings", "Where in the game each overlay shows.", Select),
+        ];
+        var saved = store?.Current.SectionPages.GetValueOrDefault(nameof(Navigation.SectionId.Overlays));
+        _tab = Tabs.FirstOrDefault(t => t.Key == saved) ?? Tabs[0];
+        _tab.IsSelected = true;
+        Context = new OverlayContextViewModel(manager);
         // The toasts have their own page (System › Alerts › Toasts).
         Items = [.. manager.Entries.Where(e => e.Definition.Key != ToastOverlay.Key).Select(e => new OverlayItemViewModel(e, manager))];
         List = new OverlayListViewModel(manager);
@@ -46,8 +61,26 @@ public sealed class OverlaysViewModel : ObservableObject
         };
     }
 
+    public IReadOnlyList<PageTabViewModel> Tabs { get; }
+    public bool IsSettingsTab => _tab.Key == SettingsTab;
+    public bool IsContextTab => _tab.Key == ContextTab;
+
+    private void Select(PageTabViewModel tab)
+    {
+        if (tab == _tab) return;
+        _tab.IsSelected = false;
+        _tab = tab;
+        tab.IsSelected = true;
+        OnPropertyChanged(nameof(IsSettingsTab));
+        OnPropertyChanged(nameof(IsContextTab));
+        if (_store is null) return;
+        _store.Current.SectionPages[nameof(Navigation.SectionId.Overlays)] = tab.Key;
+        _store.Save();
+    }
+
     public IReadOnlyList<OverlayItemViewModel> Items { get; }
     public OverlayListViewModel List { get; }
+    public OverlayContextViewModel Context { get; }
 
     public bool Enabled { get => _manager.Enabled; set => _manager.Enabled = value; }
     public bool OnlyWithGame { get => _manager.OnlyWithGame; set => _manager.OnlyWithGame = value; }
@@ -237,7 +270,7 @@ public sealed class OverlayListViewModel : ObservableObject
     public string MoveText => _manager.IsEditing ? "Done moving" : "Move the list";
 
     /// <summary>The list as it looks in the game: the overlays in it that are on, one under the other.</summary>
-    public Control? Preview => _preview ??= _manager.List.BuildPanel();
+    public Control? Preview => _preview ??= _manager.List.BuildPanel(all: true);
 
     public RelayCommand ResetPlaceCommand { get; }
     public RelayCommand MoveCommand { get; }
@@ -282,4 +315,120 @@ public sealed class OverlayListRow
     public RelayCommand UpCommand { get; }
     public RelayCommand DownCommand { get; }
     public RelayCommand TakeOutCommand { get; }
+}
+
+/// <summary>
+/// System › HUD overlays › Contextual settings: a row per overlay with a switch for every place or screen the game
+/// tells the app it is on (Status.json), and whether it hides while it has nothing to show. Where you are now is lit.
+/// </summary>
+public sealed class OverlayContextViewModel : ObservableObject
+{
+    private readonly OverlayManager _manager;
+
+    public OverlayContextViewModel(OverlayManager manager)
+    {
+        _manager = manager;
+        Modes = [.. EdVektor.Journal.GameModes.All.Select(m => new OverlayModeHeader(m, manager))];
+        Rows = [.. manager.Entries.Where(e => e.Definition.IsContextual).Select(e => new OverlayContextRow(e, manager))];
+        ResetAllCommand = new RelayCommand(() =>
+        {
+            foreach (var e in manager.Entries) e.ResetContext();
+        });
+        manager.ContextChanged += Refresh;
+        manager.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OverlayManager.Mode)) Refresh();
+        };
+    }
+
+    public IReadOnlyList<OverlayModeHeader> Modes { get; }
+    public IReadOnlyList<OverlayContextRow> Rows { get; }
+    public RelayCommand ResetAllCommand { get; }
+
+    /// <summary>"Supercruise", or why it is not known.</summary>
+    public string ModeText => _manager.ModeText;
+    public bool IsModeKnown => _manager.Mode is not null;
+
+    private void Refresh()
+    {
+        OnPropertyChanged(nameof(ModeText));
+        OnPropertyChanged(nameof(IsModeKnown));
+        foreach (var m in Modes) m.Refresh();
+        foreach (var r in Rows) r.Refresh();
+    }
+}
+
+/// <summary>A column: one place or screen in the game.</summary>
+public sealed class OverlayModeHeader(EdVektor.Journal.GameMode mode, OverlayManager manager) : ObservableObject
+{
+    public EdVektor.Journal.GameMode Mode => mode;
+    public string Label => EdVektor.Journal.GameModes.Label(mode);
+
+    /// <summary>You are here now.</summary>
+    public bool IsCurrent => manager.Mode == mode;
+
+    internal void Refresh() => OnPropertyChanged(nameof(IsCurrent));
+}
+
+/// <summary>One overlay's row: a switch per place or screen, and Hide when empty.</summary>
+public sealed class OverlayContextRow : ObservableObject
+{
+    private readonly OverlayEntry _entry;
+    private readonly OverlayManager _manager;
+
+    public OverlayContextRow(OverlayEntry entry, OverlayManager manager)
+    {
+        _entry = entry;
+        _manager = manager;
+        Cells = [.. EdVektor.Journal.GameModes.All.Select(m => new OverlayContextCell(entry, m, manager))];
+        ResetCommand = new RelayCommand(entry.ResetContext);
+    }
+
+    public string Title => _entry.Definition.Title;
+    public Avalonia.Media.Geometry? Icon =>
+        Avalonia.Application.Current?.TryGetResource(_entry.Definition.IconKey, null, out var g) == true ? g as Avalonia.Media.Geometry : null;
+
+    public IReadOnlyList<OverlayContextCell> Cells { get; }
+
+    public bool CanHideWhenEmpty => _entry.CanHideWhenEmpty;
+    public bool HideWhenEmpty { get => _entry.HidesWhenEmpty; set => _entry.HidesWhenEmpty = value; }
+
+    /// <summary>Switched off on Overlay settings: the switches here wait until it is on.</summary>
+    public bool IsOff => !_entry.Settings.Enabled;
+    public double RowOpacity => IsOff ? 0.45 : 1;
+
+    /// <summary>"Showing now", "Hidden here", "Nothing to show", "Off".</summary>
+    public string NowText =>
+        IsOff ? "Off"
+        : _manager.Mode is { } m && !_entry.ShowsIn(m) ? "Hidden here"
+        : _entry.HidesWhenEmpty && _entry.IsEmpty ? "Nothing to show"
+        : _manager.Mode is null ? "Game not running"
+        : "Showing now";
+
+    public bool IsShowingNow => NowText == "Showing now";
+
+    public RelayCommand ResetCommand { get; }
+
+    internal void Refresh()
+    {
+        foreach (var c in Cells) c.Refresh();
+        foreach (var n in new[] { nameof(HideWhenEmpty), nameof(IsOff), nameof(RowOpacity), nameof(NowText), nameof(IsShowingNow) }) OnPropertyChanged(n);
+    }
+}
+
+/// <summary>One switch: the overlay shows in this place or screen.</summary>
+public sealed class OverlayContextCell(OverlayEntry entry, EdVektor.Journal.GameMode mode, OverlayManager manager) : ObservableObject
+{
+    public bool IsOn { get => entry.ShowsIn(mode); set => entry.SetShowsIn(mode, value); }
+
+    /// <summary>You are here now: the column is lit.</summary>
+    public bool IsCurrent => manager.Mode == mode;
+
+    public string Tip => $"{entry.Definition.Title} in {EdVektor.Journal.GameModes.Label(mode)}";
+
+    internal void Refresh()
+    {
+        OnPropertyChanged(nameof(IsOn));
+        OnPropertyChanged(nameof(IsCurrent));
+    }
 }
