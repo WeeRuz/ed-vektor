@@ -14,7 +14,7 @@ namespace EdVektor.App.Overlays;
 /// </summary>
 public sealed class OverlayWindow : Window
 {
-    private readonly OverlayEntry _entry;
+    private readonly IOverlayHost _entry;
     private readonly LayoutTransformControl _scaler = new();
     private readonly ContentControl _host = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Border _frame;
@@ -25,10 +25,10 @@ public sealed class OverlayWindow : Window
     private bool _editing;
     private bool _shown = true;
 
-    public OverlayWindow(OverlayEntry entry)
+    public OverlayWindow(IOverlayHost entry)
     {
         _entry = entry;
-        Title = "ED Vektor overlay: " + entry.Definition.Title;
+        Title = "ED Vektor overlay: " + entry.Title;
         WindowDecorations = WindowDecorations.None;
         Background = Brushes.Transparent;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
@@ -39,7 +39,7 @@ public sealed class OverlayWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.Manual;
 
-        _tagText = new TextBlock { FontSize = 11, Text = entry.Definition.Title.ToUpperInvariant() + "  ·  drag to move, wheel to resize" };
+        _tagText = new TextBlock { FontSize = 11, Text = entry.Title.ToUpperInvariant() + "  ·  drag to move, wheel to resize" };
         _tagText.Bind(TextBlock.FontFamilyProperty, this.GetResourceObservable("LabelFont"));
         _tagText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("OnAccentBrush"));
         // Inside the overlay's own area (top-left, over its content), so moving it never makes the window taller.
@@ -67,11 +67,7 @@ public sealed class OverlayWindow : Window
     /// <summary>Builds the overlay's content again from its layout (after the layout file changed).</summary>
     public void Rebuild()
     {
-        if (_entry.Layout.Build() is { } content)
-        {
-            content.DataContext = _entry.Data;
-            _host.Content = content;
-        }
+        if (_entry.Build() is { } content) _host.Content = content;
     }
 
     /// <summary>Size and opacity from the settings.</summary>
@@ -93,7 +89,7 @@ public sealed class OverlayWindow : Window
         }
         SetEditing(_editing);
         SetShown(_shown);
-        if (_entry.Definition.SnapToEdge)
+        if (_entry.SnapToEdge)
         {
             // Its size is known once laid out; a new size (bigger, more toasts) keeps it flush against its edge.
             Dispatcher.UIThread.Post(_entry.Snap, DispatcherPriority.Loaded);
@@ -114,7 +110,7 @@ public sealed class OverlayWindow : Window
             var size = new PixelSize(r.Right - r.Left, r.Bottom - r.Top);
             // Only edge overlays are held while dragged; the 5 px grid is applied when the mouse is let go
             // (snapping on the way made the window lag behind the mouse, Linus 2026-11-24).
-            if (!_entry.Definition.SnapToEdge) return IntPtr.Zero;
+            if (!_entry.SnapToEdge) return IntPtr.Zero;
             var centre = new PixelPoint(r.Left + size.Width / 2, r.Top + size.Height / 2);
             if ((Screens.ScreenFromPoint(centre) ?? Screens.Primary) is { } screen)
             {
@@ -127,7 +123,7 @@ public sealed class OverlayWindow : Window
                 return new IntPtr(1);
             }
         }
-        else if (msg == WM_EXITSIZEMOVE && _entry.Definition.SnapToEdge)
+        else if (msg == WM_EXITSIZEMOVE && _editing)
         {
             Dispatcher.UIThread.Post(SnapToGrid);
         }
@@ -137,13 +133,21 @@ public sealed class OverlayWindow : Window
     /// <summary>Overlays move in steps of this many screen pixels (Linus 2026-11-24), so they line up easily.</summary>
     public const int GridStep = 5;
 
-    /// <summary>The drag ended: onto the 5 px grid, then (edge overlays) flush against the nearest edge.</summary>
+    /// <summary>
+    /// The drag ended: onto the 5 px grid, then (edge overlays) flush against the nearest edge, and an overlay dropped
+    /// on the overlay list goes into it.
+    /// </summary>
     private void SnapToGrid()
     {
         var grid = Grid(Position);
         if (grid != Position) Position = grid;
         _entry.Snap();
+        _entry.Dropped(this);
     }
+
+    /// <summary>This window's place and size in screen pixels.</summary>
+    internal PixelRect ScreenRect =>
+        new(Position, new PixelSize((int)Math.Ceiling(Bounds.Width * RenderScaling), (int)Math.Ceiling(Bounds.Height * RenderScaling)));
 
     internal static PixelPoint Grid(PixelPoint p) =>
         new((int)Math.Round(p.X / (double)GridStep) * GridStep, (int)Math.Round(p.Y / (double)GridStep) * GridStep);
@@ -233,7 +237,7 @@ public sealed class OverlayWindow : Window
         if (_dragFrom is not { } from) return;
         var now = this.PointToScreen(e.GetPosition(this));
         Position = Grid(new PixelPoint(_dragStart.X + now.X - from.X, _dragStart.Y + now.Y - from.Y));
-        if (_entry.Definition.SnapToEdge && _entry.SnapPlace(this) is { } snap) Position = snap;
+        if (_entry.SnapToEdge && _entry.SnapPlace(this) is { } snap) Position = snap;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
