@@ -1,0 +1,68 @@
+<!--
+  ED Vektor overlay: Unsold data.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, GoldBrush,
+  EliteOrangeBrush, TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}):
+    HasAny / HasNone                        anything unsold at all
+    TotalText                               "≈ 60.6M CR", both kinds together
+    HasCarto, CartoText, CartoDetail        cartographic data: "≈ 48.2M CR", "7 systems · 42 bodies · 12 first discovered"
+    HasExo, ExoText, ExoDetail              exobiology: "≈ 12.4M CR", "3 species · 1 first footfall (×5)"
+  The values are estimates; a first discovery or first footfall bonus is lost if someone else sells first.
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,10"
+        Background="#D90A0E13"
+        BorderBrush="#663DD9EB"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="6">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="UNSOLD DATA" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource WarnBrush}" Text="LOST IF YOU DIE" IsVisible="{Binding HasAny}" />
+    </Grid>
+
+    <TextBlock Classes="dim" Text="Nothing unsold" IsVisible="{Binding HasNone}" />
+
+    <!-- The total, big -->
+    <TextBlock Classes="mono" FontSize="22" Text="{Binding TotalText}" IsVisible="{Binding HasAny}" />
+
+    <!-- Each kind: what it is worth, and what it holds -->
+    <StackPanel Spacing="1" IsVisible="{Binding HasCarto}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock FontWeight="SemiBold" Text="Exploration" />
+        <TextBlock Grid.Column="1" Classes="mono" Text="{Binding CartoText}" />
+      </Grid>
+      <TextBlock Classes="dim" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding CartoDetail}" />
+    </StackPanel>
+    <StackPanel Spacing="1" IsVisible="{Binding HasExo}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock FontWeight="SemiBold" Text="Exobiology" />
+        <TextBlock Grid.Column="1" Classes="mono" Text="{Binding ExoText}" />
+      </Grid>
+      <TextBlock Classes="dim" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding ExoDetail}" />
+    </StackPanel>
+  </StackPanel>
+</Border>
