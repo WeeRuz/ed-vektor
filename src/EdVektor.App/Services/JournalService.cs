@@ -93,6 +93,7 @@ public sealed class JournalService : ObservableObject, IDisposable
             var history = reader.ReadNew(token);
             ApplyStatusFile(folder, tracker);
             var status = tracker.Snapshot;
+            var target = StatusFile.ReadTarget(folder);
             Post(token, () =>
             {
                 FileCount = reader.FileCount;
@@ -101,6 +102,7 @@ public sealed class JournalService : ObservableObject, IDisposable
                 _lastLive = history.Count > 0 ? history[^1].Timestamp : default;
                 _entries.AddRange(history);
                 Commander = status;
+                SetTarget(target);
                 UpdateState(reader.FileCount);
                 HistoryLoaded?.Invoke(history);
             });
@@ -112,10 +114,12 @@ public sealed class JournalService : ObservableObject, IDisposable
                 var files = reader.FileCount;
                 ApplyStatusFile(folder, tracker);
                 var now = tracker.Snapshot;
+                var aim = StatusFile.ReadTarget(folder);
                 Post(token, () =>
                 {
                     FileCount = files;
                     Commander = now;
+                    SetTarget(aim);
                     if (fresh.Count > 0)
                     {
                         _lastLive = DateTimeOffset.UtcNow;
@@ -137,6 +141,20 @@ public sealed class JournalService : ObservableObject, IDisposable
             Console.Error.WriteLine($"Journal reading stopped: {ex}");
             Post(token, () => State = JournalState.NotFound);
         }
+    }
+
+    /// <summary>What you have targeted in the game, and the body you are near (Status.json, while the game runs).</summary>
+    public GameTarget Target { get; private set; } = GameTarget.None;
+
+    /// <summary>The target or the body you are near changed. On the UI thread.</summary>
+    public event Action? TargetChanged;
+
+    private void SetTarget(GameTarget? target)
+    {
+        // Unreadable now (the game was rewriting it): keep what it said last.
+        if (target is null || target == Target) return;
+        Target = target;
+        TargetChanged?.Invoke();
     }
 
     /// <summary>Status.json holds the live credit balance while the game runs.</summary>
