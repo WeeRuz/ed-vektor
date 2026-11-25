@@ -91,6 +91,30 @@
         </StackPanel>
       </Border>
 
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Body}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Notable bodies" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Which bodies the Notable bodies overlay lists. High value uses the limit above." />
+          <UniformGrid Columns="2" Margin="0,2,0,0">
+            <CheckBox IsChecked="{Binding Notable.HighValue}" Content="High value" />
+            <CheckBox IsChecked="{Binding Notable.BioSignals}" Content="Biological signals" />
+            <CheckBox IsChecked="{Binding Notable.EarthLike}" Content="Earth-like worlds" />
+            <CheckBox IsChecked="{Binding Notable.WaterWorld}" Content="Water worlds" />
+            <CheckBox IsChecked="{Binding Notable.AmmoniaWorld}" Content="Ammonia worlds" />
+            <CheckBox IsChecked="{Binding Notable.Terraformable}" Content="Terraformable" />
+            <CheckBox IsChecked="{Binding Notable.GasGiantLife}" Content="Gas giants with life" />
+            <CheckBox IsChecked="{Binding Notable.BlackHole}" Content="Black holes" />
+            <CheckBox IsChecked="{Binding Notable.NeutronStar}" Content="Neutron stars" />
+            <CheckBox IsChecked="{Binding Notable.WhiteDwarf}" Content="White dwarfs" />
+            <CheckBox IsChecked="{Binding Notable.WolfRayet}" Content="Wolf-Rayet stars" />
+          </UniformGrid>
+        </StackPanel>
+      </Border>
+
       <Border Classes="card" ui:CardColumns.Column="0">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
