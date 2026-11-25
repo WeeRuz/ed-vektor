@@ -44,6 +44,18 @@
     <Style Selector="Border.chip.inject TextBlock">
       <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
     </Style>
+    <Style Selector="Border.chip.buy">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.buy TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.sell">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip.sell TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
     <Style Selector="Border.chip.boost">
       <Setter Property="Background" Value="#1A7AA7FF" />
     </Style>
@@ -807,9 +819,15 @@
                 <TextBlock Classes="caption" Foreground="{StaticResource GoodBrush}" Text="{Binding CopiedText}" />
               </StackPanel>
             </StackPanel>
-            <Button Grid.Column="2" Classes="outline small" IsVisible="{Binding IsFedRoute}"
-                    Command="{Binding BackToGameRouteCommand}" Content="{Binding BackText}"
-                    ToolTip.Tip="Show the route plotted in the game's galaxy map again" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsFedRoute}">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                          ToolTip.Tip="Go round: a stop you reach goes back on the end of the list">
+                <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="Loop" />
+                <ToggleButton Classes="switch" IsChecked="{Binding Loop}" />
+              </StackPanel>
+              <Button Classes="outline small" Command="{Binding BackToGameRouteCommand}" Content="{Binding BackText}"
+                      ToolTip.Tip="Show the route plotted in the game's galaxy map again" />
+            </StackPanel>
           </Grid>
 
           <!-- No route plotted -->
@@ -828,7 +846,7 @@
               <TextBlock Classes="stat" Text="{Binding HereText}" />
             </StackPanel>
             <StackPanel Classes="statBlock" MaxWidth="320">
-              <TextBlock Classes="th" Text="Destination" />
+              <TextBlock Classes="th" Text="{Binding DestinationLabel}" />
               <TextBlock Classes="stat" Foreground="{StaticResource AccentBrush}" Text="{Binding DestinationText}" />
             </StackPanel>
             <StackPanel Classes="statBlock">
@@ -878,7 +896,17 @@
               <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto">
                 <ui:Glyph Data="{StaticResource Icon.Navigation}" Width="13" Height="13" Margin="0,0,6,0"
                           Foreground="{StaticResource AccentBrush}" IsVisible="{Binding IsHere}" ToolTip.Tip="You are here" />
-                <TextBlock Grid.Column="1" Classes="sys" Classes.here="{Binding IsHere}" Classes.next="{Binding IsNext}" Text="{Binding Name}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                  <TextBlock Classes="sys" Classes.here="{Binding IsHere}" Classes.next="{Binding IsNext}" Text="{Binding Name}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,3" IsVisible="{Binding HasTrade}" ToolTip.Tip="{Binding TradeTip}">
+                    <Border Classes="chip sell" IsVisible="{Binding HasSell}">
+                      <TextBlock Text="{Binding SellText}" />
+                    </Border>
+                    <Border Classes="chip buy" IsVisible="{Binding HasBuy}">
+                      <TextBlock Text="{Binding BuyText}" />
+                    </Border>
+                  </StackPanel>
+                </StackPanel>
               </Grid>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
                 <TextBlock Classes="cell" Text="{Binding StarText}" MaxWidth="110" />

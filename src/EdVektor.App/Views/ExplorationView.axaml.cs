@@ -22,6 +22,6 @@ public partial class ExplorationView : UserControl
     private async void OnHistoryRowPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is Control { DataContext: HistoryRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            await clipboard.SetTextAsync(row.Name);
+            { await clipboard.SetTextAsync(row.Name); Controls.Copy.Flash(sender); }
     }
 }

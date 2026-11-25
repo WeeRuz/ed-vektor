@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\EdVektor.Services\EdVektor.Services.csproj" />
+    <ProjectReference Include="..\..\src\EdVektor.Voice\EdVektor.Voice.csproj" />
   </ItemGroup>
 
 </Project>

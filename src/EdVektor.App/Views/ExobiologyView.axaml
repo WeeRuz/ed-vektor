@@ -5,7 +5,7 @@
              xmlns:exo="using:EdVektor.Services.Exobiology"
              x:Class="EdVektor.App.Views.ExobiologyView"
              x:DataType="vm:ExobiologyViewModel">
-  <!-- Exobiology. Tabs: Prediction, Find planets, Statistics and Codex. -->
+  <!-- Exobiology. Tabs: Prediction, Find planets and Exo-Stats. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.stat">
       <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
@@ -620,89 +620,5 @@
    </Panel>
    </Panel>
 
-   <!-- ==================================== Codex ==================================== -->
-   <Panel IsVisible="{Binding IsCodexTab}">
-   <Panel DataContext="{Binding Codex}" x:DataType="vm:CodexViewModel">
-    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
-      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
-    </StackPanel>
-
-    <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsLoading}">
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <WrapPanel>
-            <TextBlock Classes="stat" Margin="0,0,24,0" Text="{Binding SummaryText}" />
-            <TextBlock Classes="stat" Margin="0,0,24,0" Foreground="{StaticResource GoldBrush}" Text="{Binding NewText}" />
-            <TextBlock Classes="stat" Margin="0,0,24,0" Foreground="{StaticResource DimBrush}" Text="{Binding RegionsText}" ToolTip.Tip="{Binding RegionsTip}" />
-            <TextBlock Classes="stat" Foreground="{StaticResource DimBrush}" Text="{Binding VoucherText}"
-                       ToolTip.Tip="Codex vouchers for new entries; redeem them at Universal Cartographics" />
-          </WrapPanel>
-          <WrapPanel>
-            <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,12,6">
-              <ItemsControl ItemsSource="{Binding Kinds}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="vm:CodexKindChoice">
-                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </Border>
-            <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,12,6">
-              <Button Classes="flat segment" Classes.active="{Binding NewOnly}" Command="{Binding ToggleNewCommand}" Content="{Binding NewOnlyLabel}"
-                      ToolTip.Tip="Only what was new to your codex for the region" />
-            </Border>
-            <Border Classes="field" Width="260" Margin="0,0,0,6">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <ui:Glyph Data="{StaticResource Icon.Search}" Width="14" Height="14" Foreground="{StaticResource FaintBrush}" />
-                <TextBox Grid.Column="1" Classes="bare small" Margin="8,0,0,0" PlaceholderText="Entry, system or region" Text="{Binding Search}" />
-                <Button Grid.Column="2" Classes="flat small" Padding="2" IsVisible="{Binding HasSearch}" Command="{Binding ClearSearchCommand}" ToolTip.Tip="Clear">
-                  <ui:Glyph Data="{StaticResource Icon.Close}" Width="12" Height="12" Foreground="{StaticResource FaintBrush}" />
-                </Button>
-              </Grid>
-            </Border>
-          </WrapPanel>
-        </StackPanel>
-      </Border>
-
-      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" VerticalAlignment="Top" IsVisible="{Binding HasNone}">
-        <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoneText}" />
-      </Border>
-
-      <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,*" IsVisible="{Binding HasEntries}">
-        <Grid Margin="12,6,12,4" ColumnDefinitions="140,2.2*,1.3*,2*,90,1.4*">
-          <TextBlock Classes="th" Text="Logged" />
-          <TextBlock Grid.Column="1" Classes="th" Text="Entry" />
-          <TextBlock Grid.Column="2" Classes="th" Text="Type" />
-          <TextBlock Grid.Column="3" Classes="th" Text="System" ToolTip.Tip="Click a row to copy the system's name" />
-          <TextBlock Grid.Column="4" Classes="th" Text="Body" />
-          <TextBlock Grid.Column="5" Classes="th" Text="Region" />
-        </Grid>
-        <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Entries}">
-          <ListBox.ItemTemplate>
-            <DataTemplate DataType="vm:CodexRow">
-              <Grid ColumnDefinitions="140,2.2*,1.3*,2*,90,1.4*" Background="Transparent" Cursor="Hand"
-                    PointerPressed="OnCodexRowPressed" ToolTip.Tip="Click to copy the system's name">
-                <TextBlock Classes="cell mono" Text="{Binding WhenText}" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                  <TextBlock Classes="name" Foreground="{StaticResource GoodBrush}" IsVisible="{Binding IsBiology}" Text="{Binding Name}" />
-                  <TextBlock Classes="name" IsVisible="{Binding !IsBiology}" Text="{Binding Name}" />
-                  <Border Classes="chip new" Margin="8,0,0,0" IsVisible="{Binding IsNew}" ToolTip.Tip="{Binding NewTip}"><TextBlock Text="NEW" /></Border>
-                </StackPanel>
-                <TextBlock Grid.Column="2" Classes="cell" Margin="0,0,10,0" Text="{Binding KindText}" />
-                <TextBlock Grid.Column="3" Classes="cell mono" Margin="0,0,10,0" Foreground="{StaticResource TextBrush}" Text="{Binding System}" />
-                <TextBlock Grid.Column="4" Classes="cell mono" Margin="0,0,10,0" Text="{Binding BodyText}" />
-                <TextBlock Grid.Column="5" Classes="cell" Text="{Binding Region}" />
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </Grid>
-    </Grid>
-   </Panel>
-   </Panel>
   </Panel>
 </UserControl>

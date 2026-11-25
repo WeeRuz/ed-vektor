@@ -4,6 +4,7 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
+  <!-- The voice is in System › Alerts. -->
   <ScrollViewer>
     <!-- Two columns of cards; one column when the window is narrow. -->
     <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">

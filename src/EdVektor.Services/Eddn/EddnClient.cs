@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
@@ -64,12 +65,17 @@ public sealed class EddnClient : IServiceClient
     /// <summary>The live feed, while it runs.</summary>
     public EddnListener? Listener => _listener;
 
+    /// <summary>A message from the live feed (schema, envelope), on the feed's thread. Raised only while the feed is on.</summary>
+    public event Action<string, JsonObject>? FeedMessage;
+
+    private void OnFeed(string schema, JsonObject message) => FeedMessage?.Invoke(schema, message);
+
     public void Configure(ServiceConfig config)
     {
         _software = config.Software;
         _forceTest = config.EddnForceTest;
         var sending = config.EddnSending;
-        // Paused or switched off: nothing is sent or kept.
+        // Sharing switched off: nothing is sent or kept. (Pausing only stops the live feed.)
         if (!sending)
         {
             lock (_lock) _queue.Clear();
@@ -86,9 +92,14 @@ public sealed class EddnClient : IServiceClient
         if (listening != _listening)
         {
             _listening = listening;
-            if (listening) _listener = _listenerFactory(_reporter);
+            if (listening)
+            {
+                _listener = _listenerFactory(_reporter);
+                if (_listener is not null) _listener.MessageReceived += OnFeed;
+            }
             else if (_listener is { } old)
             {
+                old.MessageReceived -= OnFeed;
                 _listener = null;
                 _ = old.DisposeAsync().AsTask();
             }
@@ -99,13 +110,16 @@ public sealed class EddnClient : IServiceClient
         else if (!listening) _reporter.Disconnected();
     }
 
+    /// <summary>FSS signals waiting to be sent as one message for their system (fsssignaldiscovered/1).</summary>
+    private readonly List<LiveEvent> _signals = [];
+
     public void OnLiveEvents(IReadOnlyList<LiveEvent> events)
     {
         if (!_sending) return;
         var added = false;
-        foreach (var ev in events)
+        void Enqueue(EddnMessage? message)
         {
-            if (EddnMessages.Build(ev, _software, _forceTest) is not { } message) continue;
+            if (message is null) return;
             lock (_lock)
             {
                 if (_queue.Count >= MaxQueue) _queue.Dequeue();
@@ -113,9 +127,46 @@ public sealed class EddnClient : IServiceClient
             }
             added = true;
         }
+        void FlushSignals()
+        {
+            Enqueue(EddnMessages.Signals(_signals, _software, _forceTest));
+            _signals.Clear();
+        }
+        foreach (var raw in events)
+        {
+            // The FSS reports signals one event at a time, right after the jump: they go as one message per system.
+            if (raw.Name == "FSSSignalDiscovered")
+            {
+                if (_signals.Count > 0 && JsonTools.Long(_signals[0].Data, "SystemAddress") != JsonTools.Long(raw.Data, "SystemAddress")) FlushSignals();
+                _signals.Add(raw);
+                continue;
+            }
+            if (_signals.Count > 0) FlushSignals();
+            Enqueue(EddnMessages.Build(WithCompanion(raw), _software, _forceTest));
+        }
         if (!added) return;
         _reporter.Queued(Queued);
         _wake.Release();
+    }
+
+    /// <summary>NavRoute, Market, Outfitting and Shipyard carry their data in a companion file: read it in (the file is written with the event).</summary>
+    private static LiveEvent WithCompanion(LiveEvent ev)
+    {
+        var file = ev.Name switch
+        {
+            "NavRoute" when ev.Data["Route"] is null => "NavRoute.json",
+            "Market" when ev.Data["Items"] is null => "Market.json",
+            "Outfitting" when ev.Data["Items"] is null => "Outfitting.json",
+            "Shipyard" when ev.Data["PriceList"] is null => "Shipyard.json",
+            _ => null,
+        };
+        if (file is null || ev.Folder.Length == 0) return ev;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (Edsm.EdsmRules.ReadCompanion(ev.Folder, file, ev.Data) is { } full) return ev with { Data = full };
+            Thread.Sleep(200);
+        }
+        return ev;
     }
 
     /// <summary>EDDN has no accounts, so there is nothing to check beyond being switched on.</summary>

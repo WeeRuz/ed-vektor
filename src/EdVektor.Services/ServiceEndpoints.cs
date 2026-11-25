@@ -44,6 +44,8 @@ public static class ServiceEndpoints
         public const string SystemSearch = "https://spansh.co.uk/api/systems/search";
         /// <summary>Bodies search, the same shape as <see cref="SystemSearch"/>; at most 500 results a page.</summary>
         public const string BodySearch = "https://spansh.co.uk/api/bodies/search";
+        /// <summary>Stations search, the same shape; each station comes with its market.</summary>
+        public const string StationSearch = "https://spansh.co.uk/api/stations/search";
         /// <summary>Exobiology planner (bodies with species on record): POST a form, get a job, like the others.</summary>
         public const string ExobiologyRoute = "https://spansh.co.uk/api/exobiology/route";
         /// <summary>Galaxy ("exact") plotter: POST a form, get a job; then GET <see cref="Results"/>/{job} until it is done.</summary>

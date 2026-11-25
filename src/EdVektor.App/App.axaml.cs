@@ -25,11 +25,24 @@ public partial class App : Application
             var window = new MainWindow { DataContext = new MainViewModel(settings, journal, api, connections) };
             WindowPlacementKeeper.Attach(window, settings);
             desktop.MainWindow = window;
+            // Closing the main window ends the app: the overlay windows must not keep it running.
+            desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
+            // The overlays open a moment after the window, so the first page is not kept waiting.
+            window.Opened += (_, _) => DispatcherTimer.RunOnce(
+                () => (window.DataContext as MainViewModel)?.Overlays.Start(window), TimeSpan.FromSeconds(1.5));
+            // The galaxy map's picture and regions are ready (from the cache, or painted) before the page is opened.
+            _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ =>
+            {
+                _ = Controls.GalaxyBackdrop.Get();
+                _ = EdVektor.Journal.GalaxyRegions.Get();
+            }, TaskScheduler.Default);
             desktop.Exit += (_, _) =>
             {
                 // Off the UI thread: the clients' last sends must not wait for it.
                 Task.Run(() => connections.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(5));
                 journal.Dispose();
+                (window.DataContext as MainViewModel)?.Voice.Dispose();
+                (window.DataContext as MainViewModel)?.Overlays.Dispose();
                 settings.Save();
             };
 

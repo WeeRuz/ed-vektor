@@ -60,6 +60,7 @@ public sealed class CurrentSystemService : IDisposable
         Task.Run(() =>
         {
             var tracker = Replay(entries);
+            BioWarmUp.Warm(tracker.Current);
             Dispatcher.UIThread.Post(() =>
             {
                 if (generation != _generation) return;

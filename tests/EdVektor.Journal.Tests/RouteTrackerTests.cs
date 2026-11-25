@@ -114,4 +114,42 @@ public class RouteTrackerTests
         Assert.Null(t.Visit(new RouteStop("Colonia", 3238296097059, "F", null)));
         Assert.Equal("Sol", t.SystemName);
     }
+
+    private static PlannedRoute TradeLoop(bool closed) => new("Market trade route",
+    [
+        new RouteStop("Alpha", 1, null, null, Trade: [new TradeAction(TradeKind.Buy, "Gold", 720, "Alpha Port")]),
+        new RouteStop("Beta", 2, null, null, Trade: [new TradeAction(TradeKind.Sell, "Gold", 720), new TradeAction(TradeKind.Buy, "Tea")]),
+        new RouteStop("Gamma", 3, null, null, Trade: [new TradeAction(TradeKind.Sell, "Tea")]),
+        .. closed ? new[] { new RouteStop("Alpha", 1, null, null) } : [],
+    ], null, false) { Loop = true };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_loop_keeps_every_stop_and_puts_the_one_reached_last(bool closed)
+    {
+        var t = new RouteTracker();
+        t.Feed(TradeLoop(closed));
+        Assert.Equal(["Alpha", "Beta", "Gamma"], t.Ahead.Select(a => a.Stop.Name)); // off the route: the lap from its start
+
+        Feed(t, Jump("Alpha", 1, "2026-11-22T10:00:00Z"));
+        Assert.Equal(["Beta", "Gamma"], t.Ahead.Select(a => a.Stop.Name));
+
+        Feed(t, Jump("Beta", 2, "2026-11-22T10:10:00Z"));
+        Assert.Equal(["Gamma", "Alpha"], t.Ahead.Select(a => a.Stop.Name));
+        Assert.Equal(["Gamma", "Alpha"], t.Remaining.Select(s => s.Name));
+
+        Feed(t, Jump("Gamma", 3, "2026-11-22T10:20:00Z"));
+        Assert.Equal(["Alpha", "Beta"], t.Ahead.Select(a => a.Stop.Name));
+        Assert.Equal(TradeKind.Buy, t.Ahead[0].Stop.Trade![0].Kind);
+    }
+
+    [Fact]
+    public void Without_loop_the_route_ends()
+    {
+        var t = new RouteTracker();
+        t.Feed(TradeLoop(false) with { Loop = false });
+        Feed(t, Jump("Gamma", 3, "2026-11-22T10:20:00Z"));
+        Assert.Empty(t.Remaining);
+    }
 }
