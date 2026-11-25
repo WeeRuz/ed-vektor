@@ -20,7 +20,9 @@ public sealed class NotableBodiesOverlay : ObservableObject
 
     public static readonly OverlayDefinition Definition = new(Key, "Notable bodies",
         "The bodies in the system worth knowing about (Settings › Notable bodies), the last scanned first, with what each is worth and why.",
-        "notable-bodies.axaml", new Point(0.03, 0.70), IconKey: "Icon.Body");
+        "notable-bodies.axaml", new Point(0.03, 0.70), IconKey: "Icon.Body",
+        DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.Planet, EdVektor.Journal.GameMode.SystemMap, EdVektor.Journal.GameMode.Fss],
+        IsEmpty: d => ((NotableBodiesOverlay)d).HasNoBodies, HidesWhenEmpty: true);
 
     private readonly CurrentSystemService _system;
     private readonly NotableOption _rules;

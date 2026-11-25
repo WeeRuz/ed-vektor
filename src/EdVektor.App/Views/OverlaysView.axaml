@@ -15,7 +15,46 @@
     <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="AccentBrush" />
   </UserControl.Resources>
 
-  <ScrollViewer>
+  <UserControl.Styles>
+    <!-- Contextual settings: the column of where you are now is lit. -->
+    <Style Selector="Border.ctxCell">
+      <Setter Property="Width" Value="62" />
+      <Setter Property="Padding" Value="0,4" />
+    </Style>
+    <Style Selector="Border.ctxCell.current"><Setter Property="Background" Value="{StaticResource AccentBgBrush}" /></Style>
+    <Style Selector="Border.ctxHead">
+      <Setter Property="Width" Value="62" />
+      <Setter Property="Padding" Value="0,6" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Border.ctxHead.current"><Setter Property="Background" Value="{StaticResource AccentBgBrush}" /></Style>
+    <Style Selector="Border.ctxHead TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="Border.ctxHead.current TextBlock"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Style>
+    <Style Selector="TextBlock.ctxGroup">
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.ctxGroup">
+      <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Margin" Value="4,0" />
+      <Setter Property="Padding" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="TextBlock.ctxNow"><Setter Property="Foreground" Value="{StaticResource FaintBrush}" /></Style>
+    <Style Selector="TextBlock.ctxNow.showing"><Setter Property="Foreground" Value="{StaticResource GoodBrush}" /></Style>
+  </UserControl.Styles>
+
+  <Panel>
+  <ScrollViewer IsVisible="{Binding IsSettingsTab}">
     <StackPanel MaxWidth="1760" Spacing="16" Margin="0,0,16,0">
 
       <!-- ===== All overlays (the whole width) ===== -->
@@ -225,4 +264,93 @@
 
     </StackPanel>
   </ScrollViewer>
+
+  <!-- ===== Contextual settings: a row per overlay, a switch per place or screen in the game ===== -->
+  <ScrollViewer IsVisible="{Binding IsContextTab}">
+    <StackPanel MaxWidth="1760" Spacing="16" Margin="0,0,16,16" DataContext="{Binding Context}" x:DataType="vm:OverlayContextViewModel">
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="40">
+          <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ui:Glyph Data="{StaticResource Icon.Overlays}" Foreground="{StaticResource AccentBrush}" />
+              <TextBlock Classes="headline" VerticalAlignment="Center" Text="Contextual settings" />
+            </StackPanel>
+            <TextBlock Classes="dim" TextWrapping="Wrap"
+                       Text="Where in the game each overlay shows. The game tells the app where you are (Status.json): docked, in supercruise, at a planet, in the galaxy map, the FSS and so on, and an open screen wins over where the ship is. Overlays you switch off here are hidden there; moving the overlays shows them all." />
+            <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                       Text="Hide when empty: left out while it has nothing to show (no route, no biology here, nothing being sampled...), so the overlay list closes up." />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Top" MinWidth="220">
+            <TextBlock Classes="caption" Text="YOU ARE NOW" />
+            <TextBlock Classes="headline" Foreground="{StaticResource AccentBrush}" Text="{Binding ModeText}" IsVisible="{Binding IsModeKnown}" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding ModeText}" IsVisible="{Binding !IsModeKnown}" />
+            <Button Classes="flat small" HorizontalAlignment="Left" Command="{Binding ResetAllCommand}" Content="All back to defaults"
+                    ToolTip.Tip="Every overlay back to where it shows at first, and whether it hides when empty" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+      <Border Classes="card">
+        <StackPanel Spacing="2" HorizontalAlignment="Left">
+          <!-- Group headings over the columns -->
+          <StackPanel Orientation="Horizontal">
+            <Border Width="190" />
+            <Border Classes="ctxGroup" Width="178"><TextBlock Classes="ctxGroup" Text="OUT OF THE COCKPIT" /></Border>
+            <Border Classes="ctxGroup" Width="178"><TextBlock Classes="ctxGroup" Text="FLYING" /></Border>
+            <Border Classes="ctxGroup" Width="302"><TextBlock Classes="ctxGroup" Text="MAPS AND SCANNERS" /></Border>
+            <Border Classes="ctxGroup" Width="240"><TextBlock Classes="ctxGroup" Text="PANELS" /></Border>
+          </StackPanel>
+          <!-- Column names -->
+          <StackPanel Orientation="Horizontal">
+            <Border Width="190" />
+            <ItemsControl ItemsSource="{Binding Modes}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:OverlayModeHeader">
+                  <Border Classes="ctxHead" Classes.current="{Binding IsCurrent}"><TextBlock Text="{Binding Label}" /></Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="ctxHead" Width="84"><TextBlock Text="Hide when empty" /></Border>
+          </StackPanel>
+          <!-- A row per overlay -->
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:OverlayContextRow">
+                <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0">
+                  <StackPanel Orientation="Horizontal">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Width="190" VerticalAlignment="Center" Opacity="{Binding RowOpacity}">
+                      <ui:Glyph Data="{Binding Icon}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1" Spacing="0">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                        <TextBlock Classes="ctxNow" Classes.showing="{Binding IsShowingNow}" FontSize="11" Text="{Binding NowText}" />
+                      </StackPanel>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Cells}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OverlayContextCell">
+                          <Border Classes="ctxCell" Classes.current="{Binding IsCurrent}">
+                            <CheckBox HorizontalAlignment="Center" MinWidth="0" Padding="0" IsChecked="{Binding IsOn}" ToolTip.Tip="{Binding Tip}" />
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Width="84" Padding="0,4">
+                      <CheckBox HorizontalAlignment="Center" MinWidth="0" Padding="0" IsChecked="{Binding HideWhenEmpty}" IsVisible="{Binding CanHideWhenEmpty}" />
+                    </Border>
+                    <Button Classes="flat small" VerticalAlignment="Center" Command="{Binding ResetCommand}" Content="Default"
+                            ToolTip.Tip="Back to where it shows at first" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      </ScrollViewer>
+    </StackPanel>
+  </ScrollViewer>
+  </Panel>
 </UserControl>

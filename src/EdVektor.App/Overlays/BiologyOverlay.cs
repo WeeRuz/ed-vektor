@@ -22,7 +22,9 @@ public sealed class BiologyOverlay : ObservableObject
 
     public static readonly OverlayDefinition Definition = new(Key, "Biology",
         "The genera on a planet with biological signals, the most valuable first: predicted until the DSS and your samples say, with what each pays (×5 on first footfall).",
-        "biology.axaml", new Point(0.03, 0.60), IconKey: "Icon.Exobiology");
+        "biology.axaml", new Point(0.03, 0.60), IconKey: "Icon.Exobiology",
+        DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.Planet, EdVektor.Journal.GameMode.SystemMap, EdVektor.Journal.GameMode.Dss],
+        IsEmpty: d => ((BiologyOverlay)d).HasNoBody, HidesWhenEmpty: true);
 
     private readonly CurrentSystemService _system;
     private readonly JournalService _journal;

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using EdVektor.App.Services;
 using EdVektor.App.ViewModels;
+using EdVektor.Journal;
 using EdVektor.Services.Ui;
 
 namespace EdVektor.App.Overlays;
@@ -22,8 +23,16 @@ namespace EdVektor.App.Overlays;
 /// </param>
 /// <param name="IconKey">Its icon on System › HUD overlays (a key in Assets/Icons.axaml).</param>
 /// <param name="DockedByDefault">Starts in the overlay list rather than on its own (never for edge overlays).</param>
+/// <param name="DefaultModes">Where in the game it shows until you choose (Contextual settings); null: everywhere.</param>
+/// <param name="IsEmpty">Whether its data has nothing to show; null when it always has something.</param>
+/// <param name="HidesWhenEmpty">It is left out while it has nothing to show, until you choose.</param>
 public sealed record OverlayDefinition(string Key, string Title, string Description, string LayoutFile, Point DefaultPlace,
-    bool EnabledByDefault = true, bool SnapToEdge = false, string IconKey = "Icon.Overlays", bool DockedByDefault = true);
+    bool EnabledByDefault = true, bool SnapToEdge = false, string IconKey = "Icon.Overlays", bool DockedByDefault = true,
+    IReadOnlyList<GameMode>? DefaultModes = null, Func<object, bool>? IsEmpty = null, bool HidesWhenEmpty = false)
+{
+    /// <summary>It follows the contextual settings (not the toasts, which have their own).</summary>
+    public bool IsContextual => !SnapToEdge;
+}
 
 /// <summary>One overlay: what it is, its layout, its settings, its data and (while it is on) its window.</summary>
 public sealed class OverlayEntry : IOverlayHost
@@ -37,7 +46,73 @@ public sealed class OverlayEntry : IOverlayHost
         Settings = settings;
         Data = data;
         Layout = new OverlayLayout(definition.LayoutFile);
+        if (definition.IsEmpty is { } empty)
+        {
+            IsEmpty = empty(data);
+            if (data is System.ComponentModel.INotifyPropertyChanged n)
+                n.PropertyChanged += (_, _) =>
+                {
+                    var now = empty(data);
+                    if (now == IsEmpty) return;
+                    IsEmpty = now;
+                    if (HidesWhenEmpty) _manager.Update();
+                };
+        }
     }
+
+    /// <summary>Its data has nothing to show now.</summary>
+    public bool IsEmpty { get; private set; }
+
+    /// <summary>It can be left out while it has nothing to show.</summary>
+    public bool CanHideWhenEmpty => Definition.IsContextual && Definition.IsEmpty is not null;
+
+    /// <summary>It is left out while it has nothing to show.</summary>
+    public bool HidesWhenEmpty
+    {
+        get => CanHideWhenEmpty && (Settings.HideWhenEmpty ?? Definition.HidesWhenEmpty);
+        set
+        {
+            if (value == HidesWhenEmpty) return;
+            Settings.HideWhenEmpty = value;
+            _manager.SaveSoon();
+            _manager.Update();
+        }
+    }
+
+    /// <summary>Where in the game it shows (all of them for the toasts, which have their own rules).</summary>
+    public bool ShowsIn(GameMode mode)
+    {
+        if (!Definition.IsContextual) return true;
+        if (Settings.Modes is { } chosen) return chosen.Contains(mode.ToString());
+        return Definition.DefaultModes?.Contains(mode) ?? true;
+    }
+
+    public void SetShowsIn(GameMode mode, bool show)
+    {
+        if (!Definition.IsContextual || ShowsIn(mode) == show) return;
+        var modes = GameModes.All.Where(ShowsIn).Select(m => m.ToString()).ToList();
+        if (show) modes.Add(mode.ToString());
+        else modes.Remove(mode.ToString());
+        Settings.Modes = [.. GameModes.All.Select(m => m.ToString()).Where(modes.Contains)];
+        _manager.SaveSoon();
+        _manager.Update();
+    }
+
+    /// <summary>Back to where it shows at first, and whether it hides when empty.</summary>
+    public void ResetContext()
+    {
+        Settings.Modes = null;
+        Settings.HideWhenEmpty = null;
+        _manager.SaveSoon();
+        _manager.Update();
+    }
+
+    /// <summary>
+    /// It fits the moment: it shows where you are in the game (<paramref name="mode"/>; null when that is not known,
+    /// the game closed) and has something to show, or is not left out when it has nothing.
+    /// </summary>
+    public bool InContext(GameMode? mode) =>
+        !Definition.IsContextual || (mode is not { } m || ShowsIn(m)) && !(HidesWhenEmpty && IsEmpty);
 
     public OverlayDefinition Definition { get; }
     public OverlayItemSettings Settings { get; }
@@ -268,6 +343,29 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         }
     }
 
+    private GameMode? _mode;
+
+    /// <summary>Where you are in the game (Status.json); null when that is not known (the game closed).</summary>
+    public GameMode? Mode
+    {
+        get => _mode;
+        set
+        {
+            if (!Set(ref _mode, value)) return;
+            OnPropertyChanged(nameof(ModeText));
+            Update();
+        }
+    }
+
+    /// <summary>"Supercruise", or why it is not known.</summary>
+    public string ModeText => Mode is { } m ? GameModes.Label(m) : "Not known (the game is not running)";
+
+    /// <summary>A contextual setting changed (where an overlay shows, or whether it hides when empty).</summary>
+    public event Action? ContextChanged;
+
+    /// <summary>The overlay fits the moment, or everything shows because the overlays are being moved.</summary>
+    internal bool Fits(OverlayEntry e) => IsEditing || e.InContext(Mode);
+
     /// <summary>Elite Dangerous is the window in front; null where that cannot be told (not Windows).</summary>
     public bool? GameInFront
     {
@@ -316,7 +414,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         var rule = IsEditing || !OnlyWithGame || GameInFront != false;
         foreach (var e in Entries)
         {
-            var shown = rule || e.ShownAnyway;
+            var shown = rule && Fits(e) || e.ShownAnyway;
             var wanted = Enabled && e.Settings.Enabled && !e.IsDocked;
             if (wanted && e.Window is null)
             {
@@ -335,6 +433,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         }
         UpdateList(rule);
         OnPropertyChanged(nameof(StatusText));
+        ContextChanged?.Invoke();
     }
 
     /// <summary>What the overlays are doing, for the page.</summary>
@@ -352,9 +451,10 @@ public sealed class OverlayManager : ObservableObject, IDisposable
     /// <summary>The overlay list's window: there while an overlay in it is switched on.</summary>
     private void UpdateList(bool rule)
     {
-        var shownItems = List.Shown;
-        var wanted = Enabled && shownItems.Count > 0;
-        var shown = rule || shownItems.Any(e => e.ShownAnyway);
+        var on = List.Members.Where(e => e.Settings.Enabled).ToList();
+        var wanted = Enabled && on.Count > 0;
+        // Kept open while an overlay in it is on, and hidden while none of them fits the moment.
+        var shown = rule && List.Shown.Count > 0 || on.Any(e => e.ShownAnyway);
         if (wanted && List.Window is null)
         {
             var w = new OverlayWindow(List) { Position = ListPlace() };

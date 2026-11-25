@@ -95,6 +95,7 @@ public sealed class JournalService : ObservableObject, IDisposable
             var status = tracker.Snapshot;
             var target = StatusFile.ReadTarget(folder);
             var where = StatusFile.ReadSurface(folder);
+            var flags = GameModes.Read(folder);
             Post(token, () =>
             {
                 SetSurface(where);
@@ -106,6 +107,7 @@ public sealed class JournalService : ObservableObject, IDisposable
                 Commander = status;
                 SetTarget(target);
                 UpdateState(reader.FileCount);
+                SetMode(flags);
                 HistoryLoaded?.Invoke(history);
             });
 
@@ -118,6 +120,7 @@ public sealed class JournalService : ObservableObject, IDisposable
                 var now = tracker.Snapshot;
                 var aim = StatusFile.ReadTarget(folder);
                 var surface = StatusFile.ReadSurface(folder);
+                var modeFlags = GameModes.Read(folder);
                 Post(token, () =>
                 {
                     FileCount = files;
@@ -132,6 +135,7 @@ public sealed class JournalService : ObservableObject, IDisposable
                         LiveEntries?.Invoke(fresh);
                     }
                     UpdateState(files);
+                    SetMode(modeFlags);
                 });
             }
         }
@@ -159,6 +163,25 @@ public sealed class JournalService : ObservableObject, IDisposable
         if (target is null || target == Target) return;
         Target = target;
         TargetChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Where you are in the game (docked, supercruise, the galaxy map, the FSS…), from Status.json and the journal;
+    /// null while that is not known: the game is closed (Shutdown last) or has no Status.json.
+    /// </summary>
+    public GameMode? Mode { get; private set; }
+
+    /// <summary><see cref="Mode"/> changed. On the UI thread.</summary>
+    public event Action? ModeChanged;
+
+    private void SetMode(StatusFlags? flags)
+    {
+        // Unreadable now (the game was rewriting it): keep what it said last.
+        if (flags is null && _lastEvent != "Shutdown" && File.Exists(Path.Combine(Folder, "Status.json"))) return;
+        GameMode? mode = flags is null || _lastEvent == "Shutdown" ? null : GameModes.From(flags, Commander.InMainMenu);
+        if (mode == Mode) return;
+        Mode = mode;
+        ModeChanged?.Invoke();
     }
 
     /// <summary>Where you are on a planet's surface (Status.json, while the game runs); null away from surfaces.</summary>

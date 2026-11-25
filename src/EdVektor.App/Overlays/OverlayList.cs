@@ -70,8 +70,8 @@ public sealed class OverlayList : IOverlayHost
         .OrderBy(x => x.e.Settings.Order).ThenBy(x => x.i)
         .Select(x => x.e)];
 
-    /// <summary>The overlays the list shows now: in it and switched on.</summary>
-    public IReadOnlyList<OverlayEntry> Shown => [.. Members.Where(e => e.Settings.Enabled)];
+    /// <summary>The overlays the list shows now: in it, switched on and fitting the moment (Contextual settings).</summary>
+    public IReadOnlyList<OverlayEntry> Shown => [.. Members.Where(e => e.Settings.Enabled && _manager.Fits(e))];
 
     /// <summary>What the list shows, so the window is only built anew when that changes.</summary>
     internal string Signature => string.Join(",", Shown.Select(e => e.Definition.Key));
@@ -86,11 +86,14 @@ public sealed class OverlayList : IOverlayHost
         return _shown;
     }
 
-    /// <summary>The list as it looks in the game (for the preview on System › HUD overlays).</summary>
-    public StackPanel BuildPanel()
+    /// <summary>
+    /// The list as it looks in the game; <paramref name="all"/>: every overlay in it that is on, wherever you are in
+    /// the game (the preview on System › HUD overlays).
+    /// </summary>
+    public StackPanel BuildPanel(bool all = false)
     {
         var panel = new StackPanel { Spacing = Gap, HorizontalAlignment = HorizontalAlignment.Left };
-        foreach (var e in Shown)
+        foreach (var e in all ? Members.Where(m => m.Settings.Enabled) : Shown)
         {
             if (e.Layout.Build() is not { } c) continue;
             c.DataContext = e.Data;
