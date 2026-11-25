@@ -13,8 +13,41 @@ public sealed record GameTarget(long? TargetSystem, int? TargetBodyId, string? T
     public static readonly GameTarget None = new(null, null, null, null);
 }
 
+/// <summary>
+/// Where you are on a planet's surface, from Status.json: latitude and longitude in degrees, heading in degrees
+/// (0 north, 90 east), the planet's radius in metres and the body's name.
+/// </summary>
+public sealed record SurfacePosition(double Latitude, double Longitude, double? Heading, double? PlanetRadius, string? BodyName);
+
 public static class StatusFile
 {
+    /// <summary>Where you are on the surface, from Status.json; null when you are not near a surface or it is unreadable.</summary>
+    public static SurfacePosition? ReadSurface(string folder)
+    {
+        var path = Path.Combine(folder, "Status.json");
+        try
+        {
+            if (!File.Exists(path)) return null;
+            using var fs = JournalFiles.OpenShared(path);
+            using var doc = JsonDocument.Parse(fs);
+            return ParseSurface(doc.RootElement);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The surface position in a parsed Status.json; null without latitude and longitude.</summary>
+    public static SurfacePosition? ParseSurface(JsonElement root)
+    {
+        static double? Num(JsonElement r, string name) =>
+            r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : null;
+        if (Num(root, "Latitude") is not { } lat || Num(root, "Longitude") is not { } lon) return null;
+        var body = root.TryGetProperty("BodyName", out var bn) && bn.ValueKind == JsonValueKind.String ? bn.GetString() : null;
+        return new SurfacePosition(lat, lon, Num(root, "Heading"), Num(root, "PlanetRadius"), string.IsNullOrEmpty(body) ? null : body);
+    }
+
     /// <summary>The target and the body you are near, from Status.json; null if it is missing or unreadable.</summary>
     public static GameTarget? ReadTarget(string folder)
     {

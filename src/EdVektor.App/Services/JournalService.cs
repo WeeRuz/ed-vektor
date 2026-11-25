@@ -94,8 +94,10 @@ public sealed class JournalService : ObservableObject, IDisposable
             ApplyStatusFile(folder, tracker);
             var status = tracker.Snapshot;
             var target = StatusFile.ReadTarget(folder);
+            var where = StatusFile.ReadSurface(folder);
             Post(token, () =>
             {
+                SetSurface(where);
                 FileCount = reader.FileCount;
                 // If the game was writing a moment ago, it is probably still running.
                 _lastEvent = history.Count > 0 ? history[^1].Event : null;
@@ -115,11 +117,13 @@ public sealed class JournalService : ObservableObject, IDisposable
                 ApplyStatusFile(folder, tracker);
                 var now = tracker.Snapshot;
                 var aim = StatusFile.ReadTarget(folder);
+                var surface = StatusFile.ReadSurface(folder);
                 Post(token, () =>
                 {
                     FileCount = files;
                     Commander = now;
                     SetTarget(aim);
+                    SetSurface(surface); // before the new lines: a sample's position is where you are now
                     if (fresh.Count > 0)
                     {
                         _lastLive = DateTimeOffset.UtcNow;
@@ -155,6 +159,19 @@ public sealed class JournalService : ObservableObject, IDisposable
         if (target is null || target == Target) return;
         Target = target;
         TargetChanged?.Invoke();
+    }
+
+    /// <summary>Where you are on a planet's surface (Status.json, while the game runs); null away from surfaces.</summary>
+    public SurfacePosition? Surface { get; private set; }
+
+    /// <summary>You moved, turned, or left or reached a surface.</summary>
+    public event Action? SurfaceChanged;
+
+    private void SetSurface(SurfacePosition? surface)
+    {
+        if (surface == Surface) return;
+        Surface = surface;
+        SurfaceChanged?.Invoke();
     }
 
     /// <summary>Status.json holds the live credit balance while the game runs.</summary>

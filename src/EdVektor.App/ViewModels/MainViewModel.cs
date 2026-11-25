@@ -38,6 +38,7 @@ public sealed class MainViewModel : ObservableObject
         CurrentSystem = new CurrentSystemService(journal, connections.Lookup);
         ExplorationHistory = new ExplorationHistoryService(journal);
         Exobiology = new ExobiologyService(journal);
+        Sampling = new SamplingService(journal);
         DiscoveryLog = new DiscoveryLogService(journal);
         Market = new MarketService(journal, connections.Prices);
         Boxels = new BoxelService(journal, Routes);
@@ -134,6 +135,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Exobiology and the codex, from the whole journal (Scanners › Exobiology).</summary>
     public ExobiologyService Exobiology { get; }
+
+    /// <summary>The plant you are sampling, with the places of the samples (Scanners › Exobiology › Sampling).</summary>
+    public SamplingService Sampling { get; }
 
     /// <summary>Your path through the galaxy, from the whole journal (Scanners › Galaxy map).</summary>
     public TravelService Travel { get; }
@@ -400,7 +404,8 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory),
                 SectionId.Exobiology => new ExobiologyViewModel(Exobiology, CurrentSystem, _settings, OpenBody,
-                    new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory)),
+                    new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory),
+                    new SamplingViewModel(Sampling, CurrentSystem)),
                 SectionId.Boxel => new BoxelViewModel(Connections, CurrentSystem, Routes, Boxels, ExplorationHistory, ShowCurrentRoute,
                     () => Navigate(SectionId.Accounts), _settings),
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
