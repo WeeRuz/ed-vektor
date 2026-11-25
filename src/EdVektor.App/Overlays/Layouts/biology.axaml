@@ -1,0 +1,112 @@
+<!--
+  ED Vektor overlay: Biology.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, EliteOrangeBrush,
+  TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}):
+    HasBody / HasNoBody, EmptyText          a planet with biological signals, or why there is none
+    StatusText                              "TARGET · 3 SIGNALS", "HERE · ...", "BEST HERE · ..."
+    Name, ValueText                         "A 2 a", "≈ 38.2M CR" (sampled plus expected)
+    FootfallText, HasFootfall               "No footfall · ×5" / "Someone has landed"
+    IsFirstFootfall, IsFootfalled
+    IsPredicted                             the DSS has not named the genera yet: they are predicted
+    NoteText, HasNote                       "Scan the planet (FSS)...", "No species fits this planet."
+    Genera (list), HasGenera                one per genus, most valuable first:
+      Genus, SpeciesText                    "Bacterium", "Aurasus · 2/3" / "Informem 64 %" / "Vulgaris"
+      ChanceText, HasChance                 chance the genus is there, before the DSS ("38 %")
+      ValueText, Value                      "≈ 1.2M CR" expected, or the exact value once certain or sampled
+      UpToText, HasUpTo                     "up to 19.0M CR" when a less likely species pays more
+      IsSampled, IsAnalysed, IsCertain, IsOpen
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,10"
+        Background="#D90A0E13"
+        BorderBrush="#663DD9EB"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+    <Style Selector="TextBlock.good"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.warn"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+
+    <!-- A genus: a thin bar on the left, green once sampled. -->
+    <Style Selector="Border.genus">
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FaintBrush}" />
+      <Setter Property="Padding" Value="8,1,0,1" />
+    </Style>
+    <Style Selector="Border.genus.certain"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
+    <Style Selector="Border.genus.sampled"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.genusName.sampled"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.upto"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <!-- Heading: which planet this is (targeted, the one you are at, or the best in the system). -->
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="BIOLOGY" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding StatusText}" IsVisible="{Binding HasBody}" />
+    </Grid>
+
+    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoBody}" />
+
+    <!-- The planet and what it is worth -->
+    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasBody}">
+      <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+      <TextBlock Grid.Column="1" Classes="mono" FontSize="14" VerticalAlignment="Center" Text="{Binding ValueText}" />
+    </Grid>
+
+    <!-- First footfall (×5), and whether the genera are still a prediction -->
+    <WrapPanel ItemSpacing="10" IsVisible="{Binding HasBody}">
+      <TextBlock Text="{Binding FootfallText}" IsVisible="{Binding HasFootfall}" Classes.good="{Binding IsFirstFootfall}" Classes.warn="{Binding IsFootfalled}" />
+      <TextBlock Classes="dim" Text="Predicted until mapped (DSS)" IsVisible="{Binding IsPredicted}" />
+    </WrapPanel>
+
+    <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" />
+
+    <!-- One genus a line, the most valuable first -->
+    <ItemsControl ItemsSource="{Binding Genera}" IsVisible="{Binding HasGenera}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="5" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Classes="genus" Classes.sampled="{Binding IsSampled}" Classes.certain="{Binding IsCertain}">
+            <StackPanel Spacing="1">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Classes="genusName" Classes.sampled="{Binding IsSampled}" FontWeight="SemiBold" Text="{Binding Genus}" />
+                <TextBlock Grid.Column="1" Classes="dim mono" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"
+                           Text="{Binding ChanceText}" IsVisible="{Binding HasChance}" />
+                <TextBlock Grid.Column="2" Classes="mono" Text="{Binding ValueText}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="dim" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding SpeciesText}"
+                           Classes.good="{Binding IsAnalysed}" />
+                <TextBlock Grid.Column="1" Classes="upto mono" FontSize="10" VerticalAlignment="Center"
+                           Text="{Binding UpToText}" IsVisible="{Binding HasUpTo}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</Border>
