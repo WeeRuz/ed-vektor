@@ -16,7 +16,7 @@ public sealed class NextJumpOverlay : ObservableObject
     public const string Key = "next-jump";
 
     public static readonly OverlayDefinition Definition = new(Key, "Next jump",
-        "The next system on your route: its star, scoopable or not, who found it, jumps and light years left, and the stars after it.",
+        "The next system on your route: its star, scoopable or not, the jump, who found it and whether you have been there.",
         "next-jump.axaml", new Point(0.03, 0.30), IconKey: "Icon.Navigation");
 
     /// <summary>How many stars after the next one are shown as dots.</summary>
@@ -178,6 +178,19 @@ public sealed class NextJumpOverlay : ObservableObject
                  })
             OnPropertyChanged(n);
     }
+}
+
+/// <summary>
+/// The Route overlay: jumps and light years left, the stars after the next one and where the route ends. It shows
+/// the same data as Next jump (a <see cref="NextJumpOverlay"/>) with its own layout, Overlays/Layouts/route.axaml.
+/// </summary>
+public static class RouteOverlay
+{
+    public const string Key = "route";
+
+    public static readonly OverlayDefinition Definition = new(Key, "Route",
+        "The route you are on: jumps and light years left, the stars ahead (scoopable or not) and where it ends.",
+        "route.axaml", new Point(0.03, 0.45), IconKey: "Icon.Navigation");
 }
 
 /// <summary>One star further down the route, drawn as a small marker.</summary>
