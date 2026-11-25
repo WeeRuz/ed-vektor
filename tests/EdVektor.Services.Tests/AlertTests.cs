@@ -76,12 +76,29 @@ public class AlertTests
         Assert.Equal("3 bio signals · A 3", a.Title);
         Assert.StartsWith("3 biological signals on A 3.", a.Speech);
 
-        // A body that is both: one alert, the valuable one, which names the signals.
+        // A body that is both: one alert, the bio one, gold, with what mapping adds.
         Feed(t, BioSignals(6, Sys + " A 4", 2));
         Feed(t, Planet(6, Sys + " A 4", "Earthlike body"));
         var both = Assert.Single(watch.Check(t.Current!, 1_000_000, _ => true, Now));
-        Assert.Equal(AlertKind.ValuableBody, both.Kind);
-        Assert.Contains("2 biological signals.", both.Speech);
+        Assert.Equal(AlertKind.BioSignals, both.Kind);
+        Assert.Equal(AlertTone.Gold, both.Tone);
+        Assert.StartsWith("2 biological signals on A 4.", both.Speech);
+        Assert.Contains("Mapping adds ", both.Speech);
+        Assert.DoesNotContain("when mapped", both.Speech);
+    }
+
+    [Fact]
+    public void With_bio_alerts_off_a_valuable_bio_planet_still_gets_one_alert_as_valuable()
+    {
+        var t = System();
+        var watch = new ExplorationAlerts();
+        watch.Seed(t.Current, 1_000_000);
+        Feed(t, BioSignals(6, Sys + " A 4", 2));
+        Feed(t, Planet(6, Sys + " A 4", "Earthlike body"));
+        var a = Assert.Single(watch.Check(t.Current!, 1_000_000, k => k != AlertKind.BioSignals, Now));
+        Assert.Equal(AlertKind.ValuableBody, a.Kind);
+        Assert.StartsWith("2 biological signals on A 4.", a.Speech);
+        Assert.Empty(watch.Check(t.Current!, 1_000_000, _ => true, Now));
     }
 
     [Fact]
