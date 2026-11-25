@@ -114,6 +114,15 @@
     <Style Selector="TextBlock.gold">
       <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
     </Style>
+    <!-- Sampling: the three samples -->
+    <Style Selector="Ellipse.pip">
+      <Setter Property="Stroke" Value="{StaticResource FaintBrush}" />
+      <Setter Property="StrokeThickness" Value="2" />
+    </Style>
+    <Style Selector="Ellipse.pip.done">
+      <Setter Property="Fill" Value="{StaticResource GoodBrush}" />
+      <Setter Property="Stroke" Value="{StaticResource GoodBrush}" />
+    </Style>
     <!-- Prediction: the chance bar -->
     <Style Selector="Border.chanceTrack">
       <Setter Property="Width" Value="60" />
@@ -240,6 +249,64 @@
                    Text="Prediction model: EDEXO by bahuckel (bahuckel.com/projects/edexo-compare), PolyForm Noncommercial 1.0.0. Data: EDEXO, EDAstro (CMDR Orvidius), Spansh, EDSM and EDDN, under CC BY-NC-SA 3.0. Chances are estimates; the DSS makes them sharper." />
       </StackPanel>
     </ScrollViewer>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== Sampling ==================================== -->
+   <Panel IsVisible="{Binding IsSamplingTab}">
+   <Panel DataContext="{Binding Sampling}" x:DataType="vm:SamplingViewModel">
+    <Border Classes="card" VerticalAlignment="Top" IsVisible="{Binding HasNoSample}">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="headline" Text="Nothing being sampled" />
+        <TextBlock Classes="dim" TextWrapping="Wrap"
+                   Text="Take the first sample of a plant with the genetic sampler and it shows up here: the species, the samples taken, and a radar of how far you are from the earlier samples against the colony range." />
+      </StackPanel>
+    </Border>
+
+    <Grid ColumnDefinitions="*,16,*" VerticalAlignment="Top" IsVisible="{Binding HasSample}" Margin="0,0,16,0">
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="headline" FontSize="24" TextWrapping="Wrap" Text="{Binding Species}" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border Classes="chip foot" IsVisible="{Binding IsFirstFootfall}" ToolTip.Tip="Nobody had set foot on the body: ×5"><TextBlock Text="FIRST FOOTFALL" /></Border>
+                <TextBlock Classes="gold" FontFamily="{StaticResource MonoFont}" FontSize="16" Text="{Binding ValueText}" ToolTip.Tip="{Binding ValueTip}" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="dim" IsVisible="{Binding HasColour}" Text="{Binding ColourText}" />
+            <TextBlock Classes="dim" FontFamily="{StaticResource MonoFont}" Text="{Binding BodyText}" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Ellipse Width="18" Height="18" Classes="pip" Classes.done="{Binding Sample1}" />
+            <Ellipse Width="18" Height="18" Classes="pip" Classes.done="{Binding Sample2}" />
+            <Ellipse Width="18" Height="18" Classes="pip" Classes.done="{Binding Sample3}" />
+            <TextBlock Classes="stat" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding StageText}" />
+          </StackPanel>
+
+          <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding RangeText}" />
+
+          <StackPanel Spacing="4" IsVisible="{Binding HasRadar}">
+            <TextBlock Classes="stat" Foreground="{StaticResource GoodBrush}" IsVisible="{Binding IsFarEnough}" Text="{Binding DistanceText}" />
+            <TextBlock Classes="stat" Foreground="{StaticResource BadBrush}" IsVisible="{Binding IsTooClose}" Text="{Binding DistanceText}" />
+            <TextBlock Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" IsVisible="{Binding HasMoveText}" Text="{Binding MoveText}" />
+          </StackPanel>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasNoRadarText}" Text="{Binding NoRadarText}" />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsComplete}"
+                     Text="All three samples are in. Sell the data at Vista Genomics; it is lost if you die first." />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="2" Classes="card" IsVisible="{Binding HasRadar}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="th" Text="Radar · you face up" />
+          <ui:SampleRadar Height="380" Marks="{Binding Marks}" Range="{Binding Range}" />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                     Text="Each earlier sample has its colony range drawn round it: red while you are inside it, green once you are far enough. The dashed ring is one colony range from you." />
+        </StackPanel>
+      </Border>
+    </Grid>
    </Panel>
    </Panel>
 
