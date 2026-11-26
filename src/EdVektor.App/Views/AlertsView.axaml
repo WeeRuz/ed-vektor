@@ -25,6 +25,9 @@
     <Style Selector="Border.toneBar.good"><Setter Property="Background" Value="{StaticResource GoodBrush}" /></Style>
     <Style Selector="Border.toneBar.warn"><Setter Property="Background" Value="{StaticResource WarnBrush}" /></Style>
     <Style Selector="Border.toneBar.bad"><Setter Property="Background" Value="{StaticResource BadBrush}" /></Style>
+    <!-- The boxes in a value row are all as high, whatever they show. -->
+    <Style Selector="ComboBox.slotBox"><Setter Property="Height" Value="34" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+    <Style Selector="TextBox.slotBox"><Setter Property="Height" Value="34" /><Setter Property="MinHeight" Value="34" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
     <Style Selector="TextBlock.logValue"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Style>
     <Style Selector="TextBlock.logValue.gold"><Setter Property="Foreground" Value="{StaticResource GoldBrush}" /></Style>
     <Style Selector="TextBlock.logValue.good"><Setter Property="Foreground" Value="{StaticResource GoodBrush}" /></Style>
@@ -165,25 +168,27 @@
               <ItemsControl ItemsSource="{Binding Slots}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SlotViewModel">
-                    <Grid ColumnDefinitions="36,*,8,220" Margin="0,0,0,6">
+                    <!-- One row: what goes in {n}, the field (Event field) and, for a number, its decimals; all as high. -->
+                    <Grid ColumnDefinitions="36,*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,6">
                       <TextBlock Classes="mono" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Text="{Binding Label}" />
-                      <StackPanel Grid.Column="1" Spacing="2">
-                        <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable}">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="al:AlertVariable">
-                              <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <TextBlock Classes="caption dim" Text="{Binding Example}" />
-                        <ComboBox Width="150" Margin="0,2,0,0" IsVisible="{Binding ShowDecimals}" ItemsSource="{Binding DecimalOptions}" SelectedItem="{Binding Decimals}"
-                                  ToolTip.Tip="How many decimals a number shows. Auto: up to two." />
-                      </StackPanel>
-                      <TextBox Grid.Column="3" Classes="mono" VerticalAlignment="Top" IsVisible="{Binding TypeField}" Text="{Binding Field}" PlaceholderText="ProbesUsed"
+                      <ComboBox Grid.Column="1" Classes="slotBox" HorizontalAlignment="Stretch" MinWidth="160" MaxDropDownHeight="420"
+                                ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="al:AlertVariable">
+                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <TextBox Grid.Column="2" Classes="mono slotBox" Width="190" Margin="8,0,0,0" IsVisible="{Binding TypeField}" Text="{Binding Field}" PlaceholderText="ProbesUsed"
                                ToolTip.Tip="The field's name in the journal line, e.g. ProbesUsed or Signals.0.Count. Once the event is in your journal, its fields are listed here." />
-                      <ComboBox Grid.Column="3" VerticalAlignment="Top" HorizontalAlignment="Stretch" MaxDropDownHeight="420" IsVisible="{Binding PickField}"
+                      <ComboBox Grid.Column="2" Classes="slotBox" Width="190" Margin="8,0,0,0" MaxDropDownHeight="420" IsVisible="{Binding PickField}"
                                 ItemsSource="{Binding Fields}" SelectedItem="{Binding SelectedField}" PlaceholderText="Pick a field"
                                 ToolTip.Tip="The fields of your last journal line of this event, with what each held">
+                        <ComboBox.SelectionBoxItemTemplate>
+                          <DataTemplate x:DataType="vm:FieldOption">
+                            <TextBlock Classes="mono" TextTrimming="CharacterEllipsis" Text="{Binding Path}" />
+                          </DataTemplate>
+                        </ComboBox.SelectionBoxItemTemplate>
                         <ComboBox.ItemTemplate>
                           <DataTemplate x:DataType="vm:FieldOption">
                             <StackPanel Spacing="0">
@@ -193,6 +198,10 @@
                           </DataTemplate>
                         </ComboBox.ItemTemplate>
                       </ComboBox>
+                      <ComboBox Grid.Column="3" Classes="slotBox" Width="128" Margin="8,0,0,0" IsVisible="{Binding ShowDecimals}"
+                                ItemsSource="{Binding DecimalOptions}" SelectedItem="{Binding Decimals}"
+                                ToolTip.Tip="How many decimals the number shows. Auto: up to two." />
+                      <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Classes="caption dim" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding Example}" />
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

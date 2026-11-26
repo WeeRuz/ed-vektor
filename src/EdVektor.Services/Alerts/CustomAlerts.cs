@@ -296,7 +296,7 @@ public sealed class AlertContext
                 break;
             default:
                 var value = AlertVariables.Read(new CustomVar { Key = AlertVariables.EventField, Field = path }, this)?.Text ?? "";
-                list.Add(new EventFieldInfo(path, value.Length > 40 ? value[..39] + "…" : value));
+                list.Add(new EventFieldInfo(path, value.Length > 40 ? value[..39] + "…" : value, at.ValueKind == JsonValueKind.Number));
                 break;
         }
     }
@@ -311,7 +311,7 @@ public sealed class AlertContext
 }
 
 /// <summary>A field of a journal line: its path for Event field, and what it holds in your last such line.</summary>
-public sealed record EventFieldInfo(string Path, string Example);
+public sealed record EventFieldInfo(string Path, string Example, bool IsNumber = false);
 
 /// <summary>One value that can go into a {n}: from the event, the system, the body, the commander, the route or the clock.</summary>
 /// <param name="Key">Stable id, saved in the alert.</param>
