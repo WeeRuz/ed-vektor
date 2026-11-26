@@ -58,7 +58,7 @@ public sealed class AlertSettings
         Kinds ??= [];
         Custom ??= [];
         Custom.RemoveAll(c => c is null);
-        foreach (var c in Custom) c.Normalize();
+        foreach (var c in Custom) c.Normalize().Clean();
         Draft?.Normalize();
         if (DraftEditing is { } id && Custom.All(c => c.Id != id)) DraftEditing = null;
         if (FromLeft)
