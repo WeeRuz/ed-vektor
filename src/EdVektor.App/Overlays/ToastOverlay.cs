@@ -21,8 +21,11 @@ public sealed class ToastOverlay : ObservableObject
     /// <summary>The strip's width before scaling; toasts are as wide as the strip.</summary>
     public const double Width = 360;
 
-    /// <summary>The room one toast gets in the strip's height.</summary>
-    public const double RoomPerToast = 96;
+    /// <summary>
+    /// The room one toast gets in the strip's height: enough for a heading on two lines and a text on three (the
+    /// layout wraps long lines, Linus 2026-11-26), so a strip of tall toasts still fits.
+    /// </summary>
+    public const double RoomPerToast = 132;
 
     /// <summary>How long gliding away takes (ToastStack's Duration and the layout's Opacity transition are as long).</summary>
     public static readonly TimeSpan FadeTime = TimeSpan.FromMilliseconds(600);

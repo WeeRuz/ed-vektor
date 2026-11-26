@@ -6,6 +6,7 @@
   Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoldBrush, GoodBrush, WarnBrush, BadBrush,
   TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
 
+  A long heading wraps onto a second line and a long text onto up to three, so a toast grows in height as needed.
   The strip has a fixed size and is see-through; the toasts move inside it. ui:ToastStack lays them out newest nearest
   the edge, slides a new one in from that edge while the older ones glide aside, and glides a toast whose time is up
   behind the others and out over the top. Keep the root's Width and Height bound so the
@@ -98,13 +99,13 @@
                 <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding TimeText}" />
               </Grid>
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" Text="{Binding Title}" />
                 <TextBlock Grid.Column="1" Classes="value" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasValue}"
                            Classes.gold="{Binding IsGold}" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"
                            Text="{Binding Value}" />
               </Grid>
-              <TextBlock Foreground="{DynamicResource DimBrush}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasText}" Text="{Binding Text}" />
+              <TextBlock Foreground="{DynamicResource DimBrush}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasText}" Text="{Binding Text}" />
             </StackPanel>
           </Border>
         </Grid>
