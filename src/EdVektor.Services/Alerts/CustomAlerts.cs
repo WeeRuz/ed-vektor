@@ -247,6 +247,49 @@ public sealed class AlertContext
         return at;
     }
 
+    /// <summary>
+    /// The fields of the journal line that can go into Event field, as paths <see cref="Field"/> reads
+    /// ("ProbesUsed", "Signals.0.Count"), with what each holds here. timestamp and event are left out, and so are the
+    /// *_Localised twins (the plain name reads the localised text). Lists give their first three entries.
+    /// </summary>
+    public IReadOnlyList<EventFieldInfo> Fields()
+    {
+        var list = new List<EventFieldInfo>();
+        if (Entry.ValueKind == JsonValueKind.Object) Walk(Entry, "", list);
+        return list;
+    }
+
+    private const int MaxFields = 200;
+
+    private void Walk(JsonElement at, string path, List<EventFieldInfo> list)
+    {
+        if (list.Count >= MaxFields) return;
+        switch (at.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var p in at.EnumerateObject())
+                {
+                    if (path.Length == 0 && p.Name is "timestamp" or "event") continue;
+                    if (p.Name.EndsWith("_Localised", StringComparison.Ordinal)) continue;
+                    Walk(p.Value, path.Length == 0 ? p.Name : path + "." + p.Name, list);
+                }
+                break;
+            case JsonValueKind.Array:
+                var i = 0;
+                foreach (var item in at.EnumerateArray())
+                {
+                    if (i == 3) break;
+                    Walk(item, path + "." + i.ToString(CultureInfo.InvariantCulture), list);
+                    i++;
+                }
+                break;
+            default:
+                var value = AlertVariables.Read(new CustomVar { Key = AlertVariables.EventField, Field = path }, this)?.Text ?? "";
+                list.Add(new EventFieldInfo(path, value.Length > 40 ? value[..39] + "…" : value));
+                break;
+        }
+    }
+
     private static JsonElement? Prop(JsonElement obj, string name)
     {
         if (obj.TryGetProperty(name, out var v)) return v;
@@ -255,6 +298,9 @@ public sealed class AlertContext
         return null;
     }
 }
+
+/// <summary>A field of a journal line: its path for Event field, and what it holds in your last such line.</summary>
+public sealed record EventFieldInfo(string Path, string Example);
 
 /// <summary>One value that can go into a {n}: from the event, the system, the body, the commander, the route or the clock.</summary>
 /// <param name="Key">Stable id, saved in the alert.</param>

@@ -165,7 +165,7 @@
               <ItemsControl ItemsSource="{Binding Slots}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SlotViewModel">
-                    <Grid ColumnDefinitions="36,*,8,140" Margin="0,0,0,6">
+                    <Grid ColumnDefinitions="36,*,8,220" Margin="0,0,0,6">
                       <TextBlock Classes="mono" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Text="{Binding Label}" />
                       <StackPanel Grid.Column="1" Spacing="2">
                         <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable}">
@@ -177,8 +177,20 @@
                         </ComboBox>
                         <TextBlock Classes="caption dim" Text="{Binding Example}" />
                       </StackPanel>
-                      <TextBox Grid.Column="3" Classes="mono" VerticalAlignment="Top" IsVisible="{Binding NeedsField}" Text="{Binding Field}" PlaceholderText="ProbesUsed"
-                               ToolTip.Tip="The field's name in the journal line, e.g. ProbesUsed or Signals.0.Count" />
+                      <TextBox Grid.Column="3" Classes="mono" VerticalAlignment="Top" IsVisible="{Binding TypeField}" Text="{Binding Field}" PlaceholderText="ProbesUsed"
+                               ToolTip.Tip="The field's name in the journal line, e.g. ProbesUsed or Signals.0.Count. Once the event is in your journal, its fields are listed here." />
+                      <ComboBox Grid.Column="3" VerticalAlignment="Top" HorizontalAlignment="Stretch" MaxDropDownHeight="420" IsVisible="{Binding PickField}"
+                                ItemsSource="{Binding Fields}" SelectedItem="{Binding SelectedField}" PlaceholderText="Pick a field"
+                                ToolTip.Tip="The fields of your last journal line of this event, with what each held">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="vm:FieldOption">
+                            <StackPanel Spacing="0">
+                              <TextBlock Classes="mono" Text="{Binding Path}" />
+                              <TextBlock Classes="caption dim" TextTrimming="CharacterEllipsis" Text="{Binding Example}" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -197,7 +209,18 @@
                       </DataTemplate>
                     </ComboBox.ItemTemplate>
                   </ComboBox>
-                  <TextBox Classes="mono" IsVisible="{Binding NeedsField}" Text="{Binding Field}" PlaceholderText="Field name" />
+                  <TextBox Classes="mono" IsVisible="{Binding TypeField}" Text="{Binding Field}" PlaceholderText="Field name" />
+                  <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" IsVisible="{Binding PickField}"
+                            ItemsSource="{Binding Fields}" SelectedItem="{Binding SelectedField}" PlaceholderText="Pick a field">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:FieldOption">
+                        <StackPanel Spacing="0">
+                          <TextBlock Classes="mono" Text="{Binding Path}" />
+                          <TextBlock Classes="caption dim" TextTrimming="CharacterEllipsis" Text="{Binding Example}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
                 </StackPanel>
                 <ComboBox Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Stretch" ItemsSource="{Binding Ops}" SelectedItem="{Binding Op}" />
                 <TextBox Grid.Column="4" VerticalAlignment="Top" IsVisible="{Binding NeedsConditionValue}" Text="{Binding ConditionValue}" PlaceholderText="1M"

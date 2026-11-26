@@ -187,6 +187,16 @@ public class CustomAlertTests
     }
 
     [Fact]
+    public void An_events_fields_are_listed_with_their_values()
+    {
+        var json = $$"""{ "timestamp":"2026-10-27T21:31:00Z", "event":"FSSBodySignals", "BodyName":"{{Sys}} A 3", "BodyID":4, "SystemAddress":{{Address}}, "Signals":[ { "Type":"$SAA_SignalType_Biological;", "Type_Localised":"Biological", "Count":3 }, { "Type":"$SAA_SignalType_Geological;", "Type_Localised":"Geological", "Count":2 } ] }""";
+        var fields = Context(System(), json).Fields();
+        Assert.Equal(["BodyName", "BodyID", "SystemAddress", "Signals.0.Type", "Signals.0.Count", "Signals.1.Type", "Signals.1.Count"], fields.Select(f => f.Path));
+        Assert.Equal("Biological", fields.Single(f => f.Path == "Signals.0.Type").Example);
+        Assert.Equal("2", fields.Single(f => f.Path == "Signals.1.Count").Example);
+    }
+
+    [Fact]
     public void Every_variable_has_a_unique_key() =>
         Assert.Equal(AlertVariables.All.Count, AlertVariables.All.Select(v => v.Key).Distinct().Count());
 }

@@ -18,6 +18,8 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
     private readonly Debounce _refresh;
     private CustomAlertDef _def;
     private bool _loading;
+    private IReadOnlyList<EventFieldInfo> _fields = [];
+    private string _fieldsFor = "\0";
 
     public CustomAlertBuilderViewModel(AlertService alerts, AlertWatcher watcher)
     {
@@ -220,6 +222,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
         {
             var slot = new SlotViewModel(Slots.Count + 1, Changed);
             slot.Set(_def.Vars[Slots.Count]);
+            slot.SetFields(_fields);
             Slots.Add(slot);
         }
         OnPropertyChanged(nameof(HasSlots));
@@ -309,12 +312,29 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
 
     private void RefreshPreview()
     {
+        RefreshFields();
         var alert = Example(Build(), out var note);
         PreviewNote = note;
         PreviewTitle = alert.Title;
         PreviewText = alert.Text;
         PreviewSpeech = "Says: “" + alert.Speech + "”";
         foreach (var n in new[] { nameof(PreviewTitle), nameof(PreviewText), nameof(PreviewSpeech), nameof(PreviewNote) }) OnPropertyChanged(n);
+    }
+
+    /// <summary>
+    /// The fields Event field can pick from: those of your newest journal line of each event in When (merged). Empty
+    /// when none of them is in your journal yet; the box is typed in then.
+    /// </summary>
+    private void RefreshFields()
+    {
+        var events = _def.Events;
+        var key = string.Join("|", events);
+        if (key == _fieldsFor && _fields.Count > 0) return;
+        _fieldsFor = key;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        _fields = [.. _watcher.LatestEach(events).SelectMany(c => c.Fields()).Where(f => seen.Add(f.Path))];
+        foreach (var slot in Slots) slot.SetFields(_fields);
+        Condition.SetFields(_fields);
     }
 
     /// <summary>
@@ -357,6 +377,8 @@ public sealed class SlotViewModel(int number, Action changed) : ObservableObject
             _variable = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(NeedsField));
+            OnPropertyChanged(nameof(PickField));
+            OnPropertyChanged(nameof(TypeField));
             OnPropertyChanged(nameof(Example));
             changed();
         }
@@ -373,18 +395,96 @@ public sealed class SlotViewModel(int number, Action changed) : ObservableObject
             if (_field == value) return;
             _field = value ?? "";
             OnPropertyChanged();
+            if (!Fields.Any(f => Same(f.Path, _field))) ShowFields();
+            OnPropertyChanged(nameof(SelectedField));
             changed();
         }
     }
+
+    private IReadOnlyList<EventFieldInfo> _fields = [];
+
+    /// <summary>
+    /// The fields of the event to pick from (your last such journal line); a field set before that is not among them
+    /// is kept on top. Updated in place, so the list keeps what is picked when the fields are read again.
+    /// </summary>
+    public ObservableCollection<FieldOption> Fields { get; } = [];
+
+    /// <summary>Event field picks from a list (the event is in your journal); otherwise the field name is typed.</summary>
+    public bool PickField => NeedsField && _fields.Count > 0;
+    public bool TypeField => NeedsField && _fields.Count == 0;
+
+    public FieldOption? SelectedField
+    {
+        get => Fields.FirstOrDefault(f => Same(f.Path, _field));
+        set
+        {
+            if (value is not null) Field = value.Path;
+        }
+    }
+
+    internal void SetFields(IReadOnlyList<EventFieldInfo> fields)
+    {
+        _fields = fields;
+        ShowFields();
+        OnPropertyChanged(nameof(PickField));
+        OnPropertyChanged(nameof(TypeField));
+        OnPropertyChanged(nameof(SelectedField));
+    }
+
+    private void ShowFields()
+    {
+        IReadOnlyList<EventFieldInfo> want = _field.Trim().Length > 0 && !_fields.Any(f => Same(f.Path, _field))
+            ? [new EventFieldInfo(_field.Trim(), "not in your last one"), .. _fields]
+            : _fields;
+        for (var i = Fields.Count - 1; i >= 0; i--)
+            if (!want.Any(w => Same(w.Path, Fields[i].Path))) Fields.RemoveAt(i);
+        for (var i = 0; i < want.Count; i++)
+        {
+            var at = -1;
+            for (var j = i; j < Fields.Count; j++)
+                if (Same(Fields[j].Path, want[i].Path)) { at = j; break; }
+            if (at < 0) Fields.Insert(i, new FieldOption(want[i].Path, want[i].Example));
+            else
+            {
+                if (at != i) Fields.Move(at, i);
+                Fields[i].Example = want[i].Example;
+            }
+        }
+    }
+
+    private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     internal void Set(CustomVar v)
     {
         _variable = AlertVariables.Find(v.Key) ?? AlertVariables.All[0];
         _field = v.Field;
+        ShowFields();
         OnPropertyChanged(nameof(Variable));
         OnPropertyChanged(nameof(Field));
+        OnPropertyChanged(nameof(SelectedField));
         OnPropertyChanged(nameof(NeedsField));
+        OnPropertyChanged(nameof(PickField));
+        OnPropertyChanged(nameof(TypeField));
         OnPropertyChanged(nameof(Example));
+    }
+}
+
+/// <summary>A field in Event field's list: its path, and what it held in your last journal line of the event.</summary>
+public sealed class FieldOption(string path, string example) : ObservableObject
+{
+    private string _example = example;
+
+    public string Path { get; } = path;
+
+    public string Example
+    {
+        get => _example;
+        set
+        {
+            if (_example == value) return;
+            _example = value;
+            OnPropertyChanged();
+        }
     }
 }
 
