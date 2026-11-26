@@ -106,8 +106,8 @@
                         <Run Text="  ·  " />
                         <Run Text="{Binding TimeText}" />
                       </TextBlock>
-                      <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding Title}" />
-                      <TextBlock Classes="caption dim" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasText}" Text="{Binding Text}" />
+                      <TextBlock TextWrapping="Wrap" Text="{Binding Title}" />
+                      <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding HasText}" Text="{Binding Text}" />
                     </StackPanel>
                     <TextBlock Grid.Column="2" Classes="mono logValue" VerticalAlignment="Center"
                                Classes.gold="{Binding IsGold}" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"
