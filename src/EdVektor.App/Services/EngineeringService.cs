@@ -12,9 +12,11 @@ namespace EdVektor.App.Services;
 public sealed class EngineeringService
 {
     private int _generation;
+    private readonly JournalService _journal;
 
     public EngineeringService(JournalService journal)
     {
+        _journal = journal;
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -38,11 +40,13 @@ public sealed class EngineeringService
         var generation = ++_generation;
         IsReady = false;
         Changed?.Invoke();
+        var folder = _journal.Folder;
         Task.Run(() =>
         {
             var data = EngineeringData.Instance;
             var tracker = new EngineeringTracker();
             JournalReplay.History(entries, EngineeringTracker.Events, tracker.Observe);
+            ReadLockerFile(tracker, folder);
             Dispatcher.UIThread.Post(() =>
             {
                 if (generation != _generation) return;
@@ -58,5 +62,52 @@ public sealed class EngineeringService
     {
         if (!IsReady) return;
         if (JournalReplay.Live(entries, EngineeringTracker.Events, Tracker.Observe)) Changed?.Invoke();
+        if (entries.Any(e => e.Event == "ShipLocker")) ReadLockerSoon();
+    }
+
+    /// <summary>A ShipLocker event without the lists means ShipLocker.json was written: read it in the background.</summary>
+    private void ReadLockerSoon()
+    {
+        var folder = _journal.Folder;
+        var generation = _generation;
+        Task.Run(async () =>
+        {
+            await Task.Delay(300);
+            var doc = ReadLocker(folder);
+            if (doc is null) return;
+            Dispatcher.UIThread.Post(() =>
+            {
+                using (doc)
+                    if (generation == _generation && Tracker.ApplyLocker(doc.RootElement, TimeOf(doc.RootElement))) Changed?.Invoke();
+            });
+        });
+    }
+
+    private static DateTimeOffset TimeOf(System.Text.Json.JsonElement root) =>
+        root.TryGetProperty("timestamp", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.String && t.TryGetDateTimeOffset(out var ts)
+            ? ts : DateTimeOffset.MinValue;
+
+    /// <summary>Applies ShipLocker.json from the journal folder; true when it held the full lists.</summary>
+    private static bool ReadLockerFile(EngineeringTracker tracker, string folder)
+    {
+        using var doc = ReadLocker(folder);
+        if (doc is null) return false;
+        return tracker.ApplyLocker(doc.RootElement, TimeOf(doc.RootElement));
+    }
+
+    private static System.Text.Json.JsonDocument? ReadLocker(string folder)
+    {
+        if (string.IsNullOrEmpty(folder)) return null;
+        try
+        {
+            var path = Path.Combine(folder, "ShipLocker.json");
+            if (!File.Exists(path)) return null;
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return System.Text.Json.JsonDocument.Parse(fs);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 }

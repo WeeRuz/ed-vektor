@@ -44,7 +44,7 @@ Commander › Engineering reads its blueprints, experimental effects and enginee
   development team: the journal names of blueprints and effects, engineer locations and requirements, and the names and
   grades of the Thargoid-war materials. Apache License 2.0: [licenses/EDDiscovery-LICENSE.txt](licenses/EDDiscovery-LICENSE.txt).
   Changed by converting to JSON and merging with EDEngineer's data, with a few corrections checked against the game.
-- **FDevIDs** (EDCD): `src/EdVektor.Journal/Data/material.csv` unchanged (material ids, grades and trader families), and
+- **FDevIDs** (EDCD): `src/EdVektor.Journal/Data/material.csv` and `microresources.csv` unchanged (material and on-foot good ids, grades, trader families and names), and
   the engineers' ids and markets. Same terms as the commodity names above.
 
 ## Galaxy region map
