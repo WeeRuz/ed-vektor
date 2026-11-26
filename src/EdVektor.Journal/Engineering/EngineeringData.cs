@@ -6,7 +6,7 @@ namespace EdVektor.Journal.Engineering;
 /// <summary>One ingredient of a recipe: so many of a material.</summary>
 public sealed record Ingredient(string Symbol, int Count)
 {
-    public string Name => Materials.NameOf(Symbol);
+    public string Name => Materials.Find(Symbol)?.Name ?? MicroResources.Find(Symbol)?.Name ?? Symbol;
 }
 
 /// <summary>One effect line, e.g. "Optimal Mass +55%" (good).</summary>
@@ -48,6 +48,14 @@ public sealed record Experimental(
     IReadOnlyList<Effect> Effects);
 
 /// <summary>A ship or on-foot engineer and where to find them.</summary>
+/// <param name="Body">The body the workshop is on, e.g. "1 A".</param>
+/// <param name="Discovery">How you come to know of the engineer.</param>
+/// <param name="Meeting">What earns an invitation.</param>
+/// <param name="Unlock">What unlocks the workshop (ship engineers).</param>
+/// <param name="Reputation">How standing with the engineer grows.</param>
+/// <param name="Referral">What the engineer asks before telling you of the next ones.</param>
+/// <param name="Modules">Ship engineers: module types offered and the highest grade, best first.</param>
+/// <param name="Mods">On-foot engineers: the modifications offered (journal symbols, see <see cref="OdysseyMod"/>).</param>
 public sealed record Engineer(
     int Id,
     string Name,
@@ -58,7 +66,37 @@ public sealed record Engineer(
     (double X, double Y, double Z)? Position,
     bool Permit,
     string Meeting,
-    string Unlock);
+    string Unlock,
+    string Body = "",
+    string Discovery = "",
+    string Reputation = "",
+    string Referral = "",
+    IReadOnlyList<(string Module, int MaxGrade)>? Modules = null,
+    IReadOnlyList<string>? Mods = null,
+    IReadOnlyList<string>? ReferredBy = null)
+{
+    public IReadOnlyList<(string Module, int MaxGrade)> ModuleGrades => Modules ?? [];
+    public IReadOnlyList<string> ModSymbols => Mods ?? [];
+}
+
+/// <summary>One synthesis recipe (the journal's Synthesis Name, e.g. "FSD Basic").</summary>
+/// <param name="Family">e.g. "FSD Injection".</param>
+/// <param name="Grade">1 basic, 2 standard, 3 premium.</param>
+/// <param name="Effect">e.g. "+25% Jump Range"; empty for most basic grades.</param>
+public sealed record SynthesisRecipe(string Family, string Name, int Grade, string Effect, IReadOnlyList<Ingredient> Cost)
+{
+    public string GradeName => Grade switch { 1 => "Basic", 2 => "Standard", 3 => "Premium", _ => "" };
+}
+
+/// <summary>A grade upgrade of a suit or hand weapon family at Pioneer Supplies.</summary>
+/// <param name="Family">Maker: suits "Remlok", "Supratech", "Manticore"; weapons "Kinematic Armaments", "Manticore", "Takada".</param>
+/// <param name="Grade">The grade it brings the item to (2 to 5).</param>
+public sealed record OdysseyUpgrade(bool IsSuit, string Family, int Grade, IReadOnlyList<Ingredient> Cost);
+
+/// <summary>An on-foot engineer modification.</summary>
+/// <param name="Symbol">As in the journal's SuitMods/WeaponMods, e.g. "suit_increasedo2capacity".</param>
+/// <param name="Variant">The weapon family the recipe is for; null for every suit or weapon.</param>
+public sealed record OdysseyMod(bool IsSuit, string Symbol, string Name, string? Variant, long Credits, IReadOnlyList<Ingredient> Cost, IReadOnlyList<string> Engineers);
 
 /// <summary>
 /// The engineering data: ship blueprints, experimentals and engineers. Built from EDEngineer (MIT) and EDDiscovery
@@ -76,15 +114,22 @@ public sealed class EngineeringData
     public IReadOnlyList<Blueprint> Blueprints { get; }
     public IReadOnlyList<Experimental> Experimentals { get; }
     public IReadOnlyList<Engineer> Engineers { get; }
+    public IReadOnlyList<SynthesisRecipe> Synthesis { get; }
+    public IReadOnlyList<OdysseyUpgrade> OdysseyUpgrades { get; }
+    public IReadOnlyList<OdysseyMod> OdysseyMods { get; }
 
     /// <summary>Every module type that has blueprints, A to Z.</summary>
     public IReadOnlyList<string> ModuleTypes { get; }
 
-    private EngineeringData(List<Blueprint> blueprints, List<Experimental> experimentals, List<Engineer> engineers)
+    private EngineeringData(List<Blueprint> blueprints, List<Experimental> experimentals, List<Engineer> engineers,
+        List<SynthesisRecipe> synthesis, List<OdysseyUpgrade> upgrades, List<OdysseyMod> mods)
     {
         Blueprints = blueprints;
         Experimentals = experimentals;
         Engineers = engineers;
+        Synthesis = synthesis;
+        OdysseyUpgrades = upgrades;
+        OdysseyMods = mods;
         ModuleTypes = [.. blueprints.Select(b => b.Module).Distinct().Order(StringComparer.Ordinal)];
         foreach (var e in engineers)
         {
@@ -122,6 +167,17 @@ public sealed class EngineeringData
             x.Symbol.Equals(symbol, StringComparison.OrdinalIgnoreCase) || x.Aliases.Any(a => a.Equals(symbol, StringComparison.OrdinalIgnoreCase)));
 
     public Engineer? FindEngineer(int id) => _engineersById.GetValueOrDefault(id);
+
+    /// <summary>The upgrade that brings a suit or weapon to a grade (2 to 5).</summary>
+    public OdysseyUpgrade? UpgradeFor(OdysseyItem item, int grade) =>
+        OdysseyUpgrades.FirstOrDefault(u => u.IsSuit == item.IsSuit && u.Family == item.Family && u.Grade == grade);
+
+    /// <summary>The modifications for a suit or weapon (a weapon gets the recipes for its family, or for every weapon).</summary>
+    public IReadOnlyList<OdysseyMod> ModsFor(OdysseyItem item) =>
+        [.. OdysseyMods.Where(m => m.IsSuit == item.IsSuit && (m.Variant is null || m.Variant == item.Family))];
+
+    public OdysseyMod? FindMod(string symbol) =>
+        OdysseyMods.FirstOrDefault(m => m.Symbol.Equals(symbol, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>An engineer by name, also without a nickname or title ("Tod McQuinn", "Bris Dekker").</summary>
     public Engineer? FindEngineer(string name) =>
@@ -192,9 +248,27 @@ public sealed class EngineeringData
                 e.TryGetProperty("id", out var id) && id.TryGetInt32(out var i) ? i : 0,
                 Str(e, "name"), Str(e, "kind") == "OnFoot", Str(e, "system"), Str(e, "base"), Str(e, "region"),
                 pos, e.TryGetProperty("permit", out var permit) && permit.ValueKind == JsonValueKind.True,
-                Str(e, "meeting"), Str(e, "unlock")));
+                Str(e, "meeting"), Str(e, "unlock"), Str(e, "body"), Str(e, "discovery"), Str(e, "reputation"), Str(e, "referral"),
+                [.. Items(e, "modules").Where(m => m.GetArrayLength() >= 2).Select(m => (m[0].GetString() ?? "", m[1].GetInt32()))],
+                [.. Items(e, "mods").Select(m => m.GetString() ?? "")],
+                [.. Items(e, "referred_by").Select(m => m.GetString() ?? "")]));
         }
-        return new EngineeringData(blueprints, experimentals, engineers);
+        var synthesis = new List<SynthesisRecipe>();
+        foreach (var r in Items(root, "synthesis"))
+            synthesis.Add(new SynthesisRecipe(Str(r, "family"), Str(r, "name"), r.TryGetProperty("grade", out var g) && g.TryGetInt32(out var gi) ? gi : 0,
+                Str(r, "effect"), Ingredients(r.TryGetProperty("cost", out var rc) ? rc : default)));
+        var upgrades = new List<OdysseyUpgrade>();
+        foreach (var u in Items(root, "odyssey_upgrades"))
+            upgrades.Add(new OdysseyUpgrade(Str(u, "kind") == "Suit", Str(u, "family"), u.TryGetProperty("grade", out var ug) && ug.TryGetInt32(out var ugi) ? ugi : 0,
+                Ingredients(u.TryGetProperty("cost", out var uc) ? uc : default)));
+        var mods = new List<OdysseyMod>();
+        foreach (var m in Items(root, "odyssey_mods"))
+            mods.Add(new OdysseyMod(Str(m, "kind") == "Suit", Str(m, "symbol"), Str(m, "name"),
+                m.TryGetProperty("variant", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null,
+                m.TryGetProperty("credits", out var cr) && cr.TryGetInt64(out var crl) ? crl : 0,
+                Ingredients(m.TryGetProperty("cost", out var mc) ? mc : default),
+                [.. Items(m, "engineers").Select(x => x.GetString() ?? "")]));
+        return new EngineeringData(blueprints, experimentals, engineers, synthesis, upgrades, mods);
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement e, string name) =>
