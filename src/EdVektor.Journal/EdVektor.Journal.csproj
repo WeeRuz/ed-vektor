@@ -14,6 +14,10 @@
     <!-- Commodity ids, names and categories from EDCD's FDevIDs (see THIRD-PARTY-NOTICES.md). -->
     <EmbeddedResource Include="Data/commodity.csv" LogicalName="EdVektor.Journal.Data.commodity.csv" />
     <EmbeddedResource Include="Data/rare_commodity.csv" LogicalName="EdVektor.Journal.Data.rare_commodity.csv" />
+    <!-- Engineering materials (ids, grades, trader families) from EDCD's FDevIDs (see THIRD-PARTY-NOTICES.md). -->
+    <EmbeddedResource Include="Data/material.csv" LogicalName="EdVektor.Journal.Data.material.csv" />
+    <!-- Blueprints, experimentals and engineers from EDEngineer (MIT) and EDDiscovery (Apache 2.0); see THIRD-PARTY-NOTICES.md. -->
+    <EmbeddedResource Include="Engineering/engineering.json" LogicalName="EdVektor.Journal.Engineering.engineering.json" />
   </ItemGroup>
 
   <ItemGroup>
