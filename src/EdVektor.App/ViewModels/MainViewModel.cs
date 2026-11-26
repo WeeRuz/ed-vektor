@@ -53,6 +53,7 @@ public sealed class MainViewModel : ObservableObject
         // Toasts and spoken alerts (System › Alerts), and what watches the system and the route for them.
         Alerts = new AlertService(settings, Voice);
         AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
+        Missions = new MissionService(journal, Alerts);
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
         var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
@@ -103,6 +104,7 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.Market));
         PageFor(Item(SectionId.MarketData));
         PageFor(Item(SectionId.Engineering));
+        PageFor(Item(SectionId.Missions));
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
@@ -157,6 +159,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Materials, engineers and the ship's engineering, from the whole journal (Commander › Engineering).</summary>
     public EngineeringService Engineering { get; }
+
+    /// <summary>Your missions, massacre stacks and mission history, from the whole journal (Commander › Missions).</summary>
+    public MissionService Missions { get; }
 
     /// <summary>Boxel systems the game has shown to exist (Scanners › Boxel).</summary>
     public BoxelService Boxels { get; }
@@ -426,6 +431,7 @@ public sealed class MainViewModel : ObservableObject
                     () => Navigate(SectionId.Accounts), _settings),
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
+                SectionId.Missions => new MissionsViewModel(Missions, _settings),
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
                 SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts), Routes, ShowCurrentRoute),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
