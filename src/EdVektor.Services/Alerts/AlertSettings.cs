@@ -30,6 +30,15 @@ public sealed class AlertSettings
     /// </summary>
     public bool ShowWithoutGame { get; set; }
 
+    /// <summary>Alerts you made yourself, in the order they were made.</summary>
+    public List<CustomAlertDef> Custom { get; set; } = [];
+
+    /// <summary>The alert being made or changed in the builder, kept between runs so nothing is lost.</summary>
+    public CustomAlertDef? Draft { get; set; }
+
+    /// <summary>The id of the own alert the builder is changing; null when it makes a new one.</summary>
+    public string? DraftEditing { get; set; }
+
     /// <summary>Each kind's toast and voice switch, by <see cref="AlertKind.Key"/>.</summary>
     public Dictionary<string, AlertKindSettings> Kinds { get; set; } = [];
 
@@ -47,6 +56,11 @@ public sealed class AlertSettings
     public AlertSettings Normalize()
     {
         Kinds ??= [];
+        Custom ??= [];
+        Custom.RemoveAll(c => c is null);
+        foreach (var c in Custom) c.Normalize();
+        Draft?.Normalize();
+        if (DraftEditing is { } id && Custom.All(c => c.Id != id)) DraftEditing = null;
         if (FromLeft)
         {
             if (Edge == EdVektor.Services.Ui.ScreenEdge.Right) Edge = EdVektor.Services.Ui.ScreenEdge.Left;

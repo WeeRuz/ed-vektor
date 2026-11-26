@@ -3,6 +3,7 @@
              xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
              xmlns:svc="using:EdVektor.App.Services"
+             xmlns:al="using:EdVektor.Services.Alerts"
              xmlns:views="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.AlertsView"
              x:DataType="vm:AlertsViewModel">
@@ -34,7 +35,8 @@
   <Panel>
     <!-- ===== Alerts ===== -->
     <ScrollViewer IsVisible="{Binding IsAlertsTab}">
-      <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
+      <StackPanel MaxWidth="1760" Margin="0,0,16,0" Spacing="16">
+      <ui:CardColumns HorizontalAlignment="Stretch">
 
         <Border Classes="card" ui:CardColumns.Column="0">
           <StackPanel Spacing="10">
@@ -48,7 +50,7 @@
             <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" IsVisible="{Binding VoiceOff}"
                        Text="The voice is off on the Voice tab, so alerts are not spoken (Test still speaks)." />
 
-            <Grid ColumnDefinitions="*,64,64,Auto" Margin="0,6,0,0">
+            <Grid ColumnDefinitions="*,64,64,190" Margin="0,6,0,0">
               <TextBlock Classes="caption faint" Text="ALERT" />
               <TextBlock Grid.Column="1" Classes="caption faint" HorizontalAlignment="Center" Text="TOAST" />
               <TextBlock Grid.Column="2" Classes="caption faint" HorizontalAlignment="Center" Text="VOICE" />
@@ -56,7 +58,7 @@
             <ItemsControl ItemsSource="{Binding Kinds}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AlertKindRowViewModel">
-                  <Grid Classes="settingRow" ColumnDefinitions="*,64,64,Auto" Margin="0,0,0,8">
+                  <Grid Classes="settingRow" ColumnDefinitions="*,64,64,190" Margin="0,0,0,8">
                     <StackPanel Spacing="1">
                       <TextBlock Classes="caption" Foreground="{StaticResource AccentBrush}" Text="{Binding Group}" />
                       <TextBlock Text="{Binding Title}" />
@@ -64,8 +66,14 @@
                     </StackPanel>
                     <ToggleButton Grid.Column="1" Classes="switch" HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Toast}" ToolTip.Tip="Show a toast" />
                     <ToggleButton Grid.Column="2" Classes="switch" HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Voice}" ToolTip.Tip="Say it out loud" />
-                    <Button Grid.Column="3" Classes="flat" VerticalAlignment="Center" Command="{Binding TestCommand}" Content="Test"
-                            ToolTip.Tip="Shows and speaks an example, whatever the switches say" />
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <Button Classes="flat" Command="{Binding TestCommand}" Content="Test"
+                              ToolTip.Tip="Shows and speaks an example, whatever the switches say" />
+                      <Button Classes="flat" IsVisible="{Binding IsCustom}" Command="{Binding EditCommand}" Content="Edit"
+                              ToolTip.Tip="Opens it in the builder below" />
+                      <Button Classes="flat" IsVisible="{Binding IsCustom}" Command="{Binding DeleteCommand}" Content="Delete"
+                              ToolTip.Tip="Removes your alert" />
+                    </StackPanel>
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -111,6 +119,119 @@
           </StackPanel>
         </Border>
       </ui:CardColumns>
+
+      <!-- Make your own alert: under the two columns, full width. -->
+      <Border Classes="card" DataContext="{Binding Builder}" x:DataType="vm:CustomAlertBuilderViewModel">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ui:Glyph Data="{StaticResource Icon.Alerts}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Grid.Column="1" Classes="headline" Margin="10,0" VerticalAlignment="Center" Text="{Binding Heading}" />
+            <Button Grid.Column="2" Classes="flat" Command="{Binding NewCommand}" Content="Start over" ToolTip.Tip="Empties the builder" />
+          </Grid>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="When a journal event comes, show and say your own line. Put {1}, {2}, {3} in the line where values go: each number gets a box below to pick what goes there. Click an event name in Logbook to copy it with its braces." />
+
+          <Grid ColumnDefinitions="*,24,*">
+            <!-- Left: what and when -->
+            <StackPanel Spacing="10">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="caption faint" Text="NAME (THE TOAST'S HEADING)" />
+                <TextBox Text="{Binding Name}" Watermark="Mapped" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="caption faint" Text="WHEN" />
+                <TextBox Classes="mono" Text="{Binding When}" Watermark="{}{SAAScanComplete}" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding EventsText}" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="caption faint" Text="THEN SHOW AND SAY" />
+                <TextBox Text="{Binding Text}" Watermark="Mapped {1} {2}, value mapped {3}." />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="caption faint" Text="SAY INSTEAD (OPTIONAL)" />
+                <TextBox Text="{Binding Speech}" Watermark="Leave empty to say the line above" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="caption faint" Text="COLOUR" />
+                <ComboBox Width="160" ItemsSource="{Binding Tones}" SelectedItem="{Binding Tone}" />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Right: the boxes, only if, preview -->
+            <StackPanel Grid.Column="2" Spacing="10">
+              <TextBlock Classes="caption faint" Text="VALUES" />
+              <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding !HasSlots}"
+                         Text="No {1} in the line yet. Type one and a box appears here." />
+              <ItemsControl ItemsSource="{Binding Slots}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SlotViewModel">
+                    <Grid ColumnDefinitions="36,*,8,140" Margin="0,0,0,6">
+                      <TextBlock Classes="mono" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Text="{Binding Label}" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable}">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="al:AlertVariable">
+                              <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Classes="caption dim" Text="{Binding Example}" />
+                      </StackPanel>
+                      <TextBox Grid.Column="3" Classes="mono" VerticalAlignment="Top" IsVisible="{Binding NeedsField}" Text="{Binding Field}" Watermark="ProbesUsed"
+                               ToolTip.Tip="The field's name in the journal line, e.g. ProbesUsed or Signals.0.Count" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="ONLY IF" />
+                <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding HasCondition}" ToolTip.Tip="Only tell it when a value holds" />
+              </Grid>
+              <Grid ColumnDefinitions="*,8,120,8,120" IsVisible="{Binding HasCondition}">
+                <StackPanel Spacing="4" DataContext="{Binding Condition}" x:DataType="vm:SlotViewModel">
+                  <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="al:AlertVariable">
+                        <TextBlock Text="{Binding Label}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <TextBox Classes="mono" IsVisible="{Binding NeedsField}" Text="{Binding Field}" Watermark="Field name" />
+                </StackPanel>
+                <ComboBox Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Stretch" ItemsSource="{Binding Ops}" SelectedItem="{Binding Op}" />
+                <TextBox Grid.Column="4" VerticalAlignment="Top" IsVisible="{Binding NeedsConditionValue}" Text="{Binding ConditionValue}" Watermark="1M"
+                         ToolTip.Tip="A number (1M, 800k, 2,500) or a word" />
+              </Grid>
+
+              <TextBlock Classes="caption faint" Margin="0,4,0,0" Text="PREVIEW" />
+              <Border Background="{StaticResource FieldBrush}" Padding="0,10,12,10">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Classes="toneBar" Classes.gold="{Binding IsGold}" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}" />
+                  <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="2">
+                    <TextBlock TextWrapping="Wrap" Text="{Binding PreviewTitle}" />
+                    <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding PreviewText}" />
+                    <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding PreviewSpeech}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding PreviewNote}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center" TextWrapping="Wrap"
+                       IsVisible="{Binding HasProblem}" Text="{Binding Problem}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <Button Classes="flat" Command="{Binding TestCommand}" Content="Test" ToolTip.Tip="Shows and speaks the preview" />
+              <Button Classes="primary" Command="{Binding SaveCommand}" Content="{Binding SaveText}" IsEnabled="{Binding !HasProblem}" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                     Text="It is told every time the event comes, but the same line twice within 20 seconds only once. Missing values show as ? and are said as unknown. Money shows as 2.4M CR and is said as 2.4 million." />
+        </StackPanel>
+      </Border>
+      </StackPanel>
     </ScrollViewer>
 
     <!-- ===== Toasts ===== -->

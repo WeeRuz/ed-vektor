@@ -119,7 +119,7 @@ public sealed class AlertService : ObservableObject
             return true;
         }
         if (!Settings.Wants(alert.Kind)) return false;
-        var key = alert.Kind.Key + "|" + alert.Title;
+        var key = alert.Kind.Key + "|" + alert.Title + "|" + alert.Text;
         if (_recent.TryGetValue(key, out var last) && alert.Time - last < Alert.Repeat && alert.Time >= last) return false;
         _recent[key] = alert.Time;
         if (_recent.Count > 200) _recent.Clear();
@@ -141,6 +141,24 @@ public sealed class AlertService : ObservableObject
         ToastEntry?.ForceShow(TimeSpan.FromSeconds(Settings.Seconds) + ToastOverlay.FadeTime);
         Say(alert.Speech, force: true);
     }
+
+    /// <summary>Shows and speaks <paramref name="alert"/> as a try, whatever its switches (an own alert's Test).</summary>
+    public void Test(Alert alert)
+    {
+        Toasts.Show(alert);
+        ToastEntry?.ForceShow(TimeSpan.FromSeconds(Settings.Seconds) + ToastOverlay.FadeTime);
+        Say(alert.Speech, force: true);
+    }
+
+    /// <summary>The own alerts changed (made, changed, removed): saved, and the page lists them anew.</summary>
+    public void CustomChanged()
+    {
+        _store.Save();
+        CustomListChanged?.Invoke();
+    }
+
+    /// <summary>An own alert was made, changed or removed.</summary>
+    public event Action? CustomListChanged;
 
     /// <summary>Takes away the toasts and the line being spoken.</summary>
     public void Hush()

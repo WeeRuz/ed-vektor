@@ -427,7 +427,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
-                SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays),
+                SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays, AlertWatcher),
                 SectionId.Overlays => new OverlaysViewModel(Overlays, _settings),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
