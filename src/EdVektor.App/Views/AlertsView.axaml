@@ -176,6 +176,8 @@
                           </ComboBox.ItemTemplate>
                         </ComboBox>
                         <TextBlock Classes="caption dim" Text="{Binding Example}" />
+                        <ComboBox Width="150" Margin="0,2,0,0" IsVisible="{Binding ShowDecimals}" ItemsSource="{Binding DecimalOptions}" SelectedItem="{Binding Decimals}"
+                                  ToolTip.Tip="How many decimals a number shows. Auto: up to two." />
                       </StackPanel>
                       <TextBox Grid.Column="3" Classes="mono" VerticalAlignment="Top" IsVisible="{Binding TypeField}" Text="{Binding Field}" PlaceholderText="ProbesUsed"
                                ToolTip.Tip="The field's name in the journal line, e.g. ProbesUsed or Signals.0.Count. Once the event is in your journal, its fields are listed here." />
