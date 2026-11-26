@@ -196,6 +196,20 @@ public class CustomAlertTests
         Assert.Equal("2", fields.Single(f => f.Path == "Signals.1.Count").Example);
     }
 
+    [Theory]
+    [InlineData(null, "5.88")]
+    [InlineData(0, "6")]
+    [InlineData(3, "5.884")]
+    [InlineData(CustomVar.AllDecimals, "5.88399")]
+    public void Event_field_numbers_take_the_decimals_chosen(int? decimals, string text)
+    {
+        var json = """{ "timestamp":"2026-10-27T21:31:00Z", "event":"Touchdown", "Gravity":5.88399, "Distance":2997924580.12 }""";
+        var c = Context(System(), json);
+        Assert.Equal(text, AlertVariables.Read(new CustomVar { Key = AlertVariables.EventField, Field = "Gravity", Decimals = decimals }, c)!.Value.Text);
+        if (decimals == CustomVar.AllDecimals)
+            Assert.Equal("2,997,924,580.12", AlertVariables.Read(new CustomVar { Key = AlertVariables.EventField, Field = "Distance", Decimals = decimals }, c)!.Value.Text);
+    }
+
     [Fact]
     public void Every_variable_has_a_unique_key() =>
         Assert.Equal(AlertVariables.All.Count, AlertVariables.All.Select(v => v.Key).Distinct().Count());

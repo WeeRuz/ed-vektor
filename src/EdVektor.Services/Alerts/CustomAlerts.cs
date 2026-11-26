@@ -48,8 +48,8 @@ public sealed class CustomAlertDef
     public CustomAlertDef Copy() => new()
     {
         Id = Id, Name = Name, When = When, Text = Text, Speech = Speech, Tone = Tone,
-        Vars = [.. Vars.Select(v => new CustomVar { Key = v.Key, Field = v.Field })],
-        Condition = Condition is { } c ? new CustomCondition { Var = new CustomVar { Key = c.Var.Key, Field = c.Var.Field }, Op = c.Op, Value = c.Value } : null,
+        Vars = [.. Vars.Select(v => v.Copy())],
+        Condition = Condition is { } c ? new CustomCondition { Var = c.Var.Copy(), Op = c.Op, Value = c.Value } : null,
     };
 
     public CustomAlertDef Normalize()
@@ -94,10 +94,21 @@ public sealed class CustomVar
     /// <summary>The journal field, for variables that read one ("ProbesUsed").</summary>
     public string Field { get; set; } = "";
 
+    /// <summary>
+    /// How many decimals a number from Event field shows: null = up to two (as before), 0-6 that many,
+    /// <see cref="AllDecimals"/> every decimal the journal has.
+    /// </summary>
+    public int? Decimals { get; set; }
+
+    public const int AllDecimals = -1;
+
+    public CustomVar Copy() => new() { Key = Key, Field = Field, Decimals = Decimals };
+
     public void Normalize()
     {
         Key = string.IsNullOrWhiteSpace(Key) ? AlertVariables.EventName : Key;
         Field = (Field ?? "").Trim().Trim('{', '}').Trim();
+        if (Decimals is < AllDecimals or > 6) Decimals = null;
     }
 }
 
@@ -285,7 +296,7 @@ public sealed class AlertContext
                 break;
             default:
                 var value = AlertVariables.Read(new CustomVar { Key = AlertVariables.EventField, Field = path }, this)?.Text ?? "";
-                list.Add(new EventFieldInfo(path, value.Length > 40 ? value[..39] + "…" : value));
+                list.Add(new EventFieldInfo(path, value.Length > 40 ? value[..39] + "…" : value, at.ValueKind == JsonValueKind.Number));
                 break;
         }
     }
@@ -300,7 +311,7 @@ public sealed class AlertContext
 }
 
 /// <summary>A field of a journal line: its path for Event field, and what it holds in your last such line.</summary>
-public sealed record EventFieldInfo(string Path, string Example);
+public sealed record EventFieldInfo(string Path, string Example, bool IsNumber = false);
 
 /// <summary>One value that can go into a {n}: from the event, the system, the body, the commander, the route or the clock.</summary>
 /// <param name="Key">Stable id, saved in the alert.</param>
@@ -415,8 +426,21 @@ public static class AlertVariables
     public static VarValue? Read(CustomVar v, AlertContext c)
     {
         if (Find(v.Key) is not { } def) return null;
-        try { return def.Read(c, v.Field); }
+        try
+        {
+            if (v.Key == EventField && v.Decimals is { } decimals && c.Field(v.Field) is { ValueKind: JsonValueKind.Number } n)
+                return Number(n.GetDouble(), decimals, n.GetRawText());
+            return def.Read(c, v.Field);
+        }
         catch (Exception ex) when (ex is InvalidOperationException or FormatException or KeyNotFoundException or ArgumentException) { return null; }
+    }
+
+    /// <summary>A number with <paramref name="decimals"/> decimals (<see cref="CustomVar.AllDecimals"/>: all it has).</summary>
+    internal static VarValue Number(double d, int decimals, string raw)
+    {
+        var places = decimals == CustomVar.AllDecimals ? new string('#', 15) : new string('0', decimals);
+        var dot = places.Length > 0 ? "." + places : "";
+        return new VarValue(d.ToString("#,0" + dot, Inv), d.ToString("0" + dot, Inv), d) { Raw = raw };
     }
 
     private static VarValue? FieldValue(AlertContext c, string field, bool credits)
