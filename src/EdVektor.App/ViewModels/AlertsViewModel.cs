@@ -26,7 +26,7 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
     private PageTabViewModel _tab;
     private Control? _previewControl;
 
-    public AlertsViewModel(VoiceService voice, SettingsStore store, AlertService alerts, OverlayManager overlays)
+    public AlertsViewModel(VoiceService voice, SettingsStore store, AlertService alerts, OverlayManager overlays, AlertWatcher watcher)
     {
         _store = store;
         _alerts = alerts;
@@ -38,7 +38,9 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
             new(ToastsTab, "Toasts", "The notes that slide in at the edge of the screen: how long, how many, where.", Select),
             new(VoiceTab, "Voice", "The voice the app speaks with: KittenTTS, your own mixes or a Windows voice.", Select),
         ];
-        Kinds = [.. AlertKind.All.Select(k => new AlertKindRowViewModel(k, alerts))];
+        Builder = new CustomAlertBuilderViewModel(alerts, watcher);
+        FillKinds();
+        alerts.CustomListChanged += FillKinds;
         _toastEntry = overlays.Entries.First(e => e.Definition.Key == ToastOverlay.Key);
         Toast = new OverlayItemViewModel(_toastEntry, overlays);
         _preview = new ToastOverlay(alerts.Settings);
@@ -89,7 +91,27 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
 
     // ---- Alerts ----
 
-    public IReadOnlyList<AlertKindRowViewModel> Kinds { get; }
+    /// <summary>The built-in alerts, then your own.</summary>
+    public ObservableCollection<AlertKindRowViewModel> Kinds { get; } = [];
+
+    /// <summary>Make your own alert (under the two columns).</summary>
+    public CustomAlertBuilderViewModel Builder { get; }
+
+    private void FillKinds()
+    {
+        Kinds.Clear();
+        foreach (var k in AlertKind.All) Kinds.Add(new AlertKindRowViewModel(k, _alerts));
+        foreach (var d in _alerts.Settings.Custom)
+            Kinds.Add(new AlertKindRowViewModel(d.Kind, _alerts, d, Builder.Edit, RemoveCustom, () => _alerts.Test(Builder.Example(d, out _))));
+    }
+
+    private void RemoveCustom(CustomAlertDef def)
+    {
+        _alerts.Settings.Custom.RemoveAll(d => d.Id == def.Id);
+        _alerts.Settings.Kinds.Remove(def.Kind.Key);
+        Builder.Removed(def.Id);
+        _alerts.CustomChanged();
+    }
 
     /// <summary>All alerts on or off.</summary>
     public bool Enabled
@@ -239,18 +261,28 @@ public sealed class AlertKindRowViewModel : ObservableObject
     private readonly AlertService _alerts;
     private readonly AlertKindSettings _settings;
 
-    public AlertKindRowViewModel(AlertKind kind, AlertService alerts)
+    public AlertKindRowViewModel(AlertKind kind, AlertService alerts, CustomAlertDef? custom = null,
+        Action<CustomAlertDef>? edit = null, Action<CustomAlertDef>? remove = null, Action? test = null)
     {
         Kind = kind;
         _alerts = alerts;
         _settings = alerts.Settings.For(kind);
-        TestCommand = new RelayCommand(() => alerts.Test(kind));
+        Custom = custom;
+        TestCommand = new RelayCommand(test ?? (() => alerts.Test(kind)));
+        EditCommand = new RelayCommand(() => { if (custom is not null) edit?.Invoke(custom); });
+        DeleteCommand = new RelayCommand(() => { if (custom is not null) remove?.Invoke(custom); });
     }
+
+    /// <summary>Your own alert, or null for a built-in one.</summary>
+    public CustomAlertDef? Custom { get; }
+    public bool IsCustom => Custom is not null;
+    public RelayCommand EditCommand { get; }
+    public RelayCommand DeleteCommand { get; }
 
     public AlertKind Kind { get; }
     public string Group => Kind.Group.ToUpperInvariant();
     public string Title => Kind.Title;
-    public string Example => Kind.Example;
+    public string Example => Custom is { } c ? (c.Events.Count > 0 ? string.Join(", ", c.Events) + ": " : "") + "“" + c.Text + "”" : Kind.Example;
 
     public bool Toast
     {
