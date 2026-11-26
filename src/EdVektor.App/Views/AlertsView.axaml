@@ -136,20 +136,20 @@
             <StackPanel Spacing="10">
               <StackPanel Spacing="4">
                 <TextBlock Classes="caption faint" Text="NAME (THE TOAST'S HEADING)" />
-                <TextBox Text="{Binding Name}" Watermark="Mapped" />
+                <TextBox Text="{Binding Name}" PlaceholderText="Mapped" />
               </StackPanel>
               <StackPanel Spacing="4">
                 <TextBlock Classes="caption faint" Text="WHEN" />
-                <TextBox Classes="mono" Text="{Binding When}" Watermark="{}{SAAScanComplete}" />
+                <TextBox Classes="mono" Text="{Binding When}" PlaceholderText="{}{SAAScanComplete}" />
                 <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding EventsText}" />
               </StackPanel>
               <StackPanel Spacing="4">
                 <TextBlock Classes="caption faint" Text="THEN SHOW AND SAY" />
-                <TextBox Text="{Binding Text}" Watermark="Mapped {1} {2}, value mapped {3}." />
+                <TextBox Text="{Binding Text}" PlaceholderText="Mapped {1} {2}, value mapped {3}." />
               </StackPanel>
               <StackPanel Spacing="4">
                 <TextBlock Classes="caption faint" Text="SAY INSTEAD (OPTIONAL)" />
-                <TextBox Text="{Binding Speech}" Watermark="Leave empty to say the line above" />
+                <TextBox Text="{Binding Speech}" PlaceholderText="Leave empty to say the line above" />
               </StackPanel>
               <StackPanel Spacing="4">
                 <TextBlock Classes="caption faint" Text="COLOUR" />
@@ -177,7 +177,7 @@
                         </ComboBox>
                         <TextBlock Classes="caption dim" Text="{Binding Example}" />
                       </StackPanel>
-                      <TextBox Grid.Column="3" Classes="mono" VerticalAlignment="Top" IsVisible="{Binding NeedsField}" Text="{Binding Field}" Watermark="ProbesUsed"
+                      <TextBox Grid.Column="3" Classes="mono" VerticalAlignment="Top" IsVisible="{Binding NeedsField}" Text="{Binding Field}" PlaceholderText="ProbesUsed"
                                ToolTip.Tip="The field's name in the journal line, e.g. ProbesUsed or Signals.0.Count" />
                     </Grid>
                   </DataTemplate>
@@ -197,10 +197,10 @@
                       </DataTemplate>
                     </ComboBox.ItemTemplate>
                   </ComboBox>
-                  <TextBox Classes="mono" IsVisible="{Binding NeedsField}" Text="{Binding Field}" Watermark="Field name" />
+                  <TextBox Classes="mono" IsVisible="{Binding NeedsField}" Text="{Binding Field}" PlaceholderText="Field name" />
                 </StackPanel>
                 <ComboBox Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Stretch" ItemsSource="{Binding Ops}" SelectedItem="{Binding Op}" />
-                <TextBox Grid.Column="4" VerticalAlignment="Top" IsVisible="{Binding NeedsConditionValue}" Text="{Binding ConditionValue}" Watermark="1M"
+                <TextBox Grid.Column="4" VerticalAlignment="Top" IsVisible="{Binding NeedsConditionValue}" Text="{Binding ConditionValue}" PlaceholderText="1M"
                          ToolTip.Tip="A number (1M, 800k, 2,500) or a word" />
               </Grid>
 
