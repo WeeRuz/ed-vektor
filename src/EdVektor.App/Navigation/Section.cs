@@ -67,8 +67,9 @@ public static class Sections
         new(SectionId.Carrier, "Fleet carrier", "Economy", "Icon.Carrier",
             "Your carrier's location, tritium, finances and jumps.", "fc tritium jump upkeep"),
 
-        new(SectionId.Engineering, "Engineers", "Commander", "Icon.Engineering",
-            "Materials, blueprints and which engineers are unlocked.", "engineering materials blueprint engineer modules"),
+        new(SectionId.Engineering, "Engineering", "Commander", "Icon.Engineering",
+            "Blueprints, materials, engineers, on-foot gear and synthesis.",
+            "engineers engineering materials blueprint planner wishlist shopping list trader modules experimental gear suit weapon synthesis"),
         new(SectionId.Fleet, "Hangar", "Commander", "Icon.Fleet",
             "Your ships, where they are stored and how they are fitted.", "fleet ships shipyard loadout outfitting"),
         new(SectionId.Missions, "Missions", "Commander", "Icon.Missions",
