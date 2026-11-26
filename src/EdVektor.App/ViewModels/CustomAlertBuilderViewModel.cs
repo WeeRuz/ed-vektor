@@ -245,6 +245,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
         {
             _def.Vars[i].Key = Slots[i].Variable.Key;
             _def.Vars[i].Field = Slots[i].Field.Trim();
+            _def.Vars[i].Decimals = Slots[i].ShowDecimals ? Slots[i].Decimals.Value : null;
         }
         if (_def.Condition is { } c)
         {
@@ -379,6 +380,7 @@ public sealed class SlotViewModel(int number, Action changed) : ObservableObject
             OnPropertyChanged(nameof(NeedsField));
             OnPropertyChanged(nameof(PickField));
             OnPropertyChanged(nameof(TypeField));
+            OnPropertyChanged(nameof(ShowDecimals));
             OnPropertyChanged(nameof(Example));
             changed();
         }
@@ -397,6 +399,7 @@ public sealed class SlotViewModel(int number, Action changed) : ObservableObject
             OnPropertyChanged();
             if (!Fields.Any(f => Same(f.Path, _field))) ShowFields();
             OnPropertyChanged(nameof(SelectedField));
+            OnPropertyChanged(nameof(ShowDecimals));
             changed();
         }
     }
@@ -429,6 +432,7 @@ public sealed class SlotViewModel(int number, Action changed) : ObservableObject
         OnPropertyChanged(nameof(PickField));
         OnPropertyChanged(nameof(TypeField));
         OnPropertyChanged(nameof(SelectedField));
+        OnPropertyChanged(nameof(ShowDecimals));
     }
 
     private void ShowFields()
@@ -443,25 +447,56 @@ public sealed class SlotViewModel(int number, Action changed) : ObservableObject
             var at = -1;
             for (var j = i; j < Fields.Count; j++)
                 if (Same(Fields[j].Path, want[i].Path)) { at = j; break; }
-            if (at < 0) Fields.Insert(i, new FieldOption(want[i].Path, want[i].Example));
+            if (at < 0) Fields.Insert(i, new FieldOption(want[i].Path, want[i].Example) { IsNumber = want[i].IsNumber });
             else
             {
                 if (at != i) Fields.Move(at, i);
                 Fields[i].Example = want[i].Example;
+                Fields[i].IsNumber = want[i].IsNumber;
             }
         }
     }
 
     private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>How many decimals a number from Event field shows.</summary>
+    public static IReadOnlyList<DecimalsOption> DecimalOptions { get; } =
+    [
+        new(null, "Auto"), new(0, "0 decimals"), new(1, "1 decimal"), new(2, "2 decimals"), new(3, "3 decimals"),
+        new(CustomVar.AllDecimals, "All decimals"),
+    ];
+
+    private DecimalsOption _decimals = DecimalOptions[0];
+
+    /// <summary>Only for values (not Only if), and only Event field: Event money is always whole credits.</summary>
+    /// <summary>Shown when the field holds a number (or is typed, when the event is not in the journal to tell).</summary>
+    public bool ShowDecimals => Number > 0 && _variable.Key == AlertVariables.EventField
+                                && (TypeField ? _field.Trim().Length > 0 : SelectedField?.IsNumber == true);
+
+    public DecimalsOption Decimals
+    {
+        get => _decimals;
+        set
+        {
+            if (value is null || value == _decimals) return;
+            _decimals = value;
+            OnPropertyChanged();
+            changed();
+        }
+    }
+
     internal void Set(CustomVar v)
     {
         _variable = AlertVariables.Find(v.Key) ?? AlertVariables.All[0];
         _field = v.Field;
+        _decimals = DecimalOptions.FirstOrDefault(o => o.Value == v.Decimals) ?? DecimalOptions[0];
+        OnPropertyChanged(nameof(Decimals));
+        OnPropertyChanged(nameof(ShowDecimals));
         ShowFields();
         OnPropertyChanged(nameof(Variable));
         OnPropertyChanged(nameof(Field));
         OnPropertyChanged(nameof(SelectedField));
+        OnPropertyChanged(nameof(ShowDecimals));
         OnPropertyChanged(nameof(NeedsField));
         OnPropertyChanged(nameof(PickField));
         OnPropertyChanged(nameof(TypeField));
@@ -476,6 +511,9 @@ public sealed class FieldOption(string path, string example) : ObservableObject
 
     public string Path { get; } = path;
 
+    /// <summary>The field held a number (the decimals choice is shown for it).</summary>
+    public bool IsNumber { get; set; }
+
     public string Example
     {
         get => _example;
@@ -486,6 +524,11 @@ public sealed class FieldOption(string path, string example) : ObservableObject
             OnPropertyChanged();
         }
     }
+}
+
+public sealed record DecimalsOption(int? Value, string Name)
+{
+    public override string ToString() => Name;
 }
 
 public sealed record ToneOption(AlertTone Tone, string Name)
