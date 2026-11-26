@@ -416,14 +416,15 @@ public static partial class CustomTemplate
     /// <summary>The longest line that is kept (a toast's line, a few sentences spoken).</summary>
     public const int MaxLine = 240;
 
-    /// <summary>Punctuation kept in a line besides letters, digits and spaces.</summary>
-    private const string Allowed = ".,!?:;'’-–()%+/#&";
+    /// <summary>Marks that could be read as markup or a template by something downstream (a voice, a view).</summary>
+    private const string Dropped = "<>\\`";
 
     /// <summary>
-    /// What may be shown and spoken from a typed line: letters (any language), digits, spaces, ordinary punctuation
-    /// and the {n} slots. Everything else goes: markup and control characters, line breaks (become spaces), lone
-    /// braces, quotes, backslashes. Spaces are collapsed, the line is cut at <see cref="MaxLine"/> and ends with a
-    /// full stop when it has no . ! or ? at the end. An empty line stays empty.
+    /// A typed line made safe to show and speak: what could inject something goes (markup brackets &lt; &gt;,
+    /// backslashes and backticks, braces that are not a {n} slot, control characters, invisible formatting and
+    /// direction marks, broken surrogates); other special characters stay. Line breaks become spaces, spaces are
+    /// collapsed, the line is cut at <see cref="MaxLine"/> and ends with a full stop when it has no . ! or ? at the
+    /// end. An empty line stays empty.
     /// </summary>
     public static string Sanitize(string? line)
     {
@@ -437,8 +438,11 @@ public static partial class CustomTemplate
                 sb.Append('{').Append(m.Groups[1].Value).Append('}');
                 i += m.Length - 1;
             }
-            else if (char.IsLetterOrDigit(ch) || Allowed.Contains(ch)) sb.Append(ch);
             else if (char.IsWhiteSpace(ch) || char.IsControl(ch)) sb.Append(' ');
+            else if (char.IsHighSurrogate(ch) && i + 1 < line.Length && char.IsLowSurrogate(line[i + 1])) sb.Append(ch).Append(line[++i]);
+            else if (char.IsSurrogate(ch) || ch is '{' or '}' || Dropped.Contains(ch)
+                     || char.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.Format) continue;
+            else sb.Append(ch);
         }
         var text = CollapseSpaces(sb.ToString()).Trim();
         if (text.Length > MaxLine)
