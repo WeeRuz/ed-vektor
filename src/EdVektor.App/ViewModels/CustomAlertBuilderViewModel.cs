@@ -245,6 +245,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
         {
             _def.Vars[i].Key = Slots[i].Variable.Key;
             _def.Vars[i].Field = Slots[i].Field.Trim();
+            _def.Vars[i].Decimals = Slots[i].ShowDecimals ? Slots[i].Decimals.Value : null;
         }
         if (_def.Condition is { } c)
         {
@@ -379,6 +380,7 @@ public sealed class SlotViewModel(int number, Action changed) : ObservableObject
             OnPropertyChanged(nameof(NeedsField));
             OnPropertyChanged(nameof(PickField));
             OnPropertyChanged(nameof(TypeField));
+            OnPropertyChanged(nameof(ShowDecimals));
             OnPropertyChanged(nameof(Example));
             changed();
         }
@@ -454,10 +456,37 @@ public sealed class SlotViewModel(int number, Action changed) : ObservableObject
 
     private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>How many decimals a number from Event field shows.</summary>
+    public static IReadOnlyList<DecimalsOption> DecimalOptions { get; } =
+    [
+        new(null, "Auto"), new(0, "0 decimals"), new(1, "1 decimal"), new(2, "2 decimals"), new(3, "3 decimals"),
+        new(CustomVar.AllDecimals, "All decimals"),
+    ];
+
+    private DecimalsOption _decimals = DecimalOptions[0];
+
+    /// <summary>Only for values (not Only if), and only Event field: Event money is always whole credits.</summary>
+    public bool ShowDecimals => Number > 0 && _variable.Key == AlertVariables.EventField;
+
+    public DecimalsOption Decimals
+    {
+        get => _decimals;
+        set
+        {
+            if (value is null || value == _decimals) return;
+            _decimals = value;
+            OnPropertyChanged();
+            changed();
+        }
+    }
+
     internal void Set(CustomVar v)
     {
         _variable = AlertVariables.Find(v.Key) ?? AlertVariables.All[0];
         _field = v.Field;
+        _decimals = DecimalOptions.FirstOrDefault(o => o.Value == v.Decimals) ?? DecimalOptions[0];
+        OnPropertyChanged(nameof(Decimals));
+        OnPropertyChanged(nameof(ShowDecimals));
         ShowFields();
         OnPropertyChanged(nameof(Variable));
         OnPropertyChanged(nameof(Field));
@@ -486,6 +515,11 @@ public sealed class FieldOption(string path, string example) : ObservableObject
             OnPropertyChanged();
         }
     }
+}
+
+public sealed record DecimalsOption(int? Value, string Name)
+{
+    public override string ToString() => Name;
 }
 
 public sealed record ToneOption(AlertTone Tone, string Name)
