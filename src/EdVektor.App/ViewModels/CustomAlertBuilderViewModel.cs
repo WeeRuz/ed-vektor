@@ -260,7 +260,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
     {
         if (_def.Name.Trim().Length == 0) return "Give it a name: it is the toast's heading.";
         if (_def.Events.Count == 0) return "Type the event it listens to in When, e.g. {SAAScanComplete}.";
-        if (_def.Text.Trim().Length == 0) return "Type the line it shows and says.";
+        if (CustomTemplate.Sanitize(_def.Text).Length == 0) return "Type the line it shows and says (words and numbers).";
         var fieldless = Slots.FirstOrDefault(s => s.NeedsField && s.Field.Trim().Length == 0);
         if (fieldless is not null) return $"Type the field name for {{{fieldless.Number}}}.";
         if (_def.Condition is { } c && Condition.NeedsField && Condition.Field.Trim().Length == 0) return "Type the field name for Only if.";
@@ -270,7 +270,8 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
 
     private CustomAlertDef Build()
     {
-        var def = _def.Copy();
+        // The lines are cleaned (and get their full stop) before the preview, a test or being kept.
+        var def = _def.Copy().Clean();
         def.Name = def.Name.Trim();
         def.Vars = [.. def.Vars.Take(CustomTemplate.Slots(def.Text, def.Speech))];
         return def;
