@@ -72,6 +72,17 @@ public sealed class CustomAlertDef
         }
         return this;
     }
+
+    /// <summary>
+    /// Cleans the two lines that are shown and spoken (<see cref="CustomTemplate.Sanitize"/>): done before the preview
+    /// and before it is kept among the alerts.
+    /// </summary>
+    public CustomAlertDef Clean()
+    {
+        Text = CustomTemplate.Sanitize(Text);
+        Speech = CustomTemplate.Sanitize(Speech);
+        return this;
+    }
 }
 
 /// <summary>What goes in one {n}: a variable, and the field name for "Event field".</summary>
@@ -401,6 +412,50 @@ public static partial class CustomTemplate
 
     [GeneratedRegex(@"\{\s*(\d{1,2})\s*\}")]
     private static partial Regex SlotRegex();
+
+    /// <summary>The longest line that is kept (a toast's line, a few sentences spoken).</summary>
+    public const int MaxLine = 240;
+
+    /// <summary>Marks that could be read as markup or a template by something downstream (a voice, a view).</summary>
+    private const string Dropped = "<>\\`";
+
+    /// <summary>
+    /// A typed line made safe to show and speak: what could inject something goes (markup brackets &lt; &gt;,
+    /// backslashes and backticks, braces that are not a {n} slot, control characters, invisible formatting and
+    /// direction marks, broken surrogates); other special characters stay. Line breaks become spaces, spaces are
+    /// collapsed, the line is cut at <see cref="MaxLine"/> and ends with a full stop when it has no . ! or ? at the
+    /// end. An empty line stays empty.
+    /// </summary>
+    public static string Sanitize(string? line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return "";
+        var sb = new StringBuilder(line.Length);
+        for (var i = 0; i < line.Length; i++)
+        {
+            var ch = line[i];
+            if (ch == '{' && SlotRegex().Match(line, i) is { Success: true } m && m.Index == i)
+            {
+                sb.Append('{').Append(m.Groups[1].Value).Append('}');
+                i += m.Length - 1;
+            }
+            else if (char.IsWhiteSpace(ch) || char.IsControl(ch)) sb.Append(' ');
+            else if (char.IsHighSurrogate(ch) && i + 1 < line.Length && char.IsLowSurrogate(line[i + 1])) sb.Append(ch).Append(line[++i]);
+            else if (char.IsSurrogate(ch) || ch is '{' or '}' || Dropped.Contains(ch)
+                     || char.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.Format) continue;
+            else sb.Append(ch);
+        }
+        var text = CollapseSpaces(sb.ToString()).Trim();
+        if (text.Length > MaxLine)
+        {
+            var cut = text.LastIndexOf(' ', MaxLine);
+            text = text[..(cut > MaxLine / 2 ? cut : MaxLine)].TrimEnd(',', ';', ':', '-', '–', ' ');
+        }
+        // A slot cut in half at the end is dropped.
+        if (text.LastIndexOf('{') is var open and >= 0 && text.IndexOf('}', open) < 0) text = text[..open].TrimEnd();
+        if (text.Length == 0) return "";
+        if (!".!?".Contains(text[^1])) text = text.TrimEnd(',', ';', ':', '-', '–') + ".";
+        return text;
+    }
 
     [GeneratedRegex(@"[A-Za-z][A-Za-z0-9_]*")]
     private static partial Regex EventRegex();

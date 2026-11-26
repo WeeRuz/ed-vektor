@@ -157,6 +157,35 @@ public class CustomAlertTests
         Assert.Equal("ProbesUsed", v.Field);
     }
 
+    [Theory]
+    [InlineData("Mapped {1} {2}, value mapped {3}", "Mapped {1} {2}, value mapped {3}.")]
+    [InlineData("Mapped { 1 }!", "Mapped {1}!")]
+    [InlineData("  Two\r\nlines\there  ", "Two lines here.")]
+    [InlineData("<speak><audio src='x'/></speak>Hi", "speakaudio src='x'//speakHi.")]
+    [InlineData("Say \"this\" \\ {now} {x} `rm`; ", "Say \"this\" now x rm.")]
+    [InlineData("50% @ $5 * [ok] = #1 ✓", "50% @ $5 * [ok] = #1 ✓.")]
+    [InlineData("Hi\u202Eevil\u200B there", "Hievil there.")]
+    [InlineData("Done,", "Done.")]
+    [InlineData("Åsa är på väg?", "Åsa är på väg?")]
+    [InlineData("   ", "")]
+    [InlineData("<<>>", "")]
+    public void Lines_are_cleaned_and_end_with_a_full_stop(string line, string clean) =>
+        Assert.Equal(clean, CustomTemplate.Sanitize(line));
+
+    [Fact]
+    public void Long_lines_are_cut_and_saved_alerts_cleaned()
+    {
+        var cut = CustomTemplate.Sanitize(string.Join(" ", Enumerable.Repeat("word", 100)));
+        Assert.True(cut.Length <= CustomTemplate.MaxLine + 1);
+        Assert.EndsWith("word.", cut);
+        Assert.Equal(new string('x', CustomTemplate.MaxLine - 1) + ".", CustomTemplate.Sanitize(new string('x', CustomTemplate.MaxLine - 1) + "{12}"));
+
+        var s = new AlertSettings { Custom = [new CustomAlertDef { Text = "Hello <b>{1}</b>", Speech = "say it" }], Draft = new CustomAlertDef { Text = "typing" } }.Normalize();
+        Assert.Equal("Hello b{1}/b.", s.Custom[0].Text);
+        Assert.Equal("say it.", s.Custom[0].Speech);
+        Assert.Equal("typing", s.Draft!.Text);
+    }
+
     [Fact]
     public void Every_variable_has_a_unique_key() =>
         Assert.Equal(AlertVariables.All.Count, AlertVariables.All.Select(v => v.Key).Distinct().Count());
