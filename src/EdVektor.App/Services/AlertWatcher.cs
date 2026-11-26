@@ -125,6 +125,10 @@ public sealed class AlertWatcher
         return null;
     }
 
+    /// <summary>Your newest journal line of each of <paramref name="events"/> that has one (for the field lists).</summary>
+    public List<AlertContext> LatestEach(IReadOnlyList<string> events) =>
+        [.. events.Select(e => Latest([e])).OfType<AlertContext>()];
+
     /// <summary>The commander, the ship and the route as the app knows them now.</summary>
     public AlertFacts Facts()
     {
