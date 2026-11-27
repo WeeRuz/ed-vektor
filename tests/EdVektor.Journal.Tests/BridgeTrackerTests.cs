@@ -180,4 +180,36 @@ public class BridgeTrackerTests
         t.Seen(T0.AddMinutes(700), "Scanned");
         Assert.Equal(TimeSpan.FromMinutes(100), t.Sessions[1].Duration);
     }
+
+    [Fact]
+    public void The_latest_session_keeps_its_details()
+    {
+        var t = new BridgeTracker();
+        Feed(t, """{ "event":"LoadGame", "Commander":"Vektor", "Ship":"explorer_nx", "GameMode":"Solo" }""");
+        Feed(t, """{ "event":"StartJump", "JumpType":"Hyperspace", "StarSystem":"Far", "StarClass":"K" }""", 4);
+        Feed(t, """{ "event":"FSDJump", "StarSystem":"Far", "StarPos":[0,0,30000], "JumpDist":70.5 }""", 5);
+        Feed(t, """{ "event":"FuelScoop", "Scooped":12.5, "Total":64 }""", 6);
+        Feed(t, """{ "event":"Scan", "ScanType":"Detailed", "BodyName":"Far A", "StarType":"K", "StellarMass":0.8, "WasDiscovered":false }""", 7);
+        Feed(t, """{ "event":"Scan", "ScanType":"Detailed", "BodyName":"Far A 1", "PlanetClass":"Earthlike body", "MassEM":1.1, "WasDiscovered":false, "WasMapped":false }""", 8);
+        Feed(t, """{ "event":"CodexEntry", "IsNewEntry":true }""", 9);
+        Feed(t, """{ "event":"ScanOrganic", "ScanType":"Analyse", "Species_Localised":"Bacterium Aurasus" }""", 10);
+
+        var d = t.LastSession!.Details!;
+        var visit = Assert.Single(d.Visits);
+        Assert.Equal("Far", visit.System);
+        Assert.Equal("K", visit.StarClass);
+        Assert.Equal(2, visit.Scanned);
+        Assert.Equal(2, visit.FirstDiscoveries);
+        Assert.Equal(12.5, d.FuelScooped);
+        Assert.Equal(1, d.Worlds);
+        Assert.Equal(1, d.CodexNew);
+        Assert.Equal("Far A 1", d.Finds[0].Body); // the Earth-like world pays most
+        Assert.True(d.Finds[0].Value > 1_000_000);
+        Assert.Single(d.Organics);
+        Assert.Equal(30000, d.FarthestFromSol!.Value, 0);
+
+        Feed(t, """{ "event":"LoadGame", "Commander":"Vektor", "Ship":"explorer_nx", "GameMode":"Solo" }""", 100);
+        Assert.Null(t.Sessions[0].Details);
+        Assert.NotNull(t.LastSession!.Details);
+    }
 }

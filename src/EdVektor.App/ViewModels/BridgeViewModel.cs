@@ -19,6 +19,7 @@ namespace EdVektor.App.ViewModels;
 public sealed class BridgeViewModel : ObservableObject, IPageTabs
 {
     public const string OverviewTab = "overview";
+    public const string SessionTab = "session";
     public const string SessionsTab = "sessions";
     private const int ActivityRows = 14;
 
@@ -59,6 +60,7 @@ public sealed class BridgeViewModel : ObservableObject, IPageTabs
         Tabs =
         [
             new(OverviewTab, "Overview", "You, your ship, where you are, this session and the latest activity at a glance.", Select),
+            new(SessionTab, "This session", "Your latest session in detail: where you went, what you found and what you earned.", Select),
             new(SessionsTab, "Sessions", "Every time you played: how long, how far, what you scanned and what you earned.", Select),
         ];
         var savedTab = settings?.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Dashboard));
@@ -74,6 +76,7 @@ public sealed class BridgeViewModel : ObservableObject, IPageTabs
         OpenDiscoveriesCommand = new RelayCommand(() => _navigate(SectionId.Discoveries));
         OpenEngineeringCommand = new RelayCommand(() => _navigate(SectionId.Engineering));
         OpenLogbookCommand = new RelayCommand(() => _navigate(SectionId.Logbook));
+        ShowSessionCommand = new RelayCommand(() => Tabs.First(t => t.Key == SessionTab).SelectCommand.Execute(null));
 
         // The session clock: the time played moves on while the game runs.
         _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
@@ -106,6 +109,21 @@ public sealed class BridgeViewModel : ObservableObject, IPageTabs
     public IReadOnlyList<PageTabViewModel> Tabs { get; }
     public bool IsOverviewTab => _tab.Key == OverviewTab;
     public bool IsSessionsTab => _tab.Key == SessionsTab;
+    public bool IsSessionTab => _tab.Key == SessionTab;
+    public RelayCommand ShowSessionCommand { get; }
+
+    /// <summary>The latest session in detail (This session tab); null before the first.</summary>
+    public SessionDetailViewModel? Detail { get => _detail; private set { if (Set(ref _detail, value)) { OnPropertyChanged(nameof(HasDetail)); OnPropertyChanged(nameof(HasNoDetail)); } } }
+    private SessionDetailViewModel? _detail;
+    private string _detailKey = "";
+    public bool HasDetail => IsReady && Detail is not null;
+    public bool HasNoDetail => IsReady && Detail is null;
+
+    /// <summary>Opens a tab by its key (for the contextual switching that picks a page tab).</summary>
+    public void ShowTab(string key)
+    {
+        if (Tabs.FirstOrDefault(t => t.Key == key) is { } tab) Select(tab);
+    }
 
     public bool IsLoading => !_bridge.IsReady;
     public bool IsReady => _bridge.IsReady;
@@ -263,6 +281,7 @@ public sealed class BridgeViewModel : ObservableObject, IPageTabs
         tab.IsSelected = true;
         OnPropertyChanged(nameof(IsOverviewTab));
         OnPropertyChanged(nameof(IsSessionsTab));
+        OnPropertyChanged(nameof(IsSessionTab));
         if (_settings is null) return;
         _settings.Current.SectionPages[nameof(SectionId.Dashboard)] = tab.Key;
         _settings.Save();
@@ -319,6 +338,20 @@ public sealed class BridgeViewModel : ObservableObject, IPageTabs
         BuildSession(b, cmdr, now);
         BuildActivity();
         BuildSessions(b, cmdr);
+        BuildDetail(b, cmdr, now);
+    }
+
+    private void BuildDetail(BridgeTracker b, CommanderStatus cmdr, DateTimeOffset now)
+    {
+        var s = b.LastSession;
+        var going = s is not null && !s.Closed && _journal.IsLive;
+        var key = s?.Details is not { } d ? $"{IsReady}"
+            : $"{IsReady}|{s.Start:O}|{(going ? now : s.End):yyyyMMddHHmm}|{s.Closed}|{going}|{s.Jumps}|{s.BodiesScanned}|{s.BodiesMapped}|{d.Organics.Count}|{s.Earned}|{d.CodexNew}|{(int)d.FuelScooped}|{s.Deaths}|{cmdr.Credits}";
+        if (key == _detailKey) return;
+        _detailKey = key;
+        Detail = s?.Details is null ? null : new SessionDetailViewModel(s, going, s.EndCredits ?? (s.Closed ? null : cmdr.Credits), now);
+        OnPropertyChanged(nameof(HasDetail));
+        OnPropertyChanged(nameof(HasNoDetail));
     }
 
     private void BuildCommander(BridgeTracker b)
@@ -705,4 +738,108 @@ public sealed class PlaySessionRow
     public int Deaths { get; }
     public bool HasDeaths => Deaths > 0;
     public string DeathsText => Deaths == 1 ? "1 death" : $"{Deaths} deaths";
+}
+
+/// <summary>A big number with its label.</summary>
+public sealed record StatTile(string Value, string Key, string Kind = "")
+{
+    public bool IsAccent => Kind == "accent";
+    public bool IsGold => Kind == "gold";
+    public bool IsGood => Kind == "good";
+    public bool IsBad => Kind == "bad";
+}
+
+public sealed record SessionFindRow(string Body, string Type, bool First, bool Terraformable, string Value, string Time);
+public sealed record OrganicRow(string Species, string Body, string Value, string Time);
+public sealed record VisitRow(string Time, string System, string StarClass, string Jump, string Scanned, bool HasFirsts);
+
+/// <summary>Bridge › This session: one session (the latest) in detail.</summary>
+public sealed class SessionDetailViewModel
+{
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    public SessionDetailViewModel(PlaySession s, bool going, long? endCredits, DateTimeOffset now)
+    {
+        var d = s.Details!;
+        IsGoing = going;
+        IsClosed = s.Closed;
+        var end = going ? now : s.End;
+        var start = s.Start.ToLocalTime();
+        Title = going ? "This session" : start.Date == now.ToLocalTime().Date ? "Today's session" : $"Session of {start.ToString("d MMMM", Inv)}";
+        When = $"{start.ToString("ddd d MMM HH:mm", Inv)} – {(going ? "now" : end.ToLocalTime().ToString("HH:mm", Inv))} · {BridgeViewModel.Duration(end - s.Start)}";
+        Ship = string.Join(" · ", new[] { s.Ship, s.Mode }.Where(x => !string.IsNullOrEmpty(x)));
+        StartSystem = s.StartSystem ?? "";
+        EndSystem = s.EndSystem ?? "";
+        Moved = StartSystem.Length > 0 && EndSystem.Length > 0 && StartSystem != EndSystem;
+        HasDied = d.Died is not null;
+        DiedText = d.Died is { } k ? (s.Deaths == 1 ? $"Died once (killed by {k})" : $"Died {s.Deaths} times (last: {k})") : "";
+
+        string? balance = null;
+        var up = true;
+        if (s.StartCredits is { } a && endCredits is { } b)
+        {
+            up = b >= a;
+            balance = (up ? "+" : "−") + Format.CreditsShort(Math.Abs(b - a));
+        }
+
+        Tiles =
+        [
+            new(BridgeViewModel.Duration(end - s.Start), "TIME"),
+            new(s.Jumps.ToString("#,0", Inv), "JUMPS"),
+            new(s.DistanceLy.ToString("#,0", Inv), "LIGHT YEARS", "accent"),
+            new(s.BodiesScanned.ToString("#,0", Inv), "BODIES SCANNED"),
+            new(s.FirstDiscoveries.ToString("#,0", Inv), "FIRST DISCOVERIES", s.FirstDiscoveries > 0 ? "gold" : ""),
+            new(s.BodiesMapped.ToString("#,0", Inv), "MAPPED"),
+            new(s.OrganicsAnalysed.ToString("#,0", Inv), "ORGANICS", s.OrganicsAnalysed > 0 ? "good" : ""),
+            new(d.CodexNew.ToString("#,0", Inv), "NEW CODEX ENTRIES"),
+            new(d.FuelScooped < 1 ? "0 t" : $"{d.FuelScooped.ToString("#,0", Inv)} t", "FUEL SCOOPED"),
+            new(s.Earned == 0 ? "0 CR" : Format.CreditsShort(s.Earned), "EARNED", s.Earned > 0 ? "gold" : ""),
+            new(balance ?? "–", "BALANCE CHANGE", balance is null ? "" : up ? "good" : "bad"),
+            new(d.FarthestFromSol is { } far ? $"{far.ToString("#,0", Inv)} ly" : "–", "FARTHEST FROM SOL"),
+        ];
+
+        Earnings =
+        [
+            new("Cartographics sold", Format.CreditsShort(s.ExplorationEarned)),
+            new("Exobiology sold", Format.CreditsShort(s.ExobiologyEarned)),
+            new("Missions and vouchers", Format.CreditsShort(s.MissionsEarned)),
+            new("Trade profit", Format.CreditsShort(s.TradeProfit)),
+        ];
+        Scanning =
+        [
+            new("Stars / planets", $"{d.StarsScanned} / {d.PlanetsScanned}"),
+            new("Earth-like, water, ammonia", d.Worlds.ToString(Inv)),
+            new("Terraformable", d.Terraformables.ToString(Inv)),
+            new("Scanned worth (mapped)", $"≈ {Format.CreditsShort(d.ScanValue)}"),
+        ];
+        Finds = [.. d.Finds.Select(f => new SessionFindRow(f.Body, f.Type, f.FirstDiscovery, f.Terraformable, Format.CreditsShort(f.Value),
+            f.Time.ToLocalTime().ToString("HH:mm", Inv)))];
+        Organics = [.. d.Organics.Reverse().Select(o => new OrganicRow(o.Species, o.Body ?? "", o.Value > 0 ? Format.CreditsShort(o.Value) : "–",
+            o.Time.ToLocalTime().ToString("HH:mm", Inv)))];
+        Visits = [.. d.Visits.Reverse().Select(v => new VisitRow(
+            v.Time.ToLocalTime().ToString("HH:mm", Inv), v.System, v.StarClass ?? "", v.JumpLy > 0 ? $"{v.JumpLy.ToString("0.0", Inv)} ly" : "",
+            v.Scanned == 0 ? "–" : v.FirstDiscoveries > 0 ? $"{v.Scanned} ({v.FirstDiscoveries})" : v.Scanned.ToString(Inv), v.FirstDiscoveries > 0))];
+    }
+
+    public bool IsGoing { get; }
+    public bool IsClosed { get; }
+    public string Title { get; }
+    public string When { get; }
+    public string Ship { get; }
+    public string StartSystem { get; }
+    public string EndSystem { get; }
+    public bool Moved { get; }
+    public bool HasDied { get; }
+    public string DiedText { get; }
+    public IReadOnlyList<StatTile> Tiles { get; }
+    public IReadOnlyList<FactRow> Earnings { get; }
+    public IReadOnlyList<FactRow> Scanning { get; }
+    public IReadOnlyList<SessionFindRow> Finds { get; }
+    public bool HasFinds => Finds.Count > 0;
+    public bool HasNoFinds => Finds.Count == 0;
+    public IReadOnlyList<OrganicRow> Organics { get; }
+    public bool HasOrganics => Organics.Count > 0;
+    public IReadOnlyList<VisitRow> Visits { get; }
+    public bool HasVisits => Visits.Count > 0;
+    public string VisitsText => Visits.Count == 1 ? "1 system" : $"{Visits.Count.ToString("#,0", Inv)} systems";
 }

@@ -244,10 +244,11 @@
 
           <Border Classes="card" ui:CardColumns.Column="0">
             <StackPanel Spacing="10">
-              <Grid ColumnDefinitions="Auto,*,Auto">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                 <ui:Glyph Data="{StaticResource Icon.Statistics}" Width="14" Height="14" Margin="0,0,8,0" Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Grid.Column="1" Classes="cardHead" Text="THIS SESSION" />
-                <TextBlock Grid.Column="2" Classes="caption faint" VerticalAlignment="Center" Text="{Binding SessionStarted}" />
+                <TextBlock Grid.Column="2" Classes="caption faint" VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding SessionStarted}" />
+                <Button Grid.Column="3" Classes="link" Content="Details ›" Command="{Binding ShowSessionCommand}" />
               </Grid>
               <TextBlock Classes="dim" IsVisible="{Binding HasNoSession}" Text="A session starts when the game loads your commander." />
               <StackPanel Spacing="10" IsVisible="{Binding HasSession}">
@@ -430,6 +431,174 @@
         </Border>
       </StackPanel>
     </ScrollViewer>
+
+    <!-- ==================================== This session ==================================== -->
+    <Panel IsVisible="{Binding IsSessionTab}">
+      <Border Classes="card" IsVisible="{Binding HasNoDetail}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+          <Border Classes="iconTile" Width="84" Height="84">
+            <ui:Glyph Data="{StaticResource Icon.Statistics}" Width="40" Height="40" Foreground="{StaticResource AccentBrush}" />
+          </Border>
+          <TextBlock Classes="title display" HorizontalAlignment="Center" Text="No session yet" />
+          <TextBlock Classes="dim" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="440" TextWrapping="Wrap"
+                     Text="Your latest session shows here in detail once the game has loaded your commander." />
+        </StackPanel>
+      </Border>
+
+      <ScrollViewer IsVisible="{Binding HasDetail}">
+        <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16" DataContext="{Binding Detail}" x:DataType="vm:SessionDetailViewModel">
+          <Border Classes="strip">
+            <StackPanel Spacing="4">
+              <WrapPanel>
+                <TextBlock Classes="hero" Margin="0,0,14,0" Text="{Binding Title}" />
+                <Border Classes="badge good" IsVisible="{Binding IsGoing}" Margin="0,4,6,0"><TextBlock Text="GOING ON" /></Border>
+                <Border Classes="badge warn" IsVisible="{Binding IsClosed}" Margin="0,4,6,0"><TextBlock Text="GAME CLOSED" /></Border>
+              </WrapPanel>
+              <TextBlock Classes="accent" FontSize="15" Text="{Binding When}" />
+              <WrapPanel>
+                <TextBlock Classes="dim" Margin="0,0,14,0" Text="{Binding Ship}" />
+                <ui:Glyph Data="{StaticResource Icon.Pin}" Width="13" Height="13" Margin="0,0,6,0" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" />
+                <TextBlock Foreground="{StaticResource TextBrush}" ui:Copy.OnClick="True" Text="{Binding StartSystem}" />
+                <TextBlock Classes="faint" Margin="8,0" IsVisible="{Binding Moved}" Text="›" />
+                <TextBlock Foreground="{StaticResource TextBrush}" ui:Copy.OnClick="True" IsVisible="{Binding Moved}" Text="{Binding EndSystem}" />
+              </WrapPanel>
+              <TextBlock Classes="bad" IsVisible="{Binding HasDied}" Text="{Binding DiedText}" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <ItemsControl ItemsSource="{Binding Tiles}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="6" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:StatTile">
+                  <StackPanel Margin="0,4,12,10">
+                    <TextBlock Classes="statValue" Classes.accent="{Binding IsAccent}" Classes.gold="{Binding IsGold}" Classes.good="{Binding IsGood}"
+                               Classes.bad="{Binding IsBad}" Text="{Binding Value}" />
+                    <TextBlock Classes="statKey" Text="{Binding Key}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+
+          <ui:CardColumns>
+            <Border Classes="card" ui:CardColumns.Column="0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="cardHead" Text="EARNINGS" />
+                <ItemsControl ItemsSource="{Binding Earnings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:FactRow">
+                      <Grid ColumnDefinitions="200,*" Height="24">
+                        <TextBlock Classes="key" Text="{Binding Key}" />
+                        <TextBlock Grid.Column="1" Classes="val mono gold" Text="{Binding Value}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="cardHead" Margin="0,10,0,0" Text="SCANNING" />
+                <ItemsControl ItemsSource="{Binding Scanning}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:FactRow">
+                      <Grid ColumnDefinitions="200,*" Height="24">
+                        <TextBlock Classes="key" Text="{Binding Key}" />
+                        <TextBlock Grid.Column="1" Classes="val mono" Text="{Binding Value}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" ui:CardColumns.Column="0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="cardHead" Text="ORGANICS ANALYSED" />
+                <TextBlock Classes="dim" IsVisible="{Binding !HasOrganics}" Text="No species analysed this session." />
+                <ItemsControl ItemsSource="{Binding Organics}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:OrganicRow">
+                      <Border Classes="zebra" Padding="6,0">
+                        <Grid ColumnDefinitions="52,*,*,90" Height="26">
+                          <TextBlock Classes="faint mono" FontSize="12" VerticalAlignment="Center" Text="{Binding Time}" />
+                          <TextBlock Grid.Column="1" Classes="cell good" Text="{Binding Species}" />
+                          <TextBlock Grid.Column="2" Classes="cell dim" Text="{Binding Body}" />
+                          <TextBlock Grid.Column="3" Classes="num gold" Text="{Binding Value}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" ui:CardColumns.Column="1">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="cardHead" Text="BEST FINDS" />
+                  <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="worth once mapped (≈)" />
+                </Grid>
+                <TextBlock Classes="dim" IsVisible="{Binding HasNoFinds}" Text="No bodies scanned this session." />
+                <ItemsControl ItemsSource="{Binding Finds}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SessionFindRow">
+                      <Border Classes="zebra" Padding="6,0">
+                        <Grid ColumnDefinitions="52,*,Auto,90" Height="30">
+                          <TextBlock Classes="faint mono" FontSize="12" VerticalAlignment="Center" Text="{Binding Time}" />
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Classes="cell" Foreground="{StaticResource TextBrush}" ui:Copy.OnClick="True" HorizontalAlignment="Left" Text="{Binding Body}" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Classes="cell dim" Margin="0,0,8,0" Text="{Binding Type}" />
+                            <Border Classes="badge gold" Margin="0,0,6,0" IsVisible="{Binding First}"><TextBlock Text="1ST" /></Border>
+                            <Border Classes="badge good" Margin="0,0,6,0" IsVisible="{Binding Terraformable}"><TextBlock Text="TF" /></Border>
+                          </StackPanel>
+                          <TextBlock Grid.Column="3" Classes="num gold" Text="{Binding Value}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </ui:CardColumns>
+
+          <Border Classes="card" IsVisible="{Binding HasVisits}">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="cardHead" Text="ROUTE FLOWN" />
+                <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding VisitsText}" />
+              </Grid>
+              <Grid ColumnDefinitions="52,*,90,100,110" Margin="6,0">
+                <TextBlock Classes="th" Text="TIME" />
+                <TextBlock Grid.Column="1" Classes="th" Text="SYSTEM" />
+                <TextBlock Grid.Column="2" Classes="th" Text="STAR" />
+                <TextBlock Grid.Column="3" Classes="th" HorizontalAlignment="Right" Text="JUMP" />
+                <TextBlock Grid.Column="4" Classes="th" HorizontalAlignment="Right" Text="SCANS" ToolTip.Tip="Bodies scanned, first discoveries in brackets" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Visits}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:VisitRow">
+                    <Border Classes="zebra" Padding="6,0">
+                      <Grid ColumnDefinitions="52,*,90,100,110" Height="26">
+                        <TextBlock Classes="faint mono" FontSize="12" VerticalAlignment="Center" Text="{Binding Time}" />
+                        <TextBlock Grid.Column="1" Classes="cell" Foreground="{StaticResource TextBrush}" ui:Copy.OnClick="True" HorizontalAlignment="Left" Text="{Binding System}" />
+                        <TextBlock Grid.Column="2" Classes="cell dim" Text="{Binding StarClass}" />
+                        <TextBlock Grid.Column="3" Classes="num accent" Text="{Binding Jump}" />
+                        <TextBlock Grid.Column="4" Classes="num" Classes.gold="{Binding HasFirsts}" Text="{Binding Scanned}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Panel>
 
     <!-- ==================================== Sessions ==================================== -->
     <Panel IsVisible="{Binding IsSessionsTab}">

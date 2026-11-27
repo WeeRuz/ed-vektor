@@ -14,10 +14,56 @@ public sealed record DockedStation(string Name, string Type, string? Economy, st
     public bool IsCarrier => Type.Equals("FleetCarrier", StringComparison.OrdinalIgnoreCase);
 }
 
+/// <summary>A system you jumped to in a session.</summary>
+public sealed class SessionVisit(DateTimeOffset time, string system, string? starClass, double jumpLy)
+{
+    public DateTimeOffset Time { get; } = time;
+    public string System { get; } = system;
+    public string? StarClass { get; } = starClass;
+    public double JumpLy { get; } = jumpLy;
+    public int Scanned { get; internal set; }
+    public int FirstDiscoveries { get; internal set; }
+}
+
+/// <summary>A body worth a mention, found in a session: what it would pay once mapped (estimate).</summary>
+public sealed record SessionFind(DateTimeOffset Time, string Body, string Type, bool IsStar, bool Terraformable, bool FirstDiscovery, long Value);
+
+/// <summary>A species analysed in a session.</summary>
+public sealed record SessionOrganic(DateTimeOffset Time, string Species, string? Body, long Value);
+
+/// <summary>The details of a session: kept for the latest session only (older ones keep their totals).</summary>
+public sealed class SessionDetails
+{
+    internal readonly List<SessionVisit> VisitList = [];
+    internal readonly List<SessionFind> FindList = [];
+    internal readonly List<SessionOrganic> OrganicList = [];
+
+    public IReadOnlyList<SessionVisit> Visits => VisitList;
+    /// <summary>The most valuable bodies scanned, best first.</summary>
+    public IReadOnlyList<SessionFind> Finds => FindList;
+    public IReadOnlyList<SessionOrganic> Organics => OrganicList;
+    public int CodexNew { get; internal set; }
+    public double FuelScooped { get; internal set; }
+    public int StarsScanned { get; internal set; }
+    public int PlanetsScanned { get; internal set; }
+    /// <summary>Earth-like, water and ammonia worlds scanned.</summary>
+    public int Worlds { get; internal set; }
+    public int Terraformables { get; internal set; }
+    public long ScanValue { get; internal set; }
+    public double? FarthestFromSol { get; internal set; }
+    public string? Died { get; internal set; }
+
+    /// <summary>Keep this many finds.</summary>
+    public const int MaxFinds = 12;
+}
+
 /// <summary>One play session: from a LoadGame to the game's Shutdown (or the next LoadGame).</summary>
 public sealed class PlaySession
 {
     internal HashSet<string>? Bodies = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Systems, finds and species of this session; null for all but the latest session.</summary>
+    public SessionDetails? Details { get; internal set; } = new();
 
     public DateTimeOffset Start { get; internal set; }
     /// <summary>The last event of the session.</summary>
@@ -69,7 +115,7 @@ public sealed class BridgeTracker
         "Location", "FSDJump", "CarrierJump", "Docked", "Undocked", "ApproachBody", "LeaveBody", "SupercruiseEntry",
         "SupercruiseExit", "Touchdown", "Liftoff", "Disembark", "Embark", "LaunchSRV", "DockSRV", "Shutdown", "Died",
         "Scan", "SAAScanComplete", "ScanOrganic", "MissionCompleted", "SellExplorationData", "MultiSellExplorationData",
-        "SellOrganicData", "RedeemVoucher", "MarketSell", "FuelScoop", "RefuelAll", "RefuelPartial", "Cargo", "Loadout",
+        "SellOrganicData", "RedeemVoucher", "MarketSell", "FuelScoop", "RefuelAll", "RefuelPartial", "Cargo", "Loadout", "CodexEntry", "StartJump",
     };
 
     /// <summary>Keep this many sessions (years of play stay small).</summary>
@@ -83,6 +129,8 @@ public sealed class BridgeTracker
     private bool _docked, _supercruise, _landed, _onFoot, _inSrv;
     // The ship you last flew (Loadout), for sessions loaded in an SRV or on foot.
     private string? _ship;
+    // The star class of the system you are jumping to (StartJump says it; FSDJump does not).
+    private string? _nextStar;
 
     // ---- Commander ----------------------------------------------------------------------------
 
@@ -292,6 +340,7 @@ public sealed class BridgeTracker
                 return true;
             case "FuelScoop":
                 if (Double(e, "Total") is { } total) Fuel = total;
+                if (s?.Details is { } sd) sd.FuelScooped += Double(e, "Scooped") ?? 0;
                 return true;
             case "RefuelAll" or "RefuelPartial":
                 if (Double(e, "Amount") is { } amount && Fuel is { } f) Fuel = f + amount;
@@ -303,6 +352,7 @@ public sealed class BridgeTracker
             // ---- Session work ----
             case "Died":
                 if (s is not null) s.Deaths++;
+                if (s?.Details is { } dd) dd.Died = Str(e, "KillerName_Localised") ?? Str(e, "KillerName") ?? "Died";
                 _docked = _landed = _onFoot = _inSrv = _supercruise = false;
                 Station = null;
                 return s is not null;
@@ -311,7 +361,16 @@ public sealed class BridgeTracker
                 if (Str(e, "StarType") is null && Str(e, "PlanetClass") is null) return false;
                 if (Str(e, "BodyName") is not { } bodyName || !s.Bodies.Add(bodyName)) return false;
                 s.BodiesScanned++;
-                if (Bool(e, "WasDiscovered") == false) s.FirstDiscoveries++;
+                var first = Bool(e, "WasDiscovered") == false;
+                if (first) s.FirstDiscoveries++;
+                if (s.Details is { } det) Detail(det, e, timestamp, bodyName, first);
+                return true;
+            case "StartJump":
+                _nextStar = Str(e, "JumpType") == "Hyperspace" ? Str(e, "StarClass") : null;
+                return false;
+            case "CodexEntry":
+                if (s?.Details is null || Bool(e, "IsNewEntry") != true) return false;
+                s.Details.CodexNew++;
                 return true;
             case "SAAScanComplete":
                 if (s is null) return false;
@@ -320,6 +379,8 @@ public sealed class BridgeTracker
             case "ScanOrganic":
                 if (s is null || Str(e, "ScanType") != "Analyse") return false;
                 s.OrganicsAnalysed++;
+                var species = Str(e, "Species_Localised") ?? Str(e, "Species") ?? "?";
+                s.Details?.OrganicList.Add(new SessionOrganic(timestamp, species, Body, ExobiologyValue.Of(species) ?? 0));
                 return true;
             case "MissionCompleted":
                 if (s is null) return false;
@@ -398,7 +459,11 @@ public sealed class BridgeTracker
             // The same commander's balance now is what the last session ended with.
             if (last.Commander == (Str(e, "Commander") ?? Commander)) last.EndCredits ??= credits;
         }
-        foreach (var old in _sessions) old.Bodies = null;
+        foreach (var old in _sessions)
+        {
+            old.Bodies = null;
+            old.Details = null;
+        }
 
         Commander = Str(e, "Commander") ?? Commander;
         GameClosed = false;
@@ -422,6 +487,52 @@ public sealed class BridgeTracker
         if (_sessions.Count > MaxSessions) _sessions.RemoveAt(0);
     }
 
+    private void Detail(SessionDetails d, JsonElement e, DateTimeOffset time, string body, bool first)
+    {
+        var star = Str(e, "StarType");
+        var planet = Str(e, "PlanetClass");
+        var tf = Str(e, "TerraformState") is "Terraformable" or "Terraforming" or "Terraformed";
+        long value;
+        if (star is not null)
+        {
+            d.StarsScanned++;
+            value = ExplorationValue.Star(star, Double(e, "StellarMass") ?? 0, first);
+        }
+        else
+        {
+            d.PlanetsScanned++;
+            if (planet is "Earthlike body" or "Water world" or "Ammonia world") d.Worlds++;
+            if (tf) d.Terraformables++;
+            // What it pays once mapped: that is what makes a body worth a mention.
+            value = ExplorationValue.Planet(planet!, tf, Double(e, "MassEM") ?? 0, first, mapped: true,
+                firstMapped: first || Bool(e, "WasMapped") == false, efficient: true);
+        }
+        d.ScanValue += value;
+        if (d.VisitList.Count > 0 && d.VisitList[^1].System == System)
+        {
+            d.VisitList[^1].Scanned++;
+            if (first) d.VisitList[^1].FirstDiscoveries++;
+        }
+        var find = new SessionFind(time, body, star is not null ? StarName(star) : planet!, star is not null, tf, first, value);
+        var at = d.FindList.FindIndex(f => f.Value < value);
+        if (at < 0) { if (d.FindList.Count < SessionDetails.MaxFinds) d.FindList.Add(find); }
+        else
+        {
+            d.FindList.Insert(at, find);
+            if (d.FindList.Count > SessionDetails.MaxFinds) d.FindList.RemoveAt(d.FindList.Count - 1);
+        }
+    }
+
+    private static string StarName(string type) => type switch
+    {
+        "N" => "Neutron star",
+        "H" => "Black hole",
+        "SupermassiveBlackHole" => "Supermassive black hole",
+        _ when type.StartsWith('D') => "White dwarf (" + type + ")",
+        _ when type.StartsWith("W", StringComparison.Ordinal) => "Wolf-Rayet (" + type + ")",
+        _ => type.Replace('_', ' ') + " star",
+    };
+
     /// <summary>SRVs, fighters, suits and the Apex taxi are not ships: LoadGame names them when you load in one.</summary>
     private static bool IsShip(string? symbol) =>
         symbol is { Length: > 0 } t
@@ -435,7 +546,7 @@ public sealed class BridgeTracker
     private void Arrive(JsonElement e, DateTimeOffset timestamp, PlaySession? s, bool jump)
     {
         var name = Str(e, "StarSystem");
-        if (name is not null && name != System) Arrived = timestamp;
+        if (name is not null && name != System || jump) Arrived = timestamp;
         System = name ?? System;
         SystemAddress = Long(e, "SystemAddress") ?? SystemAddress;
         if (e.TryGetProperty("StarPos", out var pos) && pos.ValueKind == JsonValueKind.Array && pos.GetArrayLength() == 3)
@@ -443,9 +554,15 @@ public sealed class BridgeTracker
         if (s is null) return;
         s.StartSystem ??= System;
         s.EndSystem = System;
+        if (Position is { } p && s.Details is { } d)
+        {
+            var sol = Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z);
+            if (sol > (d.FarthestFromSol ?? -1)) d.FarthestFromSol = sol;
+        }
         if (!jump) return;
         s.Jumps++;
         s.DistanceLy += Double(e, "JumpDist") ?? 0;
+        s.Details?.VisitList.Add(new SessionVisit(Arrived ?? DateTimeOffset.MinValue, System ?? "?", Str(e, "StarClass") ?? _nextStar, Double(e, "JumpDist") ?? 0));
     }
 
     private static DockedStation StationFrom(JsonElement e)
