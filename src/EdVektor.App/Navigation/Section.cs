@@ -20,6 +20,7 @@ public enum SectionId
     Bgs,
     Discoveries,
     Logbook,
+    AccoladesOverview,
     PersonalRecords,
     Overlays,
     Accounts,
@@ -86,8 +87,11 @@ public static class Sections
         new(SectionId.Logbook, "Logbook", "Records", "Icon.Logbook",
             "Everything the game has written to its journal.", "journal events history log activity"),
 
+        new(SectionId.AccoladesOverview, "Overview", "Accolades", "Icon.Accolades",
+            "All your accolades at a glance: level and score, everything you have earned and what is next.",
+            "accolades overview achievements rewards level score points earned recent new next up"),
         new(SectionId.PersonalRecords, "Personal Records", "Accolades", "Icon.Records",
-            "Your records, rare finds and milestones: every new one is an accolade, with points and levels.",
+            "Your milestones, rare finds and the records of bodies, travel, landings and exobiology.",
             "accolades achievements rewards records personal best largest smallest hottest coldest finds milestones tiers score level career statistics stats feats longest jump"),
 
         new(SectionId.Overlays, "HUD overlays", "System", "Icon.Overlays",

@@ -1,0 +1,246 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.AccoladesOverviewView"
+             x:DataType="vm:AccoladesOverviewViewModel">
+  <!-- Accolades › Overview: level, score, everything earned and the milestones next up. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="StackPanel.statBlock">
+      <Setter Property="Spacing" Value="3" />
+      <Setter Property="Margin" Value="0,0,36,8" />
+      <Setter Property="MinWidth" Value="150" />
+    </Style>
+    <Style Selector="TextBlock.gold">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.kind">
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.4" />
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="Path.star">
+      <Setter Property="Fill" Value="{StaticResource GoldBrush}" />
+      <Setter Property="Stretch" Value="Uniform" />
+    </Style>
+    <Style Selector="Path.star.locked">
+      <Setter Property="Fill" Value="Transparent" />
+      <Setter Property="Stroke" Value="{StaticResource FaintBrush}" />
+      <Setter Property="StrokeThickness" Value="1.4" />
+    </Style>
+    <Style Selector="ProgressBar.gold">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+      <Setter Property="Background" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="1" />
+      <Setter Property="Height" Value="4" />
+      <Setter Property="MinHeight" Value="4" />
+    </Style>
+    <Style Selector="ProgressBar.big">
+      <Setter Property="Height" Value="8" />
+      <Setter Property="MinHeight" Value="8" />
+    </Style>
+    <!-- The five tiers of a milestone -->
+    <Style Selector="Border.pip">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="Margin" Value="0,0,3,0" />
+      <Setter Property="Background" Value="{StaticResource SeparatorBrush}" />
+    </Style>
+    <Style Selector="Border.pip.on">
+      <Setter Property="Background" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <!-- A rare find tile: gold frame when made, faint when still to find -->
+    <Style Selector="Border.tile">
+      <Setter Property="Width" Value="280" />
+      <Setter Property="Margin" Value="0,0,12,12" />
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+    </Style>
+    <Style Selector="Border.tile.made">
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{StaticResource GoldBrush}" />
+      <Setter Property="Background" Value="#1AE8C55A" />
+    </Style>
+    <Style Selector="Border.newBadge">
+      <Setter Property="Background" Value="{StaticResource GoldBrush}" />
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+    <Style Selector="Border.newBadge TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+      <Setter Property="Foreground" Value="#0A0E13" />
+    </Style>
+    <Style Selector="Border.levelBadge">
+      <Setter Property="Width" Value="96" />
+      <Setter Property="Height" Value="96" />
+      <Setter Property="BorderThickness" Value="3" />
+      <Setter Property="BorderBrush" Value="{StaticResource GoldBrush}" />
+      <Setter Property="Background" Value="#1AE8C55A" />
+    </Style>
+    <Style Selector="Grid.row">
+      <Setter Property="MinHeight" Value="34" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
+    </StackPanel>
+
+    <!-- ==================================== Overview ==================================== -->
+    <ScrollViewer>
+      <StackPanel Spacing="16" Margin="0,0,16,0" IsVisible="{Binding !IsLoading}">
+        <Border Classes="card">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Classes="levelBadge" VerticalAlignment="Top" ToolTip.Tip="Your accolade level: every accolade adds points">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Classes="kind" HorizontalAlignment="Center" Margin="0,8,0,0" Text="LEVEL" />
+                <Panel Grid.Row="1">
+                  <Path Classes="star" Width="62" Height="62" Opacity="0.22" Data="{StaticResource Icon.Accolades}" />
+                  <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding LevelText}" />
+                </Panel>
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="20,0,0,0" Spacing="10">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="th" Text="Accolade score" />
+                  <TextBlock Classes="stat gold" Text="{Binding ScoreText}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" IsVisible="{Binding HasNew}">
+                  <Border Classes="newBadge"><TextBlock Text="{Binding NewText}" /></Border>
+                  <Button Classes="flat" Command="{Binding MarkSeenCommand}" Content="Mark as seen"
+                          ToolTip.Tip="Everything earned so far counts as seen; only what comes after shows as new" />
+                </StackPanel>
+              </Grid>
+              <ProgressBar Classes="gold big" Value="{Binding LevelProgress}" />
+              <TextBlock Classes="caption dim" Text="{Binding NextLevelText}" />
+              <WrapPanel Margin="0,6,0,0">
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="Accolades" />
+                  <TextBlock Classes="stat" Text="{Binding EarnedText}" />
+                  <TextBlock Classes="caption faint" Text="{Binding EarnedDetail}" />
+                </StackPanel>
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="Rare finds" />
+                  <TextBlock Classes="stat" Text="{Binding FindsText}" />
+                  <TextBlock Classes="caption faint" Text="{Binding FindsDetail}" />
+                </StackPanel>
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="Milestone tiers" />
+                  <TextBlock Classes="stat" Text="{Binding TiersText}" />
+                  <TextBlock Classes="caption faint" Text="{Binding TiersDetail}" />
+                </StackPanel>
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="Body records" />
+                  <TextBlock Classes="stat" Text="{Binding RecordsText}" />
+                  <TextBlock Classes="caption faint" Text="{Binding RecordsDetail}" />
+                </StackPanel>
+              </WrapPanel>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <ui:CardColumns>
+          <Border Classes="card" ui:CardColumns.Column="0">
+            <StackPanel Spacing="10">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <ui:Glyph Data="{StaticResource Icon.Accolades}" Foreground="{StaticResource GoldBrush}" />
+                <TextBlock Classes="headline" VerticalAlignment="Center" Text="Recently earned" />
+              </StackPanel>
+              <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoTimeline}"
+                         Text="Nothing earned yet. Beat a record, make a rare find or reach a milestone and it shows up here, with a gold toast in the game." />
+              <TextBlock Classes="caption faint" IsVisible="{Binding HasTimeline}" Text="{Binding TimelineNote}" />
+              <ItemsControl ItemsSource="{Binding Timeline}" IsVisible="{Binding HasTimeline}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:AccoladeRow">
+                    <Grid ColumnDefinitions="30,*,Auto,52" Classes="row" Margin="0,0,0,10">
+                      <Path Classes="star" Width="18" Height="18" VerticalAlignment="Top" Margin="0,3,0,0" HorizontalAlignment="Left"
+                            Opacity="0.55" Data="{StaticResource Icon.Accolades}" />
+                      <StackPanel Grid.Column="1" Spacing="1">
+                        <StackPanel Orientation="Horizontal">
+                          <Border Classes="newBadge" IsVisible="{Binding IsNew}"><TextBlock Text="NEW" /></Border>
+                          <TextBlock Classes="kind" VerticalAlignment="Center" Text="{Binding Caption}" />
+                          <TextBlock Classes="caption faint" VerticalAlignment="Center" Margin="10,0,0,0" Text="{Binding TimeText}" />
+                        </StackPanel>
+                        <TextBlock Classes="cell" FontWeight="SemiBold" Text="{Binding Title}" />
+                        <TextBlock Classes="cell caption dim" HorizontalAlignment="Left" ui:Copy.OnClick="True" Text="{Binding Detail}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Spacing="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Classes="mono gold" HorizontalAlignment="Right" Text="{Binding Value}" />
+                        <TextBlock Classes="caption faint" HorizontalAlignment="Right" IsVisible="{Binding HasWas}" Text="{Binding Was}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="3" Classes="mono caption gold" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                 Text="{Binding PointsText}" ToolTip.Tip="Points it added to your score" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card" ui:CardColumns.Column="1">
+            <StackPanel Spacing="10">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <ui:Glyph Data="{StaticResource Icon.Records}" Foreground="{StaticResource GoldBrush}" />
+                <TextBlock Classes="headline" VerticalAlignment="Center" Text="Next up" />
+              </StackPanel>
+              <TextBlock Classes="dim" TextWrapping="Wrap" Text="The milestones closest to their next tier." />
+              <ItemsControl ItemsSource="{Binding NextUp}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:MilestoneRow">
+                    <StackPanel Spacing="4" Margin="0,4,0,8">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="cell" Text="{Binding Title}" />
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Pips}" VerticalAlignment="Center" x:CompileBindings="False">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate><Border Classes="pip" Classes.on="{Binding}" /></DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Grid>
+                      <ProgressBar Classes="gold" Value="{Binding Progress}" />
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="caption mono" Text="{Binding ValueText}" />
+                        <TextBlock Grid.Column="1" Classes="caption dim" Text="{Binding NextText}" />
+                      </Grid>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                         Text="Points: a rare find 50, a milestone tier 10 to 160, a record beaten 2. Level n needs 25 × (n − 1)² points." />
+            </StackPanel>
+          </Border>
+        </ui:CardColumns>
+      </StackPanel>
+    </ScrollViewer>
+
+  </Panel>
+</UserControl>
