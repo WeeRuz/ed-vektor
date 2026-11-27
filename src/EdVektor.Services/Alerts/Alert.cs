@@ -57,6 +57,15 @@ public sealed record AlertKind(string Key, string Group, string Title, string Ex
     public static readonly AlertKind MissionExpiring = new("mission_expiring", "Missions", "Mission expires within an hour",
         "\"Mission expires in 45 minutes. Deliver 20 units of Gold.\"", true, false);
 
+    public static readonly AlertKind MiningMotherlode = new("mining_motherlode", "Mining", "Motherlode asteroid",
+        "\"Motherlode. Void Opals. Crack it.\"", true, true);
+
+    public static readonly AlertKind MiningProspect = new("mining_prospect", "Mining", "Asteroid worth mining (your targets)",
+        "\"Good asteroid. Platinum, 32 percent.\"", true, true);
+
+    public static readonly AlertKind MiningHoldFull = new("mining_hold_full", "Mining", "Cargo hold full while mining",
+        "\"Cargo hold full. 256 tonnes.\"", true, true);
+
     public static readonly AlertKind CarrierJumpSoon = new("carrier_jump_soon", "Fleet carrier", "Carrier jumps in 5 minutes",
         "\"Carrier jumps to Colonia in 5 minutes. Lockdown soon.\"", true, true);
 
@@ -69,7 +78,8 @@ public sealed record AlertKind(string Key, string Group, string Title, string Ex
     /// <summary>Every kind, in the order System › Alerts lists them.</summary>
     public static readonly IReadOnlyList<AlertKind> All =
         [ValuableBody, BioSignals, SpeciesAnalysed, AllBodiesFound, NotScoopable, SpecialStar, RouteUnknown,
-         MissionDone, MassacreDone, MissionExpiring, CarrierJumpSoon, CarrierArrived, CarrierReady];
+         MissionDone, MassacreDone, MissionExpiring, MiningMotherlode, MiningProspect, MiningHoldFull,
+         CarrierJumpSoon, CarrierArrived, CarrierReady];
 
     /// <summary>A kind by its key; null when there is no such kind.</summary>
     public static AlertKind? Find(string key) => All.FirstOrDefault(k => k.Key == key);

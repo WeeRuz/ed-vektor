@@ -56,6 +56,7 @@ public sealed class MainViewModel : ObservableObject
         Alerts = new AlertService(settings, Voice);
         AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
         Missions = new MissionService(journal, Alerts);
+        Mining = new MiningService(journal, Alerts);
         Carrier = new FleetCarrierService(journal, Alerts);
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
@@ -108,6 +109,7 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.MarketData));
         PageFor(Item(SectionId.Engineering));
         PageFor(Item(SectionId.Missions));
+        PageFor(Item(SectionId.Mining));
         PageFor(Item(SectionId.Fleet));
         PageFor(Item(SectionId.Carrier));
         PageFor(Item(SectionId.Bgs));
@@ -168,6 +170,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Your missions, massacre stacks and mission history, from the whole journal (Commander › Missions).</summary>
     public MissionService Missions { get; }
+
+    /// <summary>Mining sessions, ring hotspots and Rhino surface mining, from the whole journal (Economy › Mining).</summary>
+    public MiningService Mining { get; }
 
     /// <summary>Your ships, their builds and your stored modules, from the whole journal (Commander › Hangar).</summary>
     public FleetService Fleet { get; }
@@ -453,6 +458,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
                 SectionId.Missions => new MissionsViewModel(Missions, _settings),
+                SectionId.Mining => new MiningViewModel(Mining, _settings, Market, Connections),
                 SectionId.Fleet => new HangarViewModel(Fleet, _settings),
                 SectionId.Carrier => new FleetCarrierViewModel(Carrier, _settings, PlanCarrierRoute),
                 SectionId.Bgs => new FactionsViewModel(Factions, _settings),
