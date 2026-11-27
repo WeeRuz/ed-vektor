@@ -56,6 +56,7 @@ public sealed class MainViewModel : ObservableObject
         Alerts = new AlertService(settings, Voice);
         AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
         Missions = new MissionService(journal, Alerts);
+        Colonisation = new ColonisationService(journal);
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
         var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
@@ -107,6 +108,7 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.MarketData));
         PageFor(Item(SectionId.Engineering));
         PageFor(Item(SectionId.Missions));
+        PageFor(Item(SectionId.Colonisation));
         PageFor(Item(SectionId.Fleet));
         PageFor(Item(SectionId.Bgs));
 
@@ -166,6 +168,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Your missions, massacre stacks and mission history, from the whole journal (Commander › Missions).</summary>
     public MissionService Missions { get; }
+
+    /// <summary>Construction depots, your deliveries and claims, from the whole journal (Economy › Colonisation).</summary>
+    public ColonisationService Colonisation { get; }
 
     /// <summary>Your ships, their builds and your stored modules, from the whole journal (Commander › Hangar).</summary>
     public FleetService Fleet { get; }
@@ -441,6 +446,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
                 SectionId.Missions => new MissionsViewModel(Missions, _settings),
+                SectionId.Colonisation => new ColonisationViewModel(Colonisation, Market, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Fleet => new HangarViewModel(Fleet, _settings),
                 SectionId.Bgs => new FactionsViewModel(Factions, _settings),
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
