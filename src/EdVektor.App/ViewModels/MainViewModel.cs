@@ -44,6 +44,7 @@ public sealed class MainViewModel : ObservableObject
         Boxels = new BoxelService(journal, Routes);
         Travel = new TravelService(journal);
         Engineering = new EngineeringService(journal);
+        Factions = new FactionsService(journal);
         SystemView = new SystemViewOption(settings);
         Notable = new NotableOption(settings);
         // The voice engine. Nothing is loaded until something is spoken (or the Voice page warms it up).
@@ -103,6 +104,7 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.Market));
         PageFor(Item(SectionId.MarketData));
         PageFor(Item(SectionId.Engineering));
+        PageFor(Item(SectionId.Bgs));
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
@@ -157,6 +159,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Materials, engineers and the ship's engineering, from the whole journal (Commander › Engineering).</summary>
     public EngineeringService Engineering { get; }
+
+    /// <summary>BGS work, factions, reputation and Powerplay, from the whole journal (Commander › Factions).</summary>
+    public FactionsService Factions { get; }
 
     /// <summary>Boxel systems the game has shown to exist (Scanners › Boxel).</summary>
     public BoxelService Boxels { get; }
@@ -426,6 +431,7 @@ public sealed class MainViewModel : ObservableObject
                     () => Navigate(SectionId.Accounts), _settings),
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
+                SectionId.Bgs => new FactionsViewModel(Factions, _settings),
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
                 SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts), Routes, ShowCurrentRoute),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),

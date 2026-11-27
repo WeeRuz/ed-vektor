@@ -1,0 +1,648 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.FactionsView"
+             x:DataType="vm:FactionsViewModel">
+  <!-- Commander › Factions. Tabs: Current system, BGS work, Powerplay and Reputation. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="StackPanel.statBlock">
+      <Setter Property="Spacing" Value="3" />
+      <Setter Property="Margin" Value="0,0,36,8" />
+      <Setter Property="MinWidth" Value="150" />
+    </Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.good">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="TextBlock.warm">
+      <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
+    </Style>
+    <Style Selector="TextBlock.bad">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="TextBlock.power">
+      <Setter Property="Foreground" Value="{StaticResource EliteOrangeBrush}" />
+    </Style>
+    <Style Selector="ui|Meter">
+      <Setter Property="Height" Value="4" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ui|Meter.neutral">
+      <Setter Property="Fill" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="ui|Meter.good">
+      <Setter Property="Fill" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="ui|Meter.warm">
+      <Setter Property="Fill" Value="{StaticResource InfoBrush}" />
+    </Style>
+    <Style Selector="ui|Meter.bad">
+      <Setter Property="Fill" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="Border.zebra:nth-child(2n)">
+      <Setter Property="Background" Value="{StaticResource ZebraBrush}" />
+    </Style>
+    <Style Selector="Border.zebra:pointerover">
+      <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+
+    <!-- Chips: states and pieces of work -->
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="Margin" Value="0,2,6,2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="Border.chip.active">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip.active TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.chip.pending">
+      <Setter Property="Background" Value="#1AF2C14E" />
+    </Style>
+    <Style Selector="Border.chip.pending TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="Border.chip.helps">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.helps TextBlock.value">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.hurts">
+      <Setter Property="Background" Value="#1AFF5A6A" />
+    </Style>
+    <Style Selector="Border.chip.hurts TextBlock.value">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="Border.chip.controls">
+      <Setter Property="Background" Value="#26E8C25A" />
+    </Style>
+    <Style Selector="Border.chip.controls TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+   <!-- ==================================== Current system ==================================== -->
+   <Panel IsVisible="{Binding IsSystemTab}">
+   <Panel DataContext="{Binding System}" x:DataType="vm:FactionSystemViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
+    </StackPanel>
+    <Border Classes="card" VerticalAlignment="Top" IsVisible="{Binding HasNoSystem}">
+      <TextBlock Classes="dim" TextWrapping="Wrap"
+                 Text="No system yet. The factions show up here as soon as the game says where you are (when you start the game or jump)." />
+    </Border>
+
+    <ScrollViewer IsVisible="{Binding HasSystem}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <ui:CardColumns>
+        <!-- ========== Left: the factions ========== -->
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="headline" ui:Copy.OnClick="True" HorizontalAlignment="Left" Text="{Binding SystemName}" />
+              <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding ArrivedText}" />
+            </Grid>
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoFactions}"
+                       Text="No factions here: the system is unpopulated, or the game did not list them." />
+            <StackPanel IsVisible="{Binding HasFactions}">
+              <Grid ColumnDefinitions="*,150,120" Margin="8,0,8,4">
+                <TextBlock Classes="th" Text="Faction" />
+                <TextBlock Grid.Column="1" Classes="th" Text="Influence" />
+                <TextBlock Grid.Column="2" Classes="th num" Text="Reputation" ToolTip.Tip="Yours, from −100 hostile to +100 allied" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Factions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:SystemFactionRow">
+                    <Border Classes="zebra" Padding="8,6">
+                      <Grid ColumnDefinitions="*,150,120" RowDefinitions="Auto,Auto">
+                        <StackPanel Margin="0,0,12,0" Spacing="1">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="name" ui:Copy.OnClick="True" Text="{Binding Name}" />
+                            <Border Classes="chip controls" IsVisible="{Binding IsControlling}" Margin="0"
+                                    ToolTip.Tip="Controls the system">
+                              <TextBlock Text="CONTROLS" />
+                            </Border>
+                          </StackPanel>
+                          <TextBlock Classes="caption faint" Text="{Binding Detail}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" Margin="0,0,12,0">
+                          <TextBlock Classes="mono" Foreground="{StaticResource TextBrush}" Text="{Binding InfluenceText}" />
+                          <ui:Meter Value="{Binding Influence}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="1">
+                          <TextBlock Classes="num" Classes.good="{Binding Reputation.IsGood}" Classes.warm="{Binding Reputation.IsWarm}"
+                                     Classes.bad="{Binding Reputation.IsBad}" Text="{Binding Reputation.Standing}" />
+                          <TextBlock Classes="caption faint num" Text="{Binding Reputation.ValueText}" />
+                        </StackPanel>
+                        <ItemsControl Grid.Row="1" Grid.ColumnSpan="3" Margin="0,4,0,0" ItemsSource="{Binding States}" IsVisible="{Binding HasStates}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:StateChip">
+                              <Border Classes="chip" Classes.active="{Binding IsActive}" Classes.pending="{Binding IsPending}" ToolTip.Tip="{Binding Tip}">
+                                <TextBlock Text="{Binding Text}" />
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="8,8,8,0"
+                         Text="States: blue is active now, gold is pending (coming next), grey is recovering (on its way out)." />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- ========== Right: the system, conflicts, Powerplay ========== -->
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="System" />
+            <ItemsControl ItemsSource="{Binding Facts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:FactKeyValue">
+                  <Grid ColumnDefinitions="130,*" Margin="0,3">
+                    <TextBlock Classes="dim" Text="{Binding Key}" />
+                    <TextBlock Grid.Column="1" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" Text="{Binding Value}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="Wars and elections" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoConflicts}" Text="No conflicts in this system." />
+            <ItemsControl ItemsSource="{Binding Conflicts}" IsVisible="{Binding HasConflicts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:ConflictRow">
+                  <StackPanel Spacing="4" Margin="0,0,0,10">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="th" Text="{Binding Kind}" />
+                      <TextBlock Classes="caption faint" Text="{Binding Status}" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,Auto,*">
+                      <StackPanel>
+                        <TextBlock Classes="name" ui:Copy.OnClick="True" Classes.good="{Binding Leads1}" Text="{Binding Faction1}" />
+                        <TextBlock Classes="caption faint" TextTrimming="CharacterEllipsis" Text="{Binding Stake1}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Classes="stat" Margin="16,0" VerticalAlignment="Center" Text="{Binding Score}"
+                                 ToolTip.Tip="Days won by each side" />
+                      <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                        <TextBlock Classes="name" ui:Copy.OnClick="True" HorizontalAlignment="Right" Classes.good="{Binding Leads2}" Text="{Binding Faction2}" />
+                        <TextBlock Classes="caption faint" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Text="{Binding Stake2}" />
+                      </StackPanel>
+                    </Grid>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10" DataContext="{Binding Power}" x:DataType="vm:SystemPowerplay">
+            <TextBlock Classes="headline" Text="Powerplay" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNone}" Text="No power has a hold on this system." />
+            <StackPanel Spacing="8" IsVisible="{Binding HasAny}">
+              <Grid ColumnDefinitions="130,*">
+                <TextBlock Classes="dim" Text="Controlled by" />
+                <TextBlock Grid.Column="1" Classes="power" Text="{Binding Controlling}" />
+              </Grid>
+              <Grid ColumnDefinitions="130,*" IsVisible="{Binding HasState}">
+                <TextBlock Classes="dim" Text="State" />
+                <TextBlock Grid.Column="1" Foreground="{StaticResource TextBrush}" Text="{Binding StateText}" />
+              </Grid>
+              <Grid ColumnDefinitions="130,*" IsVisible="{Binding HasPowers}">
+                <TextBlock Classes="dim" Text="Powers here" />
+                <TextBlock Grid.Column="1" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" Text="{Binding PowersText}" />
+              </Grid>
+              <Grid ColumnDefinitions="130,*,60" IsVisible="{Binding HasProgress}">
+                <TextBlock Classes="dim" Text="Control" ToolTip.Tip="Progress towards the next state" />
+                <ui:Meter Grid.Column="1" Value="{Binding Progress}" />
+                <TextBlock Grid.Column="2" Classes="num" Text="{Binding ProgressText}" />
+              </Grid>
+              <Grid ColumnDefinitions="130,*" IsVisible="{Binding HasBalance}">
+                <TextBlock Classes="dim" Text="This week" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                  <TextBlock Classes="good mono" ToolTip.Tip="Reinforcement" Text="{Binding ReinforcementText, StringFormat='▲ {0}'}" />
+                  <TextBlock Classes="bad mono" ToolTip.Tip="Undermining" Text="{Binding UnderminingText, StringFormat='▼ {0}'}" />
+                </StackPanel>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Conflicts}" IsVisible="{Binding HasConflicts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:PowerConflictRow">
+                    <Grid ColumnDefinitions="130,*,60" Margin="0,2">
+                      <TextBlock Classes="cell power" Margin="0,0,8,0" Text="{Binding Power}" />
+                      <ui:Meter Grid.Column="1" Value="{Binding Progress}" />
+                      <TextBlock Grid.Column="2" Classes="num" Text="{Binding ProgressText}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+     </StackPanel>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== BGS work ==================================== -->
+   <Panel IsVisible="{Binding IsWorkTab}">
+   <Panel DataContext="{Binding Work}" x:DataType="vm:BgsWorkViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding !IsLoading}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <WrapPanel>
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="Mission influence" />
+              <TextBlock Classes="stat" Foreground="{StaticResource GoodBrush}" Text="{Binding InfluenceText}" />
+              <TextBlock Classes="caption faint" Text="{Binding InfluenceDetail}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="Handed in" />
+              <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" Text="{Binding CreditsText}" />
+              <TextBlock Classes="caption faint" Text="{Binding CreditsDetail}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock">
+              <TextBlock Classes="th" Text="Where" />
+              <TextBlock Classes="stat" Text="{Binding WhereText}" />
+              <TextBlock Classes="caption faint" Text="{Binding WhereDetail}" />
+            </StackPanel>
+            <StackPanel Classes="statBlock" IsVisible="{Binding HasHarm}">
+              <TextBlock Classes="th" Text="Against" />
+              <TextBlock Classes="stat" Foreground="{StaticResource BadBrush}" Text="{Binding HarmText}" />
+              <TextBlock Classes="caption faint" Text="{Binding HarmDetail}" />
+            </StackPanel>
+          </WrapPanel>
+          <WrapPanel>
+            <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,12,6">
+              <ItemsControl ItemsSource="{Binding Periods}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:SegmentChoice">
+                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,12,6" IsVisible="{Binding IsSinceTick}">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Tick at" />
+              <ComboBox Width="130" ItemsSource="{Binding TickHours}" SelectedIndex="{Binding TickHour}" MaxDropDownHeight="360"
+                        ToolTip.Tip="When the daily BGS tick comes for you. It moves around; set it to when you saw the last one." />
+            </StackPanel>
+          </WrapPanel>
+          <TextBlock Classes="caption faint" Text="{Binding SinceText}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding HasNoWork}">
+        <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoWorkText}" />
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding Systems}" IsVisible="{Binding HasWork}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="vm:BgsSystemCard">
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="headline" ui:Copy.OnClick="True" HorizontalAlignment="Left" Text="{Binding System}" />
+                  <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding LastText}" />
+                </Grid>
+                <Grid ColumnDefinitions="2*,110,4*" Margin="8,0,8,0">
+                  <TextBlock Classes="th" Text="Faction" />
+                  <TextBlock Grid.Column="1" Classes="th num" Margin="0,0,16,0" Text="Influence" />
+                  <TextBlock Grid.Column="2" Classes="th" Text="Work" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Factions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:BgsFactionRow">
+                      <Border Classes="zebra" Padding="8,5">
+                        <Grid ColumnDefinitions="2*,110,4*">
+                          <TextBlock Classes="cell name" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,12,0" Text="{Binding Name}" />
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,16,0"
+                                      ToolTip.Tip="{Binding InfluenceTip}">
+                            <TextBlock Classes="num" Foreground="{StaticResource TextBrush}" Text="{Binding InfluenceText}" />
+                            <TextBlock Classes="caption num" Classes.good="{Binding IsUp}" Classes.bad="{Binding IsDown}" Text="{Binding ChangeText}" />
+                          </StackPanel>
+                          <ItemsControl Grid.Column="2" ItemsSource="{Binding Chips}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="vm:WorkChip">
+                                <Border Classes="chip" Classes.helps="{Binding Helps}" Classes.hurts="{Binding Hurts}" ToolTip.Tip="{Binding Tip}">
+                                  <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{Binding Label}" />
+                                    <TextBlock Classes="value" Text="{Binding Value}" />
+                                    <TextBlock Text="{Binding TimesText}" />
+                                  </StackPanel>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="4,0"
+                 Text="Work counts in the system where it was handed in, except mission influence, which counts where the mission says. Trade and data sales count for the station's owner. Fleet carriers are outside the BGS." />
+     </StackPanel>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== Powerplay ==================================== -->
+   <Panel IsVisible="{Binding IsPowerplayTab}">
+   <Panel DataContext="{Binding Powerplay}" x:DataType="vm:PowerplayViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding !IsLoading}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <ui:CardColumns>
+        <!-- ========== Left: the pledge and merits ========== -->
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="headline" Text="Your pledge" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsNotPledged}"
+                       Text="You are not pledged to a power. Pledge at the Powerplay panel in the game, and your rank and merits show up here." />
+            <StackPanel Spacing="12" IsVisible="{Binding IsPledged}">
+              <TextBlock Classes="largeTitle power" FontFamily="{StaticResource DisplayFont}" Text="{Binding PowerText}" />
+              <WrapPanel>
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="Rank" />
+                  <TextBlock Classes="stat" Text="{Binding RankText}" />
+                </StackPanel>
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="Merits" />
+                  <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" Text="{Binding MeritsText}" />
+                </StackPanel>
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="Pledged" />
+                  <TextBlock Classes="stat" Text="{Binding PledgedText}" />
+                </StackPanel>
+              </WrapPanel>
+              <WrapPanel>
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="This Powerplay week" ToolTip.Tip="The week starts Thursday 07:00 UTC" />
+                  <TextBlock Classes="stat" Foreground="{StaticResource AccentBrush}" Text="{Binding CycleText}" />
+                  <TextBlock Classes="caption faint" Text="{Binding CycleDetail}" />
+                </StackPanel>
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="Last 24 h" />
+                  <TextBlock Classes="stat" Text="{Binding DayText}" />
+                </StackPanel>
+                <StackPanel Classes="statBlock">
+                  <TextBlock Classes="th" Text="Last 7 days" />
+                  <TextBlock Classes="stat" Text="{Binding WeekText}" />
+                </StackPanel>
+              </WrapPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="headline" Text="Merits per day" />
+              <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" IsVisible="{Binding HasMerits}" Text="{Binding ChartText}" />
+            </Grid>
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoMerits}" Text="No merits earned in the last 30 days." />
+            <ui:BarChart Height="180" Bars="{Binding Bars}" Fill="{StaticResource EliteOrangeBrush}" IsVisible="{Binding HasMerits}" />
+          </StackPanel>
+        </Border>
+
+        <!-- ========== Right: where, and the system you are in ========== -->
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="Merits per system this week" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoBySystem}" Text="No merits earned this Powerplay week yet." />
+            <StackPanel IsVisible="{Binding HasBySystem}">
+              <Grid ColumnDefinitions="*,100,110" Margin="8,0,8,4">
+                <TextBlock Classes="th" Text="System" />
+                <TextBlock Grid.Column="1" Classes="th num" Text="Merits" />
+                <TextBlock Grid.Column="2" Classes="th num" Text="Last" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding BySystem}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:MeritSystemRow">
+                    <Border Classes="zebra" Padding="8,5">
+                      <Grid ColumnDefinitions="*,100,110">
+                        <TextBlock Classes="cell name" ui:Copy.OnClick="True" HorizontalAlignment="Left" Text="{Binding System}" />
+                        <TextBlock Grid.Column="1" Classes="num gold" Text="{Binding MeritsText}" />
+                        <TextBlock Grid.Column="2" Classes="num dim" Text="{Binding LastText}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Classes="headline" Text="Here: " />
+              <TextBlock Grid.Column="1" Classes="headline" ui:Copy.OnClick="True" HorizontalAlignment="Left" Text="{Binding HereName}" />
+            </Grid>
+            <StackPanel Spacing="8" DataContext="{Binding Here}" x:DataType="vm:SystemPowerplay">
+              <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNone}" Text="No power has a hold on this system." />
+              <StackPanel Spacing="8" IsVisible="{Binding HasAny}">
+                <Grid ColumnDefinitions="130,*">
+                  <TextBlock Classes="dim" Text="Controlled by" />
+                  <TextBlock Grid.Column="1" Classes="power" Text="{Binding Controlling}" />
+                </Grid>
+                <Grid ColumnDefinitions="130,*" IsVisible="{Binding HasState}">
+                  <TextBlock Classes="dim" Text="State" />
+                  <TextBlock Grid.Column="1" Foreground="{StaticResource TextBrush}" Text="{Binding StateText}" />
+                </Grid>
+                <Grid ColumnDefinitions="130,*,60" IsVisible="{Binding HasProgress}">
+                  <TextBlock Classes="dim" Text="Control" ToolTip.Tip="Progress towards the next state" />
+                  <ui:Meter Grid.Column="1" Value="{Binding Progress}" />
+                  <TextBlock Grid.Column="2" Classes="num" Text="{Binding ProgressText}" />
+                </Grid>
+                <Grid ColumnDefinitions="130,*" IsVisible="{Binding HasBalance}">
+                  <TextBlock Classes="dim" Text="This week" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                    <TextBlock Classes="good mono" ToolTip.Tip="Reinforcement" Text="{Binding ReinforcementText, StringFormat='▲ {0}'}" />
+                    <TextBlock Classes="bad mono" ToolTip.Tip="Undermining" Text="{Binding UnderminingText, StringFormat='▼ {0}'}" />
+                  </StackPanel>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Conflicts}" IsVisible="{Binding HasConflicts}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:PowerConflictRow">
+                      <Grid ColumnDefinitions="130,*,60" Margin="0,2">
+                        <TextBlock Classes="cell power" Margin="0,0,8,0" Text="{Binding Power}" />
+                        <ui:Meter Grid.Column="1" Value="{Binding Progress}" />
+                        <TextBlock Grid.Column="2" Classes="num" Text="{Binding ProgressText}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+     </StackPanel>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== Reputation ==================================== -->
+   <Panel IsVisible="{Binding IsReputationTab}">
+   <Panel DataContext="{Binding Reputation}" x:DataType="vm:ReputationViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
+    </StackPanel>
+
+    <Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding !IsLoading}">
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="headline" Text="Superpowers" />
+            <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding SuperpowersText}" />
+          </Grid>
+          <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoSuperpowers}"
+                     Text="The game tells your superpower reputation when it starts. Start it once and it shows up here." />
+          <ItemsControl ItemsSource="{Binding Superpowers}" IsVisible="{Binding HasSuperpowers}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:SuperpowerRow">
+                <StackPanel Spacing="4" Margin="0,0,24,0">
+                  <TextBlock Classes="th" Text="{Binding Name}" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Classes="stat" Classes.good="{Binding Reputation.IsGood}" Classes.warm="{Binding Reputation.IsWarm}"
+                               Classes.bad="{Binding Reputation.IsBad}" Text="{Binding Reputation.Standing}" />
+                    <TextBlock Classes="caption faint mono" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="{Binding Reputation.ValueText}" />
+                  </StackPanel>
+                  <ui:Meter Centered="True" Value="{Binding Reputation.Meter}" Classes.good="{Binding Reputation.IsGood}"
+                            Classes.warm="{Binding Reputation.IsWarm}" Classes.bad="{Binding Reputation.IsBad}" Classes="neutral" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <WrapPanel Grid.Row="1" Margin="0,12,0,0">
+        <Border Classes="segmented" Margin="0,0,12,6">
+          <ItemsControl ItemsSource="{Binding Filters}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:SegmentChoice">
+                <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <TextBlock Classes="dim" VerticalAlignment="Center" Margin="0,0,8,6" Text="Order by" />
+        <Border Classes="segmented" Margin="0,0,12,6">
+          <ItemsControl ItemsSource="{Binding Sorts}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:SegmentChoice">
+                <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </WrapPanel>
+
+      <Border Grid.Row="2" Classes="card" VerticalAlignment="Top" Margin="0,6,0,0" IsVisible="{Binding HasNoFactions}">
+        <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoFactionsText}" />
+      </Border>
+
+      <Grid Grid.Row="2" Margin="0,6,0,0" RowDefinitions="Auto,*" IsVisible="{Binding HasFactions}">
+        <Grid Margin="12,6,12,4" ColumnDefinitions="2.4*,1.6*,120,150,1.6*,100,80">
+          <TextBlock Classes="th" Text="Faction" />
+          <TextBlock Grid.Column="1" Classes="th" Text="Allegiance · government" />
+          <TextBlock Grid.Column="2" Classes="th" Text="Standing" />
+          <TextBlock Grid.Column="3" Classes="th" Text="Reputation" ToolTip.Tip="−100 hostile to +100 allied" />
+          <TextBlock Grid.Column="4" Classes="th" Text="Last seen in" />
+          <TextBlock Grid.Column="5" Classes="th num" Text="When" />
+          <TextBlock Grid.Column="6" Classes="th num" Text="Systems" ToolTip.Tip="Systems you have seen it in" />
+        </Grid>
+        <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Factions}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="vm:KnownFactionRow">
+              <Grid ColumnDefinitions="2.4*,1.6*,120,150,1.6*,100,80" Height="34">
+                <TextBlock Classes="cell name" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding Name}" />
+                <TextBlock Grid.Column="1" Classes="cell dim" Margin="0,0,10,0" Text="{Binding Detail}" />
+                <TextBlock Grid.Column="2" Classes="cell" Classes.good="{Binding Reputation.IsGood}" Classes.warm="{Binding Reputation.IsWarm}"
+                           Classes.bad="{Binding Reputation.IsBad}" Text="{Binding Reputation.Standing}" />
+                <Grid Grid.Column="3" ColumnDefinitions="*,52" Margin="0,0,12,0">
+                  <ui:Meter Centered="True" Value="{Binding Reputation.Meter}" Classes.good="{Binding Reputation.IsGood}"
+                            Classes.warm="{Binding Reputation.IsWarm}" Classes.bad="{Binding Reputation.IsBad}" Classes="neutral" />
+                  <TextBlock Grid.Column="1" Classes="num caption" Text="{Binding Reputation.ValueText}" />
+                </Grid>
+                <TextBlock Grid.Column="4" Classes="cell" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding LastSystem}" />
+                <TextBlock Grid.Column="5" Classes="num dim" Text="{Binding LastText}" ToolTip.Tip="{Binding LastTip}" />
+                <TextBlock Grid.Column="6" Classes="num" Text="{Binding SystemsText}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Grid>
+   </Panel>
+   </Panel>
+  </Panel>
+</UserControl>
