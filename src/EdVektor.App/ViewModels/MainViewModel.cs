@@ -44,6 +44,8 @@ public sealed class MainViewModel : ObservableObject
         Boxels = new BoxelService(journal, Routes);
         Travel = new TravelService(journal);
         Engineering = new EngineeringService(journal);
+        Fleet = new FleetService(journal);
+        Factions = new FactionsService(journal);
         SystemView = new SystemViewOption(settings);
         Notable = new NotableOption(settings);
         // The voice engine. Nothing is loaded until something is spoken (or the Voice page warms it up).
@@ -105,6 +107,8 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.MarketData));
         PageFor(Item(SectionId.Engineering));
         PageFor(Item(SectionId.Missions));
+        PageFor(Item(SectionId.Fleet));
+        PageFor(Item(SectionId.Bgs));
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
@@ -162,6 +166,11 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Your missions, massacre stacks and mission history, from the whole journal (Commander › Missions).</summary>
     public MissionService Missions { get; }
+
+    /// <summary>Your ships, their builds and your stored modules, from the whole journal (Commander › Hangar).</summary>
+    public FleetService Fleet { get; }
+    /// <summary>BGS work, factions, reputation and Powerplay, from the whole journal (Commander › Factions).</summary>
+    public FactionsService Factions { get; }
 
     /// <summary>Boxel systems the game has shown to exist (Scanners › Boxel).</summary>
     public BoxelService Boxels { get; }
@@ -432,6 +441,8 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
                 SectionId.Missions => new MissionsViewModel(Missions, _settings),
+                SectionId.Fleet => new HangarViewModel(Fleet, _settings),
+                SectionId.Bgs => new FactionsViewModel(Factions, _settings),
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
                 SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts), Routes, ShowCurrentRoute),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
