@@ -1,0 +1,406 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.FleetCarrierView"
+             x:DataType="vm:FleetCarrierViewModel">
+  <!-- Economy › Fleet carrier. Tabs: Carrier (status cards), Orders, Jumps and Log. -->
+  <UserControl.Styles>
+    <Style Selector="Border.badge">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="Margin" Value="0,0,6,4" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.badge TextBlock">
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+      <Setter Property="LetterSpacing" Value="1" />
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.badge.good"><Setter Property="Background" Value="#1A5BE39A" /></Style>
+    <Style Selector="Border.badge.good TextBlock"><Setter Property="Foreground" Value="{StaticResource GoodBrush}" /></Style>
+    <Style Selector="Border.badge.bad"><Setter Property="Background" Value="#1AFF5A6A" /></Style>
+    <Style Selector="Border.badge.bad TextBlock"><Setter Property="Foreground" Value="{StaticResource BadBrush}" /></Style>
+    <Style Selector="Border.badge.warn"><Setter Property="Background" Value="#1AF2C14E" /></Style>
+    <Style Selector="Border.badge.warn TextBlock"><Setter Property="Foreground" Value="{StaticResource WarnBrush}" /></Style>
+    <Style Selector="Border.badge.off"><Setter Property="Background" Value="#0DFFFFFF" /></Style>
+    <Style Selector="Border.badge.off TextBlock"><Setter Property="Foreground" Value="{StaticResource FaintBrush}" /></Style>
+    <Style Selector="TextBlock.good"><Setter Property="Foreground" Value="{StaticResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.bad"><Setter Property="Foreground" Value="{StaticResource BadBrush}" /></Style>
+    <Style Selector="TextBlock.warn"><Setter Property="Foreground" Value="{StaticResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{StaticResource MonoFont}" /></Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.big">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="30" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.key">
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.zebra:nth-child(2n)">
+      <Setter Property="Background" Value="{StaticResource ZebraBrush}" />
+    </Style>
+    <Style Selector="Border.zebra:pointerover">
+      <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <Style Selector="ui|Meter.bar">
+      <Setter Property="Height" Value="6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal for your fleet carrier…" />
+    </StackPanel>
+
+    <!-- ==================================== No carrier ==================================== -->
+    <Border Classes="card" IsVisible="{Binding HasNoCarrier}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+        <Border Classes="iconTile" Width="84" Height="84" HorizontalAlignment="Center" Margin="0,0,0,12">
+          <ui:Glyph Data="{StaticResource Icon.Carrier}" Width="40" Height="40" Foreground="{StaticResource AccentBrush}" />
+        </Border>
+        <TextBlock Classes="title display" HorizontalAlignment="Center" Text="No fleet carrier" />
+        <TextBlock Classes="dim" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="480" TextWrapping="Wrap"
+                   Text="Your carrier shows here once the game writes its data: open the carrier management screen once. That goes for your squadron's carrier too." />
+        <TextBlock Classes="caption faint" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="480" TextWrapping="Wrap" Margin="0,8,0,0"
+                   IsVisible="{Binding HasScrapped}" Text="{Binding ScrappedText}" />
+      </StackPanel>
+    </Border>
+
+    <DockPanel IsVisible="{Binding HasCarrier}" LastChildFill="True">
+      <!-- Which carrier, when you have both, and a note about a scrapped one -->
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,16,0">
+        <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,0,12" IsVisible="{Binding HasChoice}">
+          <StackPanel Orientation="Horizontal">
+            <Button Classes="flat segment" Classes.active="{Binding IsPersonal}" Command="{Binding ShowPersonalCommand}" Content="{Binding PersonalTitle}" />
+            <Button Classes="flat segment" Classes.active="{Binding IsSquadron}" Command="{Binding ShowSquadronCommand}" Content="{Binding SquadronTitle}" />
+          </StackPanel>
+        </Border>
+        <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="{Binding HasScrapped}" Text="{Binding ScrappedText}" />
+      </StackPanel>
+
+      <Panel>
+        <!-- ==================================== Carrier ==================================== -->
+        <ScrollViewer IsVisible="{Binding IsCarrierTab}">
+          <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+            <ui:CardColumns>
+              <!-- ========== Left: the carrier, tritium, capacity ========== -->
+              <Border Classes="card" ui:CardColumns.Column="0">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="th" Text="{Binding KindText}" />
+                  <TextBlock Classes="big" ui:Copy.OnClick="True" HorizontalAlignment="Left" Text="{Binding Title}" />
+                  <TextBlock Classes="accent mono" FontSize="16" ui:Copy.OnClick="True" HorizontalAlignment="Left"
+                             IsVisible="{Binding HasCallsign}" Text="{Binding Callsign}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0" IsVisible="{Binding HasSystem}">
+                    <ui:Glyph Data="{StaticResource Icon.Pin}" Width="14" Height="14" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" />
+                    <TextBlock Foreground="{StaticResource TextBrush}" ui:Copy.OnClick="True" VerticalAlignment="Center" Text="{Binding SystemName}" />
+                    <TextBlock Classes="dim" VerticalAlignment="Center" IsVisible="{Binding HasBody}" Text="{Binding BodyText, StringFormat='· {0}'}" />
+                  </StackPanel>
+                  <WrapPanel Margin="0,6,0,0">
+                    <Border Classes="badge" IsVisible="{Binding HasStats}"><TextBlock Text="{Binding DockingText}" /></Border>
+                    <Border Classes="badge warn" IsVisible="{Binding AllowNotorious}"><TextBlock Text="NOTORIOUS ALLOWED" /></Border>
+                    <Border Classes="badge bad" IsVisible="{Binding IsDecommissioning}"><TextBlock Text="DECOMMISSIONING" /></Border>
+                  </WrapPanel>
+                  <TextBlock Classes="caption warn" TextWrapping="Wrap" IsVisible="{Binding IsDecommissioning}" Text="{Binding DecommissionText}" />
+                  <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding StatsText}" />
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card" ui:CardColumns.Column="0" IsVisible="{Binding HasStats}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="headline" Text="Tritium" />
+                  <TextBlock Classes="big accent" Text="{Binding FuelText}" />
+                  <ui:Meter Classes="bar" Height="8" IsVisible="{Binding ShowTank}" Value="{Binding FuelFraction}"
+                            ToolTip.Tip="The tank holds 1,000 t" />
+                  <TextBlock Classes="dim" Text="{Binding JumpRangeText}" />
+                  <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                             Text="Navigation › Carrier plotter works out the tritium for each jump (Spansh). Plan a route from the Jumps tab." />
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card" ui:CardColumns.Column="0" IsVisible="{Binding HasStats}">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="headline" Text="Capacity" />
+                    <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding CapacityText}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="150,*,80" RowDefinitions="26,26,26,26,26,26">
+                    <TextBlock Classes="key" Text="Cargo" />
+                    <ui:Meter Grid.Column="1" Classes="bar" Value="{Binding Cargo.Fraction}" Fill="{StaticResource AccentBrush}" />
+                    <TextBlock Grid.Column="2" Classes="num" Text="{Binding Cargo.Text}" />
+                    <TextBlock Grid.Row="1" Classes="key" Text="Reserved for orders" />
+                    <ui:Meter Grid.Row="1" Grid.Column="1" Classes="bar" Value="{Binding Reserved.Fraction}" Fill="{StaticResource WarnBrush}" />
+                    <TextBlock Grid.Row="1" Grid.Column="2" Classes="num" Text="{Binding Reserved.Text}" />
+                    <TextBlock Grid.Row="2" Classes="key" Text="Crew" />
+                    <ui:Meter Grid.Row="2" Grid.Column="1" Classes="bar" Value="{Binding Crew.Fraction}" Fill="{StaticResource InfoBrush}" />
+                    <TextBlock Grid.Row="2" Grid.Column="2" Classes="num" Text="{Binding Crew.Text}" />
+                    <TextBlock Grid.Row="3" Classes="key" Text="Ship packs" />
+                    <ui:Meter Grid.Row="3" Grid.Column="1" Classes="bar" Value="{Binding ShipPacks.Fraction}" Fill="{StaticResource SignalBrush}" />
+                    <TextBlock Grid.Row="3" Grid.Column="2" Classes="num" Text="{Binding ShipPacks.Text}" />
+                    <TextBlock Grid.Row="4" Classes="key" Text="Module packs" />
+                    <ui:Meter Grid.Row="4" Grid.Column="1" Classes="bar" Value="{Binding ModulePacks.Fraction}" Fill="{StaticResource SignalBrush}" />
+                    <TextBlock Grid.Row="4" Grid.Column="2" Classes="num" Text="{Binding ModulePacks.Text}" />
+                    <TextBlock Grid.Row="5" Classes="key" Text="Free" />
+                    <ui:Meter Grid.Row="5" Grid.Column="1" Classes="bar" Value="{Binding Free.Fraction}" Fill="{StaticResource GoodBrush}" />
+                    <TextBlock Grid.Row="5" Grid.Column="2" Classes="num good" Text="{Binding Free.Text}" />
+                  </Grid>
+                  <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasPacks}" Text="{Binding PacksText}" />
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card" ui:CardColumns.Column="0" IsVisible="{Binding HasNoStats}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="headline" Text="No carrier management data yet" />
+                  <TextBlock Classes="dim" TextWrapping="Wrap"
+                             Text="Tritium, the carrier's bank, capacity and services come from the game when you open the carrier management screen. Open it once and they show here." />
+                </StackPanel>
+              </Border>
+
+              <!-- ========== Right: jump, bank, services ========== -->
+              <Border Classes="card" ui:CardColumns.Column="1">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="headline" Text="Jump" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                      <Border Classes="badge good" Margin="0" IsVisible="{Binding IsReadyPhase}"><TextBlock Text="{Binding PhaseText}" /></Border>
+                      <Border Classes="badge warn" Margin="0" IsVisible="{Binding IsCountdown}"><TextBlock Text="{Binding PhaseText}" /></Border>
+                      <Border Classes="badge bad" Margin="0" IsVisible="{Binding IsLockdown}"><TextBlock Text="{Binding PhaseText}" /></Border>
+                      <Border Classes="badge" Margin="0" IsVisible="{Binding IsCooldown}"><TextBlock Text="{Binding PhaseText}" /></Border>
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Classes="big" Classes.warn="{Binding IsCountdown}" Classes.bad="{Binding IsLockdown}" Classes.accent="{Binding IsCooldown}"
+                             FontSize="{Binding TimerFontSize}"
+                             HorizontalAlignment="Left" ToolTip.Tip="{Binding TimingSources}" Text="{Binding TimerText}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasTimerSystem}">
+                    <TextBlock Classes="dim" VerticalAlignment="Center" Text="{Binding TimerPrefix}" />
+                    <TextBlock Foreground="{StaticResource TextBrush}" ui:Copy.OnClick="True" VerticalAlignment="Center" Text="{Binding TimerSystem}" />
+                    <TextBlock Classes="dim" VerticalAlignment="Center" IsVisible="{Binding HasTimerBody}" Text="{Binding TimerBody, StringFormat='· {0}'}" />
+                  </StackPanel>
+                  <ui:Meter Classes="bar" IsVisible="{Binding IsCountdown}" Value="{Binding TimerProgress}" Fill="{StaticResource WarnBrush}" />
+                  <ui:Meter Classes="bar" IsVisible="{Binding IsLockdown}" Value="{Binding TimerProgress}" Fill="{StaticResource BadBrush}" />
+                  <ui:Meter Classes="bar" IsVisible="{Binding IsCooldown}" Value="{Binding TimerProgress}" Fill="{StaticResource AccentBrush}" />
+                  <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding TimerDetail}" />
+                  <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasTimerNote}" Text="{Binding TimerNote}" />
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card" ui:CardColumns.Column="1" IsVisible="{Binding HasStats}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="headline" Text="Bank" />
+                  <TextBlock Classes="big gold" Text="{Binding BalanceText}" />
+                  <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto">
+                    <TextBlock Classes="key" Text="Available" />
+                    <TextBlock Grid.Column="1" Classes="mono" Foreground="{StaticResource TextBrush}" Text="{Binding AvailableText}" />
+                    <TextBlock Grid.Row="1" Classes="key" Margin="0,4,0,0" Text="Reserved" ToolTip.Tip="Set aside for upkeep" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Margin="0,4,0,0" Foreground="{StaticResource TextBrush}" Text="{Binding ReserveText}" />
+                  </Grid>
+                  <StackPanel IsVisible="{Binding HasTariffs}" Spacing="4" Margin="0,6,0,0">
+                    <TextBlock Classes="th" Text="TARIFFS" />
+                    <ItemsControl ItemsSource="{Binding Tariffs}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:CarrierFact">
+                          <Border Classes="badge">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock Text="{Binding Name}" />
+                              <TextBlock Foreground="{StaticResource TextBrush}" Text="{Binding Value}" />
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card" ui:CardColumns.Column="1" IsVisible="{Binding HasStats}">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="headline" Text="Services" />
+                    <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding ServicesText}" />
+                  </Grid>
+                  <TextBlock Classes="dim" IsVisible="{Binding !HasServices}" Text="No services recorded." />
+                  <ItemsControl ItemsSource="{Binding Services}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:CarrierServiceRow">
+                        <Border Classes="zebra" Padding="8,4">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                              <TextBlock Classes="cell" Foreground="{StaticResource TextBrush}" Classes.faint="{Binding IsOff}" Text="{Binding Name}" />
+                              <TextBlock Classes="cell caption faint" Text="{Binding CrewName}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                              <Border Classes="badge good" Margin="0" IsVisible="{Binding IsActive}"><TextBlock Text="{Binding StateText}" /></Border>
+                              <Border Classes="badge warn" Margin="0" IsVisible="{Binding IsSuspended}"><TextBlock Text="{Binding StateText}" /></Border>
+                              <Border Classes="badge off" Margin="0" IsVisible="{Binding IsOff}"><TextBlock Text="{Binding StateText}" /></Border>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </ui:CardColumns>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- ==================================== Orders ==================================== -->
+        <ScrollViewer IsVisible="{Binding IsOrdersTab}">
+          <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="headline" Text="Market orders" />
+                  <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding OrdersText}" />
+                </Grid>
+                <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoOrders}"
+                           Text="No orders recorded. Buy and sell orders you set on the carrier's market show here." />
+                <StackPanel IsVisible="{Binding HasOrders}">
+                  <Grid ColumnDefinitions="*,110,110,140,110,120" Margin="8,0,8,4">
+                    <TextBlock Classes="th" Text="Commodity" />
+                    <TextBlock Grid.Column="1" Classes="th" Text="Order" />
+                    <TextBlock Grid.Column="2" Classes="th num" Text="Amount" />
+                    <TextBlock Grid.Column="3" Classes="th num" Text="Price" />
+                    <TextBlock Grid.Column="4" Classes="th num" Text="Total" />
+                    <TextBlock Grid.Column="5" Classes="th num" Text="Set" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding Orders}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:OrderRow">
+                        <Border Classes="zebra" Padding="8,6">
+                          <Grid ColumnDefinitions="*,110,110,140,110,120">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock Classes="cell" Foreground="{StaticResource TextBrush}" ui:Copy.OnClick="True" Text="{Binding Name}" />
+                              <Border Classes="badge bad" Margin="0" IsVisible="{Binding BlackMarket}" ToolTip.Tip="On the secure warehouse (black market)">
+                                <TextBlock Text="BLACK MARKET" />
+                              </Border>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                              <Border Classes="badge good" Margin="0" IsVisible="{Binding IsBuying}"><TextBlock Text="{Binding KindText}" /></Border>
+                              <Border Classes="badge" Margin="0" IsVisible="{Binding IsSelling}"><TextBlock Text="{Binding KindText}" /></Border>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Classes="num" Text="{Binding AmountText}" />
+                            <TextBlock Grid.Column="3" Classes="num gold" Text="{Binding PriceText}" />
+                            <TextBlock Grid.Column="4" Classes="num" Text="{Binding TotalText}" />
+                            <TextBlock Grid.Column="5" Classes="num caption faint" Text="{Binding SetText}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                           Text="Orders come from your journal when you set or cancel them. Sales and purchases by other commanders are not in your journal, so amounts are what you set, not what is left." />
+                <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasSquadronNote}" Text="{Binding SquadronNote}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- ==================================== Jumps ==================================== -->
+        <ScrollViewer IsVisible="{Binding IsJumpsTab}">
+          <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="headline" Text="Plan a route" />
+                  <Button Grid.Column="1" Classes="primary" Command="{Binding PlanRouteCommand}"
+                          ToolTip.Tip="Opens Navigation › Carrier plotter with this carrier's place, tritium and cargo filled in"
+                          Content="Open the carrier plotter" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Classes="key" Text="Time for" />
+                  <TextBox Width="80" Text="{Binding EstimateJumps}" />
+                  <TextBlock Classes="key" Text="jumps:" />
+                  <TextBlock Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding EstimateText}" />
+                </StackPanel>
+                <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                           Text="Each jump counts down about 15 minutes, then the carrier cools down about 5 minutes before the next. Busy servers make countdowns longer, so this is a minimum. A countdown or cooldown running now is counted in." />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="headline" Text="Jump history" />
+                  <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding JumpsText}" />
+                </Grid>
+                <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoJumps}" Text="No jumps recorded yet." />
+                <StackPanel IsVisible="{Binding HasJumps}">
+                  <Grid ColumnDefinitions="170,*,*" Margin="8,0,8,4">
+                    <TextBlock Classes="th" Text="Arrived" />
+                    <TextBlock Grid.Column="1" Classes="th" Text="System" />
+                    <TextBlock Grid.Column="2" Classes="th" Text="From" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding Jumps}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:JumpRow">
+                        <Border Classes="zebra" Padding="8,5">
+                          <Grid ColumnDefinitions="170,*,*">
+                            <TextBlock Classes="cell mono faint" Text="{Binding TimeText}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                              <TextBlock Classes="cell" Foreground="{StaticResource TextBrush}" ui:Copy.OnClick="True" Text="{Binding System}" />
+                              <TextBlock Classes="cell caption faint" Text="{Binding Body}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Classes="cell dim" ui:Copy.OnClick="True" HorizontalAlignment="Left"
+                                       IsVisible="{Binding HasFrom}" Text="{Binding From}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasSquadronNote}" Text="{Binding SquadronNote}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- ==================================== Log ==================================== -->
+        <ScrollViewer IsVisible="{Binding IsLogTab}">
+          <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="headline" Text="Carrier log" />
+                  <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding LogText}" />
+                </Grid>
+                <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoLog}" Text="Nothing recorded yet." />
+                <ItemsControl ItemsSource="{Binding Log}" IsVisible="{Binding HasLog}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:LogRow">
+                      <Border Classes="zebra" Padding="8,5">
+                        <Grid ColumnDefinitions="170,130,*,130">
+                          <TextBlock Classes="cell mono faint" Text="{Binding TimeText}" />
+                          <TextBlock Grid.Column="1" Classes="cell th" Text="{Binding KindText}" />
+                          <TextBlock Grid.Column="2" Classes="cell" Foreground="{StaticResource TextBrush}" Text="{Binding Text}" />
+                          <TextBlock Grid.Column="3" Classes="num" Classes.good="{Binding IsIn}" Classes.bad="{Binding IsOut}" Text="{Binding CreditsText}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Panel>
+    </DockPanel>
+  </Panel>
+</UserControl>

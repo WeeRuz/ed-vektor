@@ -156,6 +156,23 @@ public sealed class CarrierPlotterViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Fills in the form from a carrier (Economy › Fleet carrier): where it is, which kind, tritium in the tank and the
+    /// space in use. The destination is left as it was.
+    /// </summary>
+    public void UseCarrier(EdVektor.Journal.Carriers.FleetCarrier carrier)
+    {
+        if (carrier.System is { Length: > 0 } system) From = system;
+        Squadron = carrier.Kind == EdVektor.Journal.Carriers.CarrierKind.Squadron;
+        if (carrier.StatsUpdated is not null)
+        {
+            CapacityUsed = carrier.Space.Used.ToString(Inv);
+            FuelLoaded = carrier.Fuel.ToString(Inv);
+            FuelAboard = true;
+        }
+        ShowForm = true;
+    }
+
     private static int? Used(JsonObject s) =>
         Num(s["SpaceUsage"]?["TotalCapacity"]) is { } total && Num(s["SpaceUsage"]?["FreeSpace"]) is { } free ? (int)(total - free) : null;
 
