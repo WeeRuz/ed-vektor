@@ -272,10 +272,12 @@ public sealed class MainViewModel : ObservableObject
         private set
         {
             if (_current == value) return;
+            var started = Perf.StartLoad();
             _current.IsSelected = false;
             value.IsSelected = true;
             Set(ref _current, value);
-            CurrentPage = PageFor(value);
+            using (Perf.Activity("Open " + value.Section.Title)) CurrentPage = PageFor(value);
+            Perf.FinishLoad(started, PageName());
             var group = GroupOf(value);
             group.LastItem = value;
             if (group != _currentGroup)
@@ -287,6 +289,10 @@ public sealed class MainViewModel : ObservableObject
             _settings.Current.LastSection = value.Section.Id.ToString();
         }
     }
+
+    /// <summary>"Market › Station": the open section and its open tab, for the load time in the status bar.</summary>
+    public string PageName() =>
+        PageTabs.FirstOrDefault(t => t.IsSelected) is { } tab ? $"{_current.Section.Title} › {tab.Title}" : _current.Section.Title;
 
     /// <summary>The group of the open section.</summary>
     public NavGroupViewModel CurrentGroup => _currentGroup;

@@ -108,7 +108,7 @@ public sealed class JournalService : ObservableObject, IDisposable
                 SetTarget(target);
                 UpdateState(reader.FileCount);
                 SetMode(flags);
-                HistoryLoaded?.Invoke(history);
+                Perf.Raise(HistoryLoaded, history, "Journal history");
             });
 
             using var timer = new PeriodicTimer(PollInterval);
@@ -132,7 +132,7 @@ public sealed class JournalService : ObservableObject, IDisposable
                         _lastLive = DateTimeOffset.UtcNow;
                         _lastEvent = fresh[^1].Event;
                         _entries.AddRange(fresh);
-                        LiveEntries?.Invoke(fresh);
+                        Perf.Raise(LiveEntries, fresh, "Journal " + string.Join(",", fresh.Select(e => e.Event).Distinct().Take(4)));
                     }
                     UpdateState(files);
                     SetMode(modeFlags);
@@ -162,7 +162,7 @@ public sealed class JournalService : ObservableObject, IDisposable
         // Unreadable now (the game was rewriting it): keep what it said last.
         if (target is null || target == Target) return;
         Target = target;
-        TargetChanged?.Invoke();
+        Perf.Raise(TargetChanged, "Journal TargetChanged");
     }
 
     /// <summary>
@@ -181,7 +181,7 @@ public sealed class JournalService : ObservableObject, IDisposable
         GameMode? mode = flags is null || _lastEvent == "Shutdown" ? null : GameModes.From(flags, Commander.InMainMenu);
         if (mode == Mode) return;
         Mode = mode;
-        ModeChanged?.Invoke();
+        Perf.Raise(ModeChanged, "Journal ModeChanged");
     }
 
     /// <summary>Where you are on a planet's surface (Status.json, while the game runs); null away from surfaces.</summary>
@@ -194,7 +194,7 @@ public sealed class JournalService : ObservableObject, IDisposable
     {
         if (surface == Surface) return;
         Surface = surface;
-        SurfaceChanged?.Invoke();
+        Perf.Raise(SurfaceChanged, "Journal SurfaceChanged");
     }
 
     /// <summary>Status.json holds the live credit balance while the game runs.</summary>

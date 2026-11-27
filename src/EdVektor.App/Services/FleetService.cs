@@ -38,7 +38,7 @@ public sealed class FleetService
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Fleet");
         Task.Run(() =>
         {
             var data = EngineeringData.Instance;
@@ -53,7 +53,7 @@ public sealed class FleetService
                 Data = data;
                 Tracker = tracker;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Fleet");
             });
         });
     }
@@ -61,6 +61,6 @@ public sealed class FleetService
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
         if (!IsReady) return;
-        if (JournalReplay.Live(entries, FleetTracker.Events, Tracker.Observe)) Changed?.Invoke();
+        if (JournalReplay.Live(entries, FleetTracker.Events, Tracker.Observe)) Perf.Raise(Changed, "Fleet");
     }
 }

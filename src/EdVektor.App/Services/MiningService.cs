@@ -32,7 +32,7 @@ public sealed class MiningService
         Tracker.Targets = _targets;
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
-        journal.SurfaceChanged += () => Moved?.Invoke();
+        journal.SurfaceChanged += () => Perf.Raise(Moved, "Mining Moved");
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
     }
 
@@ -83,7 +83,7 @@ public sealed class MiningService
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Mining");
         var targets = _targets;
         Task.Run(() =>
         {
@@ -98,7 +98,7 @@ public sealed class MiningService
                 Tracker = tracker;
                 _savedDeposits = tracker.DepositsRevision;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Mining");
             });
         });
     }
@@ -115,6 +115,6 @@ public sealed class MiningService
         if (_alerts is not null)
             foreach (var a in MiningAlerts.From(Tracker.TakeNotices(), _alerts.Settings.Wants, DateTimeOffset.Now)) _alerts.Fire(a);
         else Tracker.TakeNotices();
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Mining");
     }
 }

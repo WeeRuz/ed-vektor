@@ -219,6 +219,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
         var book = _market.Prices;
         var plan = q.Origin is null ? new TradePlan([], [], [], 0) : await Task.Run(() => book.PlanTrades(q));
         if (run != _plan) return;
+        using var busy = Perf.Activity("Market Trade routes: show results");
         _isPlanning = false;
         _markets = plan.Markets;
         _plannedAt = DateTimeOffset.UtcNow;

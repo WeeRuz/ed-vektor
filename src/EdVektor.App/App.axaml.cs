@@ -17,6 +17,9 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var settings = new SettingsStore();
+            // Load times, slow handlers and freezes (status bar, perf-log.txt), from the very start.
+            PerfLog.Instance = new PerfLog(Path.Combine(SavedState.Folder, "perf-log.txt"));
+            var stallWatch = new StallWatch();
             var journal = new JournalService();
             journal.Start(settings.Current.JournalFolder ?? EdVektor.Journal.JournalLocator.DefaultFolder());
             var api = new ApiActivity();
@@ -24,6 +27,8 @@ public partial class App : Application
             var connections = new Connections(settings, journal, api);
             var window = new MainWindow { DataContext = new MainViewModel(settings, journal, api, connections) };
             WindowPlacementKeeper.Attach(window, settings);
+            Perf.TopLevelForFrames = window;
+            window.Opened += (_, _) => Perf.FinishStartup(((MainViewModel)window.DataContext!).PageName());
             desktop.MainWindow = window;
             // Closing the main window ends the app: the overlay windows must not keep it running.
             desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
@@ -41,6 +46,7 @@ public partial class App : Application
                 // Off the UI thread: the clients' last sends must not wait for it.
                 Task.Run(() => connections.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(5));
                 journal.Dispose();
+                stallWatch.Dispose();
                 (window.DataContext as MainViewModel)?.Voice.Dispose();
                 (window.DataContext as MainViewModel)?.Overlays.Dispose();
                 settings.Save();
