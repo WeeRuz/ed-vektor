@@ -49,6 +49,28 @@ public sealed class AccoladeService : ObservableObject
     /// <summary>Personal records, finds, feats, totals and milestones. Replaced when the history is read again.</summary>
     public PersonalRecords Records { get; private set; } = new();
 
+    private readonly List<IAccoladeSource> _sources = [];
+
+    /// <summary>Another page that earns accolades (app-missions...): its points join the score, its accolades the timeline.</summary>
+    public void AddSource(IAccoladeSource source)
+    {
+        _sources.Add(source);
+        source.Changed += () => Perf.Raise(Changed, "Accolade");
+    }
+
+    /// <summary>The whole accolade score: Personal Records and every other source.</summary>
+    public long Score => Records.Score + _sources.Sum(s => s.Points);
+
+    public int Level => AccoladePoints.Level(Score);
+
+    /// <summary>How many accolades in all.</summary>
+    public int EarnedCount => Records.Earned + _sources.Sum(s => s.Count);
+
+    /// <summary>Accolades earned from every source, oldest first (the newest <see cref="PersonalRecords.TimelineSize"/>).</summary>
+    public IReadOnlyList<Accolade> Timeline => _sources.Count == 0
+        ? [.. Records.Timeline]
+        : [.. Records.Timeline.Concat(_sources.SelectMany(s => s.Earned)).OrderBy(a => a.Time).TakeLast(PersonalRecords.TimelineSize)];
+
     public bool IsReady { get; private set; }
 
     /// <summary>Accolades earned after this were not seen on the page yet.</summary>
@@ -85,7 +107,7 @@ public sealed class AccoladeService : ObservableObject
     /// <summary>The page was looked at: everything earned so far counts as seen.</summary>
     public void MarkSeen()
     {
-        var newest = Records.Timeline.LastOrDefault()?.Time;
+        var newest = Timeline.LastOrDefault()?.Time;
         if (newest is null || SeenUntil >= newest) return;
         SeenUntil = newest;
         SavedState.Save(StateFile, new Saved(SeenUntil));
@@ -120,7 +142,7 @@ public sealed class AccoladeService : ObservableObject
         if (moving)
         {
             var now = DateTimeOffset.Now;
-            Toasts.ShowStill(new[] { AccoladeKind.Milestone, AccoladeKind.Find, AccoladeKind.Record }
+            Toasts.ShowStill(new[] { AccoladeKind.Mission, AccoladeKind.Milestone, AccoladeKind.Find, AccoladeKind.Record }
                 .TakeLast(Settings.MaxShown).Select(k => AccoladeToastOverlay.Sample(k, now)));
         }
         else Toasts.Clear();
@@ -137,7 +159,7 @@ public sealed class AccoladeService : ObservableObject
     /// <summary>Plays the sound a kind of accolade gets (the Test button too).</summary>
     public void PlaySound(Accolade a)
     {
-        var big = a.Kind == AccoladeKind.Find || a.Kind == AccoladeKind.Milestone && a.Tier >= 3;
+        var big = a.Kind == AccoladeKind.Find || a.Kind is AccoladeKind.Milestone or AccoladeKind.Mission && a.Tier >= 3;
         var wav = RewardSound.Wav(big ? RewardSound.Kind.Fanfare : RewardSound.Kind.Chime, Settings.Volume);
         _ = Task.Run(async () =>
         {

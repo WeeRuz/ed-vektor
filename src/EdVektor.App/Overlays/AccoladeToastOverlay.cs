@@ -96,6 +96,8 @@ public sealed class AccoladeToastOverlay : ObservableObject
             AccoladePoints.Record, now),
         AccoladeKind.Find => new(kind, "find:sample", "Earth-like world at a neutron star", "Synuefe AB-C d1-2 B 1", null, null, 0,
             AccoladePoints.Find, now),
+        AccoladeKind.Mission => new(kind, "mission:sample", "Operation Silent Tide", "Weekly · Hard · Cartography", null, null, 3,
+            150, now),
         _ => new(kind, "milestone:sample", "1,000 jumps", "Jumps · tier II of V", null, null, 2, AccoladePoints.Milestone(2), now),
     };
 }
@@ -121,6 +123,7 @@ public sealed class AccoladeToastItem(Accolade accolade) : ObservableObject, EdV
     public bool IsRecord => Accolade.Kind == AccoladeKind.Record;
     public bool IsFind => Accolade.Kind == AccoladeKind.Find;
     public bool IsMilestone => Accolade.Kind == AccoladeKind.Milestone;
+    public bool IsMission => Accolade.Kind == AccoladeKind.Mission;
 
     public bool IsLeaving
     {

@@ -17,7 +17,8 @@
       Value, HasValue                       "21,480 km"
       Was, HasWas                           "was 19,912 km"
       PointsText                            "+50": what it adds to your accolade score
-      IsRecord, IsFind, IsMilestone         its kind
+      IsRecord, IsFind, IsMilestone,        its kind (IsMission: an app-mission done)
+      IsMission
       Opacity                               1, then 0 as it glides away
 -->
 <Panel xmlns="https://github.com/avaloniaui"
