@@ -12,12 +12,16 @@ namespace EdVektor.App.Overlays;
 /// on that copy is used, reloaded the moment it is saved. A broken file never breaks the overlay: the last layout that
 /// worked stays and <see cref="Error"/> says what is wrong. While developing, the built-in file is read (and watched)
 /// in the source tree, so a change to it shows at once too.
+/// The built-in layouts are also compiled into the app: as long as the one in use is exactly the built-in text, overlays
+/// are built from the compiled copy (fast). Compiling XAML while the app runs is slow (a second or more for the first
+/// one), so the runtime loader is used only for your own copy or a built-in file changed since the build.
 /// </summary>
 public sealed class OverlayLayout : IDisposable
 {
     private readonly DispatcherTimer _reload;
     private readonly List<FileSystemWatcher> _watchers = [];
     private string? _good;
+    private bool _compiled;
 
     public OverlayLayout(string fileName)
     {
@@ -65,6 +69,7 @@ public sealed class OverlayLayout : IDisposable
         if (_good is null) return null;
         try
         {
+            if (_compiled) return (Control)AvaloniaXamlLoader.Load(CompiledUri);
             return AvaloniaRuntimeXamlLoader.Parse<Control>(_good, typeof(OverlayLayout).Assembly);
         }
         catch (Exception ex)
@@ -74,10 +79,19 @@ public sealed class OverlayLayout : IDisposable
         }
     }
 
+    /// <summary>The compiled built-in layout.</summary>
+    private Uri CompiledUri => new($"avares://EDVektor/Overlays/Layouts/{FileName}");
+
     /// <summary>The built-in layout as text.</summary>
     public string BuiltInText()
     {
         if (SourceFolder is { } src && File.Exists(Path.Combine(src, FileName))) return ReadShared(Path.Combine(src, FileName));
+        return ShippedText();
+    }
+
+    /// <summary>The built-in layout as it was when the app was built (what is compiled in).</summary>
+    private string ShippedText()
+    {
         using var stream = typeof(OverlayLayout).Assembly.GetManifestResourceStream("OverlayLayout." + FileName)
             ?? throw new FileNotFoundException("Built-in overlay layout missing", FileName);
         using var reader = new StreamReader(stream);
@@ -127,11 +141,23 @@ public sealed class OverlayLayout : IDisposable
             Changed?.Invoke();
             return;
         }
+        // The built-in layout unchanged since the build: use the compiled copy, nothing to check.
+        if (!custom && SameText(text, ShippedText()))
+        {
+            _good = text;
+            _compiled = true;
+            IsCustom = false;
+            Error = null;
+            LoadedAt = DateTime.Now;
+            Changed?.Invoke();
+            return;
+        }
         try
         {
             // Parse once to check it; each overlay window and preview then builds its own copy.
             _ = AvaloniaRuntimeXamlLoader.Parse<Control>(text, typeof(OverlayLayout).Assembly);
             _good = text;
+            _compiled = false;
             IsCustom = custom;
             Error = null;
             LoadedAt = DateTime.Now;
@@ -143,11 +169,15 @@ public sealed class OverlayLayout : IDisposable
             if (_good is null && custom)
             {
                 // Your copy has never worked: show the built-in one meanwhile.
-                try { _good = BuiltInText(); } catch (Exception e) when (e is IOException or FileNotFoundException) { }
+                try { _good = ShippedText(); _compiled = true; } catch (Exception e) when (e is IOException or FileNotFoundException) { }
             }
         }
         Changed?.Invoke();
     }
+
+    /// <summary>Same layout text, whatever the line endings (git may check files out with either).</summary>
+    private static bool SameText(string a, string b) =>
+        string.Equals(a.Replace("\r\n", "\n").Trim(), b.Replace("\r\n", "\n").Trim(), StringComparison.Ordinal);
 
     private bool _userWatched;
 

@@ -32,8 +32,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Overlay layouts are read at runtime, not compiled: built into the exe as resources. -->
-    <AvaloniaXaml Remove="Overlays\Layouts\**" />
+    <!-- Overlay layouts: compiled into the app (fast to build an overlay from) and also kept as text, which is what
+         "Edit layout" copies and what is read at runtime once a layout is changed (OverlayLayout). -->
     <EmbeddedResource Include="Overlays\Layouts\*.axaml" LogicalName="OverlayLayout.%(Filename)%(Extension)" />
     <!-- While developing, the layouts are read (and watched) in the source tree, so a change shows at once. -->
     <AssemblyMetadata Include="OverlayLayoutSourceDir" Value="$(MSBuildProjectDirectory)$([System.IO.Path]::DirectorySeparatorChar)Overlays$([System.IO.Path]::DirectorySeparatorChar)Layouts" />
