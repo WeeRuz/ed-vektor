@@ -18,6 +18,9 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
     private BodyRowViewModel? _selected;
     private CurrentSystemViewModel.SelectedBody? _saved;
 
+    /// <summary>The body the game pointed at last (system and body id); null before the first look.</summary>
+    private (long? System, int? Body)? _followed;
+
     public BodyViewModel(CurrentSystemService system, JournalService journal, SystemViewOption? view = null)
     {
         View = view ?? new SystemViewOption();
@@ -33,6 +36,7 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
         {
             if (e.PropertyName is nameof(JournalService.State)) RaiseState();
         };
+        journal.TargetChanged += () => Follow();
         Rebuild();
     }
 
@@ -84,6 +88,39 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
 
     private void Select(BodyRowViewModel row) => Selected = row;
 
+    /// <summary>
+    /// Follows the game: when it points at another body, that body is shown. The game says which body you are at
+    /// (ApproachBody and the like) only once you are close, but you can start mapping from further out, so the target
+    /// you fly to (Status.json) counts first, then the body Status.json says you are near, then where the journal put
+    /// the ship. A body you pick yourself stays until the game points somewhere new. The first look only notes where
+    /// the game points, so the body you had open last time comes back on start.
+    /// </summary>
+    private void Follow(bool firstLook = false)
+    {
+        if (_system.Current is not { } sys) return;
+        var at = (sys.Address, GameBody(sys, _journal.Target));
+        if (at == _followed) return;
+        if (firstLook)
+        {
+            _followed = at;
+            return;
+        }
+        if (at.Item2 is not { } id || Rows.FirstOrDefault(r => r.Body.BodyId == id) is not { } row) return;
+        _followed = at;
+        Selected = row;
+    }
+
+    /// <summary>The body in <paramref name="sys"/> the game points at, or null.</summary>
+    internal static int? GameBody(SystemScan sys, GameTarget target)
+    {
+        if (target.TargetBodyId is { } id && (target.TargetSystem is null || target.TargetSystem == sys.Address) && sys.Bodies.ContainsKey(id))
+            return id;
+        if (target.NearBody is { } near
+            && sys.Bodies.Values.FirstOrDefault(b => string.Equals(b.Name, near, StringComparison.OrdinalIgnoreCase)) is { } here)
+            return here.BodyId;
+        return sys.ShipBodyId;
+    }
+
     private void Rebuild()
     {
         var keep = _selected?.Body.BodyId;
@@ -102,6 +139,7 @@ public sealed class BodyViewModel : ObservableObject, ISystemStrip
             var savedHere = _saved is { } s && (s.Address is not null ? s.Address == sys.Address : s.System == sys.Name) ? s.BodyId : (int?)null;
             var want = keep ?? savedHere;
             Selected = Rows.FirstOrDefault(r => r.Body.BodyId == want) ?? Rows.FirstOrDefault();
+            Follow(firstLook: _followed is null);
         }
         if (_system.Current is null) Orrery = Orrery.Empty;
         OnPropertyChanged(nameof(RowRings));
