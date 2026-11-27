@@ -16,6 +16,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
     public const string NeutronTab = "neutron";
     public const string CarrierTab = "carrier";
     public const string RichesTab = "riches";
+    public const string ColonisationTab = "colonisation";
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private readonly RouteService _routes;
@@ -32,6 +33,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         Neutron = new NeutronRouterViewModel(routes, journal, connections, () => Select(Tabs![0]), openAccounts);
         Carrier = new CarrierPlotterViewModel(routes, journal, connections, () => Select(Tabs![0]), openAccounts);
         Riches = new RichesViewModel(routes, journal, connections, () => Select(Tabs![0]), openAccounts);
+        Colonisation = new ColonisationPlotterViewModel(routes, connections, () => Select(Tabs![0]), openAccounts);
         Tabs =
         [
             new(RouteTab, "Current route", "The route you are flying: the game's, or one from a planner.", Select),
@@ -39,6 +41,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
             new(NeutronTab, "Neutron router", "Waypoints along the neutron highway, from Spansh's neutron plotter.", Select),
             new(CarrierTab, "Carrier plotter", "Fleet carrier jumps and tritium, from Spansh's fleet carrier plotter.", Select),
             new(RichesTab, "Road to Riches", "Nearby systems with bodies worth scanning, from Spansh.", Select),
+            new(ColonisationTab, "Colonisation plotter", "A chain of systems to claim, each in colonisation range of the last, to reach a system, from Spansh.", Select),
         ];
         var saved = settings?.Current.SectionPages.GetValueOrDefault(nameof(Navigation.SectionId.Navigation));
         _tab = Tabs.FirstOrDefault(t => t.Key == saved) ?? Tabs[0];
@@ -71,11 +74,15 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
     /// <summary>The Road to Riches tab.</summary>
     public RichesViewModel Riches { get; }
 
+    /// <summary>The Colonisation plotter tab.</summary>
+    public ColonisationPlotterViewModel Colonisation { get; }
+
     public bool IsRouteTab => _tab.Key == RouteTab;
     public bool IsGalaxyTab => _tab.Key == GalaxyTab;
     public bool IsNeutronTab => _tab.Key == NeutronTab;
     public bool IsCarrierTab => _tab.Key == CarrierTab;
     public bool IsRichesTab => _tab.Key == RichesTab;
+    public bool IsColonisationTab => _tab.Key == ColonisationTab;
 
     /// <summary>Shows the Current route tab (after another page fed a route).</summary>
     public void ShowRoute() => Select(Tabs[0]);
@@ -98,6 +105,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         OnPropertyChanged(nameof(IsNeutronTab));
         OnPropertyChanged(nameof(IsCarrierTab));
         OnPropertyChanged(nameof(IsRichesTab));
+        OnPropertyChanged(nameof(IsColonisationTab));
         if (_settings is not null)
         {
             _settings.Current.SectionPages[nameof(Navigation.SectionId.Navigation)] = tab.Key;
