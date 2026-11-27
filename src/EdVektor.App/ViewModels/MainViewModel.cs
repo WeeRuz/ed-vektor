@@ -73,7 +73,7 @@ public sealed class MainViewModel : ObservableObject
             (EdVektor.App.Overlays.SystemScanOverlay.Definition, new EdVektor.App.Overlays.SystemScanOverlay(CurrentSystem)),
             (EdVektor.App.Overlays.BiologyOverlay.Definition, new EdVektor.App.Overlays.BiologyOverlay(CurrentSystem, Journal)),
             (EdVektor.App.Overlays.SamplingOverlay.Definition, new SamplingViewModel(Sampling, CurrentSystem)),
-            (EdVektor.App.Overlays.TodoOverlay.Definition, new TodoViewModel(CurrentSystem, _ => { })),
+            (EdVektor.App.Overlays.TodoOverlay.Definition, new TodoViewModel(CurrentSystem, _ => { }, overlay: true)),
             (EdVektor.App.Overlays.NotableBodiesOverlay.Definition, new EdVektor.App.Overlays.NotableBodiesOverlay(CurrentSystem, Notable, SystemView)),
             (EdVektor.App.Overlays.UnsoldOverlay.Definition, new EdVektor.App.Overlays.UnsoldOverlay(Journal)),
             (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
