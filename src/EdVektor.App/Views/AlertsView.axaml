@@ -404,6 +404,13 @@
             </Grid>
             <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
               <StackPanel>
+                <TextBlock Text="App-missions" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="&#x201C;App-mission complete. Operation Silent Tide. 150 points.&#x201D;" />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Missions}" />
+            </Grid>
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
                 <TextBlock Text="Chime" />
                 <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="Two rising notes for a record or a milestone, a little fanfare for a rare find or a tier III and up." />
               </StackPanel>
@@ -472,6 +479,7 @@
               <Button Classes="flat" Command="{Binding TestRecordCommand}" Content="Try a record" ToolTip.Tip="An example accolade over the screen, with its chime and voice" />
               <Button Classes="flat" Command="{Binding TestFindCommand}" Content="Try a rare find" />
               <Button Classes="flat" Command="{Binding TestMilestoneCommand}" Content="Try a milestone" />
+              <Button Classes="flat" Command="{Binding TestMissionCommand}" Content="Try an app-mission" />
               <Button Classes="flat" Command="{Binding Toast.ResetPlaceCommand}" Content="Reset position" ToolTip.Tip="Back to the middle of the top edge" />
             </WrapPanel>
 

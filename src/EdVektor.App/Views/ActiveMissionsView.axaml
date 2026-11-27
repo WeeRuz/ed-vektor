@@ -1,0 +1,304 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.ActiveMissionsView"
+             x:DataType="vm:ActiveMissionsViewModel">
+  <!-- Accolades › Active app-missions. Tabs: Active and Completed. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="StackPanel.statBlock">
+      <Setter Property="Spacing" Value="3" />
+      <Setter Property="Margin" Value="0,0,36,8" />
+      <Setter Property="MinWidth" Value="150" />
+    </Style>
+    <Style Selector="Border.mission">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="Background" Value="{StaticResource CardBrush}" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style Selector="Border.mission.elite">
+      <Setter Property="BorderBrush" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="TextBlock.kind">
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.4" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="TextBlock.points">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="TextBlock.mtitle">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.urgent">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.good">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="Margin" Value="8,0,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.chip.done">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.done TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.failed">
+      <Setter Property="Background" Value="#1AFF5A6A" />
+    </Style>
+    <Style Selector="Border.chip.failed TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="Border.chip.abandoned">
+      <Setter Property="Background" Value="#1AF2C14E" />
+    </Style>
+    <Style Selector="Border.chip.abandoned TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="Border.pip">
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+      <Setter Property="Margin" Value="0,0,5,0" />
+      <Setter Property="RenderTransform" Value="rotate(45deg)" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{StaticResource FaintBrush}" />
+    </Style>
+    <Style Selector="Border.pip.on">
+      <Setter Property="Background" Value="{StaticResource GoldBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.objective">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Background" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="1" />
+      <Setter Property="Height" Value="5" />
+      <Setter Property="MinHeight" Value="5" />
+    </Style>
+    <Style Selector="ProgressBar.objective.done">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.bar">
+      <Setter Property="Background" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="1" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="MinHeight" Value="6" />
+    </Style>
+    <Style Selector="Grid.row">
+      <Setter Property="MinHeight" Value="40" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+
+    <!-- ==================================== Active ==================================== -->
+    <ScrollViewer IsVisible="{Binding IsActiveTab}">
+      <StackPanel Spacing="16" Margin="0,0,16,0" IsVisible="{Binding !IsLoading}">
+        <Border Classes="card">
+          <Grid ColumnDefinitions="*,Auto">
+            <WrapPanel>
+              <StackPanel Classes="statBlock">
+                <TextBlock Classes="th" Text="Earned from app-missions" />
+                <TextBlock Classes="stat gold" Text="{Binding PointsText}" />
+                <TextBlock Classes="caption faint" Text="added to your accolade score" />
+              </StackPanel>
+              <StackPanel Classes="statBlock">
+                <TextBlock Classes="th" Text="Completed" />
+                <TextBlock Classes="stat" Text="{Binding CompletedText}" />
+                <TextBlock Classes="caption faint" Text="{Binding CompletedDetail}" />
+              </StackPanel>
+              <StackPanel Classes="statBlock" ToolTip.Tip="Days in a row with at least one daily done. Each day in a row adds 5 points to that day's first daily, up to 30.">
+                <TextBlock Classes="th" Text="Daily streak" />
+                <TextBlock Classes="stat" Text="{Binding StreakText}" />
+                <TextBlock Classes="caption faint" Text="{Binding StreakDetail}" />
+              </StackPanel>
+              <StackPanel Classes="statBlock">
+                <TextBlock Classes="th" Text="Taken" />
+                <TextBlock Classes="stat" Text="{Binding TakenText}" />
+                <TextBlock Classes="caption faint" Text="{Binding OfferedText}" />
+              </StackPanel>
+            </WrapPanel>
+            <Button Grid.Column="1" Classes="primary" VerticalAlignment="Top" Command="{Binding OpenBoardCommand}" Content="App-mission board" />
+          </Grid>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasNoActive}">
+          <StackPanel Spacing="10" HorizontalAlignment="Center" Margin="0,24">
+            <ui:Glyph Data="{StaticResource Icon.AppMissions}" Foreground="{StaticResource FaintBrush}" Width="40" Height="40" HorizontalAlignment="Center" />
+            <TextBlock Classes="headline" HorizontalAlignment="Center" Text="No app-missions taken" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460"
+                       Text="Pick some on the App-mission board. What you do in the game counts from the moment you accept, and every mission done is an accolade with points." />
+          </StackPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Active}" IsVisible="{Binding HasActive}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:MissionCardViewModel">
+              <Border Classes="mission" Classes.elite="{Binding IsElite}">
+                <Grid ColumnDefinitions="4,*">
+                  <Border Background="{Binding CategoryBrush}" />
+                  <Grid Grid.Column="1" Margin="16,14" ColumnDefinitions="*,24,*" RowDefinitions="Auto,Auto">
+                    <!-- Left: what it is -->
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ui:Glyph Data="{Binding CategoryIcon}" Foreground="{Binding CategoryBrush}" Width="16" Height="16" />
+                        <TextBlock Classes="kind" Foreground="{Binding CategoryBrush}" Text="{Binding CategoryText}" />
+                        <Border Classes="chip"><TextBlock Text="{Binding TempoText}" /></Border>
+                        <ItemsControl ItemsSource="{Binding Pips}" VerticalAlignment="Center" Margin="10,0,0,0" x:CompileBindings="False">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate><Border Classes="pip" Classes.on="{Binding}" /></DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="kind faint" Margin="4,0,0,0" Text="{Binding DifficultyText}" />
+                      </StackPanel>
+                      <TextBlock Classes="mtitle" Text="{Binding Title}" />
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="caption dim" Text="{Binding Issuer}" />
+                        <TextBlock Classes="caption faint mono" Text="{Binding Id}" />
+                      </StackPanel>
+                      <TextBlock Classes="caption dim" TextWrapping="Wrap" FontStyle="Italic" Text="{Binding Briefing}" />
+                    </StackPanel>
+                    <!-- Right: how far along -->
+                    <StackPanel Grid.Column="2" Spacing="10">
+                      <ItemsControl ItemsSource="{Binding Objectives}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="vm:MissionObjectiveRow">
+                            <StackPanel Spacing="4" Margin="0,0,0,10">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock TextWrapping="Wrap" Text="{Binding Text}" />
+                                <TextBlock Grid.Column="1" Classes="mono caption" Classes.good="{Binding IsDone}" Margin="10,0,0,0"
+                                           VerticalAlignment="Center" Text="{Binding ProgressText}" />
+                              </Grid>
+                              <ProgressBar Classes="objective" Classes.done="{Binding IsDone}" Value="{Binding Fraction}" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                    <!-- Bottom: clock, reward and abandon -->
+                    <Grid Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,Auto,Auto" Margin="0,8,0,0">
+                      <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                        <TextBlock Classes="caption" Classes.urgent="{Binding IsUrgent}" Classes.dim="{Binding !IsUrgent}" Text="{Binding TimeText}" />
+                        <TextBlock Classes="caption faint mono" Text="{Binding PercentText}" ToolTip.Tip="All objectives together" />
+                        <TextBlock Classes="caption faint" IsVisible="{Binding HasNeeds}" Text="{Binding NeedsText}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,16,0"
+                                  ToolTip.Tip="Accolade points when it is done">
+                        <TextBlock Classes="points" Text="{Binding PointsText}" />
+                        <TextBlock Classes="caption faint" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="points" />
+                      </StackPanel>
+                      <Button Grid.Column="2" Classes="flat" Command="{Binding AbandonCommand}" Content="{Binding AbandonText}"
+                              ToolTip.Tip="Give it up: no points. Press twice." />
+                    </Grid>
+                  </Grid>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- ==================================== Completed ==================================== -->
+    <ScrollViewer IsVisible="{Binding IsCompletedTab}">
+      <ui:CardColumns Margin="0,0,16,0" IsVisible="{Binding !IsLoading}">
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="Finished app-missions" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoHistory}"
+                       Text="Nothing finished yet. Missions you complete, run out of time on or abandon end up here." />
+            <TextBlock Classes="caption faint" IsVisible="{Binding HasHistory}" Text="{Binding HistoryNote}" />
+            <ItemsControl ItemsSource="{Binding History}" IsVisible="{Binding HasHistory}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:MissionHistoryRow">
+                  <Grid ColumnDefinitions="28,*,Auto" Classes="row" Margin="0,0,0,10">
+                    <ui:Glyph Data="{Binding CategoryIcon}" Foreground="{Binding CategoryBrush}" Width="16" Height="16" VerticalAlignment="Top"
+                              HorizontalAlignment="Left" Margin="0,3,0,0" />
+                    <StackPanel Grid.Column="1" Spacing="1">
+                      <StackPanel Orientation="Horizontal">
+                        <Border Classes="chip done" Margin="0,0,8,0" IsVisible="{Binding IsCompleted}"><TextBlock Text="{Binding StateText}" /></Border>
+                        <Border Classes="chip failed" Margin="0,0,8,0" IsVisible="{Binding IsFailed}"><TextBlock Text="{Binding StateText}" /></Border>
+                        <Border Classes="chip abandoned" Margin="0,0,8,0" IsVisible="{Binding IsAbandoned}"><TextBlock Text="{Binding StateText}" /></Border>
+                        <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Title}" />
+                      </StackPanel>
+                      <TextBlock Classes="caption dim" TextTrimming="CharacterEllipsis" Text="{Binding Objectives}" />
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="caption faint" Text="{Binding Detail}" />
+                        <TextBlock Classes="caption faint" Text="{Binding WhenText}" />
+                      </StackPanel>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="mono caption gold" Margin="10,0,0,0" VerticalAlignment="Center" Text="{Binding PointsText}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="What you did most" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding !HasCategories}"
+                       Text="Once you finish app-missions, here is what kind of work they were." />
+            <ItemsControl ItemsSource="{Binding Categories}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:MissionCategoryRow">
+                  <StackPanel Spacing="4" Margin="0,2,0,8">
+                    <Grid ColumnDefinitions="24,*,Auto">
+                      <ui:Glyph Data="{Binding Icon}" Foreground="{Binding Brush}" Width="16" Height="16" HorizontalAlignment="Left" />
+                      <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}" />
+                      <TextBlock Grid.Column="2" Classes="mono" VerticalAlignment="Center" Text="{Binding CountText}" />
+                    </Grid>
+                    <ProgressBar Classes="bar" Foreground="{Binding Brush}" Value="{Binding Fraction}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption dim" IsVisible="{Binding HasCategories}" Text="{Binding DifficultyText}" />
+            <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                       Text="Points: easy 10, medium 25, hard 50, elite 100; ×1.5 for time-limited and contracts, ×3 for weekly, +30% for each extra objective. A daily streak adds up to 30." />
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+    </ScrollViewer>
+  </Panel>
+</UserControl>
