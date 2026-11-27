@@ -58,6 +58,8 @@ public sealed class MainViewModel : ObservableObject
         Missions = new MissionService(journal, Alerts);
         // Accolades: records, rare finds and milestones, with their own gold toast (Accolades, System › Alerts › Accolades).
         Accolades = new AccoladeService(journal, settings, Alerts);
+        // App-missions: made-up missions for accolade points (Accolades › Active app-missions and App-mission board).
+        AppMissions = new AppMissionService(journal, Accolades);
         Colonisation = new ColonisationService(journal);
         Mining = new MiningService(journal, Alerts);
         Carrier = new FleetCarrierService(journal, Alerts);
@@ -127,6 +129,8 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.Bgs));
         PageFor(Item(SectionId.AccoladesOverview));
         PageFor(Item(SectionId.PersonalRecords));
+        PageFor(Item(SectionId.AppMissions));
+        PageFor(Item(SectionId.MissionBoard));
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
@@ -216,6 +220,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Records, rare finds and milestones, and the accolade toast (Accolades).</summary>
     public AccoladeService Accolades { get; }
+
+    /// <summary>The app-mission board, what you took and what you did (Accolades).</summary>
+    public AppMissionService AppMissions { get; }
 
     /// <summary>Your missions, massacre stacks and mission history, from the whole journal (Commander › Missions).</summary>
     public MissionService Missions { get; }
@@ -524,8 +531,10 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
                 SectionId.Missions => new MissionsViewModel(Missions, _settings),
-                SectionId.AccoladesOverview => new AccoladesOverviewViewModel(Accolades),
+                SectionId.AccoladesOverview => new AccoladesOverviewViewModel(Accolades, AppMissions),
                 SectionId.PersonalRecords => new PersonalRecordsViewModel(Accolades, _settings),
+                SectionId.AppMissions => new ActiveMissionsViewModel(AppMissions, () => Navigate(SectionId.MissionBoard), _settings),
+                SectionId.MissionBoard => new MissionBoardViewModel(AppMissions, () => Navigate(SectionId.AppMissions)),
                 SectionId.Colonisation => new ColonisationViewModel(Colonisation, Market, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Mining => new MiningViewModel(Mining, _settings, Market, Connections),
                 SectionId.Fleet => new HangarViewModel(Fleet, _settings),
