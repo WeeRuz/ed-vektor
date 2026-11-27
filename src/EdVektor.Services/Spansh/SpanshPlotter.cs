@@ -188,7 +188,14 @@ public sealed record RichesRoute(string Job, IReadOnlyList<RichesSystem> Systems
 }
 
 /// <summary>Why a plot failed, in words for the user.</summary>
-public sealed class PlotException(string message) : Exception(message);
+public sealed class PlotException(string message) : Exception(message)
+{
+    /// <summary>What a search says when Spansh does not know the system it searches from.</summary>
+    public const string UnknownSystemText = "Your current system is not known by Spansh.";
+
+    /// <summary>Spansh answered "invalid request": what its searches say about a reference system it does not know.</summary>
+    public bool UnknownSystem => Message.Contains("invalid request", StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>
 /// Spansh's galaxy plotter ("exact plotter"): a job is submitted with the ship's FSD and tank, then polled until
