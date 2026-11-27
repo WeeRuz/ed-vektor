@@ -30,6 +30,8 @@ public sealed class RouteService : IDisposable
         Lookup = lookup;
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
+        journal.TargetChanged += TargetMayHaveChanged;
+        journal.ModeChanged += TargetMayHaveChanged;
         lookup.Changed += () => Dispatcher.UIThread.Post(() => Perf.Raise(LookupsChanged, "Route LookupsChanged"));
         if (SavedState.Load<PlannedRoute>(StateFile) is { Stops.Count: > 0 } saved) _tracker.Feed(saved);
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -56,6 +58,55 @@ public sealed class RouteService : IDisposable
     public int CurrentIndex => _tracker.CurrentIndex;
     public IReadOnlyList<RouteStop> Remaining => _tracker.Remaining;
     public SystemVisit? Visit(RouteStop stop) => _tracker.Visit(stop);
+
+    /// <summary>
+    /// The system the game is aimed at next (Status.json Destination while the game runs, else the last FSDTarget not
+    /// reached yet): the stop on the route when it is on it (with what the planner knows), else just the system, with
+    /// its star class from FSDTarget. Null when the game has no system targeted.
+    /// </summary>
+    public RouteStop? Target { get; private set; }
+
+    /// <summary>Where <see cref="Target"/> is on the active route; -1 when it is not on it (or there is none).</summary>
+    public int TargetIndex { get; private set; } = -1;
+
+    /// <summary>Where you are in the galaxy (from the last jump).</summary>
+    public (double X, double Y, double Z)? Position => _tracker.Position;
+
+    private (RouteStop? Stop, int Index) FindTarget()
+    {
+        long? address;
+        string? name;
+        if (_journal.Mode is not null)
+        {
+            // The game runs: Status.json says what is targeted. A body in this system is not a jump.
+            var t = _journal.Target;
+            if (t.TargetSystem is not { } system || system == _tracker.SystemAddress) return (null, -1);
+            address = system;
+            name = t.TargetName;
+        }
+        else
+        {
+            if (_tracker.FsdTarget is not { } last) return (null, -1);
+            address = last.SystemAddress;
+            name = last.Name;
+        }
+        var stops = Active.Stops;
+        var from = Math.Max(0, CurrentIndex);
+        for (var i = from; i < stops.Count; i++)
+            if (stops[i].IsSameSystem(address, name)) return (stops[i], i);
+        for (var i = 0; i < from; i++)
+            if (stops[i].IsSameSystem(address, name)) return (stops[i], i);
+        if (_tracker.FsdTarget is { } fsd && fsd.IsSameSystem(address, name)) return (fsd, -1);
+        return name is { Length: > 0 } ? (new RouteStop(name, address, null, null), -1) : (null, -1);
+    }
+
+    private void TargetMayHaveChanged()
+    {
+        if (!IsReady) return;
+        var (stop, index) = FindTarget();
+        if (stop == Target && index == TargetIndex) return;
+        Updated();
+    }
 
     /// <summary>The commander in the journal (to tell "you" apart from other discoverers).</summary>
     public string? Commander => _journal.Commander.Commander;
@@ -159,7 +210,8 @@ public sealed class RouteService : IDisposable
 
     private void Updated()
     {
-        Lookup.Want([.. Remaining.Take(Lookahead)]);
+        (Target, TargetIndex) = FindTarget();
+        Lookup.Want([.. (Target is { } t && TargetIndex < 0 ? [t] : Array.Empty<RouteStop>()).Concat(Remaining).Take(Lookahead)]);
         Perf.Raise(Changed, "Route");
     }
 
@@ -167,6 +219,8 @@ public sealed class RouteService : IDisposable
     {
         _journal.HistoryLoaded -= OnHistory;
         _journal.LiveEntries -= OnLive;
+        _journal.TargetChanged -= TargetMayHaveChanged;
+        _journal.ModeChanged -= TargetMayHaveChanged;
         _retry?.Stop();
     }
 }

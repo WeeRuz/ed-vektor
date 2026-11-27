@@ -6,9 +6,11 @@ using EdVektor.Journal;
 namespace EdVektor.App.Overlays;
 
 /// <summary>
-/// What the Next jump overlay shows: the next system on the current route (the game's, or one from a planner), its
-/// star and whether it can be scooped, what EDSM and Spansh know about it, the jumps and light years left, and the
-/// stars after it. Follows <see cref="RouteService"/>, so it is the same route as Cockpit › Route.
+/// What the Next jump overlay shows: the system the game is aimed at (its target, <see cref="RouteService.Target"/>:
+/// Status.json Destination, else the last FSDTarget), its star and whether it can be scooped, and what EDSM and
+/// Spansh know about it. Nothing from the route unless the game has that system targeted (Linus 2026-11-27): jump
+/// to another star in between and it shows that star. The Route overlay shares this object: the jumps and light
+/// years left and the stars after it, from the target on when it is on the route.
 /// Layout: Overlays/Layouts/next-jump.axaml.
 /// </summary>
 public sealed class NextJumpOverlay : ObservableObject
@@ -45,9 +47,19 @@ public sealed class NextJumpOverlay : ObservableObject
     public bool HasNoNext => Next is null;
 
     /// <summary>Why there is no next jump.</summary>
-    public string EmptyText => !_routes.IsReady ? "Reading the journal…"
+    public string EmptyText => !_routes.IsReady ? "Reading the journal…" : "No system targeted";
+
+    /// <summary>The route has stops ahead (the Route overlay).</summary>
+    public bool HasRoute => RouteLeft.Count > 0;
+    public bool HasNoRoute => !HasRoute;
+
+    /// <summary>Why the Route overlay has nothing.</summary>
+    public string RouteEmptyText => !_routes.IsReady ? "Reading the journal…"
         : _routes.Active.IsEmpty ? "No route plotted"
-        : "Arrived at " + (_routes.Active.Stops[^1].Name);
+        : "Arrived at " + _routes.Active.Stops[^1].Name;
+
+    /// <summary>The route's stops still to go: from the target on when the game is aimed at a stop on it.</summary>
+    private IReadOnlyList<RouteStop> RouteLeft { get; set; } = [];
 
     public string Name => Next?.Name ?? "";
 
@@ -84,7 +96,7 @@ public sealed class NextJumpOverlay : ObservableObject
     {
         get
         {
-            var n = _routes.IsLoop ? _routes.Ahead.Count : _routes.Remaining.Count;
+            var n = RouteLeft.Count;
             if (_routes.IsLoop) return n == 1 ? "Loop · 1 stop" : $"Loop · {n} stops";
             return n <= 1 ? "Last jump" : $"{n} jumps left";
         }
@@ -94,7 +106,7 @@ public sealed class NextJumpOverlay : ObservableObject
     public bool HasDistanceLeft => DistanceLeftText.Length > 0;
 
     public string DestinationText => _routes.IsLoop || _routes.Active.IsEmpty ? "" : _routes.Active.Stops[^1].Name;
-    public bool HasDestination => DestinationText.Length > 0 && Remaining.Count > 1;
+    public bool HasDestination => DestinationText.Length > 0 && RouteLeft.Count > 1;
 
     /// <summary>"In-game route", or the planner that made it.</summary>
     public string SourceText => _routes.Active.Source;
@@ -135,30 +147,36 @@ public sealed class NextJumpOverlay : ObservableObject
 
     private void Rebuild()
     {
-        var remaining = Remaining;
-        if (!_routes.IsReady || remaining.Count == 0)
+        // The next jump: only what the game is aimed at.
+        if (_routes.IsReady && _routes.Target is { } target)
         {
-            Next = null;
+            var from = _routes.Position is { } p ? new RouteStop("", null, null, p) : null;
+            // The jump from where you are (when both places are known).
+            Next = new RouteStopRow(target, Math.Max(_routes.TargetIndex, 0), from?.DistanceTo(target), false, true, true, true, _routes);
+        }
+        else Next = null;
+
+        // The route: from the target on when it is on the route, else as the route has it.
+        var left = !_routes.IsReady ? []
+            : !_routes.IsLoop && _routes.TargetIndex >= 0 ? _routes.Active.Stops.Skip(_routes.TargetIndex).ToList()
+            : Remaining;
+        RouteLeft = left;
+        if (left.Count == 0)
+        {
             Ahead = [];
             DistanceLeftText = "";
         }
         else
         {
-            var stops = _routes.Active.Stops;
-            var here = _routes.CurrentIndex >= 0 && _routes.CurrentIndex < stops.Count ? stops[_routes.CurrentIndex] : null;
-            var next = remaining[0];
-            var index = _routes.IsLoop ? 1 : stops.ToList().IndexOf(next);
-            Next = new RouteStopRow(next, index, here?.DistanceTo(next), false, true, true, true, _routes);
-
             double total = 0;
-            var previous = here;
-            foreach (var stop in remaining)
+            RouteStop? previous = _routes.Position is { } here ? new RouteStop("", null, null, here) : null;
+            foreach (var stop in left)
             {
                 if (previous?.DistanceTo(stop) is { } d) total += d;
                 previous = stop;
             }
             DistanceLeftText = total > 0 ? NavigationViewModel.Ly(total) : "";
-            Ahead = [.. remaining.Skip(1).Take(AheadCount).Select(s => new AheadStar(s))];
+            Ahead = [.. left.Skip(1).Take(AheadCount).Select(s => new AheadStar(s))];
         }
         foreach (var n in new[]
                  {
@@ -166,6 +184,7 @@ public sealed class NextJumpOverlay : ObservableObject
                      nameof(IsScoopable), nameof(IsBoost), nameof(IsNotScoopable), nameof(IsRefuel), nameof(ScoopText), nameof(JumpText),
                      nameof(JumpsLeftText), nameof(DistanceLeftText), nameof(HasDistanceLeft), nameof(DestinationText), nameof(HasDestination),
                      nameof(SourceText), nameof(VisitText), nameof(IsNewToYou), nameof(Ahead), nameof(HasAhead), nameof(AheadText),
+                     nameof(HasRoute), nameof(HasNoRoute), nameof(RouteEmptyText),
                  })
             OnPropertyChanged(n);
         RaiseLookups();
@@ -194,7 +213,7 @@ public static class RouteOverlay
         "The route you are on: jumps and light years left, the stars ahead (scoopable or not) and where it ends.",
         "route.axaml", new Point(0.03, 0.45), IconKey: "Icon.Navigation",
         DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.GalaxyMap],
-        IsEmpty: d => ((NextJumpOverlay)d).HasNoNext, HidesWhenEmpty: true);
+        IsEmpty: d => ((NextJumpOverlay)d).HasNoRoute, HidesWhenEmpty: true);
 }
 
 /// <summary>One star further down the route, drawn as a small marker.</summary>
