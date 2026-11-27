@@ -5,22 +5,30 @@ using EdVektor.Journal;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>How the to-do list is ordered.</summary>
+/// <summary>Which column the to-do list is ordered by.</summary>
 public enum TodoSort
 {
-    /// <summary>Shortest trip from where your ship is first.</summary>
+    /// <summary>Shortest trip from where your ship is first (the Trip column).</summary>
     Nearest,
 
     /// <summary>Closest to the arrival star first.</summary>
     Distance,
 
-    /// <summary>Most still to earn first.</summary>
+    /// <summary>Most valuable first (the body's full worth).</summary>
     Value,
+
+    /// <summary>In the system's order, as the game's system map lists the bodies.</summary>
+    Body,
+
+    /// <summary>By what is left to do: most biology signals left first, then mapping.</summary>
+    Task,
 }
 
 /// <summary>
 /// Exploration › To-do: what is left to do in the system you are in. Bodies the FSS has not found yet (a count), planets
-/// not mapped yet and biology not sampled yet, each with what it is still worth and a rough trip time from your ship.
+/// not mapped yet and biology not sampled yet, each with what the body is worth in all and a rough trip time from your
+/// ship. The page sorts by any column (click its heading, again to turn it round); the To-do overlay always lists the
+/// most valuable first.
 /// </summary>
 public sealed class TodoViewModel : ObservableObject
 {
@@ -30,52 +38,74 @@ public sealed class TodoViewModel : ObservableObject
     private readonly CurrentSystemService _system;
     private readonly Action<int> _show;
     private readonly Action<BodyRowViewModel>? _openBody;
+    private readonly bool _overlay;
     private TodoSort _sort;
+    private bool _descending;
 
-    public TodoViewModel(CurrentSystemService system, Action<int> show, Action<int>? openBody = null)
+    /// <param name="overlay">For the To-do overlay: always the most valuable first, and the page's order is left alone.</param>
+    public TodoViewModel(CurrentSystemService system, Action<int> show, Action<int>? openBody = null, bool overlay = false)
     {
         _system = system;
         _show = show;
+        _overlay = overlay;
         _openBody = openBody is null ? null : row => openBody(row.Body.BodyId);
-        _sort = SavedState.Load<Saved>(StateFile)?.Sort ?? TodoSort.Nearest;
-        SortNearestCommand = new RelayCommand(() => Sort = TodoSort.Nearest);
-        SortDistanceCommand = new RelayCommand(() => Sort = TodoSort.Distance);
-        SortValueCommand = new RelayCommand(() => Sort = TodoSort.Value);
+        if (overlay)
+        {
+            _sort = TodoSort.Value;
+            _descending = true;
+        }
+        else
+        {
+            var saved = SavedState.Load<Saved>(StateFile);
+            _sort = saved?.Sort ?? TodoSort.Nearest;
+            _descending = saved?.Descending ?? DescendingFirst(_sort);
+        }
+        SortNearestCommand = new RelayCommand(() => SortBy(TodoSort.Nearest));
+        SortDistanceCommand = new RelayCommand(() => SortBy(TodoSort.Distance));
+        SortValueCommand = new RelayCommand(() => SortBy(TodoSort.Value));
+        SortBodyCommand = new RelayCommand(() => SortBy(TodoSort.Body));
+        SortTaskCommand = new RelayCommand(() => SortBy(TodoSort.Task));
         system.Changed += Rebuild;
-        // The page and the overlay keep the same order.
-        SortChanged += sort => Sort = sort;
         Rebuild();
     }
 
-    /// <summary>The order was changed somewhere (the page): every to-do list follows.</summary>
-    private static event Action<TodoSort>? SortChanged;
-
-    private sealed record Saved(TodoSort Sort);
+    private sealed record Saved(TodoSort Sort, bool? Descending = null);
 
     public ObservableCollection<TodoTask> Tasks { get; } = [];
 
     public RelayCommand SortNearestCommand { get; }
     public RelayCommand SortDistanceCommand { get; }
     public RelayCommand SortValueCommand { get; }
+    public RelayCommand SortBodyCommand { get; }
+    public RelayCommand SortTaskCommand { get; }
 
-    public TodoSort Sort
+    public TodoSort Sort => _sort;
+    public bool Descending => _descending;
+
+    /// <summary>Which way a column sorts on its first click: value and work left from the most, the rest from the least.</summary>
+    private static bool DescendingFirst(TodoSort sort) => sort is TodoSort.Value or TodoSort.Task;
+
+    /// <summary>A click on a column's heading: sort by it, or turn the order round when it is sorted by it already.</summary>
+    private void SortBy(TodoSort sort)
     {
-        get => _sort;
-        set
-        {
-            if (!Set(ref _sort, value)) return;
-            OnPropertyChanged(nameof(IsNearest));
-            OnPropertyChanged(nameof(IsDistance));
-            OnPropertyChanged(nameof(IsValue));
-            SavedState.Save(StateFile, new Saved(value));
-            Rebuild();
-            SortChanged?.Invoke(value);
-        }
+        if (_overlay) return;
+        _descending = sort == _sort ? !_descending : DescendingFirst(sort);
+        _sort = sort;
+        SavedState.Save(StateFile, new Saved(_sort, _descending));
+        Rebuild();
     }
 
-    public bool IsNearest => Sort == TodoSort.Nearest;
-    public bool IsDistance => Sort == TodoSort.Distance;
-    public bool IsValue => Sort == TodoSort.Value;
+    private string Heading(string name, TodoSort sort) => _sort != sort ? name : name + (_descending ? " ▼" : " ▲");
+    public string BodyHeading => Heading("Body", TodoSort.Body);
+    public string TaskHeading => Heading("To do", TodoSort.Task);
+    public string DistanceHeading => Heading("Distance", TodoSort.Distance);
+    public string TripHeading => Heading("Trip", TodoSort.Nearest);
+    public string WorthHeading => Heading("Worth", TodoSort.Value);
+    public bool IsBodySort => _sort == TodoSort.Body;
+    public bool IsTaskSort => _sort == TodoSort.Task;
+    public bool IsDistanceSort => _sort == TodoSort.Distance;
+    public bool IsTripSort => _sort == TodoSort.Nearest;
+    public bool IsWorthSort => _sort == TodoSort.Value;
 
     public bool IsLoading => !_system.IsReady;
     public bool HasSystem => _system.IsReady && _system.Current is not null;
@@ -120,9 +150,9 @@ public sealed class TodoViewModel : ObservableObject
         if (_system.Current is { } sys)
         {
             SystemName = sys.Name;
-            var left = sys.BodyCount is { } n ? Math.Max(0, n - sys.ScannedCount) : (int?)null;
-            IsFssLeft = left > 0;
-            FssText = left switch
+            var unfound = sys.BodyCount is { } n ? Math.Max(0, n - sys.ScannedCount) : (int?)null;
+            IsFssLeft = unfound > 0;
+            FssText = unfound switch
             {
                 null => "Not honked yet: the discovery scan tells how many bodies there are.",
                 0 => "Every body found in the FSS.",
@@ -131,22 +161,31 @@ public sealed class TodoViewModel : ObservableObject
             };
             var here = sys.ShipBodyId is { } at && sys.Bodies.TryGetValue(at, out var ship) ? ship.DistanceLs : 0;
             var rows = SystemBodies.Rows(sys, row => _show(row.Body.BodyId), _openBody);
-            var tasks = rows.Select(r => TodoTask.For(r, here, _show)).OfType<TodoTask>();
-            tasks = Sort switch
-            {
-                TodoSort.Distance => tasks.OrderBy(t => t.Row.Body.DistanceLs),
-                TodoSort.Value => tasks.OrderByDescending(t => t.Worth).ThenBy(t => t.Row.Body.DistanceLs),
-                _ => tasks.OrderBy(t => t.TravelSeconds).ThenBy(t => t.Row.Body.DistanceLs),
-            };
-            foreach (var t in tasks) Tasks.Add(t);
-            var total = Tasks.Sum(t => t.Worth);
+            var tasks = rows.Select((r, i) => TodoTask.For(r, i, here, _show)).OfType<TodoTask>().ToList();
+            foreach (var t in Order(tasks, _sort, _descending)) Tasks.Add(t);
+            var left = Tasks.Sum(t => t.LeftWorth);
             SummaryText = Tasks.Count == 0 ? ""
-                : $"{Tasks.Count} {(Tasks.Count == 1 ? "body" : "bodies")} · about {Format.CreditsShort(total)} left to earn";
-            NothingTitle = left == 0 ? "Nothing left to do here" : "Nothing to map or sample yet";
-            FssShort = left switch { null => "HONK FIRST", 0 => "FSS DONE", var k => $"{k} LEFT IN FSS" };
+                : $"{Tasks.Count} {(Tasks.Count == 1 ? "body" : "bodies")} · about {Format.CreditsShort(left)} left to earn";
+            NothingTitle = unfound == 0 ? "Nothing left to do here" : "Nothing to map or sample yet";
+            FssShort = unfound switch { null => "HONK FIRST", 0 => "FSS DONE", var k => $"{k} LEFT IN FSS" };
         }
         Shown = [.. Tasks.Take(OverlayRows)];
         OnPropertyChanged(string.Empty);
+    }
+
+    /// <summary>The tasks in the chosen order; ties go by distance from the arrival star, then the system's order.</summary>
+    internal static IEnumerable<TodoTask> Order(IEnumerable<TodoTask> tasks, TodoSort sort, bool descending)
+    {
+        Func<TodoTask, double> key = sort switch
+        {
+            TodoSort.Distance => t => t.Row.Body.DistanceLs,
+            TodoSort.Value => t => t.Worth,
+            TodoSort.Body => t => t.Index,
+            TodoSort.Task => t => (t.BioSignals - t.BioDone) * 2 + (t.IsMap ? 1 : 0),
+            _ => t => t.TravelSeconds,
+        };
+        var ordered = descending ? tasks.OrderByDescending(key) : tasks.OrderBy(key);
+        return ordered.ThenBy(t => t.Row.Body.DistanceLs).ThenBy(t => t.Index);
     }
 
     /// <summary>Rough supercruise time for a trip of <paramref name="ls"/> light seconds (a fit to the game's curve).</summary>
@@ -170,9 +209,10 @@ public sealed class TodoViewModel : ObservableObject
 /// <summary>One body with something left to do.</summary>
 public sealed class TodoTask
 {
-    private TodoTask(BodyRowViewModel row, bool map, long mapValue, int bioSignals, int bioDone, long bioValue, double travel, Action<int> show)
+    private TodoTask(BodyRowViewModel row, int index, bool map, long mapValue, int bioSignals, int bioDone, long bioValue, double travel, Action<int> show)
     {
         Row = row;
+        Index = index;
         IsMap = map;
         MapValue = mapValue;
         BioSignals = bioSignals;
@@ -183,7 +223,7 @@ public sealed class TodoTask
     }
 
     /// <summary>The task for a body, or null when nothing is left to do there.</summary>
-    internal static TodoTask? For(BodyRowViewModel row, double here, Action<int> show)
+    internal static TodoTask? For(BodyRowViewModel row, int index, double here, Action<int> show)
     {
         var b = row.Body;
         if (!b.IsScanned) return null;
@@ -197,11 +237,15 @@ public sealed class TodoTask
         var started = b.Organics.Values.Where(o => o.Stage is > 0 and < 3).Sum(o => ExobiologyValue.Of(o.Species) ?? 0)
             * (b.WasFootfalled == false ? 5 : 1);
         var bioValue = bio ? b.BioEstimate + started : 0;
-        return new TodoTask(row, map, mapValue, bio ? b.BioSignals : 0, done, bioValue,
+        return new TodoTask(row, index, map, mapValue, bio ? b.BioSignals : 0, done, bioValue,
             TodoViewModel.TravelSeconds(Math.Abs(b.DistanceLs - here)), show);
     }
 
     public BodyRowViewModel Row { get; }
+
+    /// <summary>Where the body comes in the system's order.</summary>
+    public int Index { get; }
+
     public bool IsMap { get; }
     public long MapValue { get; }
     public int BioSignals { get; }
@@ -212,22 +256,30 @@ public sealed class TodoTask
 
     public bool HasBio => BioSignals > 0;
     public string BioText => $"BIO {BioDone}/{BioSignals}";
-    public long Worth => MapValue + BioValue;
+    /// <summary>
+    /// What the body is worth in all once mapped and sampled (the same worth as high value bodies, the list and the
+    /// alerts): scan, mapping, species sampled and the prediction for those not sampled yet.
+    /// </summary>
+    public long Worth => Row.Body.TotalValue;
+
+    /// <summary>What is still to earn there: mapping, and the species not sampled yet.</summary>
+    public long LeftWorth => MapValue + BioValue;
+
     public string DistanceText => TodoViewModel.Ls(Row.Body.DistanceLs);
     public string TravelText => TodoViewModel.TravelText(TravelSeconds);
 
-    public string WorthText => Worth > 0 ? Format.CreditsShort(Worth) : HasBio ? "bio not valued yet" : "";
+    public string WorthText => Format.CreditsShort(Worth);
 
     public string WorthTip
     {
         get
         {
-            var lines = new List<string>();
-            if (IsMap) lines.Add($"Mapping adds: {Format.Credits(MapValue)}");
+            var lines = new List<string> { $"Worth in all: ≈ {Format.Credits(Worth)}", $"Still to earn: ≈ {Format.Credits(LeftWorth)}" };
+            if (IsMap) lines.Add($"   Mapping adds {Format.Credits(MapValue)}");
             if (HasBio)
                 lines.Add(BioValue > 0
-                    ? $"Species left: ≈ {Format.Credits(BioValue)}"
-                    : "Species left: not valued yet (the app cannot predict species yet)");
+                    ? $"   Species left ≈ {Format.Credits(BioValue)}"
+                    : "   Species left: not valued (no prediction for this planet)");
             return string.Join("\n", lines);
         }
     }

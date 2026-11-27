@@ -68,7 +68,7 @@
     <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoShown}" />
     <TextBlock Classes="dim" FontSize="11" Text="{Binding SummaryText}" IsVisible="{Binding HasTasks}" />
 
-    <!-- One body a line: name, what to do, what it is still worth, how far -->
+    <!-- One body a line: name, what to do, what it is worth in all, how far -->
     <ItemsControl ItemsSource="{Binding Shown}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
