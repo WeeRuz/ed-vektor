@@ -35,16 +35,19 @@ public static class SpanshHotspots
         return Parse(page.Results, commodity);
     }
 
-    /// <summary>The search Spansh's bodies page sends for a "ring signals" filter.</summary>
+    /// <summary>
+    /// The search Spansh's bodies page sends for a "ring signals" filter: shaped like its "signals" filter (planet
+    /// signals, used by Find planets), which takes "count", not "value" (Spansh answered "invalid request" to "value").
+    /// </summary>
     public static JsonObject Query(string commodity, string referenceSystem, int minCount = 1) => new()
     {
         ["filters"] = new JsonObject
         {
             ["ring_signals"] = new JsonArray(new JsonObject
             {
-                ["name"] = commodity,
-                ["value"] = new JsonArray(Math.Max(1, minCount), 9999),
                 ["comparison"] = "<=>",
+                ["count"] = new JsonArray(Math.Max(1, minCount), 9999),
+                ["name"] = commodity,
             }),
         },
         ["sort"] = new JsonArray(new JsonObject { ["distance"] = new JsonObject { ["direction"] = "asc" } }),
