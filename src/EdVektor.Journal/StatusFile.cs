@@ -19,8 +19,44 @@ public sealed record GameTarget(long? TargetSystem, int? TargetBodyId, string? T
 /// </summary>
 public sealed record SurfacePosition(double Latitude, double Longitude, double? Heading, double? PlanetRadius, string? BodyName);
 
+/// <summary>The ship as Status.json tells it while the game runs: fuel in the main tank and reservoir (t), cargo (t) and legal state.</summary>
+public sealed record ShipStatus(double? FuelMain, double? FuelReservoir, double? Cargo, string? LegalState);
+
 public static class StatusFile
 {
+    /// <summary>Fuel, cargo and legal state from Status.json; null when it is missing, unreadable or says none of them.</summary>
+    public static ShipStatus? ReadShip(string folder)
+    {
+        var path = Path.Combine(folder, "Status.json");
+        try
+        {
+            if (!File.Exists(path)) return null;
+            using var fs = JournalFiles.OpenShared(path);
+            using var doc = JsonDocument.Parse(fs);
+            return ParseShip(doc.RootElement);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The ship's fuel, cargo and legal state in a parsed Status.json; null when it says none of them.</summary>
+    public static ShipStatus? ParseShip(JsonElement root)
+    {
+        static double? Num(JsonElement r, string name) =>
+            r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : null;
+        double? main = null, reservoir = null;
+        if (root.TryGetProperty("Fuel", out var f) && f.ValueKind == JsonValueKind.Object)
+        {
+            main = Num(f, "FuelMain");
+            reservoir = Num(f, "FuelReservoir");
+        }
+        var legal = root.TryGetProperty("LegalState", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() : null;
+        var cargo = Num(root, "Cargo");
+        return main is null && cargo is null && legal is null ? null : new ShipStatus(main, reservoir, cargo, legal);
+    }
+
     /// <summary>Where you are on the surface, from Status.json; null when you are not near a surface or it is unreadable.</summary>
     public static SurfacePosition? ReadSurface(string folder)
     {
