@@ -61,6 +61,7 @@ public sealed class MainViewModel : ObservableObject
         Colonisation = new ColonisationService(journal);
         Mining = new MiningService(journal, Alerts);
         Carrier = new FleetCarrierService(journal, Alerts);
+        Bridge = new BridgeService(journal);
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
         var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
@@ -110,6 +111,7 @@ public sealed class MainViewModel : ObservableObject
 
         // Pages that follow the whole journal are made at once, so they fill in while the journal is read in the
         // background and are ready when opened.
+        PageFor(Item(SectionId.Dashboard));
         PageFor(Item(SectionId.Discoveries));
         PageFor(Item(SectionId.Market));
         PageFor(Item(SectionId.MarketData));
@@ -189,6 +191,8 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Your ships, their builds and your stored modules, from the whole journal (Commander › Hangar).</summary>
     public FleetService Fleet { get; }
+    /// <summary>The commander, where you are and your play sessions, from the whole journal (Cockpit › Bridge).</summary>
+    public BridgeService Bridge { get; }
 
     /// <summary>Your fleet carrier and your squadron's, from the whole journal (Economy › Fleet carrier).</summary>
     public FleetCarrierService Carrier { get; }
@@ -485,6 +489,8 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Colonisation => new ColonisationViewModel(Colonisation, Market, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Mining => new MiningViewModel(Mining, _settings, Market, Connections),
                 SectionId.Fleet => new HangarViewModel(Fleet, _settings),
+                SectionId.Dashboard => new BridgeViewModel(Bridge, Journal, Fleet, Factions, CurrentSystem, Routes, Missions, Carrier,
+                    _settings, Navigate),
                 SectionId.Carrier => new FleetCarrierViewModel(Carrier, _settings, PlanCarrierRoute),
                 SectionId.Bgs => new FactionsViewModel(Factions, _settings),
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
