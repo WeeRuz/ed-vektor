@@ -32,6 +32,12 @@ Required Notice: Copyright (c) 2026 bahuckel (https://bahuckel.com/projects/edex
 [FDevIDs](https://github.com/EDCD/FDevIDs): the game's own commodity ids, symbols, names and categories, collected by
 the community. The repository declares no licence; EDCD treats the data as free for all to use. Thanks to EDCD.
 
+## Ship and module names (FDevIDs)
+
+`src/EdVektor.Journal/Data/outfitting.csv` and `shipyard.csv` come unchanged from EDCD's
+[FDevIDs](https://github.com/EDCD/FDevIDs): the game's own module and ship ids, symbols, names, classes and ratings.
+Commander › Hangar uses them to name ships and modules. Same terms as the commodity names above.
+
 ## Engineering data (EDEngineer, EDDiscovery, FDevIDs)
 
 Commander › Engineering reads its blueprints, experimental effects and engineers from
