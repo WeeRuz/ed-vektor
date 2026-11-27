@@ -303,7 +303,11 @@
           </Grid>
 
           <TextBlock Classes="dim" Margin="8,4" IsVisible="{Binding HasNoRows}" Text="Nothing on this market matches." />
+          <!-- Only the rows on screen are made (a market can have 350 commodities) -->
           <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:MarketRow">
                 <Border Classes="zebra" Padding="8,0" CornerRadius="{StaticResource SmallRadius}">

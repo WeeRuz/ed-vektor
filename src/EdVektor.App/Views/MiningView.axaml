@@ -604,6 +604,9 @@
              <TextBlock Grid.Column="11" Classes="th num" Text="Aboard is" ToolTip.Tip="What you carry sells for there, up to its demand" />
            </Grid>
            <ItemsControl ItemsSource="{Binding PriceRows}">
+             <ItemsControl.ItemsPanel>
+               <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+             </ItemsControl.ItemsPanel>
              <ItemsControl.ItemTemplate>
                <DataTemplate DataType="vm:PriceRowViewModel">
                  <Border Classes="zebra" Padding="8,0">

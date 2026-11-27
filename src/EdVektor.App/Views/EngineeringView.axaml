@@ -546,6 +546,9 @@
             </Border>
           </Grid>
           <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:EngineerCardRow">
                 <Border Classes="zebra" Padding="8,6" CornerRadius="{StaticResource SmallRadius}" ToolTip.Tip="{Binding Tip}">
