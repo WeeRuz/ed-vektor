@@ -39,7 +39,7 @@ public sealed class EngineeringService
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Engineering");
         var folder = _journal.Folder;
         Task.Run(() =>
         {
@@ -53,7 +53,7 @@ public sealed class EngineeringService
                 Data = data;
                 Tracker = tracker;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Engineering");
             });
         });
     }
@@ -61,7 +61,7 @@ public sealed class EngineeringService
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
         if (!IsReady) return;
-        if (JournalReplay.Live(entries, EngineeringTracker.Events, Tracker.Observe)) Changed?.Invoke();
+        if (JournalReplay.Live(entries, EngineeringTracker.Events, Tracker.Observe)) Perf.Raise(Changed, "Engineering");
         if (entries.Any(e => e.Event == "ShipLocker")) ReadLockerSoon();
     }
 
@@ -78,7 +78,7 @@ public sealed class EngineeringService
             Dispatcher.UIThread.Post(() =>
             {
                 using (doc)
-                    if (generation == _generation && Tracker.ApplyLocker(doc.RootElement, TimeOf(doc.RootElement))) Changed?.Invoke();
+                    if (generation == _generation && Tracker.ApplyLocker(doc.RootElement, TimeOf(doc.RootElement))) Perf.Raise(Changed, "Engineering");
             });
         });
     }

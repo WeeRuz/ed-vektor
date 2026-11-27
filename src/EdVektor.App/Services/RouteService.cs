@@ -30,7 +30,7 @@ public sealed class RouteService : IDisposable
         Lookup = lookup;
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
-        lookup.Changed += () => Dispatcher.UIThread.Post(() => LookupsChanged?.Invoke());
+        lookup.Changed += () => Dispatcher.UIThread.Post(() => Perf.Raise(LookupsChanged, "Route LookupsChanged"));
         if (SavedState.Load<PlannedRoute>(StateFile) is { Stops.Count: > 0 } saved) _tracker.Feed(saved);
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
     }
@@ -160,7 +160,7 @@ public sealed class RouteService : IDisposable
     private void Updated()
     {
         Lookup.Want([.. Remaining.Take(Lookahead)]);
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Route");
     }
 
     public void Dispose()

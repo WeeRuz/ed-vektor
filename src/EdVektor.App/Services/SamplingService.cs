@@ -42,17 +42,17 @@ public sealed class SamplingService : IDisposable
         JournalReplay.History([.. entries.Skip(start)], SampleTracker.Events, (n, t, e) => tracker.Observe(n, t, e));
         tracker.Restore(SavedState.Load<SampleInProgress>(StateFile));
         _tracker = tracker;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Sampling");
     }
 
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
         if (!JournalReplay.Live(entries, SampleTracker.Events, (n, t, e) => _tracker.Observe(n, t, e, _journal.Surface))) return;
         SavedState.Save(StateFile, _tracker.Current);
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Sampling");
     }
 
-    private void OnSurface() => Moved?.Invoke();
+    private void OnSurface() => Perf.Raise(Moved, "Sampling Moved");
 
     public void Dispose()
     {

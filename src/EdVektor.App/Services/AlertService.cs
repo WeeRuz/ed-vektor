@@ -154,7 +154,7 @@ public sealed class AlertService : ObservableObject
     public void CustomChanged()
     {
         _store.Save();
-        CustomListChanged?.Invoke();
+        Perf.Raise(CustomListChanged, "Alert CustomListChanged");
     }
 
     /// <summary>An own alert was made, changed or removed.</summary>

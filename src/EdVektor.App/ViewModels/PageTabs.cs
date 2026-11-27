@@ -1,3 +1,5 @@
+using EdVektor.App.Services;
+
 namespace EdVektor.App.ViewModels;
 
 /// <summary>A section with pages of its own (tabs inside the section). The main window draws the tabs.</summary>
@@ -16,7 +18,13 @@ public sealed class PageTabViewModel : ObservableObject
         Key = key;
         Title = title;
         Summary = summary;
-        SelectCommand = new RelayCommand(() => select(this));
+        SelectCommand = new RelayCommand(() =>
+        {
+            if (IsSelected) { select(this); return; }
+            var started = Perf.StartLoad();
+            using (Perf.Activity("Open tab " + title)) select(this);
+            if (IsSelected) Perf.FinishTabLoad(started, title);
+        });
     }
 
     /// <summary>Stable name, remembered between runs.</summary>

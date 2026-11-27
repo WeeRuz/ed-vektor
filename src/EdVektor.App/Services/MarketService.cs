@@ -94,7 +94,7 @@ public sealed class MarketService : IDisposable
     private void SavePins()
     {
         SavedState.Save(PinsFile, new SavedPins([.. _pins]));
-        PinsChanged?.Invoke();
+        Perf.Raise(PinsChanged, "Market PinsChanged");
     }
 
     private sealed record SavedAlerts(List<PriceAlert>? Rules, List<AlertHit>? Hits);
@@ -166,7 +166,7 @@ public sealed class MarketService : IDisposable
     private void OnBookMarket(StoredMarket m)
     {
         if (m.Source == PriceSource.Own || m.MarketId != Trade.DockedMarketId) return;
-        Dispatcher.UIThread.Post(() => Changed?.Invoke());
+        Dispatcher.UIThread.Post(() => Perf.Raise(Changed, "Market (price book)"));
     }
 
     /// <summary>The market you opened last.</summary>
@@ -178,7 +178,7 @@ public sealed class MarketService : IDisposable
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Market");
         var folder = _journal.Folder;
         Task.Run(() =>
         {
@@ -200,7 +200,7 @@ public sealed class MarketService : IDisposable
                 KeepOrigin();
                 _markets = merged;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Market");
             });
         });
     }
@@ -215,7 +215,7 @@ public sealed class MarketService : IDisposable
             Prices.PutStation(StationInfo.From(station, PriceSource.Own));
         if (entries.Any(e => e.Event == "Market")) ReadMarketSoon(entries.Last(e => e.Event == "Market").Timestamp);
         if (entries.Any(e => e.Event == "Cargo")) ReadCargoSoon();
-        if (changed) Changed?.Invoke();
+        if (changed) Perf.Raise(Changed, "Market");
     }
 
     /// <summary>The game writes Market.json around the Market event: read it in the background, and again shortly if it is older.</summary>
@@ -241,7 +241,7 @@ public sealed class MarketService : IDisposable
             {
                 if (generation != _generation) return;
                 _markets = Merge(_markets, market, out _);
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Market");
             });
         });
     }
@@ -258,7 +258,7 @@ public sealed class MarketService : IDisposable
             Dispatcher.UIThread.Post(() =>
             {
                 if (generation != _generation || !IsReady) return;
-                if (Trade.ApplyCargoFile(cargo.Items, cargo.Timestamp)) Changed?.Invoke();
+                if (Trade.ApplyCargoFile(cargo.Items, cargo.Timestamp)) Perf.Raise(Changed, "Market");
             });
         });
     }

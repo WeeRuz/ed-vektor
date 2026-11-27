@@ -17,6 +17,9 @@ public sealed class StatusBarViewModel : ObservableObject
         journal.PropertyChanged += OnJournalChanged;
     }
 
+    /// <summary>Page load time and freezes (bottom right of the bar).</summary>
+    public TimingViewModel Timing { get; } = new(PerfLog.Instance);
+
     public JournalService Journal { get; }
     public ApiActivity Api { get; }
     public ApiChannel Eddn => Api.Eddn;
