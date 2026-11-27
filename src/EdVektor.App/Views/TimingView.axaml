@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.TimingView"
+             x:DataType="vm:TimingViewModel">
+  <!-- How long the last page took to show, and freezes this session. A click copies a report. -->
+  <Button Classes="flat sbTiming" Click="OnCopy" ToolTip.Tip="{Binding ToolTip}">
+    <StackPanel Orientation="Horizontal" Spacing="7">
+      <TextBlock Classes="sbKey" Text="LOAD" />
+      <TextBlock Classes="sbValue dim" Text="{Binding PageText}" IsVisible="{Binding HasLoad}" />
+      <TextBlock Classes="sbValue" Classes.warn="{Binding IsSlow}" Text="{Binding LoadText}" />
+      <TextBlock Classes="sbKey warn" Text="{Binding StallText}" IsVisible="{Binding HasStalls}" Margin="4,0,0,0" />
+    </StackPanel>
+  </Button>
+</UserControl>

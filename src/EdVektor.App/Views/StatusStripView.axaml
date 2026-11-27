@@ -36,6 +36,8 @@
 
       <!-- Outside services: an out and an in light each -->
       <StackPanel Grid.Column="2" Orientation="Horizontal">
+        <v:TimingView DataContext="{Binding Timing}" />
+        <Rectangle Classes="sbRule" />
         <ItemsControl ItemsSource="{Binding Services}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>

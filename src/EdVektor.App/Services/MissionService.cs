@@ -43,7 +43,7 @@ public sealed class MissionService
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Mission");
         Task.Run(() =>
         {
             var tracker = new MissionTracker();
@@ -54,7 +54,7 @@ public sealed class MissionService
                 if (generation != _generation) return;
                 Tracker = tracker;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Mission");
                 CheckExpiry();
             });
         });
@@ -66,7 +66,7 @@ public sealed class MissionService
         if (!JournalReplay.Live(entries, MissionTracker.Events, Tracker.Observe)) return;
         if (_alerts is not null)
             foreach (var a in _missionAlerts.From(Tracker.TakeNotices(), _alerts.Settings.Wants, DateTimeOffset.Now)) _alerts.Fire(a);
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Mission");
     }
 
     private void CheckExpiry()

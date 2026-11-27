@@ -43,7 +43,7 @@ public sealed class FleetCarrierService
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "FleetCarrier");
         Task.Run(() =>
         {
             var tracker = new CarrierTracker();
@@ -56,7 +56,7 @@ public sealed class FleetCarrierService
                 Tracker = tracker;
                 IsReady = true;
                 if (_alerts is not null) _carrierAlerts.Check(Carriers(), _alerts.Settings.Wants, DateTimeOffset.UtcNow, quiet: true);
-                Changed?.Invoke();
+                Perf.Raise(Changed, "FleetCarrier");
                 Run();
             });
         });
@@ -68,7 +68,7 @@ public sealed class FleetCarrierService
         if (!JournalReplay.Live(entries, CarrierTracker.Events, Tracker.Observe)) return;
         Tracker.TakeNotices();
         Alert();
-        Changed?.Invoke();
+        Perf.Raise(Changed, "FleetCarrier");
         Run();
     }
 
@@ -78,8 +78,8 @@ public sealed class FleetCarrierService
         var before = Tracker.Personal?.Jumps.Count + Tracker.Squadron?.Jumps.Count;
         Tracker.Tick(now);
         Alert();
-        if (Tracker.Personal?.Jumps.Count + Tracker.Squadron?.Jumps.Count != before) Changed?.Invoke();
-        else Ticked?.Invoke();
+        if (Tracker.Personal?.Jumps.Count + Tracker.Squadron?.Jumps.Count != before) Perf.Raise(Changed, "FleetCarrier");
+        else Perf.Raise(Ticked, "FleetCarrier Ticked");
         Run();
     }
 

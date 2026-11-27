@@ -47,6 +47,8 @@
         </Grid>
       </StackPanel>
 
+      <v:TimingView Grid.Row="3" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="6,0,0,6" DataContext="{Binding Timing}" />
+
       <StackPanel Grid.Row="4" Classes="scBlock last">
         <TextBlock Classes="scLabel" Text="UPLINKS" />
         <ItemsControl ItemsSource="{Binding Services}" Margin="0,4,0,0">
