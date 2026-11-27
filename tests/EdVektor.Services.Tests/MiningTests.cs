@@ -15,7 +15,8 @@ public class MiningTests
         var q = SpanshHotspots.Query("Painite", " Hip 21991 ", 2);
         var f = q["filters"]!["ring_signals"]![0]!;
         Assert.Equal("Painite", (string)f["name"]!);
-        Assert.Equal(2, (int)f["value"]![0]!);
+        Assert.Equal(2, (int)f["count"]![0]!);
+        Assert.Null(f["value"]);
         Assert.Equal("<=>", (string)f["comparison"]!);
         Assert.Equal("asc", (string)q["sort"]![0]!["distance"]!["direction"]!);
         Assert.Equal("Hip 21991", (string)q["reference_system"]!);
