@@ -367,6 +367,147 @@
       </ui:CardColumns>
     </ScrollViewer>
 
+    <!-- ===== Accolades: the gold accolade toast ===== -->
+    <ScrollViewer IsVisible="{Binding IsAccoladesTab}">
+      <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0" DataContext="{Binding Accolades}" x:DataType="vm:AccoladeToastSettingsViewModel">
+
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ui:Glyph Data="{StaticResource Icon.Accolades}" Foreground="{StaticResource GoldBrush}" />
+              <TextBlock Grid.Column="1" Classes="headline" Margin="10,0" VerticalAlignment="Center" Text="Accolade toasts" />
+              <ToggleButton Grid.Column="2" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Toast.Enabled}" ToolTip.Tip="Accolade toasts on or off" />
+            </Grid>
+            <TextBlock Classes="dim" TextWrapping="Wrap"
+                       Text="A reward when you beat a record, make a rare find or reach a milestone (Accolades › Personal Records): a gold toast with a star, in its own strip that you place apart from the alert toasts, with a chime and the voice." />
+
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+              <StackPanel>
+                <TextBlock Text="Records beaten" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="&#x201C;New record. Largest icy body, 21,480 km.&#x201D;" />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Records}" />
+            </Grid>
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Rare finds" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="&#x201C;Rare find. Earth-like world at a neutron star.&#x201D;" />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Finds}" />
+            </Grid>
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Milestones" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="&#x201C;Milestone reached. 1,000 jumps.&#x201D;" />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Milestones}" />
+            </Grid>
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Chime" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="Two rising notes for a record or a milestone, a little fanfare for a rare find or a tier III and up." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Sound}" />
+            </Grid>
+            <Grid ColumnDefinitions="110,*,70" IsVisible="{Binding Sound}">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Chime volume" />
+              <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Volume}" SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding VolumeText}" />
+            </Grid>
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Voice" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="Says what you earned, with the voice from the Voice tab." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Voice}" />
+            </Grid>
+
+            <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+
+            <Grid ColumnDefinitions="110,*,70">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Shown for" />
+              <Slider Grid.Column="1" Minimum="{Binding MinSeconds}" Maximum="{Binding MaxSeconds}" Value="{Binding Seconds}"
+                      SmallChange="1" LargeChange="2" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SecondsText}" />
+            </Grid>
+            <Grid ColumnDefinitions="110,*,70">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="At once" />
+              <Slider Grid.Column="1" Minimum="{Binding MinShown}" Maximum="{Binding MaxShownLimit}" Value="{Binding MaxShown}"
+                      SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding MaxShownText}" />
+            </Grid>
+            <Grid ColumnDefinitions="110,*,70">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Size" />
+              <Slider Grid.Column="1" Minimum="{Binding Toast.MinScale}" Maximum="{Binding Toast.MaxScale}" Value="{Binding Toast.Scale}"
+                      SmallChange="0.05" LargeChange="0.25" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding Toast.ScaleText}" />
+            </Grid>
+            <Grid ColumnDefinitions="110,*,70">
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Opacity" />
+              <Slider Grid.Column="1" Minimum="{Binding Toast.MinOpacity}" Maximum="1" Value="{Binding Toast.Opacity}"
+                      SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding Toast.OpacityText}" />
+            </Grid>
+
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+              <StackPanel>
+                <TextBlock Text="Place" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding EdgeText}" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                           Text="Its own place, apart from the alert toasts. Move gives the strip a frame with example accolades; drag it anywhere and it stays against the nearest edge of the screen. The wheel makes it bigger or smaller." />
+              </StackPanel>
+              <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center" Command="{Binding MoveCommand}" Content="{Binding MoveButtonText}" />
+            </Grid>
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Show without the game in front" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="Off: accolades follow the overlays and only show with Elite Dangerous in front." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding ShowWithoutGame}" />
+            </Grid>
+
+            <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Classes="flat" Command="{Binding TestRecordCommand}" Content="Try a record" ToolTip.Tip="An example accolade over the screen, with its chime and voice" />
+              <Button Classes="flat" Command="{Binding TestFindCommand}" Content="Try a rare find" />
+              <Button Classes="flat" Command="{Binding TestMilestoneCommand}" Content="Try a milestone" />
+              <Button Classes="flat" Command="{Binding Toast.ResetPlaceCommand}" Content="Reset position" ToolTip.Tip="Back to the middle of the top edge" />
+            </WrapPanel>
+
+            <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+            <TextBlock Classes="caption faint" Text="LAYOUT" />
+            <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Toast.LayoutText}" />
+            <TextBlock Classes="caption" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" IsVisible="{Binding Toast.HasError}" Text="{Binding Toast.ErrorText}" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Classes="flat" Command="{Binding Toast.EditLayoutCommand}" Content="Edit layout"
+                      ToolTip.Tip="Opens the accolade toasts' layout file (.axaml) in your editor; save it and they change at once" />
+              <Button Classes="flat" Command="{Binding Toast.UseBuiltInCommand}" Content="Back to built-in" IsVisible="{Binding Toast.IsCustom}" />
+              <Button Classes="flat" Command="{Binding Toast.OpenFolderCommand}" Content="Open folder" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ui:Glyph Data="{StaticResource Icon.Accolades}" Foreground="{StaticResource GoldBrush}" />
+              <TextBlock Classes="headline" VerticalAlignment="Center" Text="Preview" />
+            </StackPanel>
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="The accolade strip with example toasts, from the same layout as in the game." />
+            <Border Background="#05070A" Padding="24" Margin="0,4,0,0" ClipToBounds="True">
+              <LayoutTransformControl HorizontalAlignment="Left">
+                <LayoutTransformControl.LayoutTransform>
+                  <ScaleTransform ScaleX="{Binding Toast.Scale}" ScaleY="{Binding Toast.Scale}" />
+                </LayoutTransformControl.LayoutTransform>
+                <ContentControl Content="{Binding Preview}" Opacity="{Binding Toast.Opacity}" />
+              </LayoutTransformControl>
+            </Border>
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+    </ScrollViewer>
+
     <!-- ===== Voice ===== -->
     <Panel IsVisible="{Binding IsVoiceTab}">
       <views:VoiceSettingsView DataContext="{Binding Voice}" />

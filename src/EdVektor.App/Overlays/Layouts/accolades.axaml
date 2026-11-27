@@ -1,0 +1,128 @@
+<!--
+  ED Vektor overlay: Accolade toasts.
+
+  This file is read while the app runs. Save it and the accolade toasts (and the preview on System › Alerts ›
+  Accolades) change at once; if something is broken the last layout that worked stays and the error is shown there.
+  The accolade toast is a reward: gold, a thick frame and a star beside the text. It moves like the alert toasts
+  (ui:ToastStack): a new one slides in from the strip's edge, the older glide aside, and one whose time is up glides
+  away. Keep the root's Width and Height bound so the window never resizes while toasts move.
+
+  What you can bind to:
+    AreaWidth, AreaHeight                   the strip's size
+    Edge                                    Right, Left, Top or Bottom: the screen edge the strip is against
+    Toasts (list), each with:
+      Caption                               "NEW RECORD", "RARE FIND", "MILESTONE · TIER II"
+      Title                                 "Largest icy body", "A moon of a moon", "1,000 jumps"
+      Detail, HasDetail                     "Synuefe AB-C d1-2 A 3"
+      Value, HasValue                       "21,480 km"
+      Was, HasWas                           "was 19,912 km"
+      PointsText                            "+50": what it adds to your accolade score
+      IsRecord, IsFind, IsMilestone         its kind
+      Opacity                               1, then 0 as it glides away
+-->
+<Panel xmlns="https://github.com/avaloniaui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+       xmlns:ui="using:EdVektor.App.Controls"
+       x:CompileBindings="False"
+       Width="{Binding AreaWidth}"
+       Height="{Binding AreaHeight}"
+       ClipToBounds="True"
+       Background="Transparent">
+
+  <Panel.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.6" />
+      <Setter Property="Foreground" Value="{DynamicResource GoldBrush}" />
+    </Style>
+    <!-- The reward: warm dark glass in a thick gold frame, a thin bright line inside it. -->
+    <Style Selector="Border.accolade">
+      <Setter Property="BorderBrush" Value="{DynamicResource GoldBrush}" />
+      <Setter Property="BorderThickness" Value="3" />
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#F2211A08" />
+          <GradientStop Offset="0.55" Color="#EE120F07" />
+          <GradientStop Offset="1" Color="#EC0A0906" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="Border.inner">
+      <Setter Property="BorderBrush" Value="#59FFE7A0" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="12,10,14,11" />
+    </Style>
+    <Style Selector="Path.star">
+      <Setter Property="Fill" Value="{DynamicResource GoldBrush}" />
+      <Setter Property="Stroke" Value="#FFF4D98A" />
+      <Setter Property="StrokeThickness" Value="0.8" />
+      <Setter Property="Stretch" Value="Uniform" />
+    </Style>
+    <Style Selector="Path.glow">
+      <Setter Property="Fill" Value="#80E8C55A" />
+      <Setter Property="Stretch" Value="Uniform" />
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Foreground" Value="{DynamicResource GoldBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="TextBlock.points">
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="#FFF4D98A" />
+    </Style>
+  </Panel.Styles>
+
+  <ItemsControl ItemsSource="{Binding Toasts}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <ui:ToastStack Spacing="10" Edge="{Binding Edge}" />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate>
+        <Border Classes="accolade" Opacity="{Binding Opacity}">
+          <Border.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Opacity" Duration="0:0:0.6" />
+            </Transitions>
+          </Border.Transitions>
+          <Border Classes="inner">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <!-- The star, with a soft glow behind it. -->
+              <Panel Width="44" Height="44" VerticalAlignment="Center" Margin="0,0,12,0">
+                <Path Classes="glow" Width="44" Height="44"
+                      Data="M12.00,1.60 L14.70,8.88 L22.46,9.20 L16.37,14.02 L18.47,21.50 L12.00,17.20 L5.53,21.50 L7.63,14.02 L1.54,9.20 L9.30,8.88 Z">
+                  <Path.Effect>
+                    <BlurEffect Radius="10" />
+                  </Path.Effect>
+                </Path>
+                <Path Classes="star" Width="36" Height="36"
+                      Data="M12.00,1.60 L14.70,8.88 L22.46,9.20 L16.37,14.02 L18.47,21.50 L12.00,17.20 L5.53,21.50 L7.63,14.02 L1.54,9.20 L9.30,8.88 Z" />
+              </Panel>
+              <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Classes="caption" Text="{Binding Caption}" />
+                <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                           TextTrimming="CharacterEllipsis" Text="{Binding Title}" />
+                <TextBlock Foreground="{DynamicResource DimBrush}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" Text="{Binding Detail}" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="2" Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock Classes="points" HorizontalAlignment="Right" Text="{Binding PointsText}" />
+                <TextBlock Classes="value" IsVisible="{Binding HasValue}" Text="{Binding Value}" />
+                <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource FaintBrush}" IsVisible="{Binding HasWas}" Text="{Binding Was}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</Panel>

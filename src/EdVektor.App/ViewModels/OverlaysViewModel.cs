@@ -31,7 +31,7 @@ public sealed class OverlaysViewModel : ObservableObject, IPageTabs
         _tab.IsSelected = true;
         Context = new OverlayContextViewModel(manager);
         // The toasts have their own page (System › Alerts › Toasts).
-        Items = [.. manager.Entries.Where(e => e.Definition.Key != ToastOverlay.Key).Select(e => new OverlayItemViewModel(e, manager))];
+        Items = [.. manager.Entries.Where(e => e.Definition.Key is not (ToastOverlay.Key or AccoladeToastOverlay.Key)).Select(e => new OverlayItemViewModel(e, manager))];
         List = new OverlayListViewModel(manager);
         manager.ListChanged += () =>
         {

@@ -593,6 +593,9 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         {
             var w = e.Window is { } win ? (int)Math.Ceiling(win.Bounds.Width * win.RenderScaling) : 0;
             var b = screen.Bounds;
+            // Y 0: against the top edge, centred on X (the accolade toasts); otherwise against the right edge.
+            if (e.Definition.DefaultPlace.Y <= 0)
+                return new PixelPoint(b.X + (int)(b.Width * e.Definition.DefaultPlace.X) - w / 2, b.Y);
             return new PixelPoint(b.Right - w, a.Y + (int)(a.Height * e.Definition.DefaultPlace.Y));
         }
         return new PixelPoint(a.X + (int)(a.Width * e.Definition.DefaultPlace.X), a.Y + (int)(a.Height * e.Definition.DefaultPlace.Y));
