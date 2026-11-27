@@ -125,8 +125,12 @@ public static class Perf
     /// finished, so only the page you land on counts.
     /// </summary>
     /// <param name="logAs">Name in the log, when not the page itself (the start of the app).</param>
+    /// <summary>While pages are preloaded behind the loading cover: tab switches are not page loads.</summary>
+    public static bool Quiet { get; set; }
+
     public static void FinishLoad(long started, string page, string? logAs = null)
     {
+        if (Quiet) return;
         _page = page;
         var generation = ++_loadGeneration;
         var first = logAs is not null || Opened.Add(page);
