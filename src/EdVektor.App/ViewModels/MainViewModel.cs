@@ -120,6 +120,7 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.Fleet));
         PageFor(Item(SectionId.Carrier));
         PageFor(Item(SectionId.Bgs));
+        PageFor(Item(SectionId.AccoladesOverview));
         PageFor(Item(SectionId.PersonalRecords));
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
@@ -481,6 +482,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
                 SectionId.Missions => new MissionsViewModel(Missions, _settings),
+                SectionId.AccoladesOverview => new AccoladesOverviewViewModel(Accolades),
                 SectionId.PersonalRecords => new PersonalRecordsViewModel(Accolades, _settings),
                 SectionId.Colonisation => new ColonisationViewModel(Colonisation, Market, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Mining => new MiningViewModel(Mining, _settings, Market, Connections),
