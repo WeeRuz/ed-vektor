@@ -48,9 +48,19 @@ public sealed record AlertKind(string Key, string Group, string Title, string Ex
     public static readonly AlertKind RouteUnknown = new("route_unknown", "Navigation", "Next system not on EDSM or Spansh",
         "\"Next system is unknown to EDSM and Spansh.\"", false, false);
 
+    public static readonly AlertKind MissionDone = new("mission_done", "Missions", "Mission ready to hand in",
+        "\"Mission complete. Hand it in at Jameson Memorial.\"", true, true);
+
+    public static readonly AlertKind MassacreDone = new("massacre_done", "Missions", "Massacre kills done",
+        "\"Massacre stack complete. All 60 kills against the Pirates done.\"", true, true);
+
+    public static readonly AlertKind MissionExpiring = new("mission_expiring", "Missions", "Mission expires within an hour",
+        "\"Mission expires in 45 minutes. Deliver 20 units of Gold.\"", true, false);
+
     /// <summary>Every kind, in the order System › Alerts lists them.</summary>
     public static readonly IReadOnlyList<AlertKind> All =
-        [ValuableBody, BioSignals, SpeciesAnalysed, AllBodiesFound, NotScoopable, SpecialStar, RouteUnknown];
+        [ValuableBody, BioSignals, SpeciesAnalysed, AllBodiesFound, NotScoopable, SpecialStar, RouteUnknown,
+         MissionDone, MassacreDone, MissionExpiring];
 
     /// <summary>A kind by its key; null when there is no such kind.</summary>
     public static AlertKind? Find(string key) => All.FirstOrDefault(k => k.Key == key);
