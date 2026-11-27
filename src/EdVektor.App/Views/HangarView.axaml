@@ -1,0 +1,295 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.HangarView"
+             x:DataType="vm:HangarViewModel">
+  <!-- Commander › Hangar. Tabs: Ships (list on the left, the picked ship's build on the right) and Stored modules. -->
+  <UserControl.Styles>
+    <Style Selector="Border.badge">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.badge TextBlock">
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+      <Setter Property="LetterSpacing" Value="1" />
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.badge.good"><Setter Property="Background" Value="#1A5BE39A" /></Style>
+    <Style Selector="Border.badge.good TextBlock"><Setter Property="Foreground" Value="{StaticResource GoodBrush}" /></Style>
+    <Style Selector="Border.badge.bad"><Setter Property="Background" Value="#1AFF5A6A" /></Style>
+    <Style Selector="Border.badge.bad TextBlock"><Setter Property="Foreground" Value="{StaticResource BadBrush}" /></Style>
+    <Style Selector="Border.badge.warn"><Setter Property="Background" Value="#1AF2C14E" /></Style>
+    <Style Selector="Border.badge.warn TextBlock"><Setter Property="Foreground" Value="{StaticResource WarnBrush}" /></Style>
+    <!-- Engineering chips on a module -->
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="Margin" Value="0,2,6,0" />
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.chip.exp"><Setter Property="Background" Value="#1AF2C14E" /></Style>
+    <Style Selector="Border.chip.exp TextBlock"><Setter Property="Foreground" Value="{StaticResource GoldBrush}" /></Style>
+    <Style Selector="TextBlock.good"><Setter Property="Foreground" Value="{StaticResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.bad"><Setter Property="Foreground" Value="{StaticResource BadBrush}" /></Style>
+    <Style Selector="TextBlock.warn"><Setter Property="Foreground" Value="{StaticResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.off"><Setter Property="Foreground" Value="{StaticResource FaintBrush}" /></Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Border.zebra:nth-child(2n)">
+      <Setter Property="Background" Value="{StaticResource ZebraBrush}" />
+    </Style>
+    <Style Selector="Border.zebra:pointerover">
+      <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <!-- Ship tiles -->
+    <Style Selector="Button.shipTile">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+      <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+    </Style>
+    <Style Selector="Button.shipTile.selected">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Button.engToggle">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal for your ships…" />
+    </StackPanel>
+
+    <!-- ==================================== Ships ==================================== -->
+    <Panel IsVisible="{Binding IsShipsTab}">
+      <Border Classes="card" IsVisible="{Binding HasNoShips}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+          <Border Classes="iconTile" Width="84" Height="84" HorizontalAlignment="Center" Margin="0,0,0,12">
+            <ui:Glyph Data="{StaticResource Icon.Fleet}" Width="40" Height="40" Foreground="{StaticResource AccentBrush}" />
+          </Border>
+          <TextBlock Classes="title display" HorizontalAlignment="Center" Text="No ships yet" />
+          <TextBlock Classes="dim" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="440" TextWrapping="Wrap"
+                     Text="Your ships show here once the game has written a Loadout (when you board) or a shipyard list (when you open a shipyard)." />
+        </StackPanel>
+      </Border>
+
+      <ScrollViewer IsVisible="{Binding HasShips}">
+        <Grid ColumnDefinitions="340,16,*" MaxWidth="1760" Margin="0,0,16,16" HorizontalAlignment="Stretch">
+          <!-- ========== Left: the ships ========== -->
+          <Border Classes="card" VerticalAlignment="Stretch">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="headline gold" Text="{Binding FleetText}" />
+              <ItemsControl ItemsSource="{Binding Ships}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:ShipTileViewModel">
+                    <Button Classes="flat shipTile" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                      <StackPanel Spacing="3">
+                        <WrapPanel>
+                          <TextBlock Classes="title" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center" Text="{Binding Title}" />
+                          <Border Classes="badge good" IsVisible="{Binding IsCurrent}"><TextBlock Text="ACTIVE" /></Border>
+                          <Border Classes="badge warn" IsVisible="{Binding IsInTransit}"><TextBlock Text="IN TRANSIT" /></Border>
+                          <Border Classes="badge bad" IsVisible="{Binding IsHot}"><TextBlock Text="HOT" /></Border>
+                        </WrapPanel>
+                        <TextBlock Classes="dim" IsVisible="{Binding HasTypeText}" Text="{Binding TypeText}" />
+                        <WrapPanel Margin="0,2,0,0">
+                          <TextBlock Classes="accent" FontFamily="{StaticResource MonoFont}" Margin="0,0,12,0" IsVisible="{Binding HasJump}" Text="{Binding JumpText}" />
+                          <TextBlock Classes="gold" FontFamily="{StaticResource MonoFont}" Margin="0,0,12,0" Text="{Binding ValueText}" />
+                          <TextBlock Classes="dim" IsVisible="{Binding HasEngineered}" Text="{Binding EngineeredText}" />
+                        </WrapPanel>
+                        <WrapPanel>
+                          <TextBlock Classes="caption faint" Margin="0,0,6,0" Text="{Binding PlaceText}" TextWrapping="Wrap" />
+                          <TextBlock Classes="caption dim" ui:Copy.OnClick="True" IsVisible="{Binding HasSystem}" Text="{Binding System}" />
+                        </WrapPanel>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- ========== Right: the picked ship ========== -->
+          <DockPanel Grid.Column="2" DataContext="{Binding Selected}" x:DataType="vm:ShipDetailViewModel" LastChildFill="True">
+            <Border Classes="card" DockPanel.Dock="Top" Margin="0,0,0,16">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <WrapPanel>
+                      <TextBlock Classes="largeTitle display" Margin="0,0,10,0" VerticalAlignment="Center" Text="{Binding Title}" />
+                      <Border Classes="badge good" IsVisible="{Binding IsCurrent}"><TextBlock Text="ACTIVE" /></Border>
+                      <Border Classes="badge bad" IsVisible="{Binding IsHot}"><TextBlock Text="HOT" /></Border>
+                    </WrapPanel>
+                    <TextBlock Classes="dim" IsVisible="{Binding HasSubtitle}" Text="{Binding Subtitle}" />
+                    <WrapPanel>
+                      <TextBlock Classes="dim" Margin="0,0,6,0" Text="{Binding PlaceText}" />
+                      <TextBlock Classes="dim" Margin="0,0,6,0" IsVisible="{Binding HasSystem}" Text="·" />
+                      <TextBlock Classes="accent" ui:Copy.OnClick="True" IsVisible="{Binding HasSystem}" Text="{Binding System}" />
+                    </WrapPanel>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top" IsVisible="{Binding HasLoadout}">
+                    <Button Classes="flat outline" Click="OnCopyJson" ToolTip.Tip="Copy the whole build (the journal's Loadout) to paste into other tools">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ui:Glyph Data="{StaticResource Icon.Copy}" Width="13" Height="13" Foreground="{StaticResource DimBrush}" />
+                        <TextBlock Text="Copy JSON" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="flat outline" Click="OnOpenEdsy" Content="EDSY" ToolTip.Tip="Open this exact build in EDSY (edsy.org) in your browser" />
+                    <Button Classes="flat outline" Click="OnOpenCoriolis" Content="Coriolis" ToolTip.Tip="Open this exact build in Coriolis (coriolis.io) in your browser" />
+                  </StackPanel>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Stats}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:ShipStat">
+                      <Border Classes="stat">
+                        <StackPanel>
+                          <TextBlock Classes="statValue" Classes.warn="{Binding IsWarn}" Classes.gold="{Binding IsGold}" Text="{Binding Value}" />
+                          <TextBlock Classes="statKey" Text="{Binding KeyText}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasTransfer}" Text="{Binding TransferText}" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" VerticalAlignment="Stretch">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="headline" Text="Modules" />
+                <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoModules}" Text="{Binding NoModulesText}" />
+                <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasModules}"
+                           Text="Click an engineered module to see what the engineering changed. Modules switched off are drawn faint." />
+                <ItemsControl ItemsSource="{Binding ModuleGroups}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:ModuleGroupViewModel">
+                      <StackPanel Margin="0,4,0,8">
+                        <Grid ColumnDefinitions="170,*,60,90" Margin="6,0,6,4">
+                          <TextBlock Classes="th" Text="{Binding Title}" />
+                          <TextBlock Grid.Column="2" Classes="th" HorizontalAlignment="Right" Text="Health" />
+                          <TextBlock Grid.Column="3" Classes="th" HorizontalAlignment="Right" Text="Value" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:ModuleRowViewModel">
+                              <Border Classes="zebra" Padding="6,4" CornerRadius="{StaticResource SmallRadius}" ToolTip.Tip="{Binding Tip}">
+                                <StackPanel>
+                                  <Grid ColumnDefinitions="170,*,60,90">
+                                    <TextBlock Classes="cell dim" VerticalAlignment="Top" Margin="0,1,0,0" Text="{Binding Slot}" />
+                                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                      <TextBlock Classes="cell" HorizontalAlignment="Left" ui:Copy.OnClick="True" Classes.off="{Binding IsOff}" Text="{Binding Name}" />
+                                      <Button Classes="flat engToggle" IsVisible="{Binding HasEngineering}" Command="{Binding ToggleCommand}"
+                                              ToolTip.Tip="Show or hide what the engineering changed">
+                                        <WrapPanel>
+                                          <TextBlock Classes="accent" Width="14" Margin="0,2,0,0" Text="{Binding Chevron}" />
+                                          <Border Classes="chip"><TextBlock Text="{Binding Blueprint}" /></Border>
+                                          <Border Classes="chip exp" IsVisible="{Binding HasExperimental}"><TextBlock Text="{Binding Experimental}" /></Border>
+                                        </WrapPanel>
+                                      </Button>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Classes="num dim" VerticalAlignment="Top" Classes.warn="{Binding IsWorn}" Text="{Binding HealthText}" />
+                                    <TextBlock Grid.Column="3" Classes="num dim" VerticalAlignment="Top" Text="{Binding ValueText}" />
+                                  </Grid>
+                                  <StackPanel IsVisible="{Binding IsExpanded}" Margin="184,6,0,4" Spacing="2">
+                                    <TextBlock Classes="caption faint" Text="{Binding EngineerText}" />
+                                    <ItemsControl ItemsSource="{Binding Modifiers}">
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:ModifierRow">
+                                          <Grid ColumnDefinitions="200,190,70" HorizontalAlignment="Left">
+                                            <TextBlock Classes="dim" Text="{Binding Label}" />
+                                            <TextBlock Grid.Column="1" FontFamily="{StaticResource MonoFont}" Text="{Binding Value}" />
+                                            <TextBlock Grid.Column="2" Classes="num" Classes.good="{Binding IsGood}" Classes.bad="{Binding IsBad}" Text="{Binding Change}" />
+                                          </Grid>
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                  </StackPanel>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DockPanel>
+        </Grid>
+      </ScrollViewer>
+    </Panel>
+
+    <!-- ==================================== Stored modules ==================================== -->
+    <ScrollViewer IsVisible="{Binding IsModulesTab}">
+      <StackPanel IsVisible="{Binding IsReady}" MaxWidth="1760" Margin="0,0,16,16">
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="headline" Text="Stored modules" />
+              <TextBlock Grid.Column="1" Classes="gold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" Text="{Binding StoredText}" />
+            </Grid>
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding StoredNote}" />
+            <TextBlock Classes="dim" IsVisible="{Binding HasNoStored}" Text="No modules in storage." />
+            <ItemsControl ItemsSource="{Binding StoredGroups}" IsVisible="{Binding HasStored}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:StoredPlaceGroup">
+                  <StackPanel Margin="0,10,0,0" Spacing="2">
+                    <WrapPanel Margin="6,0,6,4">
+                      <TextBlock Classes="title" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center" ui:Copy.OnClick="True" Text="{Binding Title}" />
+                      <TextBlock Classes="accent" Margin="0,0,10,0" VerticalAlignment="Center" ui:Copy.OnClick="True" IsVisible="{Binding HasSystem}" Text="{Binding System}" />
+                      <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding Detail}" />
+                    </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:StoredModuleRow">
+                          <Border Classes="zebra" Padding="6,4" CornerRadius="{StaticResource SmallRadius}">
+                            <Grid ColumnDefinitions="*,Auto,Auto,110">
+                              <TextBlock Classes="cell" HorizontalAlignment="Left" ui:Copy.OnClick="True" Text="{Binding Name}" />
+                              <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <Border Classes="chip" IsVisible="{Binding HasBlueprint}"><TextBlock Text="{Binding Blueprint}" /></Border>
+                                <Border Classes="badge bad" IsVisible="{Binding IsHot}"><TextBlock Text="HOT" /></Border>
+                              </StackPanel>
+                              <TextBlock Grid.Column="2" Classes="caption warn" Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasStatus}" Text="{Binding StatusText}" />
+                              <TextBlock Grid.Column="3" Classes="num dim" Text="{Binding ValueText}" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>
