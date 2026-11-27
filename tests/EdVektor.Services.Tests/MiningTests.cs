@@ -23,6 +23,33 @@ public class MiningTests
     }
 
     [Fact]
+    public void Hotspot_search_goes_from_coordinates_when_known()
+    {
+        var q = SpanshHotspots.Query("Painite", "Unknown far system", 1, (-1234.5, 10, 31000.25));
+        Assert.Null(q["reference_system"]);
+        Assert.Equal(-1234.5, (double)q["reference_coords"]!["x"]!);
+        Assert.Equal(31000.25, (double)q["reference_coords"]!["z"]!);
+    }
+
+    [Fact]
+    public async Task Hotspot_search_reports_the_request_and_answer_word_for_word()
+    {
+        var http = new FakeHttp
+        {
+            Answer = _ => new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new StringContent("""{"error":"invalid request"}""") },
+        };
+        var reporter = new TestReporter();
+        var spansh = new SpanshPlotter(new HttpClient(http), reporter);
+        await Assert.ThrowsAsync<PlotException>(() => spansh.FindHotspotsAsync("Painite", "Sol", origin: (0, 0, 0)));
+        var x = reporter.LastExchange!.Value;
+        Assert.StartsWith("POST https://", x.Request);
+        Assert.Contains("ring_signals", x.Request);
+        Assert.Contains("reference_coords", x.Request);
+        Assert.Equal(400, x.Status);
+        Assert.Contains("invalid request", x.Answer);
+    }
+
+    [Fact]
     public void Hotspot_answers_are_read_in_each_shape_spansh_uses()
     {
         var bodies = new[]
