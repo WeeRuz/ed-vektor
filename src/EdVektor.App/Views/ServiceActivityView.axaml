@@ -4,6 +4,7 @@
              xmlns:svc="using:EdVektor.App.Services"
              x:Class="EdVektor.App.Views.ServiceActivityView"
              x:DataType="svc:ApiChannel">
+  <UserControl.Styles><StyleInclude Source="avares://EdVektor/Theme/StatusStyles.axaml" /></UserControl.Styles>
   <!-- A service's traffic this session, at the foot of its card in Connections. -->
   <StackPanel Spacing="10" IsVisible="{Binding HasActivity}">
     <Separator Background="{StaticResource SeparatorBrush}" />

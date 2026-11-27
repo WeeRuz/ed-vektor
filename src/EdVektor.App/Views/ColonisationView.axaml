@@ -6,6 +6,31 @@
              x:DataType="vm:ColonisationViewModel">
   <!-- Economy › Colonisation. Tabs: Constructions, Where to buy, Claims & deliveries. -->
   <UserControl.Styles>
+    <!-- Shared looks used only here and in a few other views (kept here so other pages do not carry them) -->
+    <!-- Large icon on an accent tile (empty pages) -->
+    <Style Selector="Border.iconTile">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+      <Setter Property="CornerRadius" Value="{StaticResource BigRadius}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style Selector="TextBlock.statValue">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statValue.good">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statValue.warn">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statKey">
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+      <Setter Property="FontSize" Value="9.5" />
+      <Setter Property="LetterSpacing" Value="1.4" />
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    </Style>
     <Style Selector="TextBlock.stat">
       <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
       <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
