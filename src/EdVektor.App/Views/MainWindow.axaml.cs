@@ -28,6 +28,17 @@ public partial class MainWindow : Window
         // (Ctrl+Tab would otherwise move keyboard focus).
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnMouseNavigate, RoutingStrategies.Tunnel);
+
+        // You touching the window: App Contextuals waits with switching pages until you stop.
+        AddHandler(KeyDownEvent, Touched, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, Touched, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerMovedEvent, Touched, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerWheelChangedEvent, Touched, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    private void Touched(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is { } vm) vm.LastInput = DateTime.UtcNow;
     }
 
     private MainViewModel? Vm => DataContext as MainViewModel;

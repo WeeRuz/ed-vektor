@@ -89,6 +89,8 @@ public sealed class MainViewModel : ObservableObject
             Alerts.Moving(Overlays.IsBeingMoved(Alerts.ToastEntry));
             Accolades.Moving(Overlays.IsBeingMoved(Accolades.Entry));
         };
+        // The game's view opens the page you chose for it (System › App Contextuals).
+        Contextuals = new AppContextualsService(settings, journal, CurrentPageRef, OpenPage, IsUsingApp);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
@@ -146,6 +148,38 @@ public sealed class MainViewModel : ObservableObject
     public ApiActivity Api { get; }
     public Connections Connections { get; }
     public StatusBarViewModel StatusBar { get; }
+
+    /// <summary>Pages opened by the game's view (System › App Contextuals).</summary>
+    public AppContextualsService Contextuals { get; }
+
+    /// <summary>When you last clicked, scrolled, typed or moved the mouse in the main window (set by the window).</summary>
+    public DateTime LastInput { get; set; } = DateTime.MinValue;
+
+    /// <summary>How long after your last touch of the window the app still counts as in use.</summary>
+    public static readonly TimeSpan InUseFor = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// You are using the app: its window touched lately (a scroll reaches it even when the game has the focus, so
+    /// whether it is the active window does not matter), the quick switcher open, or overlays being moved.
+    /// </summary>
+    public bool IsUsingApp() =>
+        IsSwitcherOpen || Overlays.IsEditing || DateTime.UtcNow - LastInput < InUseFor;
+
+    /// <summary>The open page: its section and, for a section with pages, the open one.</summary>
+    public EdVektor.Services.Contextuals.PageRef CurrentPageRef() =>
+        new(_current.Section.Id.ToString(), PageTabs.FirstOrDefault(t => t.IsSelected)?.Key);
+
+    /// <summary>Opens a section, and in it the page with this key (if it has it).</summary>
+    public void OpenPage(EdVektor.Services.Contextuals.PageRef page)
+    {
+        if (!Enum.TryParse<SectionId>(page.Section, out var id) || !Enum.IsDefined(id)) return;
+        Navigate(id);
+        if (page.Tab is { } key && PageTabs.FirstOrDefault(t => t.Key == key) is { IsSelected: false } tab) tab.SelectCommand.Execute(null);
+    }
+
+    /// <summary>A section's own pages (made now if the section is not yet), for the page pickers.</summary>
+    public IReadOnlyList<PageTabViewModel> TabsOf(SectionId id) =>
+        id == SectionId.Contextuals ? [] : (PageFor(Item(id)) as IPageTabs)?.Tabs ?? [];
 
     /// <summary>The in-game overlays (System › HUD overlays).</summary>
     public EdVektor.App.Overlays.OverlayManager Overlays { get; }
@@ -498,6 +532,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
                 SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays, AlertWatcher, Accolades),
                 SectionId.Overlays => new OverlaysViewModel(Overlays, _settings),
+                SectionId.Contextuals => new AppContextualsViewModel(Contextuals, TabsOf),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };

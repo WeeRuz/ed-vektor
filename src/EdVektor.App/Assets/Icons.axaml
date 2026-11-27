@@ -45,6 +45,7 @@
   <StreamGeometry x:Key="Icon.Pin">M8.5,3 L15.5,3 L14.5,4.5 L14.5,9.5 L17.5,13 L6.5,13 L9.5,9.5 L9.5,4.5 Z M12,13 L12,21</StreamGeometry>
   <StreamGeometry x:Key="Icon.Voice">M3.5,9.5 L7.5,9.5 L12.5,5 L12.5,19 L7.5,14.5 L3.5,14.5 Z M15.25,9.32 A3.5,3.5 0 0 1 15.25,14.68 M17.5,6.64 A7,7 0 0 1 17.5,17.36</StreamGeometry>
   <StreamGeometry x:Key="Icon.Storage">M3.5,7 H20.5 V17 H3.5 Z M3.5,12 L20.5,12 M14,14.5 L17.5,14.5 M6.5,14.5 L6.6,14.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Contextuals">M3.5,12 A3.5,3.5 0 1 0 10.5,12 A3.5,3.5 0 1 0 3.5,12 Z M7,6.5 L7,7.5 M7,16.5 L7,17.5 M1.5,12 L2.5,12 M11.5,12 L15,12 M13.2,10.2 L15,12 L13.2,13.8 M16,4.5 H21 V19.5 H16 Z M17.5,8 L19.5,8 M17.5,11 L19.5,11</StreamGeometry>
   <StreamGeometry x:Key="Icon.Stop">M6.5,6.5 H17.5 V17.5 H6.5 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Alerts">M6,16.5 L6,11 A6,6 0 0 1 18,11 L18,16.5 L19.5,18.5 L4.5,18.5 Z M10,21 L14,21 M12,3 L12,5</StreamGeometry>
   <StreamGeometry x:Key="Icon.MarketData">M5,6 A7,2.6 0 1 0 19,6 A7,2.6 0 1 0 5,6 M5,6 L5,18 A7,2.6 0 0 0 19,18 L19,6 M5,12 A7,2.6 0 0 0 19,12</StreamGeometry>
