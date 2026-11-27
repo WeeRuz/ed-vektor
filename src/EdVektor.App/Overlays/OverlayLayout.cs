@@ -22,6 +22,7 @@ public sealed class OverlayLayout : IDisposable
     private readonly List<FileSystemWatcher> _watchers = [];
     private string? _good;
     private bool _compiled;
+    private Control? _spare;
 
     public OverlayLayout(string fileName)
     {
@@ -70,6 +71,12 @@ public sealed class OverlayLayout : IDisposable
         try
         {
             if (_compiled) return (Control)AvaloniaXamlLoader.Load(CompiledUri);
+            // Your own layout was read (and built) once when it was loaded: the first overlay gets that copy.
+            if (_spare is { } spare)
+            {
+                _spare = null;
+                return spare;
+            }
             return AvaloniaRuntimeXamlLoader.Parse<Control>(_good, typeof(OverlayLayout).Assembly);
         }
         catch (Exception ex)
@@ -144,6 +151,7 @@ public sealed class OverlayLayout : IDisposable
         // The built-in layout unchanged since the build: use the compiled copy, nothing to check.
         if (!custom && SameText(text, ShippedText()))
         {
+            _spare = null;
             _good = text;
             _compiled = true;
             IsCustom = false;
@@ -155,7 +163,7 @@ public sealed class OverlayLayout : IDisposable
         try
         {
             // Parse once to check it; each overlay window and preview then builds its own copy.
-            _ = AvaloniaRuntimeXamlLoader.Parse<Control>(text, typeof(OverlayLayout).Assembly);
+            _spare = AvaloniaRuntimeXamlLoader.Parse<Control>(text, typeof(OverlayLayout).Assembly);
             _good = text;
             _compiled = false;
             IsCustom = custom;
@@ -169,7 +177,7 @@ public sealed class OverlayLayout : IDisposable
             if (_good is null && custom)
             {
                 // Your copy has never worked: show the built-in one meanwhile.
-                try { _good = ShippedText(); _compiled = true; } catch (Exception e) when (e is IOException or FileNotFoundException) { }
+                try { _good = ShippedText(); _compiled = true; _spare = null; } catch (Exception e) when (e is IOException or FileNotFoundException) { }
             }
         }
         Changed?.Invoke();
