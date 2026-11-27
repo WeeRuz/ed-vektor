@@ -1,0 +1,93 @@
+<!--
+  ED Vektor overlay: To-do.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, EliteOrangeBrush,
+  TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}) — the same data as Scanners › Exploration › To-do, in its order:
+    FssShort                                "HONK FIRST", "3 LEFT IN FSS", "FSS DONE"
+    SummaryText                             "4 bodies · about 38.2M CR left to earn"
+    Shown (list), HasNoShown, EmptyText     the first 8 tasks, or "Nothing left to do here"
+      Row.ShortName, Row.IsHighValue, DistanceText           "A 3", "1,204 ls"
+      IsMap, HasBio, BioText                MAP, "BIO 1/3"
+      WorthText, TravelText                 "12.4M CR", "~2 min"
+    MoreText, HasMore                       "+3 more"
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,10"
+        Background="#D90A0E13"
+        BorderBrush="#663DD9EB"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+
+    <!-- A high value body (Settings › High value bodies): its name and value in gold, as everywhere in the app -->
+    <Style Selector="TextBlock.todoName.high"><Setter Property="Foreground" Value="{DynamicResource GoldBrush}" /></Style>
+
+    <!-- MAP and BIO tags -->
+    <Style Selector="Border.todoTag">
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.todoTag TextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="9" />
+      <Setter Property="LetterSpacing" Value="1" />
+    </Style>
+    <Style Selector="Border.map"><Setter Property="BorderBrush" Value="{DynamicResource UnmappedBrush}" /></Style>
+    <Style Selector="Border.map TextBlock"><Setter Property="Foreground" Value="{DynamicResource UnmappedBrush}" /></Style>
+    <Style Selector="Border.bio"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="Border.bio TextBlock"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="TO-DO" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding FssShort}" />
+    </Grid>
+
+    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoShown}" />
+    <TextBlock Classes="dim" FontSize="11" Text="{Binding SummaryText}" IsVisible="{Binding HasTasks}" />
+
+    <!-- One body a line: name, what to do, what it is still worth, how far -->
+    <ItemsControl ItemsSource="{Binding Shown}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Grid ColumnDefinitions="54,Auto,*,Auto,52">
+            <TextBlock Classes="todoName" Classes.high="{Binding Row.IsHighValue}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Row.ShortName}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+              <Border Classes="todoTag map" IsVisible="{Binding IsMap}"><TextBlock Text="MAP" /></Border>
+              <Border Classes="todoTag bio" IsVisible="{Binding HasBio}"><TextBlock Text="{Binding BioText}" /></Border>
+            </StackPanel>
+            <TextBlock Grid.Column="3" Classes="mono todoName" Classes.high="{Binding Row.IsHighValue}" Margin="8,0,0,0" Text="{Binding WorthText}" />
+            <TextBlock Grid.Column="4" Classes="mono dim" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding TravelText}" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <TextBlock Classes="dim" FontSize="11" Text="{Binding MoreText}" IsVisible="{Binding HasMore}" />
+  </StackPanel>
+</Border>

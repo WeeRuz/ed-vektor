@@ -1,0 +1,82 @@
+<!--
+  ED Vektor overlay: Notable bodies.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, GoldBrush,
+  EliteOrangeBrush, TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}):
+    HasBodies / HasNoBodies, EmptyText      notable bodies here, or "Nothing notable in this system"
+    CountText                               "3", or "8 OF 12" when more than eight
+    Bodies (list)                           the last scanned first:
+      Name                                  "A 2 a"
+      ValueText                             "≈ 4.1M CR" (scan, mapping, exobiology); empty before the scan
+      ReasonText                            "Water world, Terraformable · first discovery"
+      IsFirstDiscovery, IsHighValue
+  Which bodies count is chosen in Settings › Notable bodies.
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,10"
+        Background="#D90A0E13"
+        BorderBrush="#663DD9EB"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+
+    <!-- A body: a thin bar on the left, gold when it is high value; the name gold when you discovered it. -->
+    <Style Selector="Border.notable">
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Padding" Value="8,1,0,1" />
+    </Style>
+    <Style Selector="Border.notable.high"><Setter Property="BorderBrush" Value="{DynamicResource GoldBrush}" /></Style>
+    <Style Selector="TextBlock.notableName.first"><Setter Property="Foreground" Value="{DynamicResource GoldBrush}" /></Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="NOTABLE BODIES" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding CountText}" IsVisible="{Binding HasBodies}" />
+    </Grid>
+
+    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoBodies}" />
+
+    <!-- One body a line: name and value, and why it is notable under -->
+    <ItemsControl ItemsSource="{Binding Bodies}" IsVisible="{Binding HasBodies}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="5" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Classes="notable" Classes.high="{Binding IsHighValue}">
+            <StackPanel Spacing="1">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="notableName" Classes.first="{Binding IsFirstDiscovery}" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                <TextBlock Grid.Column="1" Classes="mono" Margin="8,0,0,0" Text="{Binding ValueText}" />
+              </Grid>
+              <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding ReasonText}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</Border>

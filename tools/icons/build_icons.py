@@ -249,6 +249,11 @@ ICONS = {
     "Alerts": "M6,16.5 L6,11 A6,6 0 0 1 18,11 L18,16.5 L19.5,18.5 L4.5,18.5 Z M10,21 L14,21 M12,3 L12,5",
     # MarketData: a stack of stored prices (a database drum)
     "MarketData": "M5,6 A7,2.6 0 1 0 19,6 A7,2.6 0 1 0 5,6 M5,6 L5,18 A7,2.6 0 0 0 19,18 L19,6 M5,12 A7,2.6 0 0 0 19,12",
+    # Accolades: a five-pointed star (the Accolades menu group, the accolade toasts)
+    "Accolades": poly([polar(12, 12.8, 9.5 if i % 2 == 0 else 4, -90 + 36 * i) for i in range(10)]),
+    # Records: a trophy cup with handles on a stand (Accolades › Personal Records)
+    "Records": " ".join(["M7,4 H17 V9 A5,5 0 0 1 7,9 Z", arc(7, 7.5, 2.6, 90, 270), arc(17, 7.5, 2.6, -90, 90),
+                         line(12, 14, 12, 17.5), rect(8, 17.5, 8, 2.5)]),
 }
 
 

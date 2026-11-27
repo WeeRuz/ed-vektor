@@ -48,6 +48,12 @@ public partial class NavigationView : UserControl
             { await clipboard.SetTextAsync(row.Name); Controls.Copy.Flash(sender); }
     }
 
+    private async void CopyColonisationName(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ColonisationHopRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            { await clipboard.SetTextAsync(row.Name); Controls.Copy.Flash(sender); }
+    }
+
     /// <summary>Enter in the carrier's stop box adds the system.</summary>
     private void CarrierViaKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
     {

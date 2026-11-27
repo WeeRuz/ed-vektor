@@ -93,16 +93,22 @@ public sealed class JournalService : ObservableObject, IDisposable
             var history = reader.ReadNew(token);
             ApplyStatusFile(folder, tracker);
             var status = tracker.Snapshot;
+            var target = StatusFile.ReadTarget(folder);
+            var where = StatusFile.ReadSurface(folder);
+            var flags = GameModes.Read(folder);
             Post(token, () =>
             {
+                SetSurface(where);
                 FileCount = reader.FileCount;
                 // If the game was writing a moment ago, it is probably still running.
                 _lastEvent = history.Count > 0 ? history[^1].Event : null;
                 _lastLive = history.Count > 0 ? history[^1].Timestamp : default;
                 _entries.AddRange(history);
                 Commander = status;
+                SetTarget(target);
                 UpdateState(reader.FileCount);
-                HistoryLoaded?.Invoke(history);
+                SetMode(flags);
+                Perf.Raise(HistoryLoaded, history, "Journal history");
             });
 
             using var timer = new PeriodicTimer(PollInterval);
@@ -112,18 +118,24 @@ public sealed class JournalService : ObservableObject, IDisposable
                 var files = reader.FileCount;
                 ApplyStatusFile(folder, tracker);
                 var now = tracker.Snapshot;
+                var aim = StatusFile.ReadTarget(folder);
+                var surface = StatusFile.ReadSurface(folder);
+                var modeFlags = GameModes.Read(folder);
                 Post(token, () =>
                 {
                     FileCount = files;
                     Commander = now;
+                    SetTarget(aim);
+                    SetSurface(surface); // before the new lines: a sample's position is where you are now
                     if (fresh.Count > 0)
                     {
                         _lastLive = DateTimeOffset.UtcNow;
                         _lastEvent = fresh[^1].Event;
                         _entries.AddRange(fresh);
-                        LiveEntries?.Invoke(fresh);
+                        Perf.Raise(LiveEntries, fresh, "Journal " + string.Join(",", fresh.Select(e => e.Event).Distinct().Take(4)));
                     }
                     UpdateState(files);
+                    SetMode(modeFlags);
                 });
             }
         }
@@ -137,6 +149,52 @@ public sealed class JournalService : ObservableObject, IDisposable
             Console.Error.WriteLine($"Journal reading stopped: {ex}");
             Post(token, () => State = JournalState.NotFound);
         }
+    }
+
+    /// <summary>What you have targeted in the game, and the body you are near (Status.json, while the game runs).</summary>
+    public GameTarget Target { get; private set; } = GameTarget.None;
+
+    /// <summary>The target or the body you are near changed. On the UI thread.</summary>
+    public event Action? TargetChanged;
+
+    private void SetTarget(GameTarget? target)
+    {
+        // Unreadable now (the game was rewriting it): keep what it said last.
+        if (target is null || target == Target) return;
+        Target = target;
+        Perf.Raise(TargetChanged, "Journal TargetChanged");
+    }
+
+    /// <summary>
+    /// Where you are in the game (docked, supercruise, the galaxy map, the FSS…), from Status.json and the journal;
+    /// null while that is not known: the game is closed (Shutdown last) or has no Status.json.
+    /// </summary>
+    public GameMode? Mode { get; private set; }
+
+    /// <summary><see cref="Mode"/> changed. On the UI thread.</summary>
+    public event Action? ModeChanged;
+
+    private void SetMode(StatusFlags? flags)
+    {
+        // Unreadable now (the game was rewriting it): keep what it said last.
+        if (flags is null && _lastEvent != "Shutdown" && File.Exists(Path.Combine(Folder, "Status.json"))) return;
+        GameMode? mode = flags is null || _lastEvent == "Shutdown" ? null : GameModes.From(flags, Commander.InMainMenu);
+        if (mode == Mode) return;
+        Mode = mode;
+        Perf.Raise(ModeChanged, "Journal ModeChanged");
+    }
+
+    /// <summary>Where you are on a planet's surface (Status.json, while the game runs); null away from surfaces.</summary>
+    public SurfacePosition? Surface { get; private set; }
+
+    /// <summary>You moved, turned, or left or reached a surface.</summary>
+    public event Action? SurfaceChanged;
+
+    private void SetSurface(SurfacePosition? surface)
+    {
+        if (surface == Surface) return;
+        Surface = surface;
+        Perf.Raise(SurfaceChanged, "Journal SurfaceChanged");
     }
 
     /// <summary>Status.json holds the live credit balance while the game runs.</summary>

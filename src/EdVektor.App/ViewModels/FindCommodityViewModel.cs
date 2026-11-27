@@ -205,7 +205,7 @@ public sealed class FindCommodityViewModel : ObservableObject
             }
             catch (PlotException ex)
             {
-                done = $"Spansh did not answer ({ex.Message}). These are the prices the app has kept.";
+                done = ex.UnknownSystem ? PlotException.UnknownSystemText : $"Spansh did not answer ({ex.Message}). These are the prices the app has kept.";
                 problemNow = true;
             }
         }

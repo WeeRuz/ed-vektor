@@ -42,8 +42,13 @@ public sealed class TodoViewModel : ObservableObject
         SortDistanceCommand = new RelayCommand(() => Sort = TodoSort.Distance);
         SortValueCommand = new RelayCommand(() => Sort = TodoSort.Value);
         system.Changed += Rebuild;
+        // The page and the overlay keep the same order.
+        SortChanged += sort => Sort = sort;
         Rebuild();
     }
+
+    /// <summary>The order was changed somewhere (the page): every to-do list follows.</summary>
+    private static event Action<TodoSort>? SortChanged;
 
     private sealed record Saved(TodoSort Sort);
 
@@ -64,6 +69,7 @@ public sealed class TodoViewModel : ObservableObject
             OnPropertyChanged(nameof(IsValue));
             SavedState.Save(StateFile, new Saved(value));
             Rebuild();
+            SortChanged?.Invoke(value);
         }
     }
 
@@ -88,6 +94,25 @@ public sealed class TodoViewModel : ObservableObject
     public string SummaryText { get; private set; } = "";
 
     public string NothingTitle { get; private set; } = "";
+
+    // ---- For the To-do overlay ----
+
+    /// <summary>How many tasks the overlay lists; the rest are counted in <see cref="MoreText"/>.</summary>
+    public const int OverlayRows = 8;
+
+    /// <summary>"Honk first", "3 left in FSS", "FSS done".</summary>
+    public string FssShort { get; private set; } = "";
+
+    /// <summary>The first <see cref="OverlayRows"/> tasks.</summary>
+    public IReadOnlyList<TodoTask> Shown { get; private set; } = [];
+
+    /// <summary>"+3 more" when the list is longer than the overlay shows.</summary>
+    public string MoreText => Tasks.Count > OverlayRows ? $"+{Tasks.Count - OverlayRows} more" : "";
+    public bool HasMore => MoreText.Length > 0;
+
+    /// <summary>What the overlay says when there is no task.</summary>
+    public string EmptyText => !_system.IsReady ? "Reading the journal…" : _system.Current is null ? "No system yet" : NothingTitle;
+    public bool HasNoShown => Shown.Count == 0;
 
     private void Rebuild()
     {
@@ -118,7 +143,9 @@ public sealed class TodoViewModel : ObservableObject
             SummaryText = Tasks.Count == 0 ? ""
                 : $"{Tasks.Count} {(Tasks.Count == 1 ? "body" : "bodies")} · about {Format.CreditsShort(total)} left to earn";
             NothingTitle = left == 0 ? "Nothing left to do here" : "Nothing to map or sample yet";
+            FssShort = left switch { null => "HONK FIRST", 0 => "FSS DONE", var k => $"{k} LEFT IN FSS" };
         }
+        Shown = [.. Tasks.Take(OverlayRows)];
         OnPropertyChanged(string.Empty);
     }
 

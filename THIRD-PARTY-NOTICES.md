@@ -32,6 +32,27 @@ Required Notice: Copyright (c) 2026 bahuckel (https://bahuckel.com/projects/edex
 [FDevIDs](https://github.com/EDCD/FDevIDs): the game's own commodity ids, symbols, names and categories, collected by
 the community. The repository declares no licence; EDCD treats the data as free for all to use. Thanks to EDCD.
 
+## Ship and module names (FDevIDs)
+
+`src/EdVektor.Journal/Data/outfitting.csv` and `shipyard.csv` come unchanged from EDCD's
+[FDevIDs](https://github.com/EDCD/FDevIDs): the game's own module and ship ids, symbols, names, classes and ratings.
+Commander › Hangar uses them to name ships and modules. Same terms as the commodity names above.
+
+## Engineering data (EDEngineer, EDDiscovery, FDevIDs)
+
+Commander › Engineering reads its blueprints, experimental effects and engineers from
+`src/EdVektor.Journal/Engineering/engineering.json`, converted from:
+
+- **EDEngineer** ([msarilar/EDEngineer](https://github.com/msarilar/EDEngineer)) by Max: blueprint recipes and effects per
+  grade, the engineers per blueprint, experimental effects and their costs. MIT licence:
+  [licenses/EDEngineer-LICENSE.txt](licenses/EDEngineer-LICENSE.txt).
+- **EDDiscovery** ([EDDiscovery/EliteDangerousCore](https://github.com/EDDiscovery/EliteDangerousCore)) by the EDDiscovery
+  development team: the journal names of blueprints and effects, engineer locations and requirements, and the names and
+  grades of the Thargoid-war materials. Apache License 2.0: [licenses/EDDiscovery-LICENSE.txt](licenses/EDDiscovery-LICENSE.txt).
+  Changed by converting to JSON and merging with EDEngineer's data, with a few corrections checked against the game.
+- **FDevIDs** (EDCD): `src/EdVektor.Journal/Data/material.csv` and `microresources.csv` unchanged (material and on-foot good ids, grades, trader families and names), and
+  the engineers' ids and markets. Same terms as the commodity names above.
+
 ## Galaxy region map
 
 The galaxy region data inside `edexo-db.json` is from

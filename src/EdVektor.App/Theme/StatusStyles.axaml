@@ -1,0 +1,280 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:EdVektor.App.Controls">
+  <!-- Status bar (strip and column) and a service's activity panel. Included only in those views. -->
+
+  <!-- ===== Status bar ===== -->
+
+  <!-- Strip (bottom edge or under the top bar) -->
+  <Style Selector="Border.statusStrip">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Background" Value="{StaticResource SidebarBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="Padding" Value="6,0" />
+  </Style>
+  <Style Selector="UserControl.bottom Border.statusStrip">
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="UserControl.top Border.statusStrip">
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Background" Value="{StaticResource WindowBrush}" />
+  </Style>
+  <Style Selector="StackPanel.sbCell">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="7" />
+    <Setter Property="Margin" Value="10,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Rectangle.sbRule">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Fill" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.sbKey">
+    <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="LetterSpacing" Value="1.5" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.sbValue">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.sbValue.dim">
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="TextBlock.gold">
+    <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+  </Style>
+  <Style Selector="TextBlock.none">
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="TextBlock.off">
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="TextBlock.error">
+    <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+  </Style>
+  <Style Selector="TextBlock.accent">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="ui|Glyph.sb">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ui|Glyph.sb.on">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="ui|Glyph.sb.gold">
+    <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+  </Style>
+  <Style Selector="ui|Glyph.sb.control">
+    <Setter Property="Width" Value="11" />
+    <Setter Property="Height" Value="11" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <!-- Counts next to a service (up = accepted, down = received, struck circle = refused) -->
+  <Style Selector="StackPanel.count">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ui|Glyph.count">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="ui|Glyph.count.up">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="ui|Glyph.count.down">
+    <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+  </Style>
+  <Style Selector="ui|Glyph.count.refused">
+    <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+  </Style>
+  <Style Selector="TextBlock.count">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.count.refused">
+    <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+  </Style>
+
+  <Style Selector="ui|Glyph.count.warn">
+    <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+  </Style>
+
+  <!-- A service's activity panel in Connections -->
+  <Style Selector="TextBlock.actTitle">
+    <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="LetterSpacing" Value="1.5" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.stat">
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+    <Setter Property="Padding" Value="10,2,18,2" />
+    <Setter Property="Margin" Value="0,0,8,6" />
+    <Setter Property="MinWidth" Value="96" />
+  </Style>
+  <Style Selector="TextBlock.statValue">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.statValue.good">
+    <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+  </Style>
+  <Style Selector="TextBlock.statValue.warn">
+    <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+  </Style>
+  <Style Selector="TextBlock.statKey">
+    <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    <Setter Property="FontSize" Value="9.5" />
+    <Setter Property="LetterSpacing" Value="1.4" />
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="Border.problem">
+    <Setter Property="BorderBrush" Value="{StaticResource BadBrush}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="Padding" Value="10,4" />
+  </Style>
+  <Style Selector="Border.problem.recovered">
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="Opacity" Value="0.7" />
+  </Style>
+  <Style Selector="SelectableTextBlock.problemText">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.logTime">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.logLine">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.logLine.refused">
+    <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+  </Style>
+
+  <Style Selector="ui|ActivityLights">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="OutBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="InBrush" Value="{StaticResource GoodBrush}" />
+    <Setter Property="IdleBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="OffBrush" Value="{StaticResource CardHiBrush}" />
+    <Setter Property="ErrorBrush" Value="{StaticResource BadBrush}" />
+  </Style>
+  <Style Selector="Button.sbEddn">
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Button.sbEddn:pointerover ui|Glyph.control, Button.sbPause:pointerover ui|Glyph.control">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="Button.sbEddn.paused ui|Glyph.control">
+    <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+  </Style>
+
+  <Style Selector="Button.sbTiming">
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="TextBlock.sbValue.warn, TextBlock.sbKey.warn">
+    <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+  </Style>
+
+  <!-- Column along the right edge -->
+  <Style Selector="Border.statusColumn">
+    <Setter Property="Width" Value="236" />
+    <Setter Property="Background" Value="{StaticResource SidebarBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+  </Style>
+  <Style Selector="StackPanel.scBlock">
+    <Setter Property="Margin" Value="18,16,18,0" />
+    <Setter Property="Spacing" Value="3" />
+  </Style>
+  <Style Selector="StackPanel.scBlock.last">
+    <Setter Property="Margin" Value="18,0,18,16" />
+  </Style>
+  <Style Selector="TextBlock.scLabel">
+    <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="LetterSpacing" Value="{StaticResource GroupLetterSpacing}" />
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="TextBlock.scLabel.accent">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+  <Style Selector="TextBlock.scName">
+    <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="LetterSpacing" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.scSub">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="TextBlock.scSub.faint">
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="TextBlock.scBig">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="19" />
+    <Setter Property="Margin" Value="0,2,0,0" />
+  </Style>
+  <Style Selector="TextBlock.scRow">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.scRowValue">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.scEddn">
+    <Setter Property="Margin" Value="0,10,0,0" />
+    <Setter Property="Padding" Value="0,10,0,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.sbPause">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+</Styles>

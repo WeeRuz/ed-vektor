@@ -4,6 +4,27 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.PlaceholderView"
              x:DataType="vm:PlaceholderViewModel">
+  <UserControl.Styles>
+    <!-- Large icon on an accent tile (also on Hangar, Colonisation and Fleet carrier) -->
+    <!-- Large icon on an accent tile (empty pages) -->
+    <Style Selector="Border.iconTile">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+      <Setter Property="CornerRadius" Value="{StaticResource BigRadius}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <!-- Small label, e.g. "Not built yet" -->
+    <Style Selector="Border.tag">
+      <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="10,3" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,12,0,0" />
+    </Style>
+    <Style Selector="Border.tag TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    </Style>
+  </UserControl.Styles>
   <!-- Shown for sections that are not built yet. -->
   <Border Classes="card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">

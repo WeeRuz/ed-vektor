@@ -41,14 +41,14 @@ public sealed class TravelService : IDisposable
                 if (generation != _generation) return;
                 _log = log;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Travel");
             });
         });
     }
 
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
-        if (IsReady && JournalReplay.Live(entries, TravelLog.Events, _log.Observe)) Changed?.Invoke();
+        if (IsReady && JournalReplay.Live(entries, TravelLog.Events, _log.Observe)) Perf.Raise(Changed, "Travel");
     }
 
     public void Dispose()
