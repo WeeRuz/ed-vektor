@@ -40,7 +40,9 @@
     <ui:CachedViewTemplate DataType="{x:Type vm:EngineeringViewModel}" ViewType="{x:Type views:EngineeringView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:MissionsViewModel}" ViewType="{x:Type views:MissionsView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:ColonisationViewModel}" ViewType="{x:Type views:ColonisationView}" />
+    <ui:CachedViewTemplate DataType="{x:Type vm:MiningViewModel}" ViewType="{x:Type views:MiningView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:HangarViewModel}" ViewType="{x:Type views:HangarView}" />
+    <ui:CachedViewTemplate DataType="{x:Type vm:FleetCarrierViewModel}" ViewType="{x:Type views:FleetCarrierView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:FactionsViewModel}" ViewType="{x:Type views:FactionsView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:MarketViewModel}" ViewType="{x:Type views:MarketView}" />
     <DataTemplate DataType="vm:ExobiologyViewModel">
