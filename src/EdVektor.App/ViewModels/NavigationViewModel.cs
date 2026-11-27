@@ -87,6 +87,13 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
     /// <summary>Shows the Current route tab (after another page fed a route).</summary>
     public void ShowRoute() => Select(Tabs[0]);
 
+    /// <summary>Shows the Carrier plotter, filled in from <paramref name="carrier"/> (Economy › Fleet carrier).</summary>
+    public void ShowCarrierPlotter(EdVektor.Journal.Carriers.FleetCarrier carrier)
+    {
+        Carrier.UseCarrier(carrier);
+        Select(Tabs.First(t => t.Key == CarrierTab));
+    }
+
     private void Select(PageTabViewModel tab)
     {
         if (tab == _tab) return;
