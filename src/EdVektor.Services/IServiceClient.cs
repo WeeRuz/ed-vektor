@@ -34,6 +34,12 @@ public interface IServiceReporter
     /// <summary>The last attempt failed and will be tried again (network, busy server, rate limit, bad key).
     /// <paramref name="message"/> is shown to the user, so no secrets.</summary>
     void Failed(string message);
+
+    /// <summary>
+    /// The last request and the service's answer, word for word, for the user to look at in Connections when something
+    /// goes wrong. Never pass a key or token. Optional: does nothing unless a reporter keeps it.
+    /// </summary>
+    void Exchange(string request, int status, string answer) { }
 }
 
 /// <summary>What a key or sign-in check found, in words for the user.</summary>

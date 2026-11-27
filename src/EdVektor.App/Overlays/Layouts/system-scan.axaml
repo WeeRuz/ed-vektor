@@ -1,0 +1,75 @@
+<!--
+  ED Vektor overlay: System scan.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, GoldBrush,
+  TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}):
+    HasSystem / HasNoSystem, EmptyText      a system, or why there is none
+    Name                                    the system you are in
+    Honked / NotHonked, HonkText            the discovery scan has been used here; "Yes" / "No"
+    BodiesText                              "7 / 12" scanned of all there are ("3 / ?" before the honk)
+    Progress, IsComplete                    0-100 for the bar; every body scanned
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,11"
+        Background="#D90A0E13"
+        BorderBrush="#663DD9EB"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+
+    <!-- Honk: No in yellow (do it first), Yes in green. -->
+    <Style Selector="TextBlock.honk"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.honk.yes"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+
+    <!-- The scan bar: cyan while there is more to scan, green when every body is scanned. -->
+    <Style Selector="ProgressBar">
+      <Setter Property="Height" Value="4" />
+      <Setter Property="MinHeight" Value="4" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Background" Value="#263DD9EB" />
+    </Style>
+    <Style Selector="ProgressBar.done"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <!-- Heading, and whether you have honked -->
+    <Grid ColumnDefinitions="*,Auto,Auto">
+      <TextBlock Classes="caption" Text="SYSTEM SCAN" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="HONK: " IsVisible="{Binding HasSystem}" />
+      <TextBlock Grid.Column="2" Classes="caption honk" Classes.yes="{Binding Honked}" Text="{Binding HonkText}" IsVisible="{Binding HasSystem}" />
+    </Grid>
+
+    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoSystem}" />
+
+    <StackPanel Spacing="7" IsVisible="{Binding HasSystem}">
+      <!-- The system and bodies scanned of all there are -->
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+        <TextBlock Grid.Column="1" Classes="mono" FontSize="14" Margin="8,0,0,0" Text="{Binding BodiesText}" />
+      </Grid>
+      <ProgressBar Value="{Binding Progress}" Maximum="100" Classes.done="{Binding IsComplete}" />
+    </StackPanel>
+  </StackPanel>
+</Border>

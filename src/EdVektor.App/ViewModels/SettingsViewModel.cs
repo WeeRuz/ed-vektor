@@ -113,6 +113,9 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>The notable body rules (Settings › Notable bodies).</summary>
+    public NotableOption Notable => _shell.Notable;
+
     public RelayCommand ResetHighValueCommand => new(() => _shell.SystemView.HighValue = SystemViewOption.DefaultHighValue);
 
     internal static long? ParseCredits(string? text)

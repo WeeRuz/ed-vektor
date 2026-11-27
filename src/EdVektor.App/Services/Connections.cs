@@ -136,7 +136,7 @@ public sealed class Connections : IAsyncDisposable
         Hub.Apply(ServiceConfig.From(Accounts, Software));
         Lookup.Configure(Hub.Config);
         _api.Eddn.SetPaused(Accounts.Eddn.Paused);
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Connections");
     }
 
     public async ValueTask DisposeAsync()

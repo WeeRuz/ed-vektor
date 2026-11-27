@@ -33,7 +33,8 @@ public partial class SystemStripView : UserControl
         _orreryTimer = new DispatcherTimer { Interval = OrreryTick };
         _orreryTimer.Tick += (_, _) =>
         {
-            if (DataContext is ISystemStrip { View.IsOrrery: true } strip) strip.Orrery.Update(DateTimeOffset.UtcNow);
+            // Pages stay made while another page is open: only move the bodies where they can be seen.
+            if (IsEffectivelyVisible && DataContext is ISystemStrip { View.IsOrrery: true } strip) strip.Orrery.Update(DateTimeOffset.UtcNow);
         };
     }
 

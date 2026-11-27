@@ -20,7 +20,7 @@ public sealed class CurrentSystemService : IDisposable
     {
         _journal = journal;
         Lookup = lookup;
-        if (lookup is not null) lookup.Changed += () => Dispatcher.UIThread.Post(() => LookupsChanged?.Invoke());
+        if (lookup is not null) lookup.Changed += () => Dispatcher.UIThread.Post(() => Perf.Raise(LookupsChanged, "CurrentSystem LookupsChanged"));
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -104,7 +104,7 @@ public sealed class CurrentSystemService : IDisposable
     private void Updated()
     {
         Lookup?.WantHere(Here);
-        Changed?.Invoke();
+        Perf.Raise(Changed, "CurrentSystem");
     }
 
     private static bool Apply(SystemScanTracker tracker, JournalEntry entry)

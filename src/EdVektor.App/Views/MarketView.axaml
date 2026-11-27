@@ -303,7 +303,11 @@
           </Grid>
 
           <TextBlock Classes="dim" Margin="8,4" IsVisible="{Binding HasNoRows}" Text="Nothing on this market matches." />
+          <!-- Only the rows on screen are made (a market can have 350 commodities) -->
           <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:MarketRow">
                 <Border Classes="zebra" Padding="8,0" CornerRadius="{StaticResource SmallRadius}">
@@ -897,6 +901,7 @@
             <TextBlock Grid.Column="6" Classes="th num" Text="Prices from" />
           </Grid>
           <ItemsControl ItemsSource="{Binding Loops}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:TradeLoopRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
@@ -952,6 +957,7 @@
             <TextBlock Grid.Column="8" Classes="th num" Text="Prices from" />
           </Grid>
           <ItemsControl ItemsSource="{Binding Best}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:TradeHopRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
@@ -1220,6 +1226,7 @@
           </Grid>
           <TextBlock Classes="dim" IsVisible="{Binding HasNoHits}" Text="None yet. Alerts that fire are listed here, newest first." />
           <ItemsControl ItemsSource="{Binding Hits}" IsVisible="{Binding HasHits}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:AlertHitRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
@@ -1314,6 +1321,7 @@
               <TextBlock Grid.Column="10" Classes="th" Text="Source" />
             </Grid>
             <ItemsControl ItemsSource="{Binding Deals}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:UnusualPriceRow">
                   <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">

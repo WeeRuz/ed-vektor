@@ -1,0 +1,142 @@
+<!--
+  ED Vektor overlay: Next jump.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, EliteOrangeBrush,
+  TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}):
+    HasNext / HasNoNext, EmptyText          a next jump, or why there is none ("No route plotted", "Arrived at ...")
+    Name                                    the next system
+    StarClass, StarText                     "K" and "K star", "DA" and "White dwarf (DA)"...
+    IsScoopable, IsBoost, IsNotScoopable    scoopable / neutron or white dwarf / neither
+    IsRefuel, ScoopText                     planner says refuel here; "SCOOPABLE", "NEUTRON · BOOST", "NOT SCOOPABLE"...
+    JumpText                                length of the next jump ("42.3 ly")
+    DiscovererText, IsOtherPlayer, IsYou    who found it, from EDSM
+    BodiesText, IsMissingBodies             "EDSM 12 bodies", "EDSM Not on EDSM"; EDSM lacks bodies
+    IsUnknownToBoth                         neither EDSM nor Spansh knows the system
+    VisitText, IsNewToYou                   "New to you", "3× · last 2026-11-02"
+  The route itself (jumps left, the stars after it, the destination) is the Route overlay: route.axaml.
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,10"
+        Background="#D90A0E13"
+        BorderBrush="#663DD9EB"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim">
+      <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+    </Style>
+
+    <!-- The star badge: green scoopable, cyan neutron / white dwarf, red neither, grey not known. -->
+    <Style Selector="Border.star">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FaintBrush}" />
+      <Setter Property="Background" Value="#14FFFFFF" />
+    </Style>
+    <Style Selector="Border.star.scoop"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /><Setter Property="Background" Value="#245BE39A" /></Style>
+    <Style Selector="Border.star.boost"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="#243DD9EB" /></Style>
+    <Style Selector="Border.star.dry"><Setter Property="BorderBrush" Value="{DynamicResource BadBrush}" /><Setter Property="Background" Value="#24FF5A6A" /></Style>
+    <Style Selector="Border.star TextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="TextBlock.scoopText"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.scoopText.scoop"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.scoopText.boost"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+    <Style Selector="TextBlock.scoopText.dry"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
+
+    <!-- The stars after it: small squares. -->
+    <Style Selector="Border.dot">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Margin" Value="0,0,3,0" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FaintBrush}" />
+      <Setter Property="Background" Value="#10FFFFFF" />
+    </Style>
+    <Style Selector="Border.dot.scoop"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="Border.dot.boost"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
+    <Style Selector="Border.dot.dry"><Setter Property="BorderBrush" Value="{DynamicResource BadBrush}" /><Setter Property="Background" Value="#1FFF5A6A" /></Style>
+    <Style Selector="Border.dot TextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <!-- Heading (jumps left, the stars after it and the destination are in the Route overlay). -->
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="NEXT JUMP" />
+    </Grid>
+
+    <!-- No next jump -->
+    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoNext}" />
+
+    <!-- The next system -->
+    <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasNext}">
+      <Border Classes="star" Classes.scoop="{Binding IsScoopable}" Classes.boost="{Binding IsBoost}" Classes.dry="{Binding IsNotScoopable}"
+              VerticalAlignment="Top">
+        <TextBlock Text="{Binding StarClass}" />
+      </Border>
+      <StackPanel Grid.Column="1" Margin="10,0,8,0" Spacing="2">
+        <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock Classes="dim" Text="{Binding StarText}" />
+          <TextBlock Classes="scoopText caption" Classes.scoop="{Binding IsScoopable}" Classes.boost="{Binding IsBoost}" Classes.dry="{Binding IsNotScoopable}"
+                     VerticalAlignment="Center" Text="{Binding ScoopText}" />
+        </StackPanel>
+      </StackPanel>
+      <TextBlock Grid.Column="2" Classes="mono" FontSize="14" VerticalAlignment="Top" Margin="0,1,0,0" Text="{Binding JumpText}" />
+    </Grid>
+
+    <!-- Who found it, what EDSM has, whether you have been there -->
+    <WrapPanel IsVisible="{Binding HasNext}" ItemSpacing="10">
+      <TextBlock Text="{Binding DiscovererText}" IsVisible="{Binding HasDiscoverer}" Classes="dim"
+                 Classes.other="{Binding IsOtherPlayer}" Classes.you="{Binding IsYou}">
+        <TextBlock.Styles>
+          <Style Selector="TextBlock.other"><Setter Property="Foreground" Value="{DynamicResource EliteOrangeBrush}" /></Style>
+          <Style Selector="TextBlock.you"><Setter Property="Foreground" Value="{DynamicResource GoldBrush}" /></Style>
+        </TextBlock.Styles>
+      </TextBlock>
+      <TextBlock Classes="dim" Text="{Binding BodiesText}" IsVisible="{Binding HasBodies}" Classes.missing="{Binding IsMissingBodies}">
+        <TextBlock.Styles>
+          <Style Selector="TextBlock.missing"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+        </TextBlock.Styles>
+      </TextBlock>
+      <TextBlock Text="{Binding VisitText}" Classes="dim" Classes.new="{Binding IsNewToYou}">
+        <TextBlock.Styles>
+          <Style Selector="TextBlock.new"><Setter Property="Foreground" Value="{DynamicResource AccentSoftBrush}" /></Style>
+        </TextBlock.Styles>
+      </TextBlock>
+    </WrapPanel>
+
+  </StackPanel>
+</Border>

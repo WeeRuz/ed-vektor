@@ -382,7 +382,7 @@ public sealed class VoiceService : IDisposable
             // The next sentence is made while one plays: still "Speaking" then.
             ct.ThrowIfCancellationRequested();
             if (State != VoiceState.Speaking) State = VoiceState.Thinking;
-            var audio = engine.Synthesize(text, voice.Slot, speed);
+            var audio = engine.Synthesize(SpeechText.ForKitten(text), voice.Slot, speed);
             if (timing is not null)
             {
                 timing.Loading = loaded;

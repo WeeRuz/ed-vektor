@@ -38,15 +38,57 @@ public sealed class MainViewModel : ObservableObject
         CurrentSystem = new CurrentSystemService(journal, connections.Lookup);
         ExplorationHistory = new ExplorationHistoryService(journal);
         Exobiology = new ExobiologyService(journal);
+        Sampling = new SamplingService(journal);
         DiscoveryLog = new DiscoveryLogService(journal);
         Market = new MarketService(journal, connections.Prices);
         Boxels = new BoxelService(journal, Routes);
         Travel = new TravelService(journal);
+        Engineering = new EngineeringService(journal);
+        Fleet = new FleetService(journal);
+        Factions = new FactionsService(journal);
         SystemView = new SystemViewOption(settings);
+        Notable = new NotableOption(settings);
         // The voice engine. Nothing is loaded until something is spoken (or the Voice page warms it up).
         Voice = new EdVektor.Voice.VoiceService(settings.Current.Voice, new EdVektor.Voice.ModelInstaller());
         // With the voice on, KittenTTS is loaded in the background soon after start and kept ready to speak at once.
         _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => Voice.KeepReadyAsync(), TaskScheduler.Default);
+        // Toasts and spoken alerts (System › Alerts), and what watches the system and the route for them.
+        Alerts = new AlertService(settings, Voice);
+        AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
+        Missions = new MissionService(journal, Alerts);
+        // Accolades: records, rare finds and milestones, with their own gold toast (Accolades, System › Alerts › Accolades).
+        Accolades = new AccoladeService(journal, settings, Alerts);
+        Colonisation = new ColonisationService(journal);
+        Mining = new MiningService(journal, Alerts);
+        Carrier = new FleetCarrierService(journal, Alerts);
+        // The in-game overlays. Their windows open once the main window is up (App), not here.
+        // Next jump and Route show the same data, each with its own layout.
+        var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
+        Overlays = new EdVektor.App.Overlays.OverlayManager(settings,
+        [
+            (EdVektor.App.Overlays.NextJumpOverlay.Definition, nextJump),
+            (EdVektor.App.Overlays.RouteOverlay.Definition, nextJump),
+            (EdVektor.App.Overlays.SystemScanOverlay.Definition, new EdVektor.App.Overlays.SystemScanOverlay(CurrentSystem)),
+            (EdVektor.App.Overlays.BiologyOverlay.Definition, new EdVektor.App.Overlays.BiologyOverlay(CurrentSystem, Journal)),
+            (EdVektor.App.Overlays.SamplingOverlay.Definition, new SamplingViewModel(Sampling, CurrentSystem)),
+            (EdVektor.App.Overlays.TodoOverlay.Definition, new TodoViewModel(CurrentSystem, _ => { })),
+            (EdVektor.App.Overlays.NotableBodiesOverlay.Definition, new EdVektor.App.Overlays.NotableBodiesOverlay(CurrentSystem, Notable, SystemView)),
+            (EdVektor.App.Overlays.UnsoldOverlay.Definition, new EdVektor.App.Overlays.UnsoldOverlay(Journal)),
+            (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
+            (EdVektor.App.Overlays.AccoladeToastOverlay.Definition, Accolades.Toasts),
+        ]);
+        // Where you are in the game decides which overlays show (HUD overlays › Contextual settings).
+        Overlays.Mode = Journal.Mode;
+        Journal.ModeChanged += () => Overlays.Mode = Journal.Mode;
+        Alerts.ToastEntry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.ToastOverlay.Key);
+        Alerts.ToastEntry.ShowAlways = () => Alerts.Settings.ShowWithoutGame;
+        Accolades.Entry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.AccoladeToastOverlay.Key);
+        Overlays.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(EdVektor.App.Overlays.OverlayManager.IsEditing)) return;
+            Alerts.Moving(Overlays.IsBeingMoved(Alerts.ToastEntry));
+            Accolades.Moving(Overlays.IsBeingMoved(Accolades.Entry));
+        };
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
@@ -71,6 +113,14 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.Discoveries));
         PageFor(Item(SectionId.Market));
         PageFor(Item(SectionId.MarketData));
+        PageFor(Item(SectionId.Engineering));
+        PageFor(Item(SectionId.Missions));
+        PageFor(Item(SectionId.Colonisation));
+        PageFor(Item(SectionId.Mining));
+        PageFor(Item(SectionId.Fleet));
+        PageFor(Item(SectionId.Carrier));
+        PageFor(Item(SectionId.Bgs));
+        PageFor(Item(SectionId.PersonalRecords));
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
@@ -81,11 +131,23 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (System › Alerts › Voice).</summary>
     public EdVektor.Voice.VoiceService Voice { get; }
 
+    /// <summary>Toasts and spoken alerts: anything with something to tell hands an alert to <see cref="AlertService.Fire"/>.</summary>
+    public AlertService Alerts { get; }
+
+    /// <summary>Gives alerts for the current system and the route.</summary>
+    public AlertWatcher AlertWatcher { get; }
+
     /// <summary>How systems are drawn on Exploration and Body (Settings).</summary>
     public SystemViewOption SystemView { get; }
+
+    /// <summary>What makes a body notable (Settings › Notable bodies).</summary>
+    public NotableOption Notable { get; }
     public ApiActivity Api { get; }
     public Connections Connections { get; }
     public StatusBarViewModel StatusBar { get; }
+
+    /// <summary>The in-game overlays (System › HUD overlays).</summary>
+    public EdVektor.App.Overlays.OverlayManager Overlays { get; }
 
     /// <summary>The current route: the game's, or one another page hands over (<see cref="RouteService.Feed"/>).</summary>
     public RouteService Routes { get; }
@@ -105,8 +167,33 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Exobiology and the codex, from the whole journal (Scanners › Exobiology).</summary>
     public ExobiologyService Exobiology { get; }
 
+    /// <summary>The plant you are sampling, with the places of the samples (Scanners › Exobiology › Sampling).</summary>
+    public SamplingService Sampling { get; }
+
     /// <summary>Your path through the galaxy, from the whole journal (Scanners › Galaxy map).</summary>
     public TravelService Travel { get; }
+
+    /// <summary>Materials, engineers and the ship's engineering, from the whole journal (Commander › Engineering).</summary>
+    public EngineeringService Engineering { get; }
+
+    /// <summary>Records, rare finds and milestones, and the accolade toast (Accolades).</summary>
+    public AccoladeService Accolades { get; }
+
+    /// <summary>Your missions, massacre stacks and mission history, from the whole journal (Commander › Missions).</summary>
+    public MissionService Missions { get; }
+
+    /// <summary>Construction depots, your deliveries and claims, from the whole journal (Economy › Colonisation).</summary>
+    public ColonisationService Colonisation { get; }
+    /// <summary>Mining sessions, ring hotspots and Rhino surface mining, from the whole journal (Economy › Mining).</summary>
+    public MiningService Mining { get; }
+
+    /// <summary>Your ships, their builds and your stored modules, from the whole journal (Commander › Hangar).</summary>
+    public FleetService Fleet { get; }
+
+    /// <summary>Your fleet carrier and your squadron's, from the whole journal (Economy › Fleet carrier).</summary>
+    public FleetCarrierService Carrier { get; }
+    /// <summary>BGS work, factions, reputation and Powerplay, from the whole journal (Commander › Factions).</summary>
+    public FactionsService Factions { get; }
 
     /// <summary>Boxel systems the game has shown to exist (Scanners › Boxel).</summary>
     public BoxelService Boxels { get; }
@@ -194,10 +281,12 @@ public sealed class MainViewModel : ObservableObject
         private set
         {
             if (_current == value) return;
+            var started = Perf.StartLoad();
             _current.IsSelected = false;
             value.IsSelected = true;
             Set(ref _current, value);
-            CurrentPage = PageFor(value);
+            using (Perf.Activity("Open " + value.Section.Title)) CurrentPage = PageFor(value);
+            Perf.FinishLoad(started, PageName());
             var group = GroupOf(value);
             group.LastItem = value;
             if (group != _currentGroup)
@@ -209,6 +298,14 @@ public sealed class MainViewModel : ObservableObject
             _settings.Current.LastSection = value.Section.Id.ToString();
         }
     }
+
+    /// <summary>Every section's page, made now if not yet (the open one first), to be preloaded behind the loading cover.</summary>
+    public IReadOnlyList<(string Name, object Page)> MakeAllPages() =>
+        [.. _items.OrderBy(i => i != _current).Select(i => (i.Section.Title, PageFor(i)))];
+
+    /// <summary>"Market › Station": the open section and its open tab, for the load time in the status bar.</summary>
+    public string PageName() =>
+        PageTabs.FirstOrDefault(t => t.IsSelected) is { } tab ? $"{_current.Section.Title} › {tab.Title}" : _current.Section.Title;
 
     /// <summary>The group of the open section.</summary>
     public NavGroupViewModel CurrentGroup => _currentGroup;
@@ -348,6 +445,13 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>System › Alerts, on its Voice tab.</summary>
+    /// <summary>Navigation › Carrier plotter, filled in from a carrier (Economy › Fleet carrier).</summary>
+    private void PlanCarrierRoute(EdVektor.Journal.Carriers.FleetCarrier carrier)
+    {
+        ((NavigationViewModel)PageFor(Item(SectionId.Navigation))).ShowCarrierPlotter(carrier);
+        Navigate(SectionId.Navigation);
+    }
+
     private void OpenVoiceSettings()
     {
         Navigate(SectionId.Alerts);
@@ -370,10 +474,19 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory),
                 SectionId.Exobiology => new ExobiologyViewModel(Exobiology, CurrentSystem, _settings, OpenBody,
-                    new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory)),
+                    new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory),
+                    new SamplingViewModel(Sampling, CurrentSystem)),
                 SectionId.Boxel => new BoxelViewModel(Connections, CurrentSystem, Routes, Boxels, ExplorationHistory, ShowCurrentRoute,
                     () => Navigate(SectionId.Accounts), _settings),
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
+                SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
+                SectionId.Missions => new MissionsViewModel(Missions, _settings),
+                SectionId.PersonalRecords => new PersonalRecordsViewModel(Accolades, _settings),
+                SectionId.Colonisation => new ColonisationViewModel(Colonisation, Market, Connections, () => Navigate(SectionId.Accounts), _settings),
+                SectionId.Mining => new MiningViewModel(Mining, _settings, Market, Connections),
+                SectionId.Fleet => new HangarViewModel(Fleet, _settings),
+                SectionId.Carrier => new FleetCarrierViewModel(Carrier, _settings, PlanCarrierRoute),
+                SectionId.Bgs => new FactionsViewModel(Factions, _settings),
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
                 SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts), Routes, ShowCurrentRoute),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
@@ -381,7 +494,8 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
-                SectionId.Alerts => new AlertsViewModel(Voice, _settings),
+                SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays, AlertWatcher, Accolades),
+                SectionId.Overlays => new OverlaysViewModel(Overlays, _settings),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),
             };

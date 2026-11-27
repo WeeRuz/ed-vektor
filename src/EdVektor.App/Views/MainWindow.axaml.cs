@@ -32,6 +32,59 @@ public partial class MainWindow : Window
 
     private MainViewModel? Vm => DataContext as MainViewModel;
 
+    /// <summary>The loading cover is up (pages are being made under it).</summary>
+    public bool IsLoading => Cover.IsVisible;
+
+    /// <summary>Shows a step on the loading cover (0 to 1 done) and waits until it has been drawn.</summary>
+    public Task CoverStepAsync(string text, double done)
+    {
+        CoverStep.Text = text.ToUpperInvariant();
+        CoverBar.Width = 380 * Math.Clamp(done, 0, 1);
+        return NextFrameAsync();
+    }
+
+    /// <summary>Waits until the next frame has been laid out and drawn.</summary>
+    public Task NextFrameAsync()
+    {
+        var drawn = new TaskCompletionSource();
+        RequestAnimationFrame(_ => Dispatcher.UIThread.Post(drawn.SetResult, DispatcherPriority.Background));
+        return drawn.Task;
+    }
+
+    /// <summary>
+    /// Makes every page's view under the loading cover and lets each be laid out and drawn once, every tab of it too,
+    /// so no page is built the first time it is opened. The open page and tabs are put back as they were.
+    /// </summary>
+    public async Task PreloadPagesAsync(IReadOnlyList<(string Name, object Page)> pages, double from, double to)
+    {
+        EdVektor.App.Services.Perf.Quiet = true; // tab switches here are not page loads
+        for (var i = 0; i < pages.Count; i++)
+        {
+            var (name, page) = pages[i];
+            await CoverStepAsync("Preparing " + name, from + (to - from) * i / pages.Count);
+            using (EdVektor.App.Services.Perf.Activity("Preload: " + name))
+            {
+                if (Pages.Preload(page) is null) continue;
+            }
+            await NextFrameAsync();
+            if (page is IPageTabs { Tabs.Count: > 1 } tabbed)
+            {
+                var open = tabbed.Tabs.FirstOrDefault(t => t.IsSelected);
+                foreach (var tab in tabbed.Tabs.Where(t => t != open))
+                {
+                    using (EdVektor.App.Services.Perf.Activity($"Preload: {name} › {tab.Title}")) tab.SelectCommand.Execute(null);
+                    await NextFrameAsync();
+                }
+                open?.SelectCommand.Execute(null);
+            }
+        }
+        Pages.ShowOnlyOpenPage();
+        EdVektor.App.Services.Perf.Quiet = false;
+    }
+
+    /// <summary>Takes the loading cover away: the app is ready.</summary>
+    public void Reveal() => Cover.IsVisible = false;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -73,7 +126,7 @@ public partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
-        if (Vm is not { } vm) return;
+        if (Vm is not { } vm || IsLoading) return;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);

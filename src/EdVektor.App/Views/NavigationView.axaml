@@ -638,6 +638,124 @@
    </Grid>
    </Panel>
 
+   <!-- Colonisation plotter -->
+   <Panel IsVisible="{Binding IsColonisationTab}">
+   <Grid DataContext="{Binding Colonisation}" x:DataType="vm:ColonisationPlotterViewModel" RowDefinitions="Auto,Auto,Auto,*">
+
+     <Border Classes="card">
+       <StackPanel Spacing="14">
+         <Grid ColumnDefinitions="Auto,*">
+           <ui:Glyph Data="{StaticResource Icon.Colonisation}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+           <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
+             <TextBlock Classes="headline" Text="Colonisation plotter" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                        Text="A chain of systems from a colonised system to the one you want. Each is in colonisation range of the one before, so claiming and building each in turn brings the target into reach." />
+           </StackPanel>
+         </Grid>
+
+         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !ShowForm}">
+           <TextBlock Classes="dim" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding QuestionText}" />
+           <Button Grid.Column="1" Classes="flat outline small" Margin="12,0,0,0" Content="Change" Command="{Binding EditCommand}" />
+         </Grid>
+
+         <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto,Auto" IsVisible="{Binding ShowForm}">
+           <TextBlock Classes="th" Text="From" Margin="0,0,0,4" ToolTip.Tip="A colonised system to start from" />
+           <TextBlock Grid.Column="2" Classes="th" Text="To" Margin="0,0,0,4" />
+           <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+             <TextBox Text="{Binding From}" PlaceholderText="Empty: the nearest colonised system" />
+             <Button Grid.Column="1" Classes="flat outline small" Margin="6,0,0,0" Content="Here"
+                     Command="{Binding FromHereCommand}" ToolTip.Tip="{Binding HereText}" />
+           </Grid>
+           <Button Grid.Row="1" Grid.Column="1" Classes="flat small" Margin="8,0" Content="⇄"
+                   Command="{Binding SwapCommand}" ToolTip.Tip="Swap start and target" />
+           <Grid Grid.Row="1" Grid.Column="2" ColumnDefinitions="*,Auto">
+             <TextBox Text="{Binding To}" PlaceholderText="The system you want to colonise" />
+             <Button Grid.Column="1" Classes="flat outline small" Margin="6,0,0,0" Content="Here"
+                     Command="{Binding ToHereCommand}" ToolTip.Tip="{Binding HereText}" />
+           </Grid>
+           <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Classes="caption faint" Margin="0,6,0,0" TextWrapping="Wrap"
+                      Text="Leave From empty and Spansh starts from whichever colonised system gives the shortest chain." />
+         </Grid>
+       </StackPanel>
+     </Border>
+
+     <Border Grid.Row="1" Classes="card" Margin="0,12,0,0">
+       <Grid ColumnDefinitions="*,Auto">
+         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="{Binding SpanshOff}">
+           <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center"
+                      Text="Spansh is switched off in Connections." />
+           <Button Classes="link" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
+         </StackPanel>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+           <Button Classes="flat outline" IsVisible="{Binding IsPlotting}" Command="{Binding CancelCommand}" Content="Stop" />
+           <Button Classes="primary" IsEnabled="{Binding CanPlot}" Command="{Binding PlotCommand}" Content="Plot route" />
+         </StackPanel>
+       </Grid>
+     </Border>
+
+     <StackPanel Grid.Row="2" Spacing="8" Margin="0,12,0,0">
+       <StackPanel Spacing="6" IsVisible="{Binding IsPlotting}">
+         <ProgressBar IsIndeterminate="True" Foreground="{StaticResource AccentBrush}" />
+         <TextBlock Classes="caption dim" Text="{Binding ProgressText}" />
+       </StackPanel>
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasError}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
+       </StackPanel>
+       <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
+         <StackPanel Spacing="2">
+           <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding RouteTitle}" />
+           <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding SummaryText}" />
+         </StackPanel>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+           <Button Classes="link" Content="Open on Spansh ↗" Tag="{Binding WebUrl}" Click="OnLink" />
+           <Button Classes="primary" Command="{Binding FlyCommand}" Content="Fly this route"
+                   ToolTip.Tip="Show it under Current route instead of the game's route" />
+         </StackPanel>
+       </Grid>
+       <Grid Margin="12,10,12,0" IsVisible="{Binding HasRoute}" ColumnDefinitions="40,2*,200,100,110,80,110">
+         <TextBlock Classes="th" Text="#" />
+         <TextBlock Grid.Column="1" Classes="th" Text="System" />
+         <TextBlock Grid.Column="2" Classes="th" Text="Note" />
+         <TextBlock Grid.Column="3" Classes="th" Text="Hop" HorizontalAlignment="Right" Margin="0,0,16,0" ToolTip.Tip="From the system before" />
+         <TextBlock Grid.Column="4" Classes="th" Text="Left" HorizontalAlignment="Right" Margin="0,0,16,0" ToolTip.Tip="To the target" />
+         <TextBlock Grid.Column="5" Classes="th" Text="Bodies" HorizontalAlignment="Right" Margin="0,0,16,0" />
+         <TextBlock Grid.Column="6" Classes="th" Text="Scan value" HorizontalAlignment="Right" ToolTip.Tip="Spansh's estimate of what scanning the system is worth" />
+       </Grid>
+     </StackPanel>
+
+     <ListBox Grid.Row="3" Classes="rows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRoute}">
+       <ListBox.ItemTemplate>
+         <DataTemplate DataType="vm:ColonisationHopRow">
+           <Grid ColumnDefinitions="40,2*,200,100,110,80,110" Background="Transparent" Cursor="Hand" Tapped="CopyColonisationName">
+             <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding NumberText}" />
+             <TextBlock Grid.Column="1" Classes="sys" Classes.next="{Binding IsTarget}" Text="{Binding Name}" />
+             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+               <Border Classes="chip source" IsVisible="{Binding IsStart}" ToolTip.Tip="Colonised already: the chain starts here">
+                 <TextBlock Text="COLONISED" />
+               </Border>
+               <Border Classes="chip refuel" IsVisible="{Binding IsClaim}" ToolTip.Tip="Claim and build here to bring the next system into range">
+                 <TextBlock Text="CLAIM" />
+               </Border>
+               <Border Classes="chip scoop" IsVisible="{Binding IsTarget}" ToolTip.Tip="The system you want">
+                 <TextBlock Text="TARGET" />
+               </Border>
+             </StackPanel>
+             <TextBlock Grid.Column="3" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding DistanceText}" />
+             <TextBlock Grid.Column="4" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding LeftText}" />
+             <TextBlock Grid.Column="5" Classes="cell" HorizontalAlignment="Right" Margin="0,0,16,0"
+                        FontFamily="{StaticResource MonoFont}" Text="{Binding BodiesText}" />
+             <TextBlock Grid.Column="6" Classes="cell" HorizontalAlignment="Right"
+                        FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource GoldBrush}" Text="{Binding ValueText}" />
+           </Grid>
+         </DataTemplate>
+       </ListBox.ItemTemplate>
+     </ListBox>
+   </Grid>
+   </Panel>
+
    <!-- Road to Riches -->
    <Panel IsVisible="{Binding IsRichesTab}">
    <Grid DataContext="{Binding Riches}" x:DataType="vm:RichesViewModel" RowDefinitions="Auto,Auto,Auto,*">

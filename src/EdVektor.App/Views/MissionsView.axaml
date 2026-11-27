@@ -1,0 +1,393 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.MissionsView"
+             x:DataType="vm:MissionsViewModel">
+  <!-- Commander › Missions. Tabs: Active, Massacre and History. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="StackPanel.statBlock">
+      <Setter Property="Spacing" Value="3" />
+      <Setter Property="Margin" Value="0,0,36,8" />
+      <Setter Property="MinWidth" Value="170" />
+      <Setter Property="MaxWidth" Value="320" />
+    </Style>
+    <Style Selector="TextBlock.stat.warn">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Border.chip.ready">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.ready TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.wing">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip.wing TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.chip.failed">
+      <Setter Property="Background" Value="#1AFF5A6A" />
+    </Style>
+    <Style Selector="Border.chip.failed TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="Border.chip.abandoned">
+      <Setter Property="Background" Value="#1AF2C14E" />
+    </Style>
+    <Style Selector="Border.chip.abandoned TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.bad">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.warn">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.good">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.text">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="Margin" Value="0,0,14,0" />
+    </Style>
+    <Style Selector="TextBlock.th.num">
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    </Style>
+    <Style Selector="TextBlock.chevron">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Border.details">
+      <Setter Property="Margin" Value="22,4,0,6" />
+      <Setter Property="Padding" Value="10,4,0,4" />
+      <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="BorderThickness" Value="1,0,0,0" />
+    </Style>
+    <Style Selector="ListBox.rows.tree ListBoxItem">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+    </Style>
+    <Style Selector="ProgressBar.thin">
+      <Setter Property="Height" Value="3" />
+      <Setter Property="MinHeight" Value="3" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="1" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+   <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+     <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+     <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
+   </StackPanel>
+
+   <!-- ==================================== Active ==================================== -->
+   <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsActiveTab}">
+     <Border Classes="card" IsVisible="{Binding !IsLoading}">
+       <StackPanel Spacing="10">
+         <WrapPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Active" ToolTip.Tip="The game lets you take 20 missions at once" />
+             <TextBlock Classes="stat" Text="{Binding ActiveCountText}" />
+             <TextBlock Classes="caption faint" Text="{Binding ActiveCountDetail}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Rewards" />
+             <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" Text="{Binding RewardsText}" />
+             <TextBlock Classes="caption faint" Text="{Binding RewardsDetail}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Ready to hand in" />
+             <TextBlock Classes="stat" Foreground="{StaticResource GoodBrush}" Text="{Binding ReadyText}" />
+             <TextBlock Classes="caption faint" Text="{Binding ReadyDetail}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Next to expire" />
+             <TextBlock Classes="stat" Classes.warn="{Binding IsNextExpirySoon}" Text="{Binding NextExpiryText}" />
+             <TextBlock Classes="caption faint" TextTrimming="CharacterEllipsis" Text="{Binding NextExpiryDetail}" />
+           </StackPanel>
+         </WrapPanel>
+         <Border Classes="segmented" HorizontalAlignment="Left" ToolTip.Tip="Order of the missions">
+           <ItemsControl ItemsSource="{Binding Sorts}">
+             <ItemsControl.ItemsPanel>
+               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+             </ItemsControl.ItemsPanel>
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:SegmentChoice">
+                 <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </Border>
+       </StackPanel>
+     </Border>
+
+     <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" VerticalAlignment="Top" IsVisible="{Binding HasNoActive}">
+       <TextBlock Classes="dim" TextWrapping="Wrap"
+                  Text="No active missions. Missions you take at a station's mission board show up here, with where to go, what is left and when they expire." />
+     </Border>
+
+     <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,*" IsVisible="{Binding HasActive}">
+       <Grid Margin="12,6,12,4" ColumnDefinitions="22,2.6*,1.5*,2.2*,110,90,1.4*">
+         <TextBlock Grid.Column="1" Classes="th" Text="Mission" ToolTip.Tip="Click a mission to see the rest of it" />
+         <TextBlock Grid.Column="2" Classes="th" Text="Faction" />
+         <TextBlock Grid.Column="3" Classes="th" Text="Destination" />
+         <TextBlock Grid.Column="4" Classes="th num" Text="Reward" />
+         <TextBlock Grid.Column="5" Classes="th num" Text="Expires" />
+         <TextBlock Grid.Column="6" Classes="th" Text="Progress" />
+       </Grid>
+       <ListBox Grid.Row="1" Classes="rows tree" ItemsSource="{Binding Active}">
+         <ListBox.ItemTemplate>
+           <DataTemplate DataType="vm:MissionRow">
+             <StackPanel>
+               <Grid ColumnDefinitions="22,2.6*,1.5*,2.2*,110,90,1.4*" Height="34" Background="Transparent" Cursor="Hand"
+                     PointerPressed="OnTogglePressed" ToolTip.Tip="Click to see the rest of the mission">
+                 <TextBlock Classes="chevron" Text="{Binding ChevronText}" />
+                 <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,*" Margin="0,0,10,0">
+                   <Border Classes="chip ready" IsVisible="{Binding IsReady}" ToolTip.Tip="Done: go back and hand it in">
+                     <TextBlock Text="HAND IN" />
+                   </Border>
+                   <Border Grid.Column="1" Classes="chip wing" IsVisible="{Binding IsWing}" ToolTip.Tip="A wing mission: your wing can help">
+                     <TextBlock Text="WING" />
+                   </Border>
+                   <TextBlock Grid.Column="2" Classes="name" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" />
+                 </Grid>
+                 <TextBlock Grid.Column="2" Classes="cell" Margin="0,0,10,0" HorizontalAlignment="Left" ui:Copy.OnClick="True"
+                            IsVisible="{Binding HasFaction}" Text="{Binding Faction}" />
+                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" ClipToBounds="True">
+                   <TextBlock Classes="cell text" ui:Copy.OnClick="True" IsVisible="{Binding HasDestinationPlace}" Text="{Binding DestinationPlace}" />
+                   <TextBlock Classes="cell faint" Text="  ·  " IsVisible="{Binding HasDestinationPlace}" />
+                   <TextBlock Classes="cell" ui:Copy.OnClick="True" IsVisible="{Binding HasDestinationSystem}" Text="{Binding DestinationSystem}" />
+                   <TextBlock Classes="cell faint" IsVisible="{Binding HasNoDestination}" Text="{Binding NoDestinationText}" />
+                 </StackPanel>
+                 <TextBlock Grid.Column="4" Classes="cell num" Foreground="{StaticResource GoldBrush}" Text="{Binding RewardText}" />
+                 <TextBlock Grid.Column="5" Classes="cell num" Classes.bad="{Binding IsExpiringSoon}" Classes.warn="{Binding IsExpiringToday}"
+                            Text="{Binding ExpiresText}" ToolTip.Tip="{Binding ExpiresTip}" />
+                 <Grid Grid.Column="6" RowDefinitions="*,Auto" Margin="0,0,4,0">
+                   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                     <TextBlock Classes="cell good" IsVisible="{Binding IsReady}" Text="Complete" />
+                     <TextBlock Classes="cell" Text="{Binding ProgressText}" />
+                   </StackPanel>
+                   <ProgressBar Grid.Row="1" Classes="thin" Margin="0,0,0,5" IsVisible="{Binding HasProgress}" Value="{Binding Progress}"
+                                Foreground="{StaticResource AccentBrush}" />
+                 </Grid>
+               </Grid>
+               <Border Classes="details" IsVisible="{Binding IsOpen}">
+                 <ItemsControl ItemsSource="{Binding Details}">
+                   <ItemsControl.ItemTemplate>
+                     <DataTemplate DataType="vm:MissionDetail">
+                       <Grid ColumnDefinitions="130,*" Margin="0,1">
+                         <TextBlock Classes="th" VerticalAlignment="Center" Text="{Binding Label}" />
+                         <TextBlock Grid.Column="1" Classes="cell text" HorizontalAlignment="Left" ui:Copy.OnClick="True" IsVisible="{Binding CanCopy}" Text="{Binding Value}" />
+                         <TextBlock Grid.Column="1" Classes="cell" TextWrapping="Wrap" IsVisible="{Binding IsPlain}" Text="{Binding Value}" />
+                       </Grid>
+                     </DataTemplate>
+                   </ItemsControl.ItemTemplate>
+                 </ItemsControl>
+               </Border>
+             </StackPanel>
+           </DataTemplate>
+         </ListBox.ItemTemplate>
+       </ListBox>
+     </Grid>
+   </Grid>
+
+   <!-- ==================================== Massacre ==================================== -->
+   <Panel IsVisible="{Binding IsMassacreTab}">
+     <Border Classes="card" VerticalAlignment="Top" IsVisible="{Binding HasNoStacks}">
+       <StackPanel Spacing="6">
+         <TextBlock Classes="title" Text="No massacre missions" />
+         <TextBlock Classes="dim" TextWrapping="Wrap"
+                    Text="Take massacre missions against the same faction from several factions and they stack here: one kill counts once for every faction that gave you a mission, so the stack is done after the largest faction's kills." />
+       </StackPanel>
+     </Border>
+     <ScrollViewer IsVisible="{Binding HasStacks}">
+       <ItemsControl ItemsSource="{Binding Stacks}">
+         <ItemsControl.ItemsPanel>
+           <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+         </ItemsControl.ItemsPanel>
+         <ItemsControl.ItemTemplate>
+           <DataTemplate DataType="vm:MassacreStackRow">
+             <Border Classes="card">
+               <StackPanel Spacing="10">
+                 <Grid ColumnDefinitions="*,Auto">
+                   <StackPanel Spacing="2">
+                     <TextBlock Classes="th" Text="Target faction" />
+                     <TextBlock Classes="title" HorizontalAlignment="Left" ui:Copy.OnClick="True" Text="{Binding TargetFaction}" />
+                   </StackPanel>
+                   <Border Grid.Column="1" Classes="chip ready" IsVisible="{Binding IsDone}" VerticalAlignment="Top">
+                     <TextBlock Text="HAND IN" />
+                   </Border>
+                 </Grid>
+                 <WrapPanel>
+                   <StackPanel Classes="statBlock">
+                     <TextBlock Classes="th" Text="Kills left" ToolTip.Tip="Kills left / kills the stack takes in all" />
+                     <TextBlock Classes="stat" Foreground="{StaticResource AccentBrush}" Text="{Binding KillsText}" />
+                     <TextBlock Classes="caption faint" Text="{Binding KillsDetail}" />
+                   </StackPanel>
+                   <StackPanel Classes="statBlock">
+                     <TextBlock Classes="th" Text="Missions" />
+                     <TextBlock Classes="stat" Text="{Binding MissionsText}" />
+                     <TextBlock Classes="caption faint" Text="{Binding MissionsDetail}" />
+                   </StackPanel>
+                   <StackPanel Classes="statBlock">
+                     <TextBlock Classes="th" Text="Reward" />
+                     <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" Text="{Binding RewardText}" />
+                     <TextBlock Classes="caption faint" Text="{Binding PerKillText}" />
+                   </StackPanel>
+                   <StackPanel Classes="statBlock" IsVisible="{Binding HasTargetSystem}">
+                     <TextBlock Classes="th" Text="Target system" />
+                     <TextBlock Classes="stat" HorizontalAlignment="Left" ui:Copy.OnClick="True" Text="{Binding TargetSystem}" />
+                     <TextBlock Classes="caption faint" Text="{Binding TargetTypeText}" />
+                   </StackPanel>
+                 </WrapPanel>
+                 <ProgressBar Height="8" Minimum="0" Maximum="1" Value="{Binding Progress}" Foreground="{StaticResource AccentBrush}" />
+                 <StackPanel Spacing="2">
+                   <Grid ColumnDefinitions="2.5*,1*,1.2*,110" Margin="0,4,0,2">
+                     <TextBlock Classes="th" Text="Given by" />
+                     <TextBlock Grid.Column="1" Classes="th" Text="Missions" />
+                     <TextBlock Grid.Column="2" Classes="th" Text="Kills" />
+                     <TextBlock Grid.Column="3" Classes="th num" Text="Reward" />
+                   </Grid>
+                   <ItemsControl ItemsSource="{Binding Givers}">
+                     <ItemsControl.ItemTemplate>
+                       <DataTemplate DataType="vm:StackGiverRow">
+                         <Grid ColumnDefinitions="2.5*,1*,1.2*,110" Height="26">
+                           <TextBlock Classes="cell text" HorizontalAlignment="Left" Margin="0,0,10,0" ui:Copy.OnClick="True" Text="{Binding Faction}" />
+                           <TextBlock Grid.Column="1" Classes="cell" Text="{Binding MissionsText}" />
+                           <TextBlock Grid.Column="2" Classes="cell mono" Classes.good="{Binding IsDone}" Text="{Binding KillsText}" />
+                           <TextBlock Grid.Column="3" Classes="cell num" Foreground="{StaticResource GoldBrush}" Text="{Binding RewardText}" />
+                         </Grid>
+                       </DataTemplate>
+                     </ItemsControl.ItemTemplate>
+                   </ItemsControl>
+                 </StackPanel>
+                 <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                            Text="Each kill counts once for every faction that gave you a mission (its oldest open one), so the stack is done after the largest faction's kills." />
+               </StackPanel>
+             </Border>
+           </DataTemplate>
+         </ItemsControl.ItemTemplate>
+       </ItemsControl>
+     </ScrollViewer>
+   </Panel>
+
+   <!-- ==================================== History ==================================== -->
+   <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsHistoryTab}">
+     <Border Classes="card" IsVisible="{Binding !IsLoading}">
+       <StackPanel Spacing="10">
+         <WrapPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Completed" />
+             <TextBlock Classes="stat" Text="{Binding CompletedText}" />
+             <TextBlock Classes="caption faint" Text="{Binding CompletedDetail}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Earned" />
+             <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" Text="{Binding EarnedText}" />
+             <TextBlock Classes="caption faint" TextTrimming="CharacterEllipsis" Text="{Binding EarnedDetail}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Failed · abandoned" />
+             <TextBlock Classes="stat" Text="{Binding FailedText}" />
+             <TextBlock Classes="caption faint" Text="{Binding FailedDetail}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Top faction" />
+             <TextBlock Classes="stat" HorizontalAlignment="Left" ui:Copy.OnClick="True" Text="{Binding TopFactionText}" />
+             <TextBlock Classes="caption faint" Text="{Binding TopFactionDetail}" />
+           </StackPanel>
+         </WrapPanel>
+         <Border Classes="segmented" HorizontalAlignment="Left">
+           <ItemsControl ItemsSource="{Binding Filters}">
+             <ItemsControl.ItemsPanel>
+               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+             </ItemsControl.ItemsPanel>
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:SegmentChoice">
+                 <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </Border>
+       </StackPanel>
+     </Border>
+
+     <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" VerticalAlignment="Top" IsVisible="{Binding HasNoHistory}">
+       <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoHistoryText}" />
+     </Border>
+
+     <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,*" IsVisible="{Binding HasHistory}">
+       <Grid Margin="12,6,12,4" ColumnDefinitions="140,3*,1.6*,1.8*,110,120">
+         <TextBlock Classes="th" Text="Ended" />
+         <TextBlock Grid.Column="1" Classes="th" Text="Mission" />
+         <TextBlock Grid.Column="2" Classes="th" Text="Faction" />
+         <TextBlock Grid.Column="3" Classes="th" Text="Where" />
+         <TextBlock Grid.Column="4" Classes="th" Text="Outcome" />
+         <TextBlock Grid.Column="5" Classes="th num" Text="Reward" ToolTip.Tip="What it paid, or the fine" />
+       </Grid>
+       <ListBox Grid.Row="1" Classes="rows tree" ItemsSource="{Binding History}">
+         <ListBox.ItemTemplate>
+           <DataTemplate DataType="vm:MissionRecordRow">
+             <Grid ColumnDefinitions="140,3*,1.6*,1.8*,110,120" MinHeight="34">
+               <TextBlock Classes="cell mono" Text="{Binding WhenText}" />
+               <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,4,10,4">
+                 <TextBlock Classes="name" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" />
+                 <TextBlock Classes="caption faint" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasExtras}" Text="{Binding ExtrasText}"
+                            ToolTip.Tip="{Binding ExtrasText}" />
+               </StackPanel>
+               <TextBlock Grid.Column="2" Classes="cell" HorizontalAlignment="Left" Margin="0,0,10,0" ui:Copy.OnClick="True"
+                          IsVisible="{Binding HasFaction}" Text="{Binding Faction}" />
+               <TextBlock Grid.Column="3" Classes="cell" Margin="0,0,10,0" Text="{Binding WhereText}" ToolTip.Tip="Where you were when it ended" />
+               <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                 <Border Classes="chip ready" IsVisible="{Binding IsCompleted}"><TextBlock Text="COMPLETED" /></Border>
+                 <Border Classes="chip failed" IsVisible="{Binding IsFailed}"><TextBlock Text="FAILED" /></Border>
+                 <Border Classes="chip abandoned" IsVisible="{Binding IsAbandoned}"><TextBlock Text="ABANDONED" /></Border>
+               </StackPanel>
+               <TextBlock Grid.Column="5" Classes="cell num" Classes.bad="{Binding IsFine}" Foreground="{StaticResource GoldBrush}" Text="{Binding RewardText}" />
+             </Grid>
+           </DataTemplate>
+         </ListBox.ItemTemplate>
+       </ListBox>
+     </Grid>
+   </Grid>
+  </Panel>
+</UserControl>

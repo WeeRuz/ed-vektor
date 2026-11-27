@@ -6,6 +6,7 @@
              xmlns:v="using:EdVektor.App.Views"
              x:Class="EdVektor.App.Views.StatusColumnView"
              x:DataType="vm:StatusBarViewModel">
+  <UserControl.Styles><StyleInclude Source="avares://EdVektor/Theme/StatusStyles.axaml" /></UserControl.Styles>
   <!-- The status bar as a column of readouts along the right edge of the window. -->
   <Border Classes="statusColumn">
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
@@ -46,6 +47,8 @@
           <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="scSub faint" Text="{Binding ExobiologyDetail}" />
         </Grid>
       </StackPanel>
+
+      <v:TimingView Grid.Row="3" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="6,0,0,6" DataContext="{Binding Timing}" />
 
       <StackPanel Grid.Row="4" Classes="scBlock last">
         <TextBlock Classes="scLabel" Text="UPLINKS" />

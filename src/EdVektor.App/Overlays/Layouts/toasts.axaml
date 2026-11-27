@@ -1,0 +1,115 @@
+<!--
+  ED Vektor overlay: Toasts.
+
+  This file is read while the app runs. Save it and the toasts (and the preview on System › Alerts › Toasts) change at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoldBrush, GoodBrush, WarnBrush, BadBrush,
+  TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  A long heading wraps onto a second line and a long text onto up to three, so a toast grows in height as needed.
+  The strip has a fixed size and is see-through; the toasts move inside it. ui:ToastStack lays them out newest nearest
+  the edge, slides a new one in from that edge while the older ones glide aside, and glides a toast whose time is up
+  behind the others and out over the top. Keep the root's Width and Height bound so the
+  window never resizes while toasts move.
+
+  What you can bind to:
+    AreaWidth, AreaHeight                   the strip's size
+    Edge                                    Right, Left, Top or Bottom: the screen edge the strip is against (Move on
+                                            System › Alerts › Toasts); toasts come in from it
+    Toasts (list), each with:
+      Caption                               "EXPLORATION", "EXOBIOLOGY", "NAVIGATION"...
+      Title, Text, HasText                  "Earth-like world · A 3", "First discovery · not mapped by anyone"
+      Value, HasValue                       "2.4M CR"
+      TimeText                              "21:14"
+      IsInfo, IsGold, IsGood, IsWarn, IsBad its colour
+      Opacity                               1, then 0 as it glides away (animated by the Transitions below)
+-->
+<Panel xmlns="https://github.com/avaloniaui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+       xmlns:ui="using:EdVektor.App.Controls"
+       x:CompileBindings="False"
+       Width="{Binding AreaWidth}"
+       Height="{Binding AreaHeight}"
+       ClipToBounds="True"
+       Background="Transparent">
+
+  <Panel.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
+    <!-- The toast: dark glass, a thin frame, and a bar on the edge it came in from in its colour. -->
+    <Style Selector="Border.toast">
+      <Setter Property="Background" Value="#E00A0E13" />
+      <Setter Property="BorderBrush" Value="#663DD9EB" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="12,9,12,10" />
+    </Style>
+    <Style Selector="Border.bar">
+      <Setter Property="Width" Value="3" />
+      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.bar.gold"><Setter Property="Background" Value="{DynamicResource GoldBrush}" /></Style>
+    <Style Selector="Border.bar.good"><Setter Property="Background" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="Border.bar.warn"><Setter Property="Background" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="Border.bar.bad"><Setter Property="Background" Value="{DynamicResource BadBrush}" /></Style>
+    <Style Selector="Border.toast.gold"><Setter Property="BorderBrush" Value="#66E8C55A" /></Style>
+    <Style Selector="Border.toast.good"><Setter Property="BorderBrush" Value="#665BE39A" /></Style>
+    <Style Selector="Border.toast.warn"><Setter Property="BorderBrush" Value="#66F2C14E" /></Style>
+    <Style Selector="Border.toast.bad"><Setter Property="BorderBrush" Value="#66FF5A6A" /></Style>
+
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.value.gold"><Setter Property="Foreground" Value="{DynamicResource GoldBrush}" /></Style>
+    <Style Selector="TextBlock.value.good"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.value.warn"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.value.bad"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
+  </Panel.Styles>
+
+  <ItemsControl ItemsSource="{Binding Toasts}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <ui:ToastStack Spacing="8" Edge="{Binding Edge}" />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate>
+        <Grid ColumnDefinitions="Auto,*" Opacity="{Binding Opacity}">
+          <Grid.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Opacity" Duration="0:0:0.6" />
+            </Transitions>
+          </Grid.Transitions>
+          <Border Classes="bar" Classes.gold="{Binding IsGold}" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}" />
+          <Border Grid.Column="1" Classes="toast" Classes.gold="{Binding IsGold}" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}">
+            <StackPanel Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="caption" Text="{Binding Caption}" />
+                <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding TimeText}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" Text="{Binding Title}" />
+                <TextBlock Grid.Column="1" Classes="value" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasValue}"
+                           Classes.gold="{Binding IsGold}" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"
+                           Text="{Binding Value}" />
+              </Grid>
+              <TextBlock Foreground="{DynamicResource DimBrush}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasText}" Text="{Binding Text}" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</Panel>
