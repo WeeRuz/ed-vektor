@@ -39,6 +39,7 @@
     <ui:CachedViewTemplate DataType="{x:Type vm:DiscoveriesViewModel}" ViewType="{x:Type views:DiscoveriesView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:EngineeringViewModel}" ViewType="{x:Type views:EngineeringView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:MissionsViewModel}" ViewType="{x:Type views:MissionsView}" />
+    <ui:CachedViewTemplate DataType="{x:Type vm:AccoladesOverviewViewModel}" ViewType="{x:Type views:AccoladesOverviewView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:PersonalRecordsViewModel}" ViewType="{x:Type views:PersonalRecordsView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:ColonisationViewModel}" ViewType="{x:Type views:ColonisationView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:MiningViewModel}" ViewType="{x:Type views:MiningView}" />
