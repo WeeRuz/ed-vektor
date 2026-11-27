@@ -33,7 +33,7 @@ public sealed class FactionsService
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Factions");
         Task.Run(() =>
         {
             var tracker = new FactionsTracker();
@@ -43,7 +43,7 @@ public sealed class FactionsService
                 if (generation != _generation) return;
                 Tracker = tracker;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Factions");
             });
         });
     }
@@ -51,6 +51,6 @@ public sealed class FactionsService
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
         if (!IsReady) return;
-        if (JournalReplay.Live(entries, FactionsTracker.Events, Tracker.Observe)) Changed?.Invoke();
+        if (JournalReplay.Live(entries, FactionsTracker.Events, Tracker.Observe)) Perf.Raise(Changed, "Factions");
     }
 }

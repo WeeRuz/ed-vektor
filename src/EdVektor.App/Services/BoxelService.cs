@@ -68,7 +68,7 @@ public sealed class BoxelService : IDisposable
     private void Grew()
     {
         SavedState.Save(StateFile, new Dictionary<string, int>(_proofs.Highest));
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Boxel");
     }
 
     public void Dispose()

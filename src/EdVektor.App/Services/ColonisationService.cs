@@ -31,7 +31,7 @@ public sealed class ColonisationService
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Colonisation");
         Task.Run(() =>
         {
             var tracker = new ColonisationTracker();
@@ -41,7 +41,7 @@ public sealed class ColonisationService
                 if (generation != _generation) return;
                 Tracker = tracker;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Colonisation");
             });
         });
     }
@@ -49,6 +49,6 @@ public sealed class ColonisationService
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
         if (!IsReady) return;
-        if (JournalReplay.Live(entries, ColonisationTracker.Events, Tracker.Observe)) Changed?.Invoke();
+        if (JournalReplay.Live(entries, ColonisationTracker.Events, Tracker.Observe)) Perf.Raise(Changed, "Colonisation");
     }
 }

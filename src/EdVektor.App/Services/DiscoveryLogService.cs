@@ -32,7 +32,7 @@ public sealed class DiscoveryLogService : IDisposable
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "DiscoveryLog");
         Task.Run(() =>
         {
             var tracker = Replay(entries);
@@ -41,7 +41,7 @@ public sealed class DiscoveryLogService : IDisposable
                 if (generation != _generation) return;
                 Log = tracker;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "DiscoveryLog");
             });
         });
     }
@@ -55,7 +55,7 @@ public sealed class DiscoveryLogService : IDisposable
 
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
-        if (IsReady && JournalReplay.Live(entries, DiscoveryLog.Events, Log.Observe)) Changed?.Invoke();
+        if (IsReady && JournalReplay.Live(entries, DiscoveryLog.Events, Log.Observe)) Perf.Raise(Changed, "DiscoveryLog");
     }
 
     public void Dispose()

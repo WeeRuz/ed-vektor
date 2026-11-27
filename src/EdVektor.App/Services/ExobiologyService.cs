@@ -32,7 +32,7 @@ public sealed class ExobiologyService : IDisposable
     {
         var generation = ++_generation;
         IsReady = false;
-        Changed?.Invoke();
+        Perf.Raise(Changed, "Exobiology");
         Task.Run(() =>
         {
             var tracker = Replay(entries);
@@ -41,7 +41,7 @@ public sealed class ExobiologyService : IDisposable
                 if (generation != _generation) return;
                 Tracker = tracker;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "Exobiology");
             });
         });
     }
@@ -55,7 +55,7 @@ public sealed class ExobiologyService : IDisposable
 
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
-        if (IsReady && JournalReplay.Live(entries, ExobiologyTracker.Events, Tracker.Observe)) Changed?.Invoke();
+        if (IsReady && JournalReplay.Live(entries, ExobiologyTracker.Events, Tracker.Observe)) Perf.Raise(Changed, "Exobiology");
     }
 
     public void Dispose()

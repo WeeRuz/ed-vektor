@@ -191,6 +191,7 @@ public sealed class DealsViewModel : ObservableObject
         var book = _market.Prices;
         var deals = await Task.Run(() => book.FindDeals(q));
         if (run != _run) return;
+        using var busy = Perf.Activity("Market Deals: show results");
         _isSearching = false;
         _found = deals.Count;
         _searchedAt = DateTimeOffset.UtcNow;

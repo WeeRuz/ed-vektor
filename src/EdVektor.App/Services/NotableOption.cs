@@ -40,6 +40,6 @@ public sealed class NotableOption : ObservableObject
         set(value);
         OnPropertyChanged(name);
         _settings?.Save();
-        Changed?.Invoke();
+        Perf.Raise(Changed, "NotableOption");
     }
 }

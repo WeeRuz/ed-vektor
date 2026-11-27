@@ -44,7 +44,7 @@ public sealed class ExplorationHistoryService : IDisposable
                 if (generation != _generation) return;
                 _tracker = tracker;
                 IsReady = true;
-                Changed?.Invoke();
+                Perf.Raise(Changed, "ExplorationHistory");
             });
         });
     }
@@ -59,7 +59,7 @@ public sealed class ExplorationHistoryService : IDisposable
 
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
-        if (IsReady && JournalReplay.Live(entries, SystemScanTracker.HistoryEvents, _tracker.Observe)) Changed?.Invoke();
+        if (IsReady && JournalReplay.Live(entries, SystemScanTracker.HistoryEvents, _tracker.Observe)) Perf.Raise(Changed, "ExplorationHistory");
     }
 
     public void Dispose()
