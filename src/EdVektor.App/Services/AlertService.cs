@@ -227,6 +227,11 @@ public sealed class AlertService : ObservableObject
             "Massacre stack complete. All 60 kills against Pirates of Synuefe done.", AlertTone.Gold, "48M CR", now),
         "mission_expiring" => new(kind, "Expires in 45 minutes · Deliver 20 units of Gold", "Jameson Memorial · Shinrarta Dezhra",
             "Mission expires in 45 minutes. Deliver 20 units of Gold.", AlertTone.Warn, null, now),
+        "mining_motherlode" => new(kind, "Motherlode · Void Opals", "Material content: High · 2 A Ring",
+            "Motherlode. Void Opals. Crack it.", AlertTone.Gold, null, now),
+        "mining_prospect" => new(kind, "Good asteroid · Platinum 32%", "Material content: High · 2 A Ring",
+            "Good asteroid. Platinum, 32 percent.", AlertTone.Good, null, now),
+        "mining_hold_full" => new(kind, "Cargo hold full", "256 of 256 t · 2 A Ring", "Cargo hold full. 256 tonnes.", AlertTone.Warn, null, now),
         _ => new(kind, kind.Title, "", kind.Title + ".", AlertTone.Info, null, now),
     };
 }

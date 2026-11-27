@@ -1,0 +1,639 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.MiningView"
+             x:DataType="vm:MiningViewModel">
+  <!-- Economy › Mining. Tabs: Session, Hotspots, Surface and Sell. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="StackPanel.statBlock">
+      <Setter Property="Spacing" Value="3" />
+      <Setter Property="Margin" Value="0,0,36,8" />
+      <Setter Property="MinWidth" Value="130" />
+      <Setter Property="MaxWidth" Value="300" />
+    </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Border.chip.high">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.high TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.medium">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.chip.medium TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.chip.low">
+      <Setter Property="Background" Value="#14FFFFFF" />
+    </Style>
+    <Style Selector="Border.chip.low TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="Border.chip.core">
+      <Setter Property="Background" Value="#26E8C25A" />
+    </Style>
+    <Style Selector="Border.chip.core TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="Border.chip.live">
+      <Setter Property="Background" Value="#1A5BE39A" />
+    </Style>
+    <Style Selector="Border.chip.live TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.chip.older">
+      <Setter Property="Background" Value="#14FFFFFF" />
+    </Style>
+    <Style Selector="Border.chip.older TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.cell.text">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="Margin" Value="0,0,14,0" />
+    </Style>
+    <Style Selector="TextBlock.th.num">
+      <Setter Property="FontFamily" Value="{StaticResource LabelFont}" />
+    </Style>
+    <Style Selector="TextBlock.good">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="TextBlock.warn">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.bad">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="TextBlock.gold">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+    </Style>
+    <Style Selector="TextBlock.accent">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Grid.row">
+      <Setter Property="MinHeight" Value="30" />
+    </Style>
+    <Style Selector="Border.zebra:nth-child(2n)">
+      <Setter Property="Background" Value="{StaticResource ZebraBrush}" />
+    </Style>
+    <Style Selector="Border.zebra:pointerover">
+      <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <Style Selector="Border.zebra.shown">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="Border.wanted">
+      <Setter Property="BorderBrush" Value="{StaticResource GoodBrush}" />
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+    </Style>
+    <Style Selector="ProgressBar.share">
+      <Setter Property="Height" Value="4" />
+      <Setter Property="MinHeight" Value="4" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.rowButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+   <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+     <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+     <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
+   </StackPanel>
+
+   <!-- ==================================== Session ==================================== -->
+   <ScrollViewer IsVisible="{Binding IsSessionTab}">
+    <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16" IsVisible="{Binding IsReady}">
+     <Border Classes="card" IsVisible="{Binding HasNoSession}">
+       <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoSessionText}" />
+     </Border>
+
+     <Border Classes="card" IsVisible="{Binding HasSession}">
+       <StackPanel Spacing="12">
+         <Grid ColumnDefinitions="Auto,*,Auto">
+           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+             <Border Classes="chip live" IsVisible="{Binding IsShownLive}"><TextBlock Text="LIVE" /></Border>
+             <TextBlock Classes="headline" Text="{Binding SessionTitle}" />
+           </StackPanel>
+           <TextBlock Grid.Column="1" Classes="dim" Margin="16,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                      ui:Copy.OnClick="True" Text="{Binding SessionWhere}" />
+           <Button Grid.Column="2" Classes="flat" IsVisible="{Binding IsPickedEarlier}" Command="{Binding LiveCommand}"
+                   Content="Back to the latest session" />
+         </Grid>
+         <WrapPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Refined" />
+             <TextBlock Classes="stat accent" Text="{Binding RefinedText}" />
+             <TextBlock Classes="caption faint" Text="{Binding DurationDetail}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Per hour" />
+             <TextBlock Classes="stat good" Text="{Binding PerHourText}" />
+             <TextBlock Classes="caption faint" Text="{Binding DurationText}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Worth" ToolTip.Tip="What you refined, sold at each commodity's best buyer on the Sell tab" />
+             <TextBlock Classes="stat gold" Text="{Binding ValueText}" />
+             <TextBlock Classes="caption faint" Text="{Binding ValueDetail}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Prospected" />
+             <TextBlock Classes="stat" Text="{Binding ProspectedText}" />
+             <TextBlock Classes="caption faint" Text="{Binding HighShare}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="High / med / low" ToolTip.Tip="Material content of the asteroids your prospectors found" />
+             <TextBlock Classes="stat" Text="{Binding ContentText}" />
+             <TextBlock Classes="caption faint" Text="material content" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Cores cracked" />
+             <TextBlock Classes="stat" Text="{Binding CoresText}" />
+             <TextBlock Classes="caption faint" Text="motherlodes" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Limpets" />
+             <TextBlock Classes="stat" Text="{Binding LimpetsText}" />
+             <TextBlock Classes="caption faint" TextTrimming="CharacterEllipsis" Text="{Binding LimpetsDetail}" />
+           </StackPanel>
+         </WrapPanel>
+       </StackPanel>
+     </Border>
+
+     <ui:CardColumns IsVisible="{Binding HasSession}">
+       <!-- Refined -->
+       <Border Classes="card" ui:CardColumns.Column="0">
+         <StackPanel Spacing="8">
+           <TextBlock Classes="headline" Text="Refined" />
+           <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding !HasRefined}"
+                      Text="Nothing refined yet. Every tonne your refinery (or the Rhino's) makes is counted here." />
+           <StackPanel IsVisible="{Binding HasRefined}">
+             <Grid ColumnDefinitions="1.6*,1*,80,100,100" Margin="0,0,0,4">
+               <TextBlock Classes="th" Text="Commodity" />
+               <TextBlock Grid.Column="2" Classes="th num" Text="Tonnes" />
+               <TextBlock Grid.Column="3" Classes="th num" Text="Best price" ToolTip.Tip="The best buyer known (Sell tab)" />
+               <TextBlock Grid.Column="4" Classes="th num" Text="Worth" />
+             </Grid>
+             <ItemsControl ItemsSource="{Binding RefinedRows}">
+               <ItemsControl.ItemTemplate>
+                 <DataTemplate DataType="vm:RefinedRow">
+                   <Grid ColumnDefinitions="1.6*,1*,80,100,100" Classes="row">
+                     <TextBlock Classes="name" ui:Copy.OnClick="True" Margin="0,0,10,0" Text="{Binding Name}" />
+                     <ProgressBar Grid.Column="1" Classes="share" Value="{Binding Share}" Margin="0,0,10,0" />
+                     <TextBlock Grid.Column="2" Classes="cell num text" Text="{Binding TonnesText}" />
+                     <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding PriceText}" ToolTip.Tip="{Binding PriceTip}" />
+                     <TextBlock Grid.Column="4" Classes="cell num gold" Text="{Binding ValueText}" ToolTip.Tip="{Binding PriceTip}" />
+                   </Grid>
+                 </DataTemplate>
+               </ItemsControl.ItemTemplate>
+             </ItemsControl>
+           </StackPanel>
+         </StackPanel>
+       </Border>
+
+       <!-- Targets -->
+       <Border Classes="card" ui:CardColumns.Column="0">
+         <StackPanel Spacing="8">
+           <TextBlock Classes="headline" Text="Prospector targets" />
+           <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                      Text="An untouched asteroid with at least this much of a commodity is marked green below, with a toast and a spoken alert (System › Alerts). Motherlodes always are." />
+           <ItemsControl ItemsSource="{Binding TargetRows}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:TargetRow">
+                 <Grid ColumnDefinitions="*,80,Auto" Classes="row">
+                   <TextBlock Classes="name" Text="{Binding Name}" />
+                   <TextBlock Grid.Column="1" Classes="cell num text" Text="{Binding PercentText}" />
+                   <Button Grid.Column="2" Classes="flat" Command="{Binding RemoveCommand}" Content="Remove" />
+                 </Grid>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+           <StackPanel Orientation="Horizontal" Spacing="8">
+             <ComboBox Width="220" ItemsSource="{Binding TargetChoices}" SelectedItem="{Binding NewTarget}">
+               <ComboBox.ItemTemplate>
+                 <DataTemplate DataType="vm:CommodityChoice"><TextBlock Text="{Binding Name}" /></DataTemplate>
+               </ComboBox.ItemTemplate>
+             </ComboBox>
+             <TextBlock Classes="dim" VerticalAlignment="Center" Text="at least" />
+             <TextBox Width="60" FontFamily="{StaticResource MonoFont}" Text="{Binding NewPercent}" ToolTip.Tip="Percent of the asteroid" />
+             <TextBlock Classes="dim" VerticalAlignment="Center" Text="%" />
+             <Button Classes="primary" Command="{Binding AddTargetCommand}" Content="Add" />
+           </StackPanel>
+         </StackPanel>
+       </Border>
+
+       <!-- Prospects -->
+       <Border Classes="card" ui:CardColumns.Column="1">
+         <StackPanel Spacing="8">
+           <TextBlock Classes="headline" Text="{Binding ProspectsTitle}" />
+           <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding !HasProspects}"
+                      Text="No asteroid prospected in this session. Each prospector limpet's result shows here: what the asteroid holds, how much, and whether it is a motherlode." />
+           <ItemsControl ItemsSource="{Binding ProspectRows}" IsVisible="{Binding HasProspects}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:ProspectRow">
+                 <Border Classes.wanted="{Binding IsWanted}" Padding="6,0,0,0">
+                   <Grid ColumnDefinitions="48,Auto,Auto,*,80" Classes="row" ToolTip.Tip="{Binding MaterialsTip}">
+                     <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding TimeText}" />
+                     <Border Grid.Column="1" Classes="chip" Classes.high="{Binding IsHigh}" Classes.medium="{Binding IsMedium}" Classes.low="{Binding IsLow}"
+                             ToolTip.Tip="Material content">
+                       <TextBlock Text="{Binding ContentText}" />
+                     </Border>
+                     <Border Grid.Column="2" Classes="chip core" IsVisible="{Binding HasMotherlode}" ToolTip.Tip="A motherlode: crack its core">
+                       <TextBlock Text="{Binding Motherlode, StringFormat='CORE {0}'}" />
+                     </Border>
+                     <TextBlock Grid.Column="3" Classes="cell" Classes.text="{Binding IsWanted}" Margin="4,0,10,0" Text="{Binding MaterialsText}" />
+                     <TextBlock Grid.Column="4" Classes="cell num" Classes.warn="{Binding IsDepleted}" Margin="0" Text="{Binding RemainingText}" />
+                   </Grid>
+                 </Border>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </StackPanel>
+       </Border>
+
+       <!-- Best seen -->
+       <Border Classes="card" ui:CardColumns.Column="1">
+         <StackPanel Spacing="8">
+           <TextBlock Classes="headline" Text="Best seen" />
+           <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding !HasBest}" Text="The richest asteroid of each material shows here as you prospect." />
+           <ItemsControl ItemsSource="{Binding Motherlodes}" IsVisible="{Binding HasMotherlodes}">
+             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+             <ItemsControl.ItemTemplate>
+               <DataTemplate x:DataType="x:String">
+                 <Border Classes="chip core" Margin="0,0,6,6"><TextBlock Text="{Binding StringFormat='{}{0} motherlode'}" /></Border>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+           <ItemsControl ItemsSource="{Binding BestRows}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:BestRow">
+                 <Grid ColumnDefinitions="1.6*,1*,70" Classes="row">
+                   <TextBlock Classes="name" Text="{Binding Name}" />
+                   <ProgressBar Grid.Column="1" Classes="share" Value="{Binding Share}" Margin="0,0,10,0" />
+                   <TextBlock Grid.Column="2" Classes="cell num text" Margin="0" Text="{Binding PercentText}" />
+                 </Grid>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </StackPanel>
+       </Border>
+     </ui:CardColumns>
+
+     <!-- Every session -->
+     <Border Classes="card" IsVisible="{Binding HasSessions}">
+       <StackPanel Spacing="8">
+         <Grid ColumnDefinitions="Auto,*">
+           <TextBlock Classes="headline" Text="Sessions" Margin="0,0,16,0" />
+           <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding TotalsText}" />
+         </Grid>
+         <Grid ColumnDefinitions="150,2*,1.4*,90,80,70,100,60,2*" Margin="8,0,8,4">
+           <TextBlock Classes="th" Text="Started" />
+           <TextBlock Grid.Column="1" Classes="th" Text="Where" />
+           <TextBlock Grid.Column="2" Classes="th" Text="System" />
+           <TextBlock Grid.Column="3" Classes="th num" Text="Time" />
+           <TextBlock Grid.Column="4" Classes="th num" Text="Refined" />
+           <TextBlock Grid.Column="5" Classes="th num" Text="t / h" />
+           <TextBlock Grid.Column="6" Classes="th num" Text="Prospected" />
+           <TextBlock Grid.Column="7" Classes="th num" Text="Cores" />
+           <TextBlock Grid.Column="8" Classes="th" Text="Most refined" />
+         </Grid>
+         <ItemsControl ItemsSource="{Binding Sessions}">
+           <ItemsControl.ItemTemplate>
+             <DataTemplate DataType="vm:SessionRow">
+               <Border Classes="zebra" Classes.shown="{Binding IsShown}">
+                 <Button Classes="rowButton" Command="{Binding ShowCommand}" ToolTip.Tip="Show this session at the top">
+                   <Grid ColumnDefinitions="150,2*,1.4*,90,80,70,100,60,2*" Classes="row">
+                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                       <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding DateText}" />
+                     </StackPanel>
+                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" ClipToBounds="True">
+                       <Border Classes="chip live" IsVisible="{Binding IsLive}"><TextBlock Text="LIVE" /></Border>
+                       <Border Classes="chip older" IsVisible="{Binding IsSurface}" ToolTip.Tip="Rhino surface mining"><TextBlock Text="SRV" /></Border>
+                       <TextBlock Classes="name" Text="{Binding Where}" />
+                     </StackPanel>
+                     <TextBlock Grid.Column="2" Classes="cell" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+                     <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding DurationText}" />
+                     <TextBlock Grid.Column="4" Classes="cell num text" Text="{Binding RefinedText}" />
+                     <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding PerHourText}" />
+                     <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding ProspectedText}" />
+                     <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding CoresText}" />
+                     <TextBlock Grid.Column="8" Classes="cell" Text="{Binding TopText}" />
+                   </Grid>
+                 </Button>
+               </Border>
+             </DataTemplate>
+           </ItemsControl.ItemTemplate>
+         </ItemsControl>
+         <TextBlock Classes="caption faint" Margin="8,4,0,0" TextWrapping="Wrap"
+                    Text="A session runs from the first prospector, collector or tonne refined until you jump, dock, die or stop mining for an hour. Click one to see it at the top." />
+       </StackPanel>
+     </Border>
+    </StackPanel>
+   </ScrollViewer>
+
+   <!-- ==================================== Hotspots ==================================== -->
+   <ScrollViewer IsVisible="{Binding IsHotspotsTab}">
+    <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16" IsVisible="{Binding IsReady}">
+     <Border Classes="card">
+       <StackPanel Spacing="10">
+         <Grid ColumnDefinitions="Auto,*">
+           <TextBlock Classes="headline" Text="Your hotspots" Margin="0,0,16,0" />
+           <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding HotspotsTitle}" />
+         </Grid>
+         <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoHotspots}"
+                    Text="No ring hotspots in your journal yet. Map a ring with the detailed surface scanner (probes) and its hotspots show here, nearest first. Spansh knows many more: ask it below." />
+         <Border Classes="segmented" HorizontalAlignment="Left" IsVisible="{Binding HasHotspotFilters}">
+           <ItemsControl ItemsSource="{Binding HotspotFilters}">
+             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:SegmentChoice">
+                 <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </Border>
+         <StackPanel IsVisible="{Binding HasHotspots}">
+           <Grid ColumnDefinitions="1.2*,1.8*,100,90,2.6*,90,90,100" Margin="8,0,8,4">
+             <TextBlock Classes="th" Text="Ring" />
+             <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a name to copy it" />
+             <TextBlock Grid.Column="2" Classes="th" Text="Type" />
+             <TextBlock Grid.Column="3" Classes="th" Text="Reserves" ToolTip.Tip="Pristine and major reserves hold the most" />
+             <TextBlock Grid.Column="4" Classes="th" Text="Hotspots" />
+             <TextBlock Grid.Column="5" Classes="th num" Text="Distance" />
+             <TextBlock Grid.Column="6" Classes="th num" Text="Arrival" ToolTip.Tip="The ring's planet from the arrival star" />
+             <TextBlock Grid.Column="7" Classes="th num" Text="Scanned" />
+           </Grid>
+           <ItemsControl ItemsSource="{Binding HotspotRows}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:HotspotRow">
+                 <Border Classes="zebra" Padding="8,0">
+                   <Grid ColumnDefinitions="1.2*,1.8*,100,90,2.6*,90,90,100" Classes="row">
+                     <TextBlock Classes="name" ui:Copy.OnClick="True" Margin="0,0,10,0" Text="{Binding RingShort}" ToolTip.Tip="{Binding Ring}" />
+                     <TextBlock Grid.Column="1" Classes="cell" ui:Copy.OnClick="True" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+                     <TextBlock Grid.Column="2" Classes="cell" Text="{Binding TypeText}" />
+                     <TextBlock Grid.Column="3" Classes="cell" Classes.good="{Binding IsPristine}" Text="{Binding ReserveText}" />
+                     <TextBlock Grid.Column="4" Classes="cell text" Classes.gold="{Binding IsOverlap}" Margin="0,0,10,0" Text="{Binding SignalsText}"
+                                ToolTip.Tip="×2 or more: overlapping hotspots, the richest places to mine" />
+                     <TextBlock Grid.Column="5" Classes="cell num" Text="{Binding DistanceText}" />
+                     <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding ArrivalText}" />
+                     <TextBlock Grid.Column="7" Classes="cell num" Margin="0" Text="{Binding ScannedText}" />
+                   </Grid>
+                 </Border>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </StackPanel>
+       </StackPanel>
+     </Border>
+
+     <Border Classes="card">
+       <StackPanel Spacing="10">
+         <Grid ColumnDefinitions="Auto,*">
+           <TextBlock Classes="headline" Text="Find hotspots with Spansh" Margin="0,0,16,0" />
+           <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding SpanshTitle}" />
+         </Grid>
+         <WrapPanel>
+           <TextBlock Classes="dim" VerticalAlignment="Center" Margin="0,0,8,6" Text="Rings with" />
+           <ComboBox Width="240" Margin="0,0,8,6" ItemsSource="{Binding SpanshCommodities}" SelectedItem="{Binding SpanshCommodity}" />
+           <TextBlock Classes="dim" VerticalAlignment="Center" Margin="0,0,16,6" Text="hotspots, nearest to you first" />
+           <Button Classes="primary" Margin="0,0,8,6" IsEnabled="{Binding CanSearchSpansh}" Command="{Binding SearchSpanshCommand}" Content="Search" />
+           <Button Classes="flat" Margin="0,0,8,6" IsVisible="{Binding IsSearching}" Command="{Binding CancelCommand}" Content="Stop" />
+         </WrapPanel>
+         <TextBlock Classes="caption warn" TextWrapping="Wrap" IsVisible="{Binding SpanshOff}"
+                    Text="Spansh lookups are off (System › Connections)." />
+         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasSpanshStatus}">
+           <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsSearching}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+           <TextBlock Classes="caption" Classes.warn="{Binding SpanshProblem}" Classes.dim="{Binding !SpanshProblem}" TextWrapping="Wrap" Text="{Binding SpanshStatus}" />
+         </StackPanel>
+         <StackPanel IsVisible="{Binding HasSpanshRows}">
+           <Grid ColumnDefinitions="1.8*,1.2*,100,70,2.4*,90,90" Margin="8,0,8,4">
+             <TextBlock Classes="th" Text="System" ToolTip.Tip="Click a name to copy it" />
+             <TextBlock Grid.Column="1" Classes="th" Text="Ring" />
+             <TextBlock Grid.Column="2" Classes="th" Text="Type" />
+             <TextBlock Grid.Column="3" Classes="th num" Text="Hotspots" />
+             <TextBlock Grid.Column="4" Classes="th" Text="Also" />
+             <TextBlock Grid.Column="5" Classes="th num" Text="Distance" />
+             <TextBlock Grid.Column="6" Classes="th num" Text="Arrival" />
+           </Grid>
+           <ItemsControl ItemsSource="{Binding SpanshRows}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:SpanshHotspotRow">
+                 <Border Classes="zebra" Padding="8,0">
+                   <Grid ColumnDefinitions="1.8*,1.2*,100,70,2.4*,90,90" Classes="row">
+                     <TextBlock Classes="name" ui:Copy.OnClick="True" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+                     <TextBlock Grid.Column="1" Classes="cell text" ui:Copy.OnClick="True" Margin="0,0,10,0" Text="{Binding RingShort}" ToolTip.Tip="{Binding Ring}" />
+                     <TextBlock Grid.Column="2" Classes="cell" Text="{Binding TypeText}" />
+                     <TextBlock Grid.Column="3" Classes="cell num text" Classes.gold="{Binding IsOverlap}" Text="{Binding CountText}" />
+                     <TextBlock Grid.Column="4" Classes="cell" Margin="0,0,10,0" Text="{Binding OthersText}" />
+                     <TextBlock Grid.Column="5" Classes="cell num" Text="{Binding DistanceText}" />
+                     <TextBlock Grid.Column="6" Classes="cell num" Margin="0" Text="{Binding ArrivalText}" />
+                   </Grid>
+                 </Border>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </StackPanel>
+         <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                    Text="From Spansh's bodies search: rings other commanders mapped. ×2 or more in gold are overlapping hotspots. The answer is kept until you search again." />
+       </StackPanel>
+     </Border>
+    </StackPanel>
+   </ScrollViewer>
+
+   <!-- ==================================== Surface ==================================== -->
+   <ScrollViewer IsVisible="{Binding IsSurfaceTab}">
+    <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16" IsVisible="{Binding IsReady}">
+     <Border Classes="card" IsVisible="{Binding HasRadar}">
+       <Grid ColumnDefinitions="Auto,*">
+         <ui:MiningRadar Width="320" Height="320" Marks="{Binding RadarMarks}" />
+         <StackPanel Grid.Column="1" Margin="24,0,0,0" Spacing="8">
+           <TextBlock Classes="headline" Text="{Binding RadarTitle}" />
+           <ItemsControl ItemsSource="{Binding RadarRows}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:RadarRow">
+                 <Grid ColumnDefinitions="18,*,90,110" Classes="row">
+                   <TextBlock Classes="gold" Text="◆" IsVisible="{Binding IsDeposit}" VerticalAlignment="Center" />
+                   <TextBlock Classes="accent" Text="●" IsVisible="{Binding IsShip}" VerticalAlignment="Center" />
+                   <TextBlock Classes="dim" Text="○" IsVisible="{Binding IsLanding}" VerticalAlignment="Center" />
+                   <TextBlock Grid.Column="1" Classes="name" Margin="0,0,10,0" Text="{Binding Label}" />
+                   <TextBlock Grid.Column="2" Classes="cell num text" Text="{Binding DistanceText}" />
+                   <TextBlock Grid.Column="3" Classes="cell num" Margin="0" Text="{Binding BearingText}" />
+                 </Grid>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+           <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                      Text="Up is the way you face; turn until your heading shows the bearing. Deposits are where the Rhino refined while ED Vektor was running (the journal has no positions). Rigs are not in the journal, so they cannot be shown." />
+         </StackPanel>
+       </Grid>
+     </Border>
+
+     <Border Classes="card">
+       <StackPanel Spacing="10">
+         <TextBlock Classes="headline" Text="Surface mining locations" />
+         <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoSites}"
+                    Text="No Rhino mining in your journal yet. Land by a planetary mining location, refine with the SRV's refinery, and the location shows here with what came out of it, so you can go back. While ED Vektor runs it also keeps where each deposit is, for the radar." />
+         <Border Classes="segmented" HorizontalAlignment="Left" IsVisible="{Binding HasSurfaceFilters}">
+           <ItemsControl ItemsSource="{Binding SurfaceFilters}">
+             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:SegmentChoice">
+                 <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </Border>
+         <ItemsControl ItemsSource="{Binding SiteRows}">
+           <ItemsControl.ItemTemplate>
+             <DataTemplate DataType="vm:SiteRow">
+               <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                 <StackPanel Spacing="4">
+                   <Grid ColumnDefinitions="Auto,*">
+                     <TextBlock Classes="headline" FontSize="15" Text="{Binding Title}"
+                                ToolTip.Tip="Pick this Planetary Mining Location number in the navigation panel to go back" />
+                     <TextBlock Grid.Column="1" Classes="dim" Margin="16,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}"
+                                ui:Copy.OnClick="True" Text="{Binding System}" />
+                   </Grid>
+                   <TextBlock Classes="caption faint" Text="{Binding Visits}" />
+                   <TextBlock Classes="cell text" TextWrapping="Wrap" Text="{Binding RefinedText}" />
+                   <TextBlock Classes="caption faint" IsVisible="{Binding HasLocations}" Text="{Binding LocationsText}" ToolTip.Tip="From your FSS or DSS scan of the body" />
+                   <TextBlock Classes="caption warn" IsVisible="{Binding IsUnnamed}" TextWrapping="Wrap"
+                              Text="The game named no mining location: your ship set down far from all of them." />
+                   <TextBox MaxWidth="760" HorizontalAlignment="Stretch" Text="{Binding Note}"
+                            PlaceholderText="Note: rigs that fit, density, how you got there…" />
+                 </StackPanel>
+               </Border>
+             </DataTemplate>
+           </ItemsControl.ItemTemplate>
+         </ItemsControl>
+         <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding HasSites}"
+                    Text="To go back: jump to the system, target the body, then pick the Planetary Mining Location with that number in the navigation panel. The number is the location the game named nearest to where your ship landed or lifted off. Tonnes are what the Rhino's refinery made there, by-products included." />
+       </StackPanel>
+     </Border>
+    </StackPanel>
+   </ScrollViewer>
+
+   <!-- ==================================== Sell ==================================== -->
+   <ScrollViewer IsVisible="{Binding IsSellTab}">
+    <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16" IsVisible="{Binding IsReady}">
+     <Border Classes="card">
+       <StackPanel Spacing="10">
+         <Grid ColumnDefinitions="Auto,*">
+           <TextBlock Classes="headline" Text="Best buyers" Margin="0,0,16,0" />
+           <TextBlock Grid.Column="1" Classes="caption gold" VerticalAlignment="Center" IsVisible="{Binding HasHoldValue}" Text="{Binding HoldValueText}" />
+         </Grid>
+         <WrapPanel>
+           <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,24,6">
+             <TextBlock Classes="dim" VerticalAlignment="Center" Text="Within" />
+             <TextBox Width="70" Text="{Binding MaxDistance}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you are; 0 for no limit" />
+             <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
+           </StackPanel>
+           <CheckBox Margin="0,0,24,6" IsChecked="{Binding LargePad}" Content="Large pad only" />
+           <CheckBox Margin="0,0,24,6" IsChecked="{Binding Carriers}" Content="Fleet carriers" />
+           <Border Classes="segmented" Margin="0,0,16,6" ToolTip.Tip="Leave out prices older than this">
+             <ItemsControl ItemsSource="{Binding Ages}">
+               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+               <ItemsControl.ItemTemplate>
+                 <DataTemplate DataType="vm:SegmentChoice">
+                   <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                 </DataTemplate>
+               </ItemsControl.ItemTemplate>
+             </ItemsControl>
+           </Border>
+           <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+             <Button Classes="primary" IsEnabled="{Binding CanAskSpansh}" Command="{Binding AskSpanshCommand}" Content="Ask Spansh"
+                     ToolTip.Tip="Ask Spansh for the best buyers of what is in your hold, then of the most valuable (up to 8 commodities)" />
+             <Button Classes="flat" IsVisible="{Binding IsAsking}" Command="{Binding CancelCommand}" Content="Stop" />
+           </StackPanel>
+         </WrapPanel>
+         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasSellStatus}">
+           <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsAsking}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+           <TextBlock Classes="caption" Classes.warn="{Binding SellProblem}" Classes.dim="{Binding !SellProblem}" TextWrapping="Wrap" Text="{Binding SellStatus}" />
+         </StackPanel>
+         <StackPanel IsVisible="{Binding HasPriceRows}">
+           <Grid ColumnDefinitions="1.6*,70,100,90,1.8*,1.6*,80,36,80,100,70,100" Margin="8,0,8,4">
+             <TextBlock Classes="th" Text="Commodity" />
+             <TextBlock Grid.Column="1" Classes="th num" Text="Aboard" />
+             <TextBlock Grid.Column="2" Classes="th num" Text="Best price" />
+             <TextBlock Grid.Column="3" Classes="th num" Text="Average" ToolTip.Tip="The galaxy average the game gives" />
+             <TextBlock Grid.Column="4" Classes="th" Text="Station" ToolTip.Tip="Click a name to copy it" />
+             <TextBlock Grid.Column="5" Classes="th" Text="System" />
+             <TextBlock Grid.Column="6" Classes="th num" Text="Distance" />
+             <TextBlock Grid.Column="7" Classes="th" Text="Pad" />
+             <TextBlock Grid.Column="8" Classes="th num" Text="Demand" />
+             <TextBlock Grid.Column="9" Classes="th num" Text="Prices from" ToolTip.Tip="Older than a day in yellow, older than a week in red" />
+             <TextBlock Grid.Column="10" Classes="th" Text="Source" />
+             <TextBlock Grid.Column="11" Classes="th num" Text="Aboard is" ToolTip.Tip="What you carry sells for there, up to its demand" />
+           </Grid>
+           <ItemsControl ItemsSource="{Binding PriceRows}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:PriceRowViewModel">
+                 <Border Classes="zebra" Padding="8,0">
+                   <Grid ColumnDefinitions="1.6*,70,100,90,1.8*,1.6*,80,36,80,100,70,100" Classes="row">
+                     <TextBlock Classes="name" ui:Copy.OnClick="True" Margin="0,0,10,0" Text="{Binding Name}" />
+                     <TextBlock Grid.Column="1" Classes="cell num text" Text="{Binding InHoldText}" />
+                     <TextBlock Grid.Column="2" Classes="cell num text" Classes.gold="{Binding HasBuyer}" Text="{Binding PriceText}" />
+                     <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding MeanText}" />
+                     <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" ClipToBounds="True">
+                       <TextBlock Classes="cell text" ui:Copy.OnClick="True" Text="{Binding Station}" />
+                       <Border Classes="chip older" Margin="8,0,0,0" IsVisible="{Binding IsCarrier}"><TextBlock Text="CARRIER" /></Border>
+                     </StackPanel>
+                     <TextBlock Grid.Column="5" Classes="cell" ui:Copy.OnClick="True" Margin="0,0,10,0" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+                     <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding DistanceText}" />
+                     <TextBlock Grid.Column="7" Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding PadText}" />
+                     <TextBlock Grid.Column="8" Classes="cell num" Text="{Binding DemandText}" />
+                     <TextBlock Grid.Column="9" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" />
+                     <TextBlock Grid.Column="10" Classes="cell" Text="{Binding SourceText}" />
+                     <TextBlock Grid.Column="11" Classes="cell num gold" Margin="0" Text="{Binding HoldValueText}" />
+                   </Grid>
+                 </Border>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </StackPanel>
+         <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                    Text="The best buyer of each commodity among the markets the app knows (your own, the EDDN feed and Spansh's answers). What you carry comes first. Market › Cargo plans one stop for the whole hold." />
+       </StackPanel>
+     </Border>
+    </StackPanel>
+   </ScrollViewer>
+  </Panel>
+</UserControl>
