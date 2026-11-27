@@ -390,7 +390,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
                 entry.Window?.Rebuild();
                 if (entry.IsDocked) List.Window?.Rebuild();
             };
-            entry.Layout.Start();
+            using (Perf.Activity("Overlay layout " + entry.Layout.FileName)) entry.Layout.Start();
         }
         if (OperatingSystem.IsWindows() && main.TryGetPlatformHandle()?.Handle is { } hwnd)
         {
@@ -426,6 +426,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
             else if (wanted && e.Window is null)
             {
                 made = true;
+                using var busy = Perf.Activity("Overlay window " + e.Title);
                 var w = new OverlayWindow(e) { Position = Place(e) };
                 e.Window = w;
                 w.SetEditing(IsBeingMoved(e));
@@ -475,6 +476,7 @@ public sealed class OverlayManager : ObservableObject, IDisposable
         var shown = rule && List.Shown.Count > 0 || on.Any(e => e.ShownAnyway);
         if (wanted && List.Window is null)
         {
+            using var busy = Perf.Activity("Overlay window: overlay list");
             var w = new OverlayWindow(List) { Position = ListPlace() };
             List.Window = w;
             w.SetEditing(IsListMoved);
