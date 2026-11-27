@@ -105,6 +105,8 @@ public partial class App : Application
         }
         await window.CoverStepAsync("Ready", 1);
         window.Reveal();
+        // Only now may the game's view open pages by itself (System › App Contextuals).
+        main.Contextuals.Start();
         Perf.FinishStartup(main.PageName());
     }
 
