@@ -63,6 +63,28 @@
       </Grid>
     </Border>
 
+    <!-- The last request and the service's answer, word for word -->
+    <ToggleButton x:Name="ExchangeToggle" Classes="link" IsVisible="{Binding HasExchange}">
+      <Panel>
+        <TextBlock Text="Show the last request and answer" IsVisible="{Binding !#ExchangeToggle.IsChecked}" />
+        <TextBlock Text="Hide the last request and answer" IsVisible="{Binding #ExchangeToggle.IsChecked}" />
+      </Panel>
+    </ToggleButton>
+    <StackPanel Spacing="6" IsVisible="{Binding #ExchangeToggle.IsChecked}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="caption dim" Text="{Binding LastExchangeTitle}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="Copy both" Click="OnCopyExchange" />
+      </Grid>
+      <TextBlock Classes="actTitle" Text="REQUEST" />
+      <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled">
+        <SelectableTextBlock Classes="logLine" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Text="{Binding LastRequest}" />
+      </ScrollViewer>
+      <TextBlock Classes="actTitle" Text="ANSWER" />
+      <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Disabled">
+        <SelectableTextBlock Classes="logLine" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Text="{Binding LastAnswer}" />
+      </ScrollViewer>
+    </StackPanel>
+
     <!-- What happened, newest first -->
     <ToggleButton x:Name="LogToggle" Classes="link">
       <Panel>
