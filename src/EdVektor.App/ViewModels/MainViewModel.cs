@@ -290,6 +290,10 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Every section's page, made now if not yet (the open one first), to be preloaded behind the loading cover.</summary>
+    public IReadOnlyList<(string Name, object Page)> MakeAllPages() =>
+        [.. _items.OrderBy(i => i != _current).Select(i => (i.Section.Title, PageFor(i)))];
+
     /// <summary>"Market › Station": the open section and its open tab, for the load time in the status bar.</summary>
     public string PageName() =>
         PageTabs.FirstOrDefault(t => t.IsSelected) is { } tab ? $"{_current.Section.Title} › {tab.Title}" : _current.Section.Title;
