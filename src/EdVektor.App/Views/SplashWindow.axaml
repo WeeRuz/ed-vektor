@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:EdVektor.App.Controls"
+        x:Class="EdVektor.App.Views.SplashWindow"
+        Title="ED Vektor"
+        Icon="avares://EdVektor/Assets/EdVektor.ico"
+        Width="440" Height="210"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        Background="{StaticResource WindowBrush}">
+  <!-- Shown the moment the app starts, while the services, pages and main window are made. -->
+  <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="1" Padding="32,28,32,26">
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+      <StackPanel Orientation="Horizontal" Spacing="14">
+        <ui:Glyph Classes="logo" Width="40" Height="40" Data="{StaticResource Icon.Logo}" />
+        <TextBlock Classes="brand" FontSize="24" VerticalAlignment="Center" Text="ED VEKTOR" />
+      </StackPanel>
+      <TextBlock Grid.Row="2" x:Name="Step" Classes="sbKey" Margin="0,0,0,10" Text="STARTING" />
+      <Border Grid.Row="3" Height="3" Background="{StaticResource SeparatorBrush}">
+        <Border x:Name="Bar" HorizontalAlignment="Left" Width="0" Background="{StaticResource AccentBrush}" />
+      </Border>
+    </Grid>
+  </Border>
+</Window>
