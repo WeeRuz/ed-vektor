@@ -6,6 +6,14 @@
              x:DataType="vm:FleetCarrierViewModel">
   <!-- Economy › Fleet carrier. Tabs: Carrier (status cards), Orders, Jumps and Log. -->
   <UserControl.Styles>
+    <!-- Large icon on an accent tile (also on Hangar, Colonisation and empty pages) -->
+    <!-- Large icon on an accent tile (empty pages) -->
+    <Style Selector="Border.iconTile">
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+      <Setter Property="CornerRadius" Value="{StaticResource BigRadius}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
     <Style Selector="Border.badge">
       <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
       <Setter Property="Padding" Value="6,2" />
