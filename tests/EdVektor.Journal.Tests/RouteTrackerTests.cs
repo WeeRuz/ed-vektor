@@ -152,4 +152,23 @@ public class RouteTrackerTests
         Feed(t, Jump("Gamma", 3, "2026-11-22T10:20:00Z"));
         Assert.Empty(t.Remaining);
     }
+
+    private static string Target(string name, long address, string star, string time) =>
+        $$"""{ "timestamp":"{{time}}", "event":"FSDTarget", "Name":"{{name}}", "SystemAddress":{{address}}, "StarClass":"{{star}}", "RemainingJumpsInRoute":3 }""";
+
+    [Fact]
+    public void The_fsd_target_is_kept_until_you_arrive_there()
+    {
+        var t = new RouteTracker();
+        Feed(t, Jump("Cyoide AA-A c1-0", 1, "2026-10-15T20:00:00Z"));
+        Feed(t, Target("Cyoide ED-P c7-1", 2, "K", "2026-10-15T20:01:00Z"));
+        Assert.Equal("Cyoide ED-P c7-1", t.FsdTarget!.Name);
+        Assert.Equal("K", t.FsdTarget.StarClass);
+        // The game writes the next hop's target during the jump, before FSDJump: arriving keeps that one.
+        Feed(t, Target("Cyoide IJ-N c8-0", 3, "M", "2026-10-15T20:02:00Z"));
+        Feed(t, Jump("Cyoide ED-P c7-1", 2, "2026-10-15T20:02:10Z"));
+        Assert.Equal("Cyoide IJ-N c8-0", t.FsdTarget!.Name);
+        Feed(t, Jump("Cyoide IJ-N c8-0", 3, "2026-10-15T20:03:00Z"));
+        Assert.Null(t.FsdTarget);
+    }
 }
