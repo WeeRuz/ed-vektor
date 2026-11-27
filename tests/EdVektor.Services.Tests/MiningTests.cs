@@ -23,15 +23,6 @@ public class MiningTests
     }
 
     [Fact]
-    public void Hotspot_search_goes_from_coordinates_when_known()
-    {
-        var q = SpanshHotspots.Query("Painite", "Unknown far system", 1, (-1234.5, 10, 31000.25));
-        Assert.Null(q["reference_system"]);
-        Assert.Equal(-1234.5, (double)q["reference_coords"]!["x"]!);
-        Assert.Equal(31000.25, (double)q["reference_coords"]!["z"]!);
-    }
-
-    [Fact]
     public async Task Hotspot_search_reports_the_request_and_answer_word_for_word()
     {
         var http = new FakeHttp
@@ -40,13 +31,15 @@ public class MiningTests
         };
         var reporter = new TestReporter();
         var spansh = new SpanshPlotter(new HttpClient(http), reporter);
-        await Assert.ThrowsAsync<PlotException>(() => spansh.FindHotspotsAsync("Painite", "Sol", origin: (0, 0, 0)));
+        var thrown = await Assert.ThrowsAsync<PlotException>(() => spansh.FindHotspotsAsync("Painite", "Sol"));
+        Assert.True(thrown.UnknownSystem);
         var x = reporter.LastExchange!.Value;
         Assert.StartsWith("POST https://", x.Request);
         Assert.Contains("ring_signals", x.Request);
-        Assert.Contains("reference_coords", x.Request);
+        Assert.Contains("reference_system", x.Request);
         Assert.Equal(400, x.Status);
         Assert.Contains("invalid request", x.Answer);
+        Assert.Equal("Your current system is not known by Spansh.", PlotException.UnknownSystemText);
     }
 
     [Fact]
