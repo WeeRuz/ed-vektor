@@ -62,6 +62,7 @@ public sealed class MainViewModel : ObservableObject
         Mining = new MiningService(journal, Alerts);
         Carrier = new FleetCarrierService(journal, Alerts);
         Bridge = new BridgeService(journal);
+        CompanionFiles = new CompanionFileService(journal);
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
         var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
@@ -228,6 +229,9 @@ public sealed class MainViewModel : ObservableObject
     public FleetService Fleet { get; }
     /// <summary>The commander, where you are and your play sessions, from the whole journal (Cockpit › Bridge).</summary>
     public BridgeService Bridge { get; }
+
+    /// <summary>Status.json, Market.json … as the game last wrote them (Records › Logbook).</summary>
+    public CompanionFileService CompanionFiles { get; }
 
     /// <summary>Your fleet carrier and your squadron's, from the whole journal (Economy › Fleet carrier).</summary>
     public FleetCarrierService Carrier { get; }
@@ -532,7 +536,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
                 SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts), Routes, ShowCurrentRoute),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
-                SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
+                SectionId.Logbook => new LogbookViewModel(Journal, CompanionFiles, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
