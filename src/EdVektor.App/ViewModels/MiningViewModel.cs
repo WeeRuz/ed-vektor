@@ -434,7 +434,7 @@ public sealed class MiningViewModel : ObservableObject, IPageTabs
         SpanshStatus = $"Asking Spansh for rings with {commodity} hotspots near {from}…";
         try
         {
-            var hits = await _connections.Plotter.FindHotspotsAsync(commodity, from, 1, _cancel.Token);
+            var hits = await _connections.Plotter.FindHotspotsAsync(commodity, from, 1, _cancel.Token, _mining.Tracker.Position);
             _spanshHits = [.. hits.Select(h => new SavedHit(h.System, h.Body, h.Ring, h.RingType, [.. h.Signals.Select(s => s.Name)],
                 [.. h.Signals.Select(s => s.Count)], h.DistanceLy, h.ArrivalLs, h.Reserve))];
             _spanshFrom = from;

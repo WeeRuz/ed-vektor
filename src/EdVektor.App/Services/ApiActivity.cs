@@ -191,7 +191,7 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
     public bool HasQueued => QueuedCount > 0;
     /// <summary>Anything to show in the counts (the bar hides an idle service's zeros).</summary>
     public bool HasCounts => HasSent || HasReceived || HasRefused;
-    public bool HasActivity => HasCounts || HasErrors || HasQueued || Log.Count > 0;
+    public bool HasActivity => HasCounts || HasErrors || HasQueued || Log.Count > 0 || HasExchange;
 
     public string SentText => Sent.ToString("#,0", CultureInfo.InvariantCulture);
     public string RefusedText => Refused.ToString("#,0", CultureInfo.InvariantCulture);
@@ -361,6 +361,42 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
                      nameof(ReceivedText), nameof(LastAcceptedText), nameof(LastReceivedText), nameof(LastProblem),
                      nameof(HasProblem), nameof(ProblemRecovered), nameof(ToolTip)])
             OnPropertyChanged(name);
+    }
+
+    // ---- The last request and answer ----------------------------------------------------------
+
+    /// <summary>Answers longer than this are cut (a route can be megabytes).</summary>
+    public const int MaxExchange = 20_000;
+
+    private string _lastRequest = "", _lastAnswer = "", _lastExchangeTitle = "";
+
+    /// <summary>The last request, word for word (method, address and body).</summary>
+    public string LastRequest { get => _lastRequest; private set => Set(ref _lastRequest, value); }
+
+    /// <summary>The service's answer to it, word for word (cut at <see cref="MaxExchange"/> characters).</summary>
+    public string LastAnswer { get => _lastAnswer; private set => Set(ref _lastAnswer, value); }
+
+    /// <summary>"12:04:31 · HTTP 400 · 87 characters".</summary>
+    public string LastExchangeTitle { get => _lastExchangeTitle; private set => Set(ref _lastExchangeTitle, value); }
+
+    public bool HasExchange => LastRequest.Length > 0;
+
+    /// <summary>Both, for copying into a message.</summary>
+    public string ExchangeText => $"{LastRequest}\n\n--- answer ({LastExchangeTitle}) ---\n{LastAnswer}";
+
+    public void Exchange(string request, int status, string answer)
+    {
+        var shown = answer.Length > MaxExchange ? answer[..MaxExchange] + $"\n… ({answer.Length - MaxExchange:#,0} more characters)" : answer;
+        var title = $"{DateTimeOffset.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)} · HTTP {status} · {answer.Length:#,0} characters";
+        Ui(() =>
+        {
+            LastRequest = request;
+            LastAnswer = shown;
+            LastExchangeTitle = title;
+            OnPropertyChanged(nameof(HasExchange));
+            OnPropertyChanged(nameof(ExchangeText));
+            OnPropertyChanged(nameof(HasActivity));
+        });
     }
 
     private static void Ui(Action action)
