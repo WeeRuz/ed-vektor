@@ -39,7 +39,7 @@ public sealed class RouteTracker
     private readonly Dictionary<string, SystemVisit> _visitsByName = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The events the tracker wants to see.</summary>
-    public static readonly IReadOnlySet<string> Events = new HashSet<string> { "Location", "FSDJump", "CarrierJump", "NavRoute", "NavRouteClear" };
+    public static readonly IReadOnlySet<string> Events = new HashSet<string> { "Location", "FSDJump", "CarrierJump", "NavRoute", "NavRouteClear", "FSDTarget" };
 
     public PlannedRoute GameRoute { get; private set; } = PlannedRoute.NoGameRoute;
 
@@ -59,6 +59,12 @@ public sealed class RouteTracker
     /// <summary>True when the last route event was NavRoute, so NavRoute.json should be read.</summary>
     public bool RouteFilePending { get; private set; }
 
+    /// <summary>
+    /// The system the FSD is aimed at (the last FSDTarget), with its star class; null once you arrive there. The game
+    /// writes the next hop's FSDTarget during the jump, before FSDJump, so arriving clears only the target you reached.
+    /// </summary>
+    public RouteStop? FsdTarget { get; private set; }
+
     /// <summary>Takes in one journal event.</summary>
     /// <returns>True if what the page shows may have changed.</returns>
     public bool Observe(string eventName, DateTimeOffset timestamp, JsonElement data)
@@ -69,6 +75,7 @@ public sealed class RouteTracker
                 var name = data.TryGetProperty("StarSystem", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
                 long? address = data.TryGetProperty("SystemAddress", out var a) && a.TryGetInt64(out var av) ? av : null;
                 if (name is null) return false;
+                if (FsdTarget?.IsSameSystem(address, name) == true) FsdTarget = null;
                 SystemName = name;
                 SystemAddress = address;
                 Position = data.TryGetProperty("StarPos", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() == 3
@@ -86,6 +93,14 @@ public sealed class RouteTracker
                     SetGameRoute(NavRouteFile.Parse(data.GetRawText()).Stops, timestamp);
                     RouteFilePending = false;
                 }
+                return true;
+
+            case "FSDTarget":
+                var target = data.TryGetProperty("Name", out var tn) && tn.ValueKind == JsonValueKind.String ? tn.GetString() : null;
+                if (target is null) return false;
+                long? targetAddress = data.TryGetProperty("SystemAddress", out var ta) && ta.TryGetInt64(out var tav) ? tav : null;
+                var star = data.TryGetProperty("StarClass", out var sc) && sc.ValueKind == JsonValueKind.String ? sc.GetString() : null;
+                FsdTarget = new RouteStop(target, targetAddress, star, null);
                 return true;
 
             case "NavRouteClear":

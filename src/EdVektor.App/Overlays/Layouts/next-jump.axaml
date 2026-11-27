@@ -7,7 +7,7 @@
   TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
 
   What you can bind to ({Binding Name}):
-    HasNext / HasNoNext, EmptyText          a next jump, or why there is none ("No route plotted", "Arrived at ...")
+    HasNext / HasNoNext, EmptyText          a next jump, or why there is none ("No system targeted"): the system the game is aimed at
     Name                                    the next system
     StarClass, StarText                     "K" and "K star", "DA" and "White dwarf (DA)"...
     IsScoopable, IsBoost, IsNotScoopable    scoopable / neutron or white dwarf / neither
