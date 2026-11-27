@@ -408,16 +408,24 @@ public sealed class OverlayManager : ObservableObject, IDisposable
     }
 
     /// <summary>A switch changed: open or close windows, show or hide them.</summary>
+    private bool _morePending;
+
     public void Update()
     {
         if (!_started) return;
         var rule = IsEditing || !OnlyWithGame || GameInFront != false;
+        // Windows are made ahead of time (hidden until they fit), so an overlay shows at once when its moment comes.
+        // At most one new window per pass: the next pass runs once the app has drawn, so the start never freezes long.
+        var made = false;
+        var more = false;
         foreach (var e in Entries)
         {
             var shown = rule && Fits(e) || e.ShownAnyway;
             var wanted = Enabled && e.Settings.Enabled && !e.IsDocked;
-            if (wanted && e.Window is null)
+            if (wanted && e.Window is null && made) more = true;
+            else if (wanted && e.Window is null)
             {
+                made = true;
                 var w = new OverlayWindow(e) { Position = Place(e) };
                 e.Window = w;
                 w.SetEditing(IsBeingMoved(e));
@@ -431,7 +439,17 @@ public sealed class OverlayManager : ObservableObject, IDisposable
             }
             else e.Window?.SetShown(shown);
         }
-        UpdateList(rule);
+        if (made) more = true; // the list window, if any, in a pass of its own
+        else UpdateList(rule);
+        if (more && !_morePending)
+        {
+            _morePending = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _morePending = false;
+                using (Perf.Activity("Overlay windows")) Update();
+            }, DispatcherPriority.Background);
+        }
         OnPropertyChanged(nameof(StatusText));
         ContextChanged?.Invoke();
     }

@@ -154,6 +154,13 @@ public static class Perf
         FinishLoad(started, page, "App start › " + page);
     }
 
+    /// <summary>Logs how long after the process started something happened (the loading window showing).</summary>
+    public static void LogSinceStart(string what)
+    {
+        var ms = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
+        PerfLog.Instance.Add(new PageLoad(DateTimeOffset.Now, what, true, ms));
+    }
+
     /// <summary>A tab of the open page was picked: "Market › Station".</summary>
     public static void FinishTabLoad(long started, string tab)
     {
