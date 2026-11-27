@@ -20,18 +20,19 @@ public partial class App : Application
             PerfLog.Instance = new PerfLog(Path.Combine(SavedState.Folder, "perf-log.txt"));
             var stallWatch = new StallWatch();
 
-            // A small loading window shows at once; the services, pages and main window are made after it is drawn.
-            // Until the main window is up, closing the app is done by hand (the loading window is not the app).
-            desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
-            // Settings first: the loading window opens where the main window was (on that monitor).
+            // The main window opens at once with its loading cover up; everything else is made behind the cover, step by
+            // step, each step drawn on it first. Settings come first: the window opens where it was last time.
             var settings = new SettingsStore();
-            var splash = new SplashWindow();
-            splash.PlaceLikeMainWindow(settings);
-            desktop.MainWindow = splash;
-            splash.Opened += async (_, _) =>
+            var window = new MainWindow();
+            WindowPlacementKeeper.Attach(window, settings);
+            Perf.TopLevelForFrames = window;
+            desktop.MainWindow = window;
+            // Closing the main window ends the app: the overlay windows must not keep it running.
+            desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
+            window.Opened += async (_, _) =>
             {
-                Perf.LogSinceStart("App start › loading window");
-                await StartAsync(desktop, splash, settings, stallWatch);
+                Perf.LogSinceStart("App start › window with loading cover");
+                await StartAsync(desktop, window, settings, stallWatch);
             };
 
             // Ctrl+C in the terminal (dotnet run): shut down cleanly on the UI thread.
@@ -50,34 +51,23 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    /// <summary>The start, step by step behind the loading window; each step is drawn on it before it runs.</summary>
-    private static async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash, SettingsStore settings,
+    /// <summary>The start, step by step behind the main window's loading cover; each step is drawn on it before it runs.</summary>
+    private static async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, MainWindow window, SettingsStore settings,
         StallWatch stallWatch)
     {
-        await splash.StepAsync("Opening the journal", 0.15);
+        await window.CoverStepAsync("Opening the journal", 0.03);
         var journal = new JournalService();
         using (Perf.Activity("Start: journal reader")) journal.Start(settings.Current.JournalFolder ?? EdVektor.Journal.JournalLocator.DefaultFolder());
 
-        await splash.StepAsync("Connecting services", 0.25);
+        await window.CoverStepAsync("Connecting services", 0.07);
         var api = new ApiActivity();
         if (Environment.GetEnvironmentVariable("EDVEKTOR_DEMO_API") is { Length: > 0 }) api.StartDemo();
         Connections connections;
         using (Perf.Activity("Start: connections")) connections = new Connections(settings, journal, api);
 
-        await splash.StepAsync("Preparing pages", 0.4);
+        await window.CoverStepAsync("Preparing pages", 0.12);
         MainViewModel main;
         using (Perf.Activity("Start: services and pages")) main = new MainViewModel(settings, journal, api, connections);
-
-        await splash.StepAsync("Building the window", 0.7);
-        MainWindow window;
-        using (Perf.Activity("Start: main window")) window = new MainWindow { DataContext = main };
-        WindowPlacementKeeper.Attach(window, settings);
-        Perf.TopLevelForFrames = window;
-
-        await splash.StepAsync("Drawing", 0.8);
-        // Closing the main window ends the app: the overlay windows must not keep it running.
-        desktop.MainWindow = window;
-        desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
         desktop.Exit += (_, _) =>
         {
             // Off the UI thread: the clients' last sends must not wait for it.
@@ -88,15 +78,13 @@ public partial class App : Application
             main.Overlays.Dispose();
             settings.Save();
         };
-        var opened = new TaskCompletionSource();
-        window.Opened += (_, _) => opened.TrySetResult();
-        window.Show();
-        await opened.Task;
-        splash.Close();
 
-        // Everything that can be made ahead is made now, under the window's loading cover: every page and tab, the
-        // market prices, the galaxy map's picture and the overlays. A longer start, but nothing is built while you use it.
-        await window.PreloadPagesAsync(main.MakeAllPages(), 0.0, 0.8);
+        await window.CoverStepAsync("Building the window", 0.2);
+        using (Perf.Activity("Start: main window")) window.DataContext = main;
+
+        // Everything that can be made ahead is made now, under the cover: every page and tab, the market prices, the
+        // galaxy map's picture and the overlays. A longer start, but nothing is built while you use the app.
+        await window.PreloadPagesAsync(main.MakeAllPages(), 0.25, 0.8);
         await window.CoverStepAsync("Reading market prices", 0.8);
         await connections.PricesLoaded;
         await window.CoverStepAsync("Painting the galaxy map", 0.85);
