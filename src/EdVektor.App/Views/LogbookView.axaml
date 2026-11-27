@@ -3,8 +3,27 @@
              xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
              xmlns:j="using:EdVektor.Journal"
+             xmlns:svc="using:EdVektor.App.Services"
              x:Class="EdVektor.App.Views.LogbookView"
              x:DataType="vm:LogbookViewModel">
+
+  <UserControl.Styles>
+    <!-- Companion file list: two lines per file -->
+    <Style Selector="ListBox.files ListBoxItem">
+      <Setter Property="Height" Value="56" />
+    </Style>
+    <Style Selector="TextBlock.fileName">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Grid.missing TextBlock.fileName">
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    </Style>
+    <Style Selector="TextBlock.jsonLine">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Height" Value="18" />
+    </Style>
+  </UserControl.Styles>
 
   <Panel>
     <!-- Reading the history -->
@@ -36,9 +55,11 @@
           <StackPanel Orientation="Horizontal">
             <Button Classes="flat segment" Classes.active="{Binding ShowActivity}" Command="{Binding ShowActivityCommand}" Content="Activity" />
             <Button Classes="flat segment" Classes.active="{Binding ShowAll}" Command="{Binding ShowAllCommand}" Content="Every event" />
+            <Button Classes="flat segment" Classes.active="{Binding ShowCompanion}" Command="{Binding ShowCompanionCommand}" Content="Companion files"
+                    ToolTip.Tip="Status.json, Market.json and the other files the game rewrites next to the journal" />
           </StackPanel>
         </Border>
-        <Border Grid.Column="1" Classes="field" Margin="12,0,0,0" Width="260">
+        <Border Grid.Column="1" Classes="field" Margin="12,0,0,0" Width="260" IsVisible="{Binding ShowEvents}">
           <Grid ColumnDefinitions="Auto,*">
             <ui:Glyph Data="{StaticResource Icon.Filter}" Width="14" Height="14" Foreground="{StaticResource FaintBrush}" />
             <TextBox Grid.Column="1" Classes="bare small" Margin="8,0,0,0" PlaceholderText="Filter" Text="{Binding Filter}" />
@@ -53,14 +74,14 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+        <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" IsVisible="{Binding ShowEvents}">
           <TextBlock Classes="caption dim" HorizontalAlignment="Right" Text="{Binding RowCountText}" />
           <TextBlock Classes="caption faint" HorizontalAlignment="Right" Text="{Binding SummaryText}" />
         </StackPanel>
       </Grid>
 
       <!-- Column headers -->
-      <Grid Grid.Row="1" Margin="0,18,0,4" ColumnDefinitions="*,Auto">
+      <Grid Grid.Row="1" Margin="0,18,0,4" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowEvents}">
         <Grid ColumnDefinitions="170,230,*" Margin="12,0">
           <TextBlock Classes="th" Text="When" />
           <TextBlock Grid.Column="1" Classes="th" Text="Event" />
@@ -69,7 +90,7 @@
         </Grid>
       </Grid>
 
-      <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowEvents}">
         <!-- Rows (virtualised) -->
         <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
           <ListBox.ItemTemplate>
@@ -110,6 +131,100 @@
             </TextBlock>
             <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto">
               <SelectableTextBlock FontFamily="{StaticResource MonoFont}" FontSize="12.5" Text="{Binding SelectedJson}" />
+            </ScrollViewer>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <!-- Companion files: what the game last wrote to Status.json, Market.json … (followed live) -->
+      <Grid Grid.Row="1" Grid.RowSpan="2" Margin="0,18,0,0" ColumnDefinitions="340,*" IsVisible="{Binding ShowCompanion}">
+        <ListBox Classes="rows files" ItemsSource="{Binding CompanionFiles}" SelectedItem="{Binding SelectedFile}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="svc:CompanionFileState">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Classes.missing="{Binding !Exists}">
+                <TextBlock Classes="fileName" Text="{Binding Name}" />
+                <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding WrittenText}" />
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="caption dim" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Border Grid.Column="1" Classes="card" Margin="16,0,0,0" Padding="18" DataContext="{Binding SelectedFile}"
+                x:DataType="svc:CompanionFileState">
+          <Grid RowDefinitions="Auto,Auto,Auto,*">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <TextBlock Classes="headline" VerticalAlignment="Center" Text="{Binding Name}" />
+              <Border Grid.Column="1" Classes="segmented" Margin="12,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <Button Classes="flat segment" Content="Readable"
+                          Classes.active="{Binding $parent[UserControl].((vm:LogbookViewModel)DataContext).ShowReadable}"
+                          Command="{Binding $parent[UserControl].((vm:LogbookViewModel)DataContext).ShowReadableCommand}" />
+                  <Button Classes="flat segment" Content="JSON"
+                          Classes.active="{Binding $parent[UserControl].((vm:LogbookViewModel)DataContext).ShowJson}"
+                          Command="{Binding $parent[UserControl].((vm:LogbookViewModel)DataContext).ShowJsonCommand}" />
+                </StackPanel>
+              </Border>
+              <Button Grid.Column="2" Classes="flat small" Margin="8,0,0,0" x:Name="CopyFileButton" ToolTip.Tip="Copy the file's JSON">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ui:Glyph Data="{StaticResource Icon.Copy}" Width="14" Height="14" />
+                  <TextBlock Classes="caption" VerticalAlignment="Center" Text="Copy JSON" />
+                </StackPanel>
+              </Button>
+            </Grid>
+            <TextBlock Grid.Row="1" Classes="dim" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding About}" />
+            <TextBlock Grid.Row="2" Classes="caption faint" Margin="0,4,0,12">
+              <Run Text="Written" /> <Run Text="{Binding WrittenText}" /> <Run Text="·" /> <Run Text="{Binding SizeText}" />
+              <Run Text="·" /> <Run Text="{Binding Summary}" />
+            </TextBlock>
+
+            <!-- Readable: top-level values, then the file's main list -->
+            <ScrollViewer Grid.Row="3" IsVisible="{Binding $parent[UserControl].((vm:LogbookViewModel)DataContext).ShowReadable}">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="dim" IsVisible="{Binding !Exists}"
+                           Text="The game has not written this file in the journal folder yet." />
+                <ItemsControl ItemsSource="{Binding Content.Fields}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="j:CompanionField">
+                      <Grid ColumnDefinitions="220,*" Margin="0,3">
+                        <TextBlock Classes="dim" Text="{Binding Key}" TextTrimming="CharacterEllipsis" />
+                        <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="th" Margin="0,16,0,6" Text="{Binding ListTitle}" IsVisible="{Binding HasList}" />
+                <ItemsControl ItemsSource="{Binding Content.Items}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="j:CompanionItem">
+                      <Grid ColumnDefinitions="220,*" Height="26">
+                        <TextBlock Foreground="{StaticResource AccentSoftBrush}" VerticalAlignment="Center" Text="{Binding Label}"
+                                   TextTrimming="CharacterEllipsis" ui:Copy.OnClick="True" HorizontalAlignment="Left" />
+                        <TextBlock Grid.Column="1" Classes="caption dim" VerticalAlignment="Center" Text="{Binding Details}"
+                                   TextTrimming="CharacterEllipsis" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+
+            <!-- JSON, one line per row so even Outfitting.json scrolls smoothly -->
+            <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Auto"
+                          IsVisible="{Binding $parent[UserControl].((vm:LogbookViewModel)DataContext).ShowJson}">
+              <ItemsControl ItemsSource="{Binding JsonLines}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="x:String">
+                    <TextBlock Classes="jsonLine" Text="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </ScrollViewer>
           </Grid>
         </Border>
