@@ -188,6 +188,12 @@ public sealed class AlertService : ObservableObject
         SavedState.Save(LogFile, Log.ToList());
     }
 
+    /// <summary>
+    /// Speaks a line in the alerts' queue (one after another, never over each other), if the voice is on; for others
+    /// that tell things, like the accolade toasts.
+    /// </summary>
+    public void Speak(string text, bool force = false) => Say(text, force);
+
     /// <summary>Lines are spoken one after another, not over each other.</summary>
     private void Say(string text, bool force = false)
     {

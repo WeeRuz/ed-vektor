@@ -56,6 +56,8 @@ public sealed class MainViewModel : ObservableObject
         Alerts = new AlertService(settings, Voice);
         AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
         Missions = new MissionService(journal, Alerts);
+        // Accolades: records, rare finds and milestones, with their own gold toast (Accolades, System › Alerts › Accolades).
+        Accolades = new AccoladeService(journal, settings, Alerts);
         Colonisation = new ColonisationService(journal);
         Mining = new MiningService(journal, Alerts);
         Carrier = new FleetCarrierService(journal, Alerts);
@@ -73,16 +75,19 @@ public sealed class MainViewModel : ObservableObject
             (EdVektor.App.Overlays.NotableBodiesOverlay.Definition, new EdVektor.App.Overlays.NotableBodiesOverlay(CurrentSystem, Notable, SystemView)),
             (EdVektor.App.Overlays.UnsoldOverlay.Definition, new EdVektor.App.Overlays.UnsoldOverlay(Journal)),
             (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
+            (EdVektor.App.Overlays.AccoladeToastOverlay.Definition, Accolades.Toasts),
         ]);
         // Where you are in the game decides which overlays show (HUD overlays › Contextual settings).
         Overlays.Mode = Journal.Mode;
         Journal.ModeChanged += () => Overlays.Mode = Journal.Mode;
         Alerts.ToastEntry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.ToastOverlay.Key);
         Alerts.ToastEntry.ShowAlways = () => Alerts.Settings.ShowWithoutGame;
+        Accolades.Entry = Overlays.Entries.First(e => e.Definition.Key == EdVektor.App.Overlays.AccoladeToastOverlay.Key);
         Overlays.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(EdVektor.App.Overlays.OverlayManager.IsEditing))
-                Alerts.Moving(Overlays.IsBeingMoved(Alerts.ToastEntry));
+            if (e.PropertyName != nameof(EdVektor.App.Overlays.OverlayManager.IsEditing)) return;
+            Alerts.Moving(Overlays.IsBeingMoved(Alerts.ToastEntry));
+            Accolades.Moving(Overlays.IsBeingMoved(Accolades.Entry));
         };
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
@@ -115,6 +120,7 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.Fleet));
         PageFor(Item(SectionId.Carrier));
         PageFor(Item(SectionId.Bgs));
+        PageFor(Item(SectionId.PersonalRecords));
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
@@ -169,6 +175,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Materials, engineers and the ship's engineering, from the whole journal (Commander › Engineering).</summary>
     public EngineeringService Engineering { get; }
+
+    /// <summary>Records, rare finds and milestones, and the accolade toast (Accolades).</summary>
+    public AccoladeService Accolades { get; }
 
     /// <summary>Your missions, massacre stacks and mission history, from the whole journal (Commander › Missions).</summary>
     public MissionService Missions { get; }
@@ -472,6 +481,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
                 SectionId.Missions => new MissionsViewModel(Missions, _settings),
+                SectionId.PersonalRecords => new PersonalRecordsViewModel(Accolades, _settings),
                 SectionId.Colonisation => new ColonisationViewModel(Colonisation, Market, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Mining => new MiningViewModel(Mining, _settings, Market, Connections),
                 SectionId.Fleet => new HangarViewModel(Fleet, _settings),
@@ -484,7 +494,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
-                SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays, AlertWatcher),
+                SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays, AlertWatcher, Accolades),
                 SectionId.Overlays => new OverlaysViewModel(Overlays, _settings),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 _ => new PlaceholderViewModel(item),

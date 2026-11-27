@@ -17,7 +17,7 @@ namespace EdVektor.App.ViewModels;
 /// </summary>
 public sealed class AlertsViewModel : ObservableObject, IPageTabs
 {
-    public const string AlertsTab = "alerts", ToastsTab = "toasts", VoiceTab = "voice";
+    public const string AlertsTab = "alerts", ToastsTab = "toasts", AccoladesTab = "accolades", VoiceTab = "voice";
     private readonly SettingsStore _store;
     private readonly AlertService _alerts;
     private readonly OverlayEntry _toastEntry;
@@ -26,7 +26,8 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
     private PageTabViewModel _tab;
     private Control? _previewControl;
 
-    public AlertsViewModel(VoiceService voice, SettingsStore store, AlertService alerts, OverlayManager overlays, AlertWatcher watcher)
+    public AlertsViewModel(VoiceService voice, SettingsStore store, AlertService alerts, OverlayManager overlays, AlertWatcher watcher,
+        AccoladeService? accolades = null)
     {
         _store = store;
         _alerts = alerts;
@@ -36,9 +37,11 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
         [
             new(AlertsTab, "Alerts", "What the app tells you about, as a toast, out loud or both.", Select),
             new(ToastsTab, "Toasts", "The notes that slide in at the edge of the screen: how long, how many, where.", Select),
+            new(AccoladesTab, "Accolades", "The gold toast for a record beaten, a rare find or a milestone: where, how long, its chime and voice.", Select),
             new(VoiceTab, "Voice", "The voice the app speaks with: KittenTTS, your own mixes or a Windows voice.", Select),
         ];
         Builder = new CustomAlertBuilderViewModel(alerts, watcher);
+        if (accolades is not null) Accolades = new AccoladeToastSettingsViewModel(accolades, overlays);
         FillKinds();
         alerts.CustomListChanged += FillKinds;
         _toastEntry = overlays.Entries.First(e => e.Definition.Key == ToastOverlay.Key);
@@ -86,6 +89,10 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
     public bool IsAlertsTab => _tab.Key == AlertsTab;
     public bool IsToastsTab => _tab.Key == ToastsTab;
     public bool IsVoiceTab => _tab.Key == VoiceTab;
+    public bool IsAccoladesTab => _tab.Key == AccoladesTab;
+
+    /// <summary>The accolade toast's settings (the Accolades tab).</summary>
+    public AccoladeToastSettingsViewModel? Accolades { get; }
 
     public void ShowVoiceTab() => Select(Tabs.First(t => t.Key == VoiceTab));
 
@@ -248,6 +255,7 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
             OnPropertyChanged(nameof(IsAlertsTab));
             OnPropertyChanged(nameof(IsToastsTab));
             OnPropertyChanged(nameof(IsVoiceTab));
+            OnPropertyChanged(nameof(IsAccoladesTab));
             _store.Current.SectionPages[nameof(SectionId.Alerts)] = tab.Key;
             _store.Save();
         }

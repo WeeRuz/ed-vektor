@@ -20,7 +20,7 @@ public enum SectionId
     Bgs,
     Discoveries,
     Logbook,
-    Statistics,
+    PersonalRecords,
     Overlays,
     Accounts,
     MarketData,
@@ -85,8 +85,10 @@ public static class Sections
 
         new(SectionId.Logbook, "Logbook", "Records", "Icon.Logbook",
             "Everything the game has written to its journal.", "journal events history log activity"),
-        new(SectionId.Statistics, "Career", "Records", "Icon.Statistics",
-            "Totals and records over your career.", "statistics stats records career"),
+
+        new(SectionId.PersonalRecords, "Personal Records", "Accolades", "Icon.Records",
+            "Your records, rare finds and milestones: every new one is an accolade, with points and levels.",
+            "accolades achievements rewards records personal best largest smallest hottest coldest finds milestones tiers score level career statistics stats feats longest jump"),
 
         new(SectionId.Overlays, "HUD overlays", "System", "Icon.Overlays",
             "In-game overlays and how they look.", "overlays hud overlay in-game"),
@@ -112,6 +114,7 @@ public static class Sections
         "Economy" => "Icon.Market",
         "Commander" => "Icon.Fleet",
         "Records" => "Icon.Logbook",
+        "Accolades" => "Icon.Accolades",
         _ => "Icon.Settings",
     };
 }

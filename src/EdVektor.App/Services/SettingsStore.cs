@@ -45,6 +45,9 @@ public sealed class AppSettings
     /// <summary>Toasts and spoken alerts (System › Alerts).</summary>
     public EdVektor.Services.Alerts.AlertSettings Alerts { get; set; } = new();
 
+    /// <summary>The accolade toast, its voice and sound (System › Alerts › Accolades).</summary>
+    public EdVektor.Services.Accolades.AccoladeSettings Accolades { get; set; } = new();
+
     /// <summary>What makes a body notable (Settings › Notable bodies; the Notable bodies overlay).</summary>
     public EdVektor.Journal.NotableRules Notable { get; set; } = new();
 }
@@ -121,6 +124,7 @@ public sealed class SettingsStore
                 settings.Voice = (settings.Voice ?? new EdVektor.Voice.VoiceSettings()).Normalize();
                 settings.Overlays = (settings.Overlays ?? new EdVektor.App.Overlays.OverlaySettings()).Normalize();
                 settings.Alerts = (settings.Alerts ?? new EdVektor.Services.Alerts.AlertSettings()).Normalize();
+                settings.Accolades = (settings.Accolades ?? new EdVektor.Services.Accolades.AccoladeSettings()).Normalize();
                 settings.Notable ??= new EdVektor.Journal.NotableRules();
                 return settings;
             }
