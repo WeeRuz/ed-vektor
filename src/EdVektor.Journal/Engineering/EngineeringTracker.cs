@@ -26,11 +26,27 @@ public sealed class EngineeringTracker
         "Materials", "MaterialCollected", "MaterialDiscarded", "MaterialTrade", "EngineerCraft", "Synthesis",
         "TechnologyBroker", "EngineerContribution", "MissionCompleted", "ScientificResearch",
         "EngineerProgress", "Location", "FSDJump", "CarrierJump", "Loadout",
+        "ShipLocker", "ShipLockerMaterials", "BuySuit", "BuyWeapon", "UpgradeSuit", "UpgradeWeapon", "SuitLoadout", "CreateSuitLoadout",
     };
 
     private readonly Dictionary<string, int> _materials = new(StringComparer.Ordinal);
     private readonly Dictionary<int, EngineerStanding> _engineers = [];
     private List<ShipModule> _modules = [];
+    private readonly Dictionary<string, int> _locker = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _gearGrades = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<string>> _gearMods = new(StringComparer.Ordinal);
+
+    /// <summary>On-foot goods in the ship locker, by lower-case symbol (from the last full ShipLocker list).</summary>
+    public IReadOnlyDictionary<string, int> Locker => _locker;
+
+    /// <summary>When the locker was last listed in full (null: never).</summary>
+    public DateTimeOffset? LockerListed { get; private set; }
+
+    /// <summary>The highest grade seen of each suit and weapon you own, by item symbol ("utilitysuit").</summary>
+    public IReadOnlyDictionary<string, int> GearGrades => _gearGrades;
+
+    /// <summary>Modifications seen fitted on each suit or weapon you own, by item symbol.</summary>
+    public IReadOnlyDictionary<string, HashSet<string>> GearMods => _gearMods;
 
     /// <summary>Materials held, by lower-case symbol.</summary>
     public IReadOnlyDictionary<string, int> Materials => _materials;
@@ -124,6 +140,21 @@ public sealed class EngineeringTracker
                     Position = (sp[0].GetDouble(), sp[1].GetDouble(), sp[2].GetDouble());
                 System = Str(e, "StarSystem") ?? System;
                 return true;
+            case "ShipLocker" or "ShipLockerMaterials":
+                return ApplyLocker(e, timestamp);
+            case "BuySuit" or "BuyWeapon" or "UpgradeSuit" or "UpgradeWeapon":
+            {
+                var name = Str(e, "Name");
+                var grade = e.TryGetProperty("Class", out _) ? Int(e, "Class") : OdysseyItem.ClassOf(name) ?? 1;
+                return Gear(name, grade, []);
+            }
+            case "SuitLoadout" or "CreateSuitLoadout":
+            {
+                var changed = Gear(Str(e, "SuitName"), OdysseyItem.ClassOf(Str(e, "SuitName")) ?? 1, Strings(e, "SuitMods"));
+                foreach (var m in Items(e, "Modules"))
+                    changed |= Gear(Str(m, "ModuleName"), m.TryGetProperty("Class", out _) ? Int(m, "Class") : 1, Strings(m, "WeaponMods"));
+                return changed;
+            }
             case "Loadout":
                 ShipType = Str(e, "Ship");
                 ShipName = Str(e, "ShipName");
@@ -132,6 +163,38 @@ public sealed class EngineeringTracker
         }
         return false;
     }
+
+    /// <summary>
+    /// Takes a full list of the ship locker (a ShipLocker event or ShipLocker.json). A ShipLocker event without the
+    /// lists only says the file was written; it changes nothing here. Older lists than the one held are ignored.
+    /// </summary>
+    public bool ApplyLocker(JsonElement e, DateTimeOffset timestamp)
+    {
+        if (!e.TryGetProperty("Items", out var first) || first.ValueKind != JsonValueKind.Array) return false;
+        if (LockerListed is { } had && timestamp < had) return false;
+        _locker.Clear();
+        foreach (var list in new[] { "Items", "Components", "Consumables", "Data" })
+            foreach (var m in Items(e, list))
+                if (Str(m, "Name") is { } name)
+                {
+                    var key = Engineering.Materials.Key(name);
+                    _locker[key] = (_locker.TryGetValue(key, out var n) ? n : 0) + Int(m, "Count");
+                }
+        LockerListed = timestamp;
+        return true;
+    }
+
+    private bool Gear(string? name, int grade, IEnumerable<string> mods)
+    {
+        if (OdysseyItem.Find(name) is not { } item) return false;
+        _gearGrades[item.Symbol] = Math.Max(grade, _gearGrades.TryGetValue(item.Symbol, out var g) ? g : 0);
+        if (!_gearMods.TryGetValue(item.Symbol, out var set)) _gearMods[item.Symbol] = set = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in mods) set.Add(m);
+        return true;
+    }
+
+    private static IEnumerable<string> Strings(JsonElement e, string name) =>
+        Items(e, name).Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!);
 
     private static ShipModule? Module(JsonElement m)
     {
