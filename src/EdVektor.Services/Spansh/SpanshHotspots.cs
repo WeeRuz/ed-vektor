@@ -29,27 +29,17 @@ public static class SpanshHotspots
     /// <summary>Rings with at least <paramref name="minCount"/> hotspots of the commodity, nearest first.</summary>
     /// <exception cref="PlotException">Spansh said no, or could not be reached.</exception>
     public static async Task<IReadOnlyList<HotspotHit>> FindHotspotsAsync(this SpanshPlotter spansh, string commodity, string referenceSystem,
-        int minCount = 1, CancellationToken cancel = default, (double X, double Y, double Z)? origin = null)
+        int minCount = 1, CancellationToken cancel = default)
     {
-        var page = await spansh.SearchAsync(ServiceEndpoints.Spansh.BodySearch, Query(commodity, referenceSystem, minCount, origin), cancel);
+        var page = await spansh.SearchAsync(ServiceEndpoints.Spansh.BodySearch, Query(commodity, referenceSystem, minCount), cancel);
         return Parse(page.Results, commodity);
     }
 
     /// <summary>
     /// The search Spansh's bodies page sends for a "ring signals" filter: shaped like its "signals" filter (planet
     /// signals, used by Find planets), which takes "count", not "value" (Spansh answered "invalid request" to "value").
-    /// Searched from <paramref name="origin"/>'s coordinates when known, as Find planets does: Spansh answers "invalid
-    /// request" to a reference system it does not know (far out, where nobody has been).
     /// </summary>
-    public static JsonObject Query(string commodity, string referenceSystem, int minCount = 1, (double X, double Y, double Z)? origin = null)
-    {
-        var q = Base(commodity, minCount);
-        if (origin is { } o) q["reference_coords"] = new JsonObject { ["x"] = o.X, ["y"] = o.Y, ["z"] = o.Z };
-        else q["reference_system"] = referenceSystem.Trim();
-        return q;
-    }
-
-    private static JsonObject Base(string commodity, int minCount) => new()
+    public static JsonObject Query(string commodity, string referenceSystem, int minCount = 1) => new()
     {
         ["filters"] = new JsonObject
         {
@@ -63,6 +53,7 @@ public static class SpanshHotspots
         ["sort"] = new JsonArray(new JsonObject { ["distance"] = new JsonObject { ["direction"] = "asc" } }),
         ["size"] = PageSize,
         ["page"] = 0,
+        ["reference_system"] = referenceSystem.Trim(),
     };
 
     /// <summary>
