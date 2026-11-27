@@ -30,6 +30,8 @@ public sealed class StallWatch : IDisposable
         {
             Interlocked.Exchange(ref _answered, 0);
             var sent = Stopwatch.GetTimestamp();
+            var gcPause = GC.GetTotalPauseDuration();
+            var gcCounts = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
             Dispatcher.UIThread.Post(() => Interlocked.Exchange(ref _answered, Stopwatch.GetTimestamp()), DispatcherPriority.Send);
 
             var seen = new List<string>();
@@ -51,11 +53,20 @@ public sealed class StallWatch : IDisposable
             if (_stop) return;
 
             var ms = Stopwatch.GetElapsedTime(sent, answered).TotalMilliseconds;
+            // A garbage collection stops every thread, this one too: then the gap is the app's after all.
+            var paused = (GC.GetTotalPauseDuration() - gcPause).TotalMilliseconds;
+            if (asleep && paused >= ms / 2) asleep = false;
             if (ms >= ThresholdMs && !asleep)
             {
+                if (paused >= 20)
+                {
+                    var (g0, g1, g2) = (GC.CollectionCount(0) - gcCounts.Item1, GC.CollectionCount(1) - gcCounts.Item2, GC.CollectionCount(2) - gcCounts.Item3);
+                    var kinds = string.Join(", ", new[] { (g2, "full"), (g1 - g2, "gen1"), (g0 - g1, "gen0") }.Where(k => k.Item1 > 0).Select(k => $"{k.Item1} {k.Item2}"));
+                    seen.Add($"garbage collection paused the app {paused:0} ms ({kinds}, heap {GC.GetTotalMemory(false) / 1048576} MB)");
+                }
                 // Nothing labelled while it waited: name what finished just before (its layout and drawing may be the freeze).
                 var (done, doneAt) = Perf.LastDone;
-                if (seen.Count == 0 && done.Length > 0 && doneAt >= sent - Stopwatch.Frequency / 5 && doneAt <= answered)
+                if (seen.All(a => a.StartsWith("garbage", StringComparison.Ordinal)) && done.Length > 0 && doneAt >= sent - Stopwatch.Frequency / 5 && doneAt <= answered)
                     seen.Add("just after " + done);
                 var began = DateTimeOffset.Now - Stopwatch.GetElapsedTime(sent);
                 var stall = new Stall(began, ms, page.Length > 0 ? page : "app start", seen);

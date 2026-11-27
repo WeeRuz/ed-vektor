@@ -21,11 +21,15 @@ public partial class App : Application
             PerfLog.Instance = new PerfLog(Path.Combine(SavedState.Folder, "perf-log.txt"));
             var stallWatch = new StallWatch();
             var journal = new JournalService();
-            journal.Start(settings.Current.JournalFolder ?? EdVektor.Journal.JournalLocator.DefaultFolder());
+            using (Perf.Activity("Start: journal reader")) journal.Start(settings.Current.JournalFolder ?? EdVektor.Journal.JournalLocator.DefaultFolder());
             var api = new ApiActivity();
             if (Environment.GetEnvironmentVariable("EDVEKTOR_DEMO_API") is { Length: > 0 }) api.StartDemo();
-            var connections = new Connections(settings, journal, api);
-            var window = new MainWindow { DataContext = new MainViewModel(settings, journal, api, connections) };
+            Connections connections;
+            using (Perf.Activity("Start: connections")) connections = new Connections(settings, journal, api);
+            MainViewModel main;
+            using (Perf.Activity("Start: services and pages")) main = new MainViewModel(settings, journal, api, connections);
+            MainWindow window;
+            using (Perf.Activity("Start: main window")) window = new MainWindow { DataContext = main };
             WindowPlacementKeeper.Attach(window, settings);
             Perf.TopLevelForFrames = window;
             window.Opened += (_, _) => Perf.FinishStartup(((MainViewModel)window.DataContext!).PageName());
@@ -34,7 +38,10 @@ public partial class App : Application
             desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
             // The overlays open a moment after the window, so the first page is not kept waiting.
             window.Opened += (_, _) => DispatcherTimer.RunOnce(
-                () => (window.DataContext as MainViewModel)?.Overlays.Start(window), TimeSpan.FromSeconds(1.5));
+                () =>
+                {
+                    using (Perf.Activity("Start: overlays")) (window.DataContext as MainViewModel)?.Overlays.Start(window);
+                }, TimeSpan.FromSeconds(1.5));
             // The galaxy map's picture and regions are ready (from the cache, or painted) before the page is opened.
             _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ =>
             {
