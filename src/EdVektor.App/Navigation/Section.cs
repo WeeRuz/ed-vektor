@@ -23,6 +23,7 @@ public enum SectionId
     AccoladesOverview,
     PersonalRecords,
     Overlays,
+    Contextuals,
     Accounts,
     MarketData,
     Alerts,
@@ -96,6 +97,9 @@ public static class Sections
 
         new(SectionId.Overlays, "HUD overlays", "System", "Icon.Overlays",
             "In-game overlays and how they look.", "overlays hud overlay in-game"),
+        new(SectionId.Contextuals, "App Contextuals", "System", "Icon.Contextuals",
+            "What the app does by itself as you move about the game: the page it opens in the FSS, docked, on the galaxy map and more.",
+            "contextual contextuals context automatic auto switch page menu game view state fss dss docked supercruise galaxy map system map planet"),
         new(SectionId.Accounts, "Connections", "System", "Icon.Accounts",
             "EDSM, Inara, EDDN and Spansh connections.", "accounts sync edsm inara eddn spansh upload api key"),
         new(SectionId.MarketData, "Market data", "System", "Icon.MarketData",

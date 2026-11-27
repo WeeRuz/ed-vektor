@@ -50,6 +50,9 @@ public sealed class AppSettings
 
     /// <summary>What makes a body notable (Settings › Notable bodies; the Notable bodies overlay).</summary>
     public EdVektor.Journal.NotableRules Notable { get; set; } = new();
+
+    /// <summary>What the app does by itself as the game's view changes (System › App Contextuals).</summary>
+    public EdVektor.Services.Contextuals.ContextualSettings Contextuals { get; set; } = new EdVektor.Services.Contextuals.ContextualSettings().Normalize();
 }
 
 /// <summary>
@@ -126,6 +129,7 @@ public sealed class SettingsStore
                 settings.Alerts = (settings.Alerts ?? new EdVektor.Services.Alerts.AlertSettings()).Normalize();
                 settings.Accolades = (settings.Accolades ?? new EdVektor.Services.Accolades.AccoladeSettings()).Normalize();
                 settings.Notable ??= new EdVektor.Journal.NotableRules();
+                settings.Contextuals = (settings.Contextuals ?? new EdVektor.Services.Contextuals.ContextualSettings()).Normalize();
                 return settings;
             }
         }

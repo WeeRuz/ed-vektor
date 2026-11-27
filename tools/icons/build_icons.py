@@ -243,6 +243,10 @@ ICONS = {
                        arc(13, 12, 3.5, -50, 50), arc(13, 12, 7, -50, 50)]),
     # Storage: a drive with a light (System › Storage)
     "Storage": " ".join([rect(3.5, 7, 17, 10), line(3.5, 12, 20.5, 12), line(14, 14.5, 17.5, 14.5), line(6.5, 14.5, 6.6, 14.5)]),
+    # Contextuals: the game's view (a reticle) pointing at a page (System › App Contextuals)
+    "Contextuals": " ".join([circle(7, 12, 3.5), line(7, 6.5, 7, 7.5), line(7, 16.5, 7, 17.5), line(1.5, 12, 2.5, 12),
+                             line(11.5, 12, 15, 12), poly([(13.2, 10.2), (15, 12), (13.2, 13.8)], closed=False),
+                             rect(16, 4.5, 5, 15), line(17.5, 8, 19.5, 8), line(17.5, 11, 19.5, 11)]),
     # Stop: a square (stop speaking)
     "Stop": rect(6.5, 6.5, 11, 11),
     # Alerts: a bell (System › Alerts)
