@@ -19,13 +19,15 @@ public sealed class AppMissionService : ObservableObject, IAccoladeSource
     private static readonly JsonSerializerOptions Copier = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
     private readonly AccoladeService _accolades;
+    private readonly AlertService _alerts;
     private readonly DispatcherTimer _clock;
     private readonly Debounce _liveSave;
     private int _generation;
 
-    public AppMissionService(JournalService journal, AccoladeService accolades)
+    public AppMissionService(JournalService journal, AccoladeService accolades, AlertService alerts)
     {
         _accolades = accolades;
+        _alerts = alerts;
         Board = new MissionBoard(SavedState.Load<MissionBoardState>(StateFile));
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
@@ -89,9 +91,20 @@ public sealed class AppMissionService : ObservableObject, IAccoladeSource
 
     private void Tick()
     {
-        if (IsReady && Board.Tick(DateTimeOffset.UtcNow)) Saved();
+        if (IsReady && Board.Tick(DateTimeOffset.UtcNow))
+        {
+            Saved();
+            // A time-limited mission turned up: a toast (System › Alerts › Accolades › New time-limited app-mission).
+            foreach (var m in Board.TakeNewTimed()) _alerts.Fire(OfferedAlert(m, DateTimeOffset.UtcNow));
+        }
         Perf.Raise(Clock, "App-missions clock");
     }
+
+    /// <summary>"New time-limited app-mission · Probe precision": what it asks, how long, the points.</summary>
+    public static EdVektor.Services.Alerts.Alert OfferedAlert(AppMission m, DateTimeOffset now) => new(
+        EdVektor.Services.Alerts.AlertKind.AppMissionOffered, "New time-limited app-mission · " + m.Title,
+        $"{string.Join(" · ", m.Objectives.Select(o => o.Text))} · {MissionText.Span(m.Window ?? TimeSpan.Zero)} once taken, on the board for {MissionText.Span(MissionBoard.TimedLinger)}",
+        $"New time-limited app-mission. {m.Title}, {m.Points} points.", EdVektor.Services.Alerts.AlertTone.Gold, "+" + m.Points, now);
 
     // ---- The journal ----------------------------------------------------------------------------------------------
 
@@ -113,6 +126,7 @@ public sealed class AppMissionService : ObservableObject, IAccoladeSource
             });
             board.EndReplay();
             board.Tick(DateTimeOffset.UtcNow);
+            board.TakeNewTimed(); // turned up while the app was closed or starting: no toast
             Dispatcher.UIThread.Post(() =>
             {
                 if (generation != _generation) return;

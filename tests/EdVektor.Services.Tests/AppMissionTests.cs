@@ -60,6 +60,8 @@ public class AppMissionTests
         var timed = Assert.Single(b.State.Offers, o => o.Tempo == MissionTempo.Timed);
         Assert.Equal(at + MissionBoard.TimedLinger, timed.OfferEnds);
         Assert.NotNull(timed.Window);
+        Assert.Same(timed, Assert.Single(b.TakeNewTimed()));
+        Assert.Empty(b.TakeNewTimed());
 
         // It leaves the board when its time is up.
         b.Tick(at + MissionBoard.TimedLinger);

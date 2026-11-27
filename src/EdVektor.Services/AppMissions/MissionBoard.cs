@@ -63,6 +63,16 @@ public sealed class MissionBoard
     }
 
     public MissionBoardState State { get; }
+
+    /// <summary>Time-limited missions that turned up since the last <see cref="TakeNewTimed"/> (for the alert).</summary>
+    private readonly List<AppMission> _newTimed = [];
+
+    public List<AppMission> TakeNewTimed()
+    {
+        var list = _newTimed.ToList();
+        _newTimed.Clear();
+        return list;
+    }
     public MissionWorld World { get; } = new();
 
     public MissionContext Context(DateTimeOffset now) => World.Context(now);
@@ -134,7 +144,7 @@ public sealed class MissionBoard
             if (State.Offers.Count(o => o.Tempo == MissionTempo.Timed) < TimedOffers)
             {
                 var d = (MissionDifficulty)_rng.Next(0, 4);
-                Offer(MissionTempo.Timed, d, ctx, now, _rng, now + TimedLinger);
+                if (Offer(MissionTempo.Timed, d, ctx, now, _rng, now + TimedLinger) is { } timed) _newTimed.Add(timed);
             }
             State.NextTimedAt = now + Minutes(60, 180);
             changed = true;
@@ -162,13 +172,14 @@ public sealed class MissionBoard
         return new Random((int)h);
     }
 
-    private void Offer(MissionTempo tempo, MissionDifficulty d, MissionContext ctx, DateTimeOffset now, Random rng, DateTimeOffset? ends)
+    private AppMission? Offer(MissionTempo tempo, MissionDifficulty d, MissionContext ctx, DateTimeOffset now, Random rng, DateTimeOffset? ends)
     {
         var avoid = State.Offers.Concat(State.Active).Select(m => m.Template).ToHashSet();
         var m = MissionGenerator.Make(tempo, d, ctx, rng, now, avoid, NextId());
-        if (m is null) return;
+        if (m is null) return null;
         m.OfferEnds = ends;
         State.Offers.Add(m);
+        return m;
     }
 
     private string NextId() => "VK-" + (++State.Serial).ToString("0000", CultureInfo.InvariantCulture);

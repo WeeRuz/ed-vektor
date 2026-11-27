@@ -59,7 +59,7 @@ public sealed class MainViewModel : ObservableObject
         // Accolades: records, rare finds and milestones, with their own gold toast (Accolades, System › Alerts › Accolades).
         Accolades = new AccoladeService(journal, settings, Alerts);
         // App-missions: made-up missions for accolade points (Accolades › Active app-missions and App-mission board).
-        AppMissions = new AppMissionService(journal, Accolades);
+        AppMissions = new AppMissionService(journal, Accolades, Alerts);
         Colonisation = new ColonisationService(journal);
         Mining = new MiningService(journal, Alerts);
         Carrier = new FleetCarrierService(journal, Alerts);
