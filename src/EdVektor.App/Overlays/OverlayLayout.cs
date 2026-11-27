@@ -163,7 +163,8 @@ public sealed class OverlayLayout : IDisposable
         try
         {
             // Parse once to check it; each overlay window and preview then builds its own copy.
-            _spare = AvaloniaRuntimeXamlLoader.Parse<Control>(text, typeof(OverlayLayout).Assembly);
+            using (Perf.Activity($"Overlay layout {FileName}: compiled while running ({(custom ? "your own copy" : "changed since the build")})"))
+                _spare = AvaloniaRuntimeXamlLoader.Parse<Control>(text, typeof(OverlayLayout).Assembly);
             _good = text;
             _compiled = false;
             IsCustom = custom;

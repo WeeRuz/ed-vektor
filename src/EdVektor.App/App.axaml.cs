@@ -23,12 +23,15 @@ public partial class App : Application
             // A small loading window shows at once; the services, pages and main window are made after it is drawn.
             // Until the main window is up, closing the app is done by hand (the loading window is not the app).
             desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
+            // Settings first: the loading window opens where the main window was (on that monitor).
+            var settings = new SettingsStore();
             var splash = new SplashWindow();
+            splash.PlaceLikeMainWindow(settings);
             desktop.MainWindow = splash;
             splash.Opened += async (_, _) =>
             {
                 Perf.LogSinceStart("App start › loading window");
-                await StartAsync(desktop, splash, stallWatch);
+                await StartAsync(desktop, splash, settings, stallWatch);
             };
 
             // Ctrl+C in the terminal (dotnet run): shut down cleanly on the UI thread.
@@ -48,11 +51,9 @@ public partial class App : Application
     }
 
     /// <summary>The start, step by step behind the loading window; each step is drawn on it before it runs.</summary>
-    private static async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash, StallWatch stallWatch)
+    private static async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash, SettingsStore settings,
+        StallWatch stallWatch)
     {
-        await splash.StepAsync("Reading settings", 0.05);
-        var settings = new SettingsStore();
-
         await splash.StepAsync("Opening the journal", 0.15);
         var journal = new JournalService();
         using (Perf.Activity("Start: journal reader")) journal.Start(settings.Current.JournalFolder ?? EdVektor.Journal.JournalLocator.DefaultFolder());
@@ -73,27 +74,10 @@ public partial class App : Application
         WindowPlacementKeeper.Attach(window, settings);
         Perf.TopLevelForFrames = window;
 
-        await splash.StepAsync("Drawing", 0.9);
-        window.Opened += (_, _) =>
-        {
-            Perf.FinishStartup(main.PageName());
-            splash.Close();
-        };
+        await splash.StepAsync("Drawing", 0.8);
         // Closing the main window ends the app: the overlay windows must not keep it running.
         desktop.MainWindow = window;
         desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
-        // The overlays open a moment after the window, so the first page is not kept waiting.
-        window.Opened += (_, _) => DispatcherTimer.RunOnce(
-            () =>
-            {
-                using (Perf.Activity("Start: overlays")) main.Overlays.Start(window);
-            }, TimeSpan.FromSeconds(1.5));
-        // The galaxy map's picture and regions are ready (from the cache, or painted) before the page is opened.
-        _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ =>
-        {
-            _ = Controls.GalaxyBackdrop.Get();
-            _ = EdVektor.Journal.GalaxyRegions.Get();
-        }, TaskScheduler.Default);
         desktop.Exit += (_, _) =>
         {
             // Off the UI thread: the clients' last sends must not wait for it.
@@ -104,7 +88,36 @@ public partial class App : Application
             main.Overlays.Dispose();
             settings.Save();
         };
+        var opened = new TaskCompletionSource();
+        window.Opened += (_, _) => opened.TrySetResult();
         window.Show();
+        await opened.Task;
+        splash.Close();
+
+        // Everything that can be made ahead is made now, under the window's loading cover: every page and tab, the
+        // market prices, the galaxy map's picture and the overlays. A longer start, but nothing is built while you use it.
+        await window.PreloadPagesAsync(main.MakeAllPages(), 0.0, 0.8);
+        await window.CoverStepAsync("Reading market prices", 0.8);
+        await connections.PricesLoaded;
+        await window.CoverStepAsync("Painting the galaxy map", 0.85);
+        await Task.Run(() =>
+        {
+            _ = Controls.GalaxyBackdrop.Get();
+            _ = EdVektor.Journal.GalaxyRegions.Get();
+        });
+        await window.CoverStepAsync("Opening overlays", 0.92);
+        using (Perf.Activity("Start: overlays")) main.Overlays.Start(window);
+        await window.CoverStepAsync("Tidying up memory", 0.97);
+        // Making every page leaves a lot of short-lived garbage: clear it out now, under the cover, rather than as
+        // pauses later. Compacting hands the freed memory back to Windows.
+        using (Perf.Activity("Start: tidying memory"))
+        {
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        }
+        await window.CoverStepAsync("Ready", 1);
+        window.Reveal();
+        Perf.FinishStartup(main.PageName());
     }
 
     private static void ExitWithLauncher(IClassicDesktopStyleApplicationLifetime desktop)
