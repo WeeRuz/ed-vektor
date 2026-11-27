@@ -475,9 +475,11 @@ public sealed partial class SpanshPlotter(HttpClient http, IServiceReporter repo
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
             using var request = make();
             request.Headers.Accept.ParseAdd("application/json");
+            var sent = request.Content is null ? "" : await request.Content.ReadAsStringAsync(timeout.Token);
             using var response = await http.SendAsync(request, timeout.Token);
             var body = await response.Content.ReadAsStringAsync(timeout.Token);
             reporter.DataReceived(body.Length);
+            reporter.Exchange($"{request.Method} {request.RequestUri}" + (sent.Length > 0 ? "\n\n" + sent : ""), (int)response.StatusCode, body);
             return ((int)response.StatusCode, body);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
