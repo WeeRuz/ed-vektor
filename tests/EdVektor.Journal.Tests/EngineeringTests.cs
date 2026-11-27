@@ -153,4 +153,43 @@ public class EngineeringTests
         Assert.NotNull(t.Position);
         Assert.Equal(T0, t.MaterialsListed);
     }
+
+    [Fact]
+    public void Synthesis_gear_and_on_foot_goods_load()
+    {
+        var data = EngineeringData.Instance;
+        var fsd = data.Synthesis.First(r => r.Name == "FSD Basic");
+        Assert.Equal("FSD Injection", fsd.Family);
+        Assert.Equal("Basic", fsd.GradeName);
+        Assert.NotEmpty(fsd.Cost);
+
+        var maverick = OdysseyItem.Find("utilitysuit_class3")!;
+        Assert.Equal("Maverick Suit", maverick.Name);
+        Assert.Equal(3, OdysseyItem.ClassOf("utilitysuit_class3"));
+        Assert.Equal(7_500_000, maverick.UpgradeCredits(5));
+        var g2 = data.UpgradeFor(maverick, 2)!;
+        Assert.Contains(g2.Cost, i => i.Symbol == "graphene" && i.Name == "Graphene");
+        Assert.NotEmpty(data.ModsFor(maverick));
+        Assert.All(data.ModsFor(OdysseyItem.Find("wpn_m_assaultrifle_laser_fauto")!), m => Assert.True(m.Variant is null or "Takada"));
+
+        Assert.Equal(MicroKind.Component, MicroResources.Find("graphene")!.Kind);
+        var dweller = data.FindEngineer("The Dweller")!;
+        Assert.Contains(dweller.ModuleGrades, m => m.Module == "Power Distributor" && m.MaxGrade == 5);
+        Assert.NotEmpty(data.Engineers.First(e => e.OnFoot).ModSymbols);
+    }
+
+    [Fact]
+    public void Tracker_follows_the_locker_and_gear()
+    {
+        var t = new EngineeringTracker();
+        Feed(t, """{ "timestamp":"2026-11-01T12:00:00Z", "event":"ShipLocker", "Items":[ { "Name":"healthmonitor", "Count":2 } ], "Components":[ { "Name":"graphene", "Count":5 } ], "Consumables":[], "Data":[ { "Name":"manufacturinginstructions", "Count":1 } ] }""");
+        Feed(t, """{ "event":"ShipLocker" }""");
+        Feed(t, """{ "event":"SuitLoadout", "SuitName":"explorationsuit_class2", "SuitMods":[ "suit_increasedo2capacity" ], "Modules":[ { "ModuleName":"wpn_s_pistol_kinetic_sauto", "Class":1, "WeaponMods":[] } ] }""");
+        Feed(t, """{ "event":"UpgradeWeapon", "Name":"wpn_s_pistol_kinetic_sauto", "Class":3, "Cost":100 }""");
+        Assert.Equal(5, t.Locker["graphene"]);
+        Assert.Equal(2, t.Locker["healthmonitor"]);
+        Assert.Equal(2, t.GearGrades["explorationsuit"]);
+        Assert.Equal(3, t.GearGrades["wpn_s_pistol_kinetic_sauto"]);
+        Assert.Contains("suit_increasedo2capacity", t.GearMods["explorationsuit"]);
+    }
 }

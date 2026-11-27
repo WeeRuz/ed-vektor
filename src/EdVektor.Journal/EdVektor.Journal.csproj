@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Data/rare_commodity.csv" LogicalName="EdVektor.Journal.Data.rare_commodity.csv" />
     <!-- Engineering materials (ids, grades, trader families) from EDCD's FDevIDs (see THIRD-PARTY-NOTICES.md). -->
     <EmbeddedResource Include="Data/material.csv" LogicalName="EdVektor.Journal.Data.material.csv" />
+    <EmbeddedResource Include="Data/microresources.csv" LogicalName="EdVektor.Journal.Data.microresources.csv" />
     <!-- Ship modules and ship names from EDCD's FDevIDs (see THIRD-PARTY-NOTICES.md). -->
     <EmbeddedResource Include="Data/outfitting.csv" LogicalName="EdVektor.Journal.Data.outfitting.csv" />
     <EmbeddedResource Include="Data/shipyard.csv" LogicalName="EdVektor.Journal.Data.shipyard.csv" />

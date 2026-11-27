@@ -19,13 +19,17 @@ public sealed class EngineeringViewModel : ObservableObject, IPageTabs
     {
         _settings = settings;
         Blueprint = new BlueprintPlannerViewModel(engineering);
+        Material = new MaterialTabViewModel(engineering);
+        Engineers = new EngineersTabViewModel(engineering);
+        Gear = new GearTabViewModel(engineering);
+        Synthesis = new SynthesisTabViewModel(engineering);
         Tabs =
         [
             new(BlueprintTab, "Blueprint", "Plan blueprints for your modules: what they take, who makes them, and what to collect or trade for.", Select),
-            new(MaterialTab, "Material", "Every material you hold, against what the ship can carry.", Select),
+            new(MaterialTab, "Material", "Every material by kind and trader family, against what the ship can hold.", Select),
             new(EngineersTab, "Engineers", "Where the engineers are, what they make and how far you have come with each.", Select),
-            new(GearTab, "Gear", "Suit and weapon upgrades and modifications for on foot.", Select),
-            new(SynthesisTab, "Synthesis", "Ammunition, fuel and repairs you can make from materials.", Select),
+            new(GearTab, "Gear", "Suits and hand weapons: grade upgrades and engineer modifications, against your ship locker.", Select),
+            new(SynthesisTab, "Synthesis", "Every synthesis recipe, and how many of each you can make from what you hold.", Select),
         ];
         var saved = settings?.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Engineering));
         _tab = Tabs.FirstOrDefault(t => t.Key == saved) ?? Tabs[0];
@@ -36,12 +40,16 @@ public sealed class EngineeringViewModel : ObservableObject, IPageTabs
 
     public BlueprintPlannerViewModel Blueprint { get; }
 
-    public bool IsBlueprintTab => _tab.Key == BlueprintTab;
+    public MaterialTabViewModel Material { get; }
+    public EngineersTabViewModel Engineers { get; }
+    public GearTabViewModel Gear { get; }
+    public SynthesisTabViewModel Synthesis { get; }
 
-    /// <summary>A tab that is not built yet.</summary>
-    public bool IsComingTab => _tab.Key != BlueprintTab;
-    public string ComingTitle => _tab.Title;
-    public string ComingSummary => _tab.Summary;
+    public bool IsBlueprintTab => _tab.Key == BlueprintTab;
+    public bool IsMaterialTab => _tab.Key == MaterialTab;
+    public bool IsEngineersTab => _tab.Key == EngineersTab;
+    public bool IsGearTab => _tab.Key == GearTab;
+    public bool IsSynthesisTab => _tab.Key == SynthesisTab;
 
     private void Select(PageTabViewModel tab)
     {
@@ -50,9 +58,10 @@ public sealed class EngineeringViewModel : ObservableObject, IPageTabs
         _tab = tab;
         tab.IsSelected = true;
         OnPropertyChanged(nameof(IsBlueprintTab));
-        OnPropertyChanged(nameof(IsComingTab));
-        OnPropertyChanged(nameof(ComingTitle));
-        OnPropertyChanged(nameof(ComingSummary));
+        OnPropertyChanged(nameof(IsMaterialTab));
+        OnPropertyChanged(nameof(IsEngineersTab));
+        OnPropertyChanged(nameof(IsGearTab));
+        OnPropertyChanged(nameof(IsSynthesisTab));
         if (_settings is null) return;
         _settings.Current.SectionPages[nameof(SectionId.Engineering)] = tab.Key;
         _settings.Save();

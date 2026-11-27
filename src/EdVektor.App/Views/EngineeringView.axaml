@@ -4,7 +4,7 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.EngineeringView"
              x:DataType="vm:EngineeringViewModel">
-  <!-- Commander › Engineering. Tabs: Blueprint, Material, Engineers, Gear and Synthesis (the last four are to come). -->
+  <!-- Commander › Engineering. Tabs: Blueprint, Material, Engineers, Gear and Synthesis. -->
   <UserControl.Styles>
     <Style Selector="Border.chip">
       <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
@@ -79,6 +79,29 @@
     </Style>
     <Style Selector="Border.zebra:pointerover">
       <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <!-- Suits and weapons to pick on Gear -->
+    <Style Selector="Button.gearPick">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="8,5" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+    </Style>
+    <Style Selector="Button.gearPick.selected">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.mat">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.mat.full">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.faint">
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
     </Style>
     <!-- Blueprint buttons -->
     <Style Selector="Button.pick">
@@ -434,18 +457,299 @@
    </Panel>
    </Panel>
 
-   <!-- ==================================== Tabs to come ==================================== -->
-   <Border Classes="card" IsVisible="{Binding IsComingTab}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
-       <Border Classes="iconTile" Width="84" Height="84" HorizontalAlignment="Center" Margin="0,0,0,12">
-         <ui:Glyph Data="{StaticResource Icon.Engineering}" Width="40" Height="40" Foreground="{StaticResource AccentBrush}" />
-       </Border>
-       <TextBlock Classes="title display" HorizontalAlignment="Center" Text="{Binding ComingTitle}" />
-       <TextBlock Classes="dim" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="420" TextWrapping="Wrap" Text="{Binding ComingSummary}" />
-       <Border Classes="tag" HorizontalAlignment="Center" Margin="0,12,0,0">
-         <TextBlock Classes="caption dim" Text="Not built yet" />
-       </Border>
+   <!-- ==================================== Material ==================================== -->
+   <Panel IsVisible="{Binding IsMaterialTab}">
+   <Panel DataContext="{Binding Material}" x:DataType="vm:MaterialTabViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+    <ScrollViewer IsVisible="{Binding IsReady}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <Border Classes="card">
+        <WrapPanel>
+          <TextBox Width="280" Margin="0,0,20,0" Text="{Binding Filter}" PlaceholderText="Filter by name or family" />
+          <CheckBox VerticalAlignment="Center" Margin="0,0,20,0" IsChecked="{Binding HeldOnly}" Content="Only what I hold" />
+          <TextBlock Classes="caption faint" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="700" Text="{Binding ListedNote}" />
+        </WrapPanel>
+      </Border>
+      <ItemsControl ItemsSource="{Binding Kinds}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:CardColumns Columns="3" MinColumnWidth="380" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="vm:MaterialKindCard">
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="headline" Text="{Binding Title}" />
+                  <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding TotalText}" />
+                </Grid>
+                <TextBlock Classes="dim" IsVisible="{Binding IsEmpty}" Text="Nothing matches." />
+                <ItemsControl ItemsSource="{Binding Families}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:MaterialFamily">
+                      <StackPanel Margin="0,4,0,6">
+                        <TextBlock Classes="th" Margin="0,0,0,2" Text="{Binding Name}" />
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:MaterialRow">
+                              <Border Classes="zebra" Padding="6,2" CornerRadius="{StaticResource SmallRadius}">
+                                <Grid ColumnDefinitions="*,30,90,74">
+                                  <TextBlock ui:Copy.OnClick="True" Classes="cell" HorizontalAlignment="Left" Classes.faint="{Binding IsEmpty}" Text="{Binding Name}" />
+                                  <TextBlock Grid.Column="1" Classes="caption accent" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="{Binding GradeTip}" Text="{Binding GradeText}" />
+                                  <ProgressBar Grid.Column="2" Height="6" MinWidth="0" Minimum="0" Maximum="100" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Value="{Binding Percent}" Classes="mat" Classes.full="{Binding IsFull}" />
+                                  <TextBlock Grid.Column="3" Classes="num caption" Classes.warn="{Binding IsFull}" Classes.faint="{Binding IsEmpty}" Text="{Binding CountText}" />
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
      </StackPanel>
-   </Border>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== Engineers ==================================== -->
+   <Panel IsVisible="{Binding IsEngineersTab}">
+   <Panel DataContext="{Binding Engineers}" x:DataType="vm:EngineersTabViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+    <ScrollViewer IsVisible="{Binding IsReady}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="headline" Text="Engineers" />
+              <TextBlock Classes="caption faint" Text="{Binding Note}" />
+            </StackPanel>
+            <Border Grid.Column="1" Classes="segmented" VerticalAlignment="Center">
+              <ItemsControl ItemsSource="{Binding Shows}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:SegmentChoice">
+                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:EngineerCardRow">
+                <Border Classes="zebra" Padding="8,6" CornerRadius="{StaticResource SmallRadius}" ToolTip.Tip="{Binding Tip}">
+                  <Grid ColumnDefinitions="230,84,150,1.1*,90,1.6*">
+                    <TextBlock ui:Copy.OnClick="True" Classes="cell" HorizontalAlignment="Left" VerticalAlignment="Top" Classes.good="{Binding IsUnlocked}" Text="{Binding Name}" />
+                    <Border Grid.Column="1" Classes="tagChip" HorizontalAlignment="Left" VerticalAlignment="Top" Classes.exp="{Binding IsOnFoot}"><TextBlock Text="{Binding KindText}" /></Border>
+                    <Border Grid.Column="2" Classes="tagChip dimmed" HorizontalAlignment="Left" VerticalAlignment="Top" Classes.good="{Binding IsUnlocked}"><TextBlock Text="{Binding StatusText}" /></Border>
+                    <StackPanel Grid.Column="3" Margin="0,0,10,0">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock ui:Copy.OnClick="True" Classes="cell" Text="{Binding System}" />
+                        <TextBlock Classes="caption warn" VerticalAlignment="Center" IsVisible="{Binding NeedsPermit}" Text="permit" />
+                      </StackPanel>
+                      <TextBlock Classes="caption faint" TextTrimming="CharacterEllipsis" Text="{Binding WhereText}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="4" Classes="num dim" VerticalAlignment="Top" Margin="0,0,14,0" Text="{Binding DistanceText}" />
+                    <StackPanel Grid.Column="5" Spacing="2">
+                      <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Makes}" />
+                      <TextBlock Classes="caption warn" TextWrapping="Wrap" IsVisible="{Binding HasNextStep}" Text="{Binding NextStep}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+     </StackPanel>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== Gear ==================================== -->
+   <Panel IsVisible="{Binding IsGearTab}">
+   <Panel DataContext="{Binding Gear}" x:DataType="vm:GearTabViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+    <ScrollViewer IsVisible="{Binding IsReady}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <ui:CardColumns>
+        <Border Classes="card" ui:CardColumns.Column="0">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="headline" Text="Suits" />
+            <ItemsControl ItemsSource="{Binding Suits}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:GearItemRow">
+                  <Button Classes="flat gearPick" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Name}" />
+                      <Border Grid.Column="1" Classes="tagChip good" IsVisible="{Binding IsOwned}"><TextBlock Text="{Binding GradeText}" /></Border>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="headline" Margin="0,8,0,0" Text="Weapons" />
+            <ItemsControl ItemsSource="{Binding Weapons}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:GearItemRow">
+                  <Button Classes="flat gearPick" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Name}" />
+                      <Border Grid.Column="1" Classes="tagChip good" IsVisible="{Binding IsOwned}"><TextBlock Text="{Binding GradeText}" /></Border>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,6,0,0" Text="Green: yours, at the highest grade the journal has shown." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="title" Text="{Binding Title}" />
+                <TextBlock Classes="caption faint" Text="{Binding Family}" />
+              </StackPanel>
+              <Border Grid.Column="1" Classes="tagChip dimmed" Classes.good="{Binding IsOwned}" VerticalAlignment="Center"><TextBlock Text="{Binding OwnedText}" /></Border>
+            </Grid>
+
+            <StackPanel Spacing="4">
+              <TextBlock Classes="th" Text="Grade upgrades at Pioneer Supplies · you hold" />
+              <ItemsControl ItemsSource="{Binding Upgrades}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:GearUpgradeRow">
+                    <Grid ColumnDefinitions="40,110,*,60" Classes="grade" Classes.planned="{Binding !IsDone}" Margin="0,4,0,0">
+                      <TextBlock Classes="accent" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Top" Margin="0,3,0,0" Text="{Binding GradeText}" />
+                      <TextBlock Grid.Column="1" Classes="dim" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Top" Margin="0,3,0,0" Text="{Binding CreditsText}" />
+                      <ItemsControl Grid.Column="2" ItemsSource="{Binding Ingredients}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="vm:IngredientChip">
+                            <Border Classes="chip" Classes.short="{Binding IsShort}">
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock ui:Copy.OnClick="True" Text="{Binding Text}" />
+                                <TextBlock FontFamily="{StaticResource MonoFont}" Classes.good="{Binding !IsShort}" Classes.bad="{Binding IsShort}" Text="{Binding HaveText}" />
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Grid.Column="3" Classes="caption good" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,0,0" Text="{Binding StateText}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Classes="th" Text="Modifications by on-foot engineers" />
+              <ItemsControl ItemsSource="{Binding Mods}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:GearModRow">
+                    <Border Classes="zebra" Padding="6,5" CornerRadius="{StaticResource SmallRadius}">
+                      <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="cell" Classes.good="{Binding CanMake}" Text="{Binding Name}" />
+                            <Border Classes="tagChip good" IsVisible="{Binding IsFitted}"><TextBlock Text="FITTED" /></Border>
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Classes="caption faint" Margin="10,0" VerticalAlignment="Center" Text="{Binding Engineers}" />
+                          <TextBlock Grid.Column="2" Classes="caption dim" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" Text="{Binding CreditsText}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Ingredients}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:IngredientChip">
+                              <Border Classes="chip" Classes.short="{Binding IsShort}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                  <TextBlock ui:Copy.OnClick="True" Text="{Binding Text}" />
+                                  <TextBlock FontFamily="{StaticResource MonoFont}" Classes.good="{Binding !IsShort}" Classes.bad="{Binding IsShort}" Text="{Binding HaveText}" />
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding LockerNote}" />
+          </StackPanel>
+        </Border>
+      </ui:CardColumns>
+     </StackPanel>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== Synthesis ==================================== -->
+   <Panel IsVisible="{Binding IsSynthesisTab}">
+   <Panel DataContext="{Binding Synthesis}" x:DataType="vm:SynthesisTabViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+    <ScrollViewer IsVisible="{Binding IsReady}">
+      <ItemsControl ItemsSource="{Binding Families}" MaxWidth="1760" Margin="0,0,16,16">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:CardColumns /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="vm:SynthesisFamily">
+            <Border Classes="card">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="headline" Text="{Binding Name}" />
+                <ItemsControl ItemsSource="{Binding Recipes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SynthesisRow">
+                      <Border Classes="zebra" Padding="6,5" CornerRadius="{StaticResource SmallRadius}" ToolTip.Tip="{Binding Name}">
+                        <StackPanel Spacing="4">
+                          <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Classes="tagChip dimmed" Classes.good="{Binding CanMake}"><TextBlock Text="{Binding GradeText}" /></Border>
+                            <TextBlock Grid.Column="1" Classes="caption dim" VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding HasEffect}" Text="{Binding Effect}" />
+                            <TextBlock Grid.Column="2" Classes="caption" Margin="10,0,0,0" VerticalAlignment="Center" Classes.good="{Binding CanMake}" Classes.faint="{Binding !CanMake}" Text="{Binding MakeText}" />
+                          </Grid>
+                          <ItemsControl ItemsSource="{Binding Ingredients}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="vm:IngredientChip">
+                                <Border Classes="chip" Classes.short="{Binding IsShort}">
+                                  <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock ui:Copy.OnClick="True" Text="{Binding Text}" />
+                                    <TextBlock FontFamily="{StaticResource MonoFont}" Classes.good="{Binding !IsShort}" Classes.bad="{Binding IsShort}" Text="{Binding HaveText}" />
+                                  </StackPanel>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
   </Panel>
 </UserControl>
