@@ -12,6 +12,9 @@ internal sealed class TestJournal
 
     public const long Ross = 2871319274977;
 
+    /// <summary>The folder the test entries live in, spelled the way this OS spells paths ("\\journals" on Windows).</summary>
+    public static readonly string Folder = Path.Combine(Path.DirectorySeparatorChar.ToString(), "journals");
+
     public static readonly string[] Session =
     [
         """{"timestamp":"2026-11-20T10:00:00Z","event":"Fileheader","part":1,"language":"English/UK","Odyssey":true,"gameversion":"4.4.1.1","build":"r332841/r0 "}""",
@@ -23,7 +26,7 @@ internal sealed class TestJournal
     {
         var o = (JsonObject)JsonNode.Parse(line)!;
         var entry = new JournalEntry(DateTimeOffset.Parse((string)o["timestamp"]!), (string)o["event"]!,
-            "/journals/Journal.2026-11-20T100000.01.log", _offset++, line.Length, null);
+            Path.Combine(Folder, "Journal.2026-11-20T100000.01.log"), _offset++, line.Length, null);
         _lines[entry] = line;
         return entry;
     }
@@ -43,7 +46,7 @@ internal sealed class TestJournal
         }
         var data = (JsonObject)JsonNode.Parse(line)!;
         var ctx = tracker.Apply((string)data["event"]!, data);
-        return new LiveEvent((string)data["event"]!, DateTimeOffset.Parse((string)data["timestamp"]!), data, ctx, "/journals");
+        return new LiveEvent((string)data["event"]!, DateTimeOffset.Parse((string)data["timestamp"]!), data, ctx, Folder);
     }
 }
 
