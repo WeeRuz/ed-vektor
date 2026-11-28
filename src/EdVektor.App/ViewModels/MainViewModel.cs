@@ -72,7 +72,12 @@ public sealed class MainViewModel : ObservableObject
         Updates = new UpdateService(settings, () =>
             (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown());
         OpenUpdatesCommand = new RelayCommand(() => Navigate(SectionId.Settings));
-        OpenBugReportCommand = new RelayCommand(() => Navigate(SectionId.Settings));
+        OpenBugReportCommand = new RelayCommand(() =>
+        {
+            // Remember the page the bug was seen on; the report form lives in Settings.
+            if (Current.Section.Id != SectionId.Settings) BugReportFrom = PageName();
+            Navigate(SectionId.Settings);
+        });
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
         var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
@@ -153,6 +158,10 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>The bug button in the top bar: Settings, where the report form is.</summary>
     public RelayCommand OpenBugReportCommand { get; }
+
+    /// <summary>The page that was open when the bug button was pressed, until you leave Settings again.</summary>
+    public string? BugReportFrom { get => _bugReportFrom; private set => Set(ref _bugReportFrom, value); }
+    private string? _bugReportFrom;
 
     /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (System › Alerts › Voice).</summary>
     public EdVektor.Voice.VoiceService Voice { get; }
@@ -398,6 +407,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (_current == value) return;
             var started = Perf.StartLoad();
+            if (value.Section.Id != SectionId.Settings) BugReportFrom = null;
             _current.IsSelected = false;
             value.IsSelected = true;
             Set(ref _current, value);

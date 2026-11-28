@@ -19,6 +19,7 @@ public sealed class BugReportViewModel : ObservableObject
     {
         _store = store;
         _shell = shell;
+        shell.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.BugReportFrom)) OnPropertyChanged(nameof(InfoText)); };
         OpenCommand = new RelayCommand(Open);
         ClearCommand = new RelayCommand(Clear);
     }
@@ -59,7 +60,7 @@ public sealed class BugReportViewModel : ObservableObject
         var plus = version.IndexOf('+');
         if (plus > 0) version = version[..plus];
         var fromSource = File.Exists(Path.Combine(AppContext.BaseDirectory, "EDVektor.dll"));
-        return BugReport.Info(version, RuntimeInformation.OSDescription, RuntimeInformation.FrameworkDescription, _shell.PageName(), fromSource);
+        return BugReport.Info(version, RuntimeInformation.OSDescription, RuntimeInformation.FrameworkDescription, _shell.BugReportFrom ?? _shell.PageName(), fromSource);
     }
 
     private void Open()
