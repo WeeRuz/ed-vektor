@@ -66,6 +66,7 @@
     <ui:CachedViewTemplate DataType="{x:Type vm:StorageViewModel}" ViewType="{x:Type views:StorageView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:OverlaysViewModel}" ViewType="{x:Type views:OverlaysView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:AppContextualsViewModel}" ViewType="{x:Type views:AppContextualsView}" />
+    <ui:CachedViewTemplate DataType="{x:Type vm:MenuEditorViewModel}" ViewType="{x:Type views:MenuEditorView}" />
     <DataTemplate DataType="vm:SettingsViewModel">
       <views:SettingsView />
     </DataTemplate>
@@ -85,8 +86,10 @@
             <TextBlock Classes="brand" VerticalAlignment="Center" Text="ED VEKTOR" />
           </StackPanel>
 
-          <!-- Tabs layout: one tab per group -->
-          <ItemsControl Grid.Column="1" ItemsSource="{Binding Groups}" IsVisible="{Binding IsTabsNav}" VerticalAlignment="Stretch">
+          <!-- Tabs layout: one tab per group. With more groups than fit (System › Menu editor), the row is shrunk to fit. -->
+          <Viewbox Grid.Column="1" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center"
+                   IsVisible="{Binding IsTabsNav}">
+          <ItemsControl ItemsSource="{Binding Groups}" Height="51">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
@@ -99,6 +102,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          </Viewbox>
 
           <!-- Rail and dock layouts: where you are -->
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"

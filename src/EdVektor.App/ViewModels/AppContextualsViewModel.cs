@@ -14,11 +14,11 @@ public sealed class AppContextualsViewModel : ObservableObject
 {
     private readonly AppContextualsService _service;
 
-    public AppContextualsViewModel(AppContextualsService service, Func<SectionId, IReadOnlyList<PageTabViewModel>> tabsOf)
+    public AppContextualsViewModel(AppContextualsService service, Func<SectionId, IReadOnlyList<PageTabViewModel>> tabsOf, Func<SectionId, string> groupOf)
     {
         _service = service;
         var sections = Sections.All.Where(s => s.Id != SectionId.Contextuals)
-            .Select(s => new SectionOption(s.Id, s.Group == s.Title ? s.Title : $"{s.Group} › {s.Title}")).ToList();
+            .Select(s => (s, Group: groupOf(s.Id))).Select(x => new SectionOption(x.s.Id, x.Group == x.s.Title ? x.s.Title : $"{x.Group} › {x.s.Title}")).ToList();
         var tabs = new Dictionary<SectionId, IReadOnlyList<TabOption>>();
         IReadOnlyList<TabOption> TabsFor(SectionId id)
         {

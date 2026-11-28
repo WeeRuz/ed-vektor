@@ -31,6 +31,7 @@ public enum SectionId
     Alerts,
     Storage,
     Settings,
+    MenuEditor,
 }
 
 /// <param name="Id">Stable identifier, also used to remember the last section.</param>
@@ -116,9 +117,25 @@ public static class Sections
             "How the app tells you things: toasts at the edge of the screen and a voice that speaks.", "alerts toasts notifications spoken valuable bio scoopable voice speech tts kitten kittentts speak windows natural sapi mix own voices"),
         new(SectionId.Storage, "Storage", "System", "Icon.Storage",
             "What ED Vektor keeps on disk, how big it is, and removing what can be fetched again.", "disk space size cache delete remove clean files data folder kitten kittentts voice download"),
+        new(SectionId.MenuEditor, "Menu editor", "System", "Icon.Sidebar",
+            "Lay out the menu yourself: move pages between groups, change their order, rename groups and make new ones.",
+            "menu order layout groups rearrange move reorder sort rename new group custom json"),
         new(SectionId.Settings, "Settings", "System", "Icon.Settings",
             "Journal folder, appearance and behaviour.", "preferences options journal folder path menu status bar"),
     ];
+
+    /// <summary>The menu as the app ships it: the groups of <see cref="All"/> in order, with their icons.</summary>
+    public static IReadOnlyList<EdVektor.Services.Ui.MenuGroupEntry> DefaultMenu() =>
+        [.. All.GroupBy(s => s.Group).Select(g => new EdVektor.Services.Ui.MenuGroupEntry
+        {
+            Name = g.Key,
+            Icon = GroupIconKey(g.Key),
+            Pages = [.. g.Select(s => s.Id.ToString())],
+        })];
+
+    /// <summary>Icons a group can have (System › Menu editor): every section icon, and a few more.</summary>
+    public static IReadOnlyList<string> GroupIcons { get; } =
+        [.. All.Select(s => s.IconKey).Concat(["Icon.Statistics", "Icon.Credits", "Icon.Pin", "Icon.Scoop", "Icon.Voice", "Icon.Logo"]).Distinct()];
 
     public static Section Get(SectionId id) => All.First(s => s.Id == id);
 
