@@ -1,0 +1,167 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.MenuEditorView"
+             x:DataType="vm:MenuEditorViewModel">
+  <!-- System › Menu editor: the menu laid out by you, saved as menu.json. -->
+  <UserControl.Styles>
+    <Style Selector="Button.step">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.step ui|Glyph">
+      <Setter Property="Width" Value="12" />
+      <Setter Property="Height" Value="12" />
+    </Style>
+    <Style Selector="Button.flat:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.flat:disabled">
+      <Setter Property="Opacity" Value="0.3" />
+    </Style>
+    <Style Selector="Border.menuGroup">
+      <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="TextBlock.caption.warn">
+      <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+    </Style>
+    <Style Selector="ComboBox.pick">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="MaxDropDownHeight" Value="460" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+    <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,16">
+
+      <Border Classes="card" ui:CardColumns.Column="0">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ui:Glyph Data="{StaticResource Icon.Sidebar}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Grid.Column="1" Classes="headline" Margin="10,0,0,0" VerticalAlignment="Center" Text="Menu" />
+            <TextBlock Grid.Column="2" Classes="caption dim" VerticalAlignment="Center" Text="{Binding CountText}" />
+          </Grid>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                     Text="The arrows move a page one step, past the edge of its group into the next one. The group picker sends it to the bottom of another group. Changes apply at once." />
+
+          <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MenuEditGroup">
+                <Border Classes="menuGroup">
+                  <StackPanel Spacing="4">
+                    <!-- The group: icon, name, how many pages, its place and Remove when empty -->
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,4">
+                      <ComboBox Classes="pick" Width="70" ItemsSource="{Binding Icons}" SelectedItem="{Binding Icon}"
+                                ToolTip.Tip="The group's icon (the Rail menu and the dock show it)">
+                        <ComboBox.SelectionBoxItemTemplate>
+                          <DataTemplate x:DataType="vm:IconChoice">
+                            <ui:Glyph Data="{Binding Glyph}" Foreground="{StaticResource AccentBrush}" />
+                          </DataTemplate>
+                        </ComboBox.SelectionBoxItemTemplate>
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="vm:IconChoice">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <ui:Glyph Data="{Binding Glyph}" Foreground="{StaticResource AccentBrush}" />
+                              <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding Label}" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <TextBox Grid.Column="1" Margin="8,0" MaxLength="24" VerticalContentAlignment="Center"
+                               Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
+                               ToolTip.Tip="The group's name. Applied when you press Enter or leave the field." />
+                      <TextBlock Grid.Column="2" Classes="caption faint" VerticalAlignment="Center" Margin="0,0,10,0"
+                                 Classes.warn="{Binding IsEmpty}" Text="{Binding CountText}" />
+                      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2">
+                        <Button Classes="flat outline small" Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding IsEmpty}"
+                                Margin="0,0,6,0" ToolTip.Tip="Remove this empty group" />
+                        <Button Classes="flat step" Command="{Binding UpCommand}" IsEnabled="{Binding CanUp}" ToolTip.Tip="Move the group up">
+                          <ui:Glyph Data="{StaticResource Icon.Up}" />
+                        </Button>
+                        <Button Classes="flat step" Command="{Binding DownCommand}" IsEnabled="{Binding CanDown}" ToolTip.Tip="Move the group down">
+                          <ui:Glyph Data="{StaticResource Icon.Down}" />
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+
+                    <!-- Its pages -->
+                    <ItemsControl ItemsSource="{Binding Pages}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MenuEditPage">
+                          <Border Padding="0,5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource SeparatorBrush}">
+                            <Grid ColumnDefinitions="Auto,*,170,Auto">
+                              <ui:Glyph Data="{Binding Icon}" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" Margin="4,0,12,0" />
+                              <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{Binding Title}" />
+                                <TextBlock Classes="caption faint" TextTrimming="CharacterEllipsis" Text="{Binding Summary}" ToolTip.Tip="{Binding Summary}" />
+                              </StackPanel>
+                              <ComboBox Grid.Column="2" Classes="pick" HorizontalAlignment="Stretch" ItemsSource="{Binding Groups}" SelectedItem="{Binding Group}"
+                                        ToolTip.Tip="Move the page to another group">
+                                <ComboBox.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:MenuEditGroup">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                  </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                              </ComboBox>
+                              <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <Button Classes="flat step" Command="{Binding UpCommand}" IsEnabled="{Binding CanUp}" ToolTip.Tip="Move up">
+                                  <ui:Glyph Data="{StaticResource Icon.Up}" />
+                                </Button>
+                                <Button Classes="flat step" Command="{Binding DownCommand}" IsEnabled="{Binding CanDown}" ToolTip.Tip="Move down">
+                                  <ui:Glyph Data="{StaticResource Icon.Down}" />
+                                </Button>
+                              </StackPanel>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Button Classes="flat outline" HorizontalAlignment="Left" Content="New group" Command="{Binding NewGroupCommand}"
+                  ToolTip.Tip="Adds an empty group at the bottom. Move pages into it; an empty group is not shown in the menu." />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="Auto,*">
+            <ui:Glyph Data="{StaticResource Icon.Folder}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Grid.Column="1" Classes="headline" Margin="10,0,0,0" VerticalAlignment="Center" Text="menu.json" />
+          </Grid>
+          <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding StateText}" />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                     Text="Pages added to the app later go into the group they belong to by default, or into a new group of that name at the bottom." />
+          <SelectableTextBlock Classes="caption" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Text="{Binding MenuPath}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="flat outline small" Content="Open folder" Command="{Binding OpenFolderCommand}" />
+            <Button Classes="flat outline small" Content="Reset to default" Command="{Binding ResetCommand}">
+              <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="IsCustom" />
+                  <Binding Path="NotConfirmingReset" />
+                </MultiBinding>
+              </Button.IsVisible>
+            </Button>
+            <Button Classes="primary small" Content="Reset for good" Command="{Binding ResetCommand}" IsVisible="{Binding ConfirmingReset}" />
+            <Button Classes="flat small" Content="Keep mine" Command="{Binding KeepCommand}" IsVisible="{Binding ConfirmingReset}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </ui:CardColumns>
+  </ScrollViewer>
+</UserControl>

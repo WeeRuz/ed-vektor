@@ -79,6 +79,9 @@ public sealed class SettingsStore
 
     public AppSettings Current { get; }
 
+    /// <summary>The folder settings.json is in (other files of the app's own sit next to it).</summary>
+    public string Folder => Path.GetDirectoryName(Path.GetFullPath(_path))!;
+
     public void Save()
     {
         try

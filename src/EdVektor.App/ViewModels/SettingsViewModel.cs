@@ -20,6 +20,7 @@ public sealed class SettingsViewModel : ObservableObject
         UseTabsCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Tabs);
         UseRailCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Rail);
         UseDockCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Dock);
+        EditMenuCommand = new RelayCommand(() => shell.Navigate(SectionId.MenuEditor));
         UsePageBarCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Bar);
         UsePageHeadingCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Heading);
         UsePageSwitchCommand = new RelayCommand(() => shell.PageTabStyle = PageTabStyle.Switch);
@@ -147,6 +148,9 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand UseTabsCommand { get; }
     public RelayCommand UseRailCommand { get; }
     public RelayCommand UseDockCommand { get; }
+
+    /// <summary>Opens System › Menu editor.</summary>
+    public RelayCommand EditMenuCommand { get; }
     public bool IsTabs => _shell.IsTabsNav;
     public bool IsRail => _shell.IsRailNav;
     public bool IsDock => _shell.IsDockNav;

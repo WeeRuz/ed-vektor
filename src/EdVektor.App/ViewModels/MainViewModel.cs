@@ -7,7 +7,10 @@ namespace EdVektor.App.ViewModels;
 /// <summary>The main window: which section is open, the menu, history and the quick switcher.</summary>
 public sealed class MainViewModel : ObservableObject
 {
-    private readonly List<NavItemViewModel> _items;
+    /// <summary>Every section in menu order (the order of <see cref="Groups"/>).</summary>
+    private readonly List<NavItemViewModel> _items = [];
+    private readonly Dictionary<SectionId, NavItemViewModel> _byId;
+    private List<EdVektor.Services.Ui.MenuGroupEntry> _menu = [];
     private readonly Dictionary<SectionId, object> _pages = [];
     private readonly List<NavItemViewModel> _back = [];
     private readonly List<NavItemViewModel> _forward = [];
@@ -98,11 +101,9 @@ public sealed class MainViewModel : ObservableObject
         Contextuals = new AppContextualsService(settings, journal, CurrentPageRef, OpenPage, IsUsingApp);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
-        _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
-        Groups = _items
-            .GroupBy(i => i.Group)
-            .Select(g => new NavGroupViewModel(g.Key, Sections.GroupIconKey(g.Key), g.ToList(), group => Navigate(group.LastItem)))
-            .ToList();
+        _byId = Sections.All.ToDictionary(s => s.Id, s => new NavItemViewModel(s, item => Navigate(item)));
+        // The menu as you laid it out (System › Menu editor), or the default one.
+        ApplyMenu(EdVektor.Services.Ui.MenuOrder.Resolve(EdVektor.Services.Ui.MenuOrder.Load(MenuPath), Sections.DefaultMenu()));
 
         _pageTabStyle = Enum.TryParse<PageTabStyle>(settings.Current.PageTabStyle, out var tabStyle) ? tabStyle : PageTabStyle.Bar;
         _menuLayout = Enum.TryParse<MenuLayout>(settings.Current.MenuLayout, out var layout) ? layout : MenuLayout.Tabs;
@@ -322,7 +323,57 @@ public sealed class MainViewModel : ObservableObject
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
             .FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "dev");
-    public IReadOnlyList<NavGroupViewModel> Groups { get; }
+    public IReadOnlyList<NavGroupViewModel> Groups { get; private set; } = [];
+
+    /// <summary>Where your own menu is kept: menu.json next to settings.json.</summary>
+    public string MenuPath => Path.Combine(_settings.Folder, "menu.json");
+
+    /// <summary>The menu as it is now: every group in order (empty ones too), with its pages.</summary>
+    public IReadOnlyList<EdVektor.Services.Ui.MenuGroupEntry> Menu => _menu;
+
+    /// <summary>The menu changed (System › Menu editor).</summary>
+    public event Action? MenuChanged;
+
+    /// <summary>
+    /// Lays the menu out like this and saves it to <see cref="MenuPath"/>; null goes back to the default menu (and
+    /// removes the file). Pages that are missing are put back where they belong by default.
+    /// </summary>
+    public void SetMenu(IReadOnlyList<EdVektor.Services.Ui.MenuGroupEntry>? menu)
+    {
+        var defaults = Sections.DefaultMenu();
+        var resolved = EdVektor.Services.Ui.MenuOrder.Resolve(menu is null ? null : new EdVektor.Services.Ui.MenuFile { Groups = [.. menu] }, defaults);
+        if (EdVektor.Services.Ui.MenuOrder.IsDefault(resolved, defaults)) EdVektor.Services.Ui.MenuOrder.Delete(MenuPath);
+        else EdVektor.Services.Ui.MenuOrder.Save(MenuPath, resolved);
+        using (Perf.Activity("Lay out menu")) ApplyMenu(resolved);
+        Perf.Raise(MenuChanged, "MenuChanged");
+    }
+
+    /// <summary>Builds <see cref="Groups"/> from the menu. Groups with no pages are left out of the menu.</summary>
+    private void ApplyMenu(List<EdVektor.Services.Ui.MenuGroupEntry> menu)
+    {
+        _menu = menu;
+        var old = Groups;
+        var groups = new List<NavGroupViewModel>();
+        _items.Clear();
+        foreach (var g in menu)
+        {
+            var items = g.Pages.Select(p => Enum.TryParse<SectionId>(p, out var id) && _byId.TryGetValue(id, out var item) ? item : null)
+                .OfType<NavItemViewModel>().ToList();
+            if (items.Count == 0) continue;
+            foreach (var item in items) item.Group = g.Name;
+            var group = new NavGroupViewModel(g.Name, g.Icon ?? "Icon.Settings", items, gr => Navigate(gr.LastItem));
+            if (old.FirstOrDefault(o => o.Title == g.Name) is { } before && items.Contains(before.LastItem)) group.LastItem = before.LastItem;
+            groups.Add(group);
+            _items.AddRange(items);
+        }
+        Groups = groups;
+        OnPropertyChanged(nameof(Groups));
+        if (_current is null) return;
+        _currentGroup = GroupOf(_current);
+        _currentGroup.IsActive = true;
+        _currentGroup.LastItem = _current;
+        OnPropertyChanged(nameof(CurrentGroup));
+    }
     public RelayCommand ToggleSidebarCommand { get; }
     public RelayCommand OpenSwitcherCommand { get; }
 
@@ -511,7 +562,7 @@ public sealed class MainViewModel : ObservableObject
 
     // ---- Helpers ----------------------------------------------------------------------------
 
-    private NavItemViewModel Item(SectionId id) => _items.First(i => i.Section.Id == id);
+    private NavItemViewModel Item(SectionId id) => _byId[id];
 
     private NavGroupViewModel GroupOf(NavItemViewModel item) => Groups.First(g => g.Items.Contains(item));
 
@@ -552,8 +603,9 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
                 SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays, AlertWatcher, Accolades),
                 SectionId.Overlays => new OverlaysViewModel(Overlays, _settings),
-                SectionId.Contextuals => new AppContextualsViewModel(Contextuals, TabsOf),
+                SectionId.Contextuals => new AppContextualsViewModel(Contextuals, TabsOf, id => _byId[id].Group),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
+                SectionId.MenuEditor => new MenuEditorViewModel(this),
                 _ => new PlaceholderViewModel(item),
             };
             _pages[item.Section.Id] = page;

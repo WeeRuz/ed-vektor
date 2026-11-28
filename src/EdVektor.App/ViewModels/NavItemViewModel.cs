@@ -9,17 +9,20 @@ public sealed class NavItemViewModel : ObservableObject
 {
     private bool _isSelected;
     private bool _isHighlighted;
+    private string _group;
 
     public NavItemViewModel(Section section, Action<NavItemViewModel> select)
     {
         Section = section;
+        _group = section.Group;
         SelectCommand = new RelayCommand(() => select(this));
         Icon = Application.Current?.TryGetResource(section.IconKey, null, out var g) == true ? g as Geometry : null;
     }
 
     public Section Section { get; }
     public string Title => Section.Title;
-    public string Group => Section.Group;
+    /// <summary>The menu group it is in now (System › Menu editor can move it).</summary>
+    public string Group { get => _group; set => Set(ref _group, value); }
     public string Summary => Section.Summary;
     public Geometry? Icon { get; }
     public RelayCommand SelectCommand { get; }
