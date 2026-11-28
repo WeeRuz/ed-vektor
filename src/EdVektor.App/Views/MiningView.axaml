@@ -234,7 +234,7 @@
          <StackPanel Spacing="8">
            <TextBlock Classes="headline" Text="Prospector targets" />
            <TextBlock Classes="caption faint" TextWrapping="Wrap"
-                      Text="An untouched asteroid with at least this much of a commodity is marked green below, with a toast and a spoken alert (System › Alerts). Motherlodes always are." />
+                      Text="An untouched asteroid with at least this much of a commodity is marked green below, with a toast and a spoken alert (Systems › Alerts). Motherlodes always are." />
            <ItemsControl ItemsSource="{Binding TargetRows}">
              <ItemsControl.ItemTemplate>
                <DataTemplate DataType="vm:TargetRow">
@@ -438,7 +438,7 @@
            <Button Classes="flat" Margin="0,0,8,6" IsVisible="{Binding IsSearching}" Command="{Binding CancelCommand}" Content="Stop" />
          </WrapPanel>
          <TextBlock Classes="caption warn" TextWrapping="Wrap" IsVisible="{Binding SpanshOff}"
-                    Text="Spansh lookups are off (System › Connections)." />
+                    Text="Spansh lookups are off (Systems › Connections)." />
          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasSpanshStatus}">
            <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsSearching}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
            <TextBlock Classes="caption" Classes.warn="{Binding SpanshProblem}" Classes.dim="{Binding !SpanshProblem}" TextWrapping="Wrap" Text="{Binding SpanshStatus}" />

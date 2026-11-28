@@ -31,7 +31,7 @@ public sealed class StorageViewModel : ObservableObject
         Removable =
         [
             new StorageRowViewModel(this, "KittenTTS voice",
-                "The voice model from System › Alerts › Voice. Removed, the Windows voice speaks until you download it again there.",
+                "The voice model from Systems › Alerts › Voice. Removed, the Windows voice speaks until you download it again there.",
                 () => SizeOf(voice.Installer.Root),
                 async () => await voice.RemoveAllAsync(),
                 openVoice is null ? null : ("Voice", openVoice)),
@@ -52,7 +52,7 @@ public sealed class StorageViewModel : ObservableObject
         Kept =
         [
             new StorageRowViewModel(this, "Price book",
-                "Every market price from EDDN, your own docking and Spansh. Tidy it by age in System › Market data.",
+                "Every market price from EDDN, your own docking and Spansh. Tidy it by age in Systems › Market data.",
                 () => SizeOf(Path.Combine(data, "prices.bin")), null,
                 openMarketData is null ? null : ("Market data", openMarketData)),
             new StorageRowViewModel(this, "EDDN queue and EDSM sync",

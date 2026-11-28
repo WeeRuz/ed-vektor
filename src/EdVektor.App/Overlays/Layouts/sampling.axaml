@@ -1,12 +1,12 @@
 <!--
   ED Vektor overlay: Sampling.
 
-  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  This file is read while the app runs. Save it and the overlay (and the preview on Systems › HUD overlays) changes at
   once; if something is broken the last layout that worked stays and the error is shown on that page.
   Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, EliteOrangeBrush,
   TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
 
-  What you can bind to ({Binding Name}) — the same data as Scanners › Exobiology › Sampling:
+  What you can bind to ({Binding Name}) — the same data as Sensors › Exobiology › Sampling:
     HasSample / HasNoSample                 a plant being sampled
     Species, ColourText, HasColour          "Stratum Tectonicas", "Lime"
     BodyText, ValueText, IsFirstFootfall    the planet, what it pays (×5 on first footfall)
