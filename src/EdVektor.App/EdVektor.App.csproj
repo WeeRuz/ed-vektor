@@ -11,8 +11,10 @@
     <RootNamespace>EdVektor.App</RootNamespace>
     <AssemblyName>EDVektor</AssemblyName>
     <Product>ED Vektor</Product>
-    <!-- Overridden by the release workflow with the tag's version. -->
-    <Version>0.1.0</Version>
+    <!-- Only a fallback: builds from a git checkout take the newest version tag (VersionFromGitTag below), and the
+         release workflow passes the tag's version with -p:Version. -->
+    <_FallbackVersion>0.1.0</_FallbackVersion>
+    <Version>$(_FallbackVersion)</Version>
     <!-- The exe's icon in Explorer and the taskbar (built by tools/icons/build_logo.py). -->
     <ApplicationIcon>Assets\EdVektor.ico</ApplicationIcon>
   </PropertyGroup>
@@ -44,5 +46,20 @@
     <ProjectReference Include="..\EdVektor.Services\EdVektor.Services.csproj" />
     <ProjectReference Include="..\EdVektor.Voice\EdVektor.Voice.csproj" />
   </ItemGroup>
+
+  <!-- `dotnet run` and other builds from source: the version is the newest version tag (1.0.6, v1.0.6) in the code
+       being built, so the top bar and Settings › Updates show the right one. A -p:Version on the command line (the
+       release workflow) wins over this; without git or tags the fallback above stays. -->
+  <Target Name="VersionFromGitTag" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo;GetAssemblyAttributes"
+          Condition="'$(Version)' == '$(_FallbackVersion)'">
+    <Exec Command="git tag --merged HEAD --sort=-v:refname" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true"
+          IgnoreExitCode="true" EchoOff="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_GitTags" />
+    </Exec>
+    <PropertyGroup>
+      <_GitVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_GitTags)', '(?&lt;=^|;)v?\d+(\.\d+){1,3}(?=;|$)').Value.TrimStart('v'))</_GitVersion>
+      <Version Condition="'$(_GitVersion)' != ''">$(_GitVersion)</Version>
+    </PropertyGroup>
+  </Target>
 
 </Project>
