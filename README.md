@@ -125,6 +125,11 @@ if the folder was moved) and can be changed under System › Settings. The app o
 
 ## How it was made
 
+WeeRuz wanted features from several different Elite Dangerous apps in one place. Since WeeRuz's own coding skills are
+limited, the simplest way was to build a new app with the help of AI, drawing ideas and inspiration from those apps. Code
+that was ported from other projects is credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the
+[licenses/](licenses/) folder.
+
 Most of ED Vektor's code was written by Claude, Anthropic's AI, working in Claude Code. WeeRuz came up with the app,
 decided what it should do and how it should look, audits every change before it is merged, and tests it in the game.
 
