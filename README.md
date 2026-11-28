@@ -123,35 +123,6 @@ one releases are built for. On Linux the app finds the journal in Steam's Proton
 The journal is read from `%USERPROFILE%\Saved Games\Frontier Developments\Elite Dangerous` (found automatically, even
 if the folder was moved) and can be changed under System › Settings. The app only reads it.
 
-## Releasing
-
-Push a version tag, with or without a leading `v`:
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-GitHub Actions runs the tests, builds a self-contained `EDVektor.exe` and attaches it as a zip to a new
-[release](https://github.com/weeruz/elite-dangerous-helper-app/releases). The app's version number is taken from the
-tag. Tags with a hyphen (for example `v0.1.0-test`) become pre-releases.
-
-If you create the release on GitHub's Releases page instead, the zip is added to it. An existing tag can be built
-later under Actions › Release › Run workflow.
-
-## Repository layout
-
-| Path | What it is |
-|---|---|
-| [src/EdVektor.App/](src/EdVektor.App/) | The app (Avalonia): main window, pages, overlays, theme |
-| [src/EdVektor.Journal/](src/EdVektor.Journal/) | Finds and reads the journal and companion files, and the game knowledge built on them. No UI, no network. |
-| [src/EdVektor.Services/](src/EdVektor.Services/) | Online services (EDSM, EDDN, Spansh, EDAstro), alerts, accolades and app-missions. No UI. |
-| [src/EdVektor.Voice/](src/EdVektor.Voice/) | Spoken alerts: Windows voices and KittenTTS |
-| [tests/](tests/) | xUnit tests, run with `dotnet test` |
-| [prototypes/OverlayPrototype/](prototypes/OverlayPrototype/) | The prototype that proved the overlay windows work |
-| [docs/architecture.md](docs/architecture.md) | Architecture, principles and rules |
-| [docs/decisions/](docs/decisions/) | One short document per major decision |
-
 ## Licences and credits
 
 The exobiology species prediction is a port of [EDEXO](https://bahuckel.com/projects/edexo-compare) by bahuckel,
