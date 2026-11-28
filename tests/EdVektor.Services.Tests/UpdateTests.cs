@@ -68,7 +68,7 @@ public class UpdateTests
         var http = new FakeHttp { Answer = _ => new HttpResponseMessage(HttpStatusCode.NotFound) };
         var result = await new ReleaseFeed(new HttpClient(http)).CheckAsync(V("0.1.0"));
         Assert.Equal(CheckOutcome.NoReleases, result.Outcome);
-        Assert.Equal("https://api.github.com/repos/WeeRuz/elite-dangerous-helper-app/releases?per_page=20",
+        Assert.Equal("https://api.github.com/repos/WeeRuz/ed-vektor/releases?per_page=20",
             http.Requests.Single().Request.RequestUri!.ToString());
     }
 
