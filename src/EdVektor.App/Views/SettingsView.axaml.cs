@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using EdVektor.App.ViewModels;
@@ -12,6 +13,11 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         BrowseButton.Click += OnBrowse;
+        CopyBugButton.Click += async (_, _) =>
+        {
+            if (DataContext is SettingsViewModel vm && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            { await clipboard.SetTextAsync(vm.BugReport.IssueText); Controls.Copy.Flash(CopyBugButton); }
+        };
         FolderBox.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter && DataContext is SettingsViewModel vm) vm.ApplyCommand.Execute(null);

@@ -59,6 +59,32 @@
         </StackPanel>
       </Border>
 
+      <!-- Report a bug: opens a prefilled GitHub issue; nothing is posted by the app. -->
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Body}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Report a bug" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Opens a ready-made issue on GitHub in your browser. You read it and send it with your own GitHub account; ED Vektor posts nothing by itself. Your draft is kept until you clear it." />
+          <TextBox Text="{Binding BugReport.Title, UpdateSourceTrigger=LostFocus}" MaxLength="120" PlaceholderText="Short title, e.g. Orrery freezes when I jump" />
+          <TextBox Text="{Binding BugReport.What, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="200" MaxLength="2000"
+                   PlaceholderText="What happened, and what did you expect?" />
+          <TextBox Text="{Binding BugReport.Steps, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="200" MaxLength="2000"
+                   PlaceholderText="How can it be made to happen again? (optional)" />
+          <CheckBox IsChecked="{Binding BugReport.IncludeInfo}" Content="Add version, system and the open page" />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" FontFamily="{StaticResource MonoFont}" Text="{Binding BugReport.InfoText}" />
+          <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding BugReport.Status}" IsVisible="{Binding BugReport.HasStatus}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="primary" Content="Open on GitHub" Command="{Binding BugReport.OpenCommand}"
+                    ToolTip.Tip="Opens github.com/WeeRuz/ed-vektor/issues/new with your text filled in. Nothing is sent until you press Submit there." />
+            <Button x:Name="CopyBugButton" Classes="flat outline" Content="Copy text" ToolTip.Tip="Copies the issue text, to paste it yourself" />
+            <Button Classes="flat" Content="Clear" Command="{Binding BugReport.ClearCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
       <!-- Updates: nothing is installed unless you press Update now. -->
       <Border Classes="card" ui:CardColumns.Column="1">
         <StackPanel Spacing="10">

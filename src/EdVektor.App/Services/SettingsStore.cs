@@ -56,6 +56,9 @@ public sealed class AppSettings
 
     /// <summary>Looking for new versions on GitHub, and the one you chose to skip (Settings › Updates).</summary>
     public EdVektor.Services.Updates.UpdateSettings Updates { get; set; } = new();
+
+    /// <summary>The unsent bug report (Settings › Report a bug).</summary>
+    public EdVektor.Services.Feedback.BugReportSettings BugReport { get; set; } = new();
 }
 
 /// <summary>
@@ -137,6 +140,7 @@ public sealed class SettingsStore
                 settings.Notable ??= new EdVektor.Journal.NotableRules();
                 settings.Contextuals = (settings.Contextuals ?? new EdVektor.Services.Contextuals.ContextualSettings()).Normalize();
                 settings.Updates = (settings.Updates ?? new EdVektor.Services.Updates.UpdateSettings()).Normalize();
+                settings.BugReport = (settings.BugReport ?? new EdVektor.Services.Feedback.BugReportSettings()).Normalize();
                 return settings;
             }
         }
