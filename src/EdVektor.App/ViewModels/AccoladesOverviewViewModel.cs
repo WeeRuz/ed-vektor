@@ -8,7 +8,7 @@ namespace EdVektor.App.ViewModels;
 /// <summary>
 /// Accolades › Overview: the whole of Accolades at a glance. Your level and score, how many accolades, rare finds,
 /// milestone tiers and records you have, everything earned (newest first, new ones marked) and the milestones closest
-/// to their next tier. Its own page (Linus 2026-11-27): later Accolades pages add to it.
+/// to their next tier. Its own page (WeeRuz 2026-11-27): later Accolades pages add to it.
 /// </summary>
 public sealed class AccoladesOverviewViewModel : ObservableObject
 {

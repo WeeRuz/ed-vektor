@@ -2,7 +2,7 @@ namespace EdVektor.Services.Accolades;
 
 /// <summary>
 /// The accolade toast and its voice (System › Alerts › Accolades), saved with the app's settings. The accolade toast
-/// is its own strip, apart from the alert toasts: placed on its own, gold, with a star (Linus 2026-11-27).
+/// is its own strip, apart from the alert toasts: placed on its own, gold, with a star (WeeRuz 2026-11-27).
 /// </summary>
 public sealed class AccoladeSettings
 {

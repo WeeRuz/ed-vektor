@@ -335,7 +335,7 @@ public sealed class VoiceSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>1 is normal; the slider runs from 0.5 to 4 (Linus: some voices speak very slowly).</summary>
+    /// <summary>1 is normal; the slider runs from 0.5 to 4 (WeeRuz: some voices speak very slowly).</summary>
     public double Speed
     {
         get => S.Speed;

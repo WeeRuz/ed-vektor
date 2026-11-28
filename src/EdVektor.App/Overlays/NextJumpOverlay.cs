@@ -8,7 +8,7 @@ namespace EdVektor.App.Overlays;
 /// <summary>
 /// What the Next jump overlay shows: the system the game is aimed at (its target, <see cref="RouteService.Target"/>:
 /// Status.json Destination, else the last FSDTarget), its star and whether it can be scooped, and what EDSM and
-/// Spansh know about it. Nothing from the route unless the game has that system targeted (Linus 2026-11-27): jump
+/// Spansh know about it. Nothing from the route unless the game has that system targeted (WeeRuz 2026-11-27): jump
 /// to another star in between and it shows that star. The Route overlay shares this object: the jumps and light
 /// years left and the stars after it, from the target on when it is on the route.
 /// Layout: Overlays/Layouts/next-jump.axaml.

@@ -18,7 +18,7 @@ public enum NotableReason
 
 /// <summary>
 /// Which bodies are worth telling the commander about: one rule for the Notable bodies overlay (and later the alerts).
-/// The rule Linus worked out for Elite Nexus, kept as it was: the valuable world classes, terraformables, gas giants
+/// The rule WeeRuz worked out for Elite Nexus, kept as it was: the valuable world classes, terraformables, gas giants
 /// with life, high value (the app's own limit, Settings › High value bodies), biological signals (known from the honk,
 /// before the body is scanned), black holes and neutron stars; white dwarfs and Wolf-Rayet stars off by default.
 /// </summary>

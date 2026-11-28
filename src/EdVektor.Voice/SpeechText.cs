@@ -5,10 +5,10 @@ namespace EdVektor.Voice;
 
 /// <summary>
 /// Makes a line easier for KittenTTS to say. Its pronunciation (espeak-ng) reads a lone letter as a word: "A 3" came
-/// out with a short "a" as in "a planet" (Linus 2026-11-24). Body and star letters are spelled out the way they are
+/// out with a short "a" as in "a planet" (WeeRuz 2026-11-24). Body and star letters are spelled out the way they are
 /// said ("Colonia A 3" -> "Colonia eh 3", "B 2 a" -> "bee 2 eh"), so they sound like letters.
 /// The parts of generated system names are spelled too: "Dryeia Prao SP-A b20-0" -> "Dryeia Prao ess pee eh bee 20
-/// dash 0" (KittenTTS said "spa" and "b20-oh", Linus 2026-11-24).
+/// dash 0" (KittenTTS said "spa" and "b20-oh", WeeRuz 2026-11-24).
 /// <para>The spellings are checked against espeak-ng's phonemes: "ay" is read as "eye", "eff" is spelled out.</para>
 /// </summary>
 public static partial class SpeechText

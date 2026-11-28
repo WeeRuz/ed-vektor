@@ -93,7 +93,7 @@ public sealed class CardColumns : Panel
         var colWidth = ColumnWidth(finalSize.Width, count);
         var placed = Placement(count).ToList();
 
-        // Every column ends at the same line (Linus: no ragged gaps): the last card of a shorter column grows to meet
+        // Every column ends at the same line (WeeRuz: no ragged gaps): the last card of a shorter column grows to meet
         // the tallest column. With one column nothing grows.
         var bottoms = new double[count];
         var last = new Control?[count];

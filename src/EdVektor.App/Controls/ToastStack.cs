@@ -15,7 +15,7 @@ public interface IStackToast : INotifyPropertyChanged
 }
 
 /// <summary>
-/// Lays toasts out newest first, nearest the edge they come in from, and moves them smoothly (Linus 2026-11-24): a new
+/// Lays toasts out newest first, nearest the edge they come in from, and moves them smoothly (WeeRuz 2026-11-24): a new
 /// toast slides in from <see cref="Edge"/> (from outside the panel, so from outside the screen when the strip sits
 /// against that edge) while the older ones glide away from it to make room. Against the left, right or top edge the
 /// newest is at the top and the older ones glide down; against the bottom edge the newest is at the bottom and they

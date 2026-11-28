@@ -38,7 +38,7 @@ public sealed class ExplorationAlerts
             var valuable = body.TotalValue >= highValue;
             if (body.BioSignals > 0)
             {
-                // A bio planet is told as a bio alert, with what mapping it adds (Linus 2026-11-24: "worth 9.9 million
+                // A bio planet is told as a bio alert, with what mapping it adds (WeeRuz 2026-11-24: "worth 9.9 million
                 // when mapped" hid that most of it is the biology, which has to be sampled). One alert, never two.
                 var kind = wants(AlertKind.BioSignals) ? AlertKind.BioSignals
                     : valuable && wants(AlertKind.ValuableBody) ? AlertKind.ValuableBody : (AlertKind?)null;
@@ -102,7 +102,7 @@ public sealed class ExplorationAlerts
         var estimate = body.BioEstimate + body.BioValue;
         var unmapped = body.IsPlanet && !body.Mapped && body.MappedValue is { } m && m > body.Value;
         var map = unmapped ? body.MappedValue!.Value : 0;
-        // One sum: the planet has to be mapped to find the biology anyway (Linus 2026-11-25).
+        // One sum: the planet has to be mapped to find the biology anyway (WeeRuz 2026-11-25).
         var total = estimate + map;
         var speech = $"{signals} on {name}." +
                      (total > 0 ? $" Likely worth {AlertWords.Spoken(total)}{(unmapped ? " mapped and sampled" : " sampled")}." : "");

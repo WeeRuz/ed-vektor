@@ -57,7 +57,7 @@ public class WindowPlacementTests
     [Fact]
     public void Maximised_window_moved_to_another_monitor_takes_its_restore_place_along()
     {
-        // Linus 2026-11-24: maximised on the left monitor, moved to the right one, reopened on the left.
+        // WeeRuz 2026-11-24: maximised on the left monitor, moved to the right one, reopened on the left.
         var normal = new ScreenRect(-8, 190, 958, 578);
         var moved = WindowPlacementFit.MoveTo(normal, Left, Right);
         Assert.Equal(new ScreenRect(1920, 190, 958, 578), moved);
