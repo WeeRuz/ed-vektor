@@ -53,6 +53,9 @@ public sealed class AppSettings
 
     /// <summary>What the app does by itself as the game's view changes (System › App Contextuals).</summary>
     public EdVektor.Services.Contextuals.ContextualSettings Contextuals { get; set; } = new EdVektor.Services.Contextuals.ContextualSettings().Normalize();
+
+    /// <summary>Looking for new versions on GitHub, and the one you chose to skip (Settings › Updates).</summary>
+    public EdVektor.Services.Updates.UpdateSettings Updates { get; set; } = new();
 }
 
 /// <summary>
@@ -133,6 +136,7 @@ public sealed class SettingsStore
                 settings.Accolades = (settings.Accolades ?? new EdVektor.Services.Accolades.AccoladeSettings()).Normalize();
                 settings.Notable ??= new EdVektor.Journal.NotableRules();
                 settings.Contextuals = (settings.Contextuals ?? new EdVektor.Services.Contextuals.ContextualSettings()).Normalize();
+                settings.Updates = (settings.Updates ?? new EdVektor.Services.Updates.UpdateSettings()).Normalize();
                 return settings;
             }
         }

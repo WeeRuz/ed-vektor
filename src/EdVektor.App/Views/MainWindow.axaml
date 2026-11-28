@@ -113,6 +113,15 @@
           </StackPanel>
 
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
+            <!-- A new version is out (Settings › Updates): until you update, skip it or say Later. -->
+            <Button Classes="flat capsule" Command="{Binding OpenUpdatesCommand}" IsVisible="{Binding Updates.ShowBadge}"
+                    WindowDecorationProperties.ElementRole="User"
+                    ToolTip.Tip="A new version of ED Vektor is out. Open Settings › Updates to read what is new and update.">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <ui:Glyph Data="{StaticResource Icon.Down}" Width="15" Height="15" Foreground="{StaticResource AccentBrush}" />
+                <TextBlock VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}" Text="{Binding Updates.NewestText, StringFormat='Update {0}'}" />
+              </StackPanel>
+            </Button>
             <Button Classes="flat capsule" Command="{Binding OpenSwitcherCommand}"
                     WindowDecorationProperties.ElementRole="User"
                     ToolTip.Tip="Jump to any section by typing its name">

@@ -68,6 +68,10 @@ public sealed class MainViewModel : ObservableObject
         Carrier = new FleetCarrierService(journal, Alerts);
         Bridge = new BridgeService(journal);
         CompanionFiles = new CompanionFileService(journal);
+        // New versions on GitHub (Settings › Updates). Checks start once the window is up (App); installing is your choice.
+        Updates = new UpdateService(settings, () =>
+            (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown());
+        OpenUpdatesCommand = new RelayCommand(() => Navigate(SectionId.Settings));
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
         var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
@@ -139,6 +143,12 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public JournalService Journal { get; }
+
+    /// <summary>New versions of the app (Settings › Updates).</summary>
+    public UpdateService Updates { get; }
+
+    /// <summary>The top bar's "update available" button: opens Settings, where the update and its notes are.</summary>
+    public RelayCommand OpenUpdatesCommand { get; }
 
     /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (System › Alerts › Voice).</summary>
     public EdVektor.Voice.VoiceService Voice { get; }
