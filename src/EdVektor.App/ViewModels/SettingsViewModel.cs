@@ -79,6 +79,11 @@ public sealed class SettingsViewModel : ObservableObject
         };
     }
 
+    // ---- Updates ----
+
+    /// <summary>New versions on GitHub: the check, the release notes, and installing when you choose to.</summary>
+    public UpdateService Updates => _shell.Updates;
+
     // ---- System view ----
     public RelayCommand UseSystemStripCommand { get; }
     public RelayCommand UseSystemRowsCommand { get; }

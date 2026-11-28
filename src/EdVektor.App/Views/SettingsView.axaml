@@ -59,6 +59,56 @@
         </StackPanel>
       </Border>
 
+      <!-- Updates: nothing is installed unless you press Update now. -->
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Down}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Updates" />
+            <TextBlock Classes="dim" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" Text="{Binding Updates.CurrentText}" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Looks on GitHub for a new release of ED Vektor. Nothing is installed unless you say so: read what is new, then update now, later or skip that version." />
+          <CheckBox IsChecked="{Binding Updates.CheckAutomatically}" Content="Look for new versions when the app starts, and every 6 hours" />
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Updates.Status}" />
+              <TextBlock Classes="caption faint" Text="{Binding Updates.LastCheckText}" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="flat outline small" VerticalAlignment="Center" Margin="12,0,0,0" Content="Check now"
+                    Command="{Binding Updates.CheckCommand}" IsEnabled="{Binding !Updates.IsBusy}" />
+          </Grid>
+
+          <ProgressBar Minimum="0" Maximum="1" Value="{Binding Updates.Progress}" Foreground="{StaticResource AccentBrush}"
+                       IsVisible="{Binding Updates.IsDownloading}" />
+
+          <StackPanel Spacing="8" IsVisible="{Binding Updates.HasUpdate}">
+            <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="headline" Foreground="{StaticResource AccentBrush}" Text="{Binding Updates.NewestText}" />
+              <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding Updates.NewestDate}" />
+            </StackPanel>
+            <TextBlock Classes="caption faint" Text="What is new" />
+            <Border Background="{StaticResource FieldBrush}" Padding="12,10" MaxHeight="260">
+              <ScrollViewer>
+                <SelectableTextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Updates.Notes}" />
+              </ScrollViewer>
+            </Border>
+            <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Updates.NotInstallableText}" IsVisible="{Binding !Updates.CanInstall}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="primary" Content="Update now" Command="{Binding Updates.InstallCommand}" IsVisible="{Binding Updates.ShowInstall}"
+                      ToolTip.Tip="Downloads the new version, puts it in place of EDVektor.exe and restarts the app. Your settings and data stay." />
+              <Button Classes="flat outline" Content="Later" Command="{Binding Updates.LaterCommand}" IsVisible="{Binding Updates.ShowBadge}"
+                      ToolTip.Tip="Hides the reminder in the top bar until the app is started again" />
+              <Button Classes="flat outline" Content="Skip this version" Command="{Binding Updates.SkipCommand}"
+                      IsVisible="{Binding !Updates.IsSkipped}" IsEnabled="{Binding !Updates.IsBusy}"
+                      ToolTip.Tip="No reminder for this version, only for the next one. You can still install it here." />
+              <Button Classes="flat" Content="Release page" Command="{Binding Updates.OpenReleasesCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
       <Border Classes="card" ui:CardColumns.Column="1">
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
