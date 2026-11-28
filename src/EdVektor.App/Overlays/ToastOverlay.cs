@@ -10,7 +10,7 @@ namespace EdVektor.App.Overlays;
 /// What the toast overlay shows: the toasts on screen right now. A new toast slides in at the top while the older
 /// ones glide down; each stays its full <see cref="AlertSettings.Seconds"/> whatever comes after it, then glides up
 /// behind the others and away. When
-/// <see cref="AlertSettings.MaxShown"/> are up, a new one waits until one has gone (Linus 2026-11-24). The strip itself has a fixed size (<see cref="AreaWidth"/> × <see cref="AreaHeight"/>) and is
+/// <see cref="AlertSettings.MaxShown"/> are up, a new one waits until one has gone (WeeRuz 2026-11-24). The strip itself has a fixed size (<see cref="AreaWidth"/> × <see cref="AreaHeight"/>) and is
 /// see-through, so the window never moves or resizes: only the toasts inside it move.
 /// Layout: Overlays/Layouts/toasts.axaml.
 /// </summary>
@@ -23,7 +23,7 @@ public sealed class ToastOverlay : ObservableObject
 
     /// <summary>
     /// The room one toast gets in the strip's height: enough for a heading on two lines and a text on three (the
-    /// layout wraps long lines, Linus 2026-11-26), so a strip of tall toasts still fits.
+    /// layout wraps long lines, WeeRuz 2026-11-26), so a strip of tall toasts still fits.
     /// </summary>
     public const double RoomPerToast = 132;
 

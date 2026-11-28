@@ -109,7 +109,7 @@ public sealed class OverlayWindow : Window
             var r = System.Runtime.InteropServices.Marshal.PtrToStructure<OverlayWin32.RECT>(lParam);
             var size = new PixelSize(r.Right - r.Left, r.Bottom - r.Top);
             // Only edge overlays are held while dragged; the 5 px grid is applied when the mouse is let go
-            // (snapping on the way made the window lag behind the mouse, Linus 2026-11-24).
+            // (snapping on the way made the window lag behind the mouse, WeeRuz 2026-11-24).
             if (!_entry.SnapToEdge) return IntPtr.Zero;
             var centre = new PixelPoint(r.Left + size.Width / 2, r.Top + size.Height / 2);
             if ((Screens.ScreenFromPoint(centre) ?? Screens.Primary) is { } screen)
@@ -130,7 +130,7 @@ public sealed class OverlayWindow : Window
         return IntPtr.Zero;
     }
 
-    /// <summary>Overlays move in steps of this many screen pixels (Linus 2026-11-24), so they line up easily.</summary>
+    /// <summary>Overlays move in steps of this many screen pixels (WeeRuz 2026-11-24), so they line up easily.</summary>
     public const int GridStep = 5;
 
     /// <summary>

@@ -18,7 +18,7 @@ public sealed record FeatRecord(double Value, string What, DateTimeOffset Time, 
 /// and exobiology (the longest jump, the lowest fuel, the dearest species), the totals and the milestones they reach.
 /// Beating a record, making a find or reaching a milestone is an <see cref="Accolade"/>: it goes on the
 /// <see cref="Timeline"/> and adds to the <see cref="Score"/>. The first record of a class is set quietly (there is
-/// nothing to beat yet). Based on Elite Nexus's Personal Records, made into accolades (Linus 2026-11-27).
+/// nothing to beat yet). Based on Elite Nexus's Personal Records, made into accolades (WeeRuz 2026-11-27).
 /// </summary>
 /// <remarks>Not thread-safe. Feed it events oldest first. Accolades while reading history are taken with
 /// <see cref="TakeNews"/> and dropped; live ones are the news to celebrate.</remarks>

@@ -6,7 +6,7 @@ using EdVektor.Journal;
 namespace EdVektor.App.Overlays;
 
 /// <summary>
-/// What the System scan overlay shows, kept simple (Linus 2026-11-24): the system you are in, whether you have honked
+/// What the System scan overlay shows, kept simple (WeeRuz 2026-11-24): the system you are in, whether you have honked
 /// (the discovery scan, which counts the bodies), and bodies scanned of all there are with a bar. Follows
 /// <see cref="CurrentSystemService"/>, like Scanners › Exploration. Layout: Overlays/Layouts/system-scan.axaml.
 /// </summary>

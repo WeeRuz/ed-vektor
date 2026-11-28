@@ -1,56 +1,68 @@
-# Overlay-prototyp (Avalonia)
+# Overlay prototype (Avalonia)
 
-Liten prototyp som ska visa att Avalonia klarar overlays utan krångel. Den är till för att testas och slängas, inte byggas vidare på.
+A small prototype built to show that Avalonia handles overlays without fuss. It was made to be tested and thrown
+away, not built on; the real overlays live in `src/EdVektor.App/Overlays/`.
 
-Den ska verifiera:
-- **Genomskinligt och ramlöst** fönster utan Windows titelrad och kant.
-- **Alltid överst** ovanpå Elite Dangerous (spelet i *Borderless*-läge).
-- **Klick-igenom**: musklick går rakt igenom till spelet, och overlayn tar aldrig fokus.
-- **Live-design**: overlayns utseende ligger i [`Overlays/overlay.axaml`](Overlays/overlay.axaml). Spara filen medan appen körs så uppdateras overlayn direkt.
+It verifies:
+- A **transparent, borderless** window without the Windows title bar and frame.
+- **Always on top** of Elite Dangerous (with the game in *Borderless* mode).
+- **Click-through**: mouse clicks go straight through to the game, and the overlay never takes focus.
+- **Live design**: the overlay's look is in [`Overlays/overlay.axaml`](Overlays/overlay.axaml). Save the file while
+  the app runs and the overlay updates at once.
 
-## Kör
+## Run
 
-1. Installera [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows x64).
-2. Kör i en terminal:
+1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows x64).
+2. In a terminal:
    ```
    cd prototypes\OverlayPrototype
    dotnet run
    ```
-3. Overlayn dyker upp uppe till vänster. Starta Elite Dangerous i **Borderless** (Options → Graphics → Display → Fullscreen: *Borderless*). Exklusiv fullskärm visar aldrig andra fönster ovanpå.
+3. The overlay appears in the top left corner. Start Elite Dangerous in **Borderless** mode
+   (Options → Graphics → Display → Fullscreen: *Borderless*). Exclusive full screen never shows other windows on top.
 
-### Eller ladda ner färdig build
+The prototype has no release of its own; releases build the app (see the README in the repository root).
 
-Prototypen har ingen egen release längre; releaser bygger appen (se README i repots rot). Kör prototypen med `dotnet run` enligt ovan.
+## Hotkeys (work while the game has focus)
 
-## Snabbtangenter (fungerar medan spelet har fokus)
-
-| Tangent | Gör |
+| Key | Does |
 |---|---|
-| `Ctrl+Alt+O` | Växla mellan **låst** (klick-igenom) och **edit** (orange ram, dra overlayn med musen) |
-| `Ctrl+Alt+R` | Ladda om overlay-filen manuellt |
-| `Ctrl+Alt+Q` | Avsluta |
+| `Ctrl+Alt+O` | Toggle between **locked** (click-through) and **edit** (orange frame, drag the overlay with the mouse) |
+| `Ctrl+Alt+R` | Reload the overlay file by hand |
+| `Ctrl+Alt+Q` | Quit |
 
-Med `dotnet run` stänger även `Ctrl+C` i terminalen appen (även i Git Bash: avslutas `dotnet run` så följer overlayn med), och terminalen visar om snabbtangenterna gick att registrera (de misslyckas om ett annat program redan använder samma kombination). Nödutgång: `taskkill /IM OverlayPrototype.exe /F`.
+With `dotnet run`, `Ctrl+C` in the terminal also closes the app (in Git Bash too: when `dotnet run` ends, the overlay
+goes with it), and the terminal shows whether the hotkeys could be registered (they fail if another program already
+uses the same combination). Emergency exit: `taskkill /IM OverlayPrototype.exe /F`.
 
-I edit-läge visas också en rad med fönstrets Win32-stil och transparensnivå. Om något inte fungerar är den raden bra att skicka med.
+Edit mode also shows a line with the window's Win32 style and transparency level. If something does not work, that
+line is useful to include in a report.
 
-## Att testa
+## What to test
 
-1. **Transparens:** syns spelet runt och genom den halvgenomskinliga panelen? Ringen nere till höger har helt genomskinlig fyllning.
-2. **Klick-igenom:** klicka på panelen i låst läge. Klicket ska hamna i spelet, och spelet ska behålla fokus.
-3. **Överst:** ligger overlayn kvar ovanpå när du klickar i spelet, byter skepp, öppnar galaxkartan osv.?
-4. **Live-design:** öppna `Overlays/overlay.axaml` i valfri editor, ändra t.ex. en färg eller text och spara. Overlayn ska uppdateras inom en sekund. Skriv något trasigt och spara: den gamla versionen ska ligga kvar och felet visas i rött.
+1. **Transparency:** can you see the game around and through the semi-transparent panel? The ring in the bottom right
+   has a fully transparent fill.
+2. **Click-through:** click the panel in locked mode. The click should land in the game, and the game should keep focus.
+3. **On top:** does the overlay stay on top when you click in the game, change ships, open the galaxy map and so on?
+4. **Live design:** open `Overlays/overlay.axaml` in any editor, change a colour or a text, and save. The overlay
+   should update within a second. Save something broken: the old version should stay and the error is shown in red.
 
-Overlay-filen läses från källmappen (inte `bin/`), så ändringar syns utan att bygga om.
+The overlay file is read from the source folder (not `bin/`), so changes show without rebuilding.
 
-## Hur det fungerar
+## How it works
 
-- `OverlayWindow.cs`: fönstret. Avalonia sköter genomskinlighet (`TransparencyLevelHint = Transparent`), ramlöshet (`WindowDecorations = None`) och `Topmost`.
-- Klick-igenom görs med Win32-stilarna `WS_EX_LAYERED | WS_EX_TRANSPARENT` (plus `WS_EX_NOACTIVATE` och `WS_EX_TOOLWINDOW` så att fönstret aldrig tar fokus och inte syns i Alt+Tab). Allt Win32 finns i `Win32.cs`, ungefär 50 rader.
-- Snabbtangenterna är globala (`RegisterHotKey`), eftersom ett klick-igenom-fönster aldrig får tangentbordsfokus.
-- Var 2:a sekund läggs fönstret överst igen, ifall spelet har tryckt undan det.
-- Overlayn tolkas vid körning med `AvaloniaRuntimeXamlLoader`, och en `FileSystemWatcher` laddar om när filen sparas.
+- `OverlayWindow.cs`: the window. Avalonia handles transparency (`TransparencyLevelHint = Transparent`), the missing
+  frame (`WindowDecorations = None`) and `Topmost`.
+- Click-through uses the Win32 styles `WS_EX_LAYERED | WS_EX_TRANSPARENT` (plus `WS_EX_NOACTIVATE` and
+  `WS_EX_TOOLWINDOW`, so the window never takes focus and does not show in Alt+Tab). All the Win32 code is in
+  `Win32.cs`, about 50 lines.
+- The hotkeys are global (`RegisterHotKey`), since a click-through window never gets keyboard focus.
+- Every 2 seconds the window is put on top again, in case the game has pushed it back.
+- The overlay is parsed at run time with `AvaloniaRuntimeXamlLoader`, and a `FileSystemWatcher` reloads it when the
+  file is saved.
 
 ## Status
 
-Byggd med .NET 10 och Avalonia 12.1.6. Kompilering, inläsning av XAML vid körning och live-omladdning (inklusive felvisning) är provkört på Linux. Win32-delarna (klick-igenom, globala tangenter, transparens ovanpå spelet) går bara att prova på Windows och är **inte provkörda än**.
+Built with .NET 10 and Avalonia 12.1.6. Verified on 2026-11-20 on Windows on top of the game: transparency,
+click-through, always on top, global hotkeys and live reload (including the error display) all worked. Compiling,
+loading XAML at run time and live reload were also tried on Linux.

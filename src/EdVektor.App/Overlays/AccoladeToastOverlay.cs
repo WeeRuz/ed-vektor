@@ -8,7 +8,7 @@ namespace EdVektor.App.Overlays;
 
 /// <summary>
 /// The accolade toasts: their own strip, apart from the alert toasts, placed on its own (top of the screen by
-/// default) and drawn in gold with a thick frame and a star (Linus 2026-11-27). They move like the alert toasts: a new
+/// default) and drawn in gold with a thick frame and a star (WeeRuz 2026-11-27). They move like the alert toasts: a new
 /// one slides in from the strip's edge while the older glide aside, each stays its full time, then glides away. When
 /// <see cref="AccoladeSettings.MaxShown"/> are up the next one waits. The strip has a fixed size and is see-through.
 /// Layout: Overlays/Layouts/accolades.axaml.
