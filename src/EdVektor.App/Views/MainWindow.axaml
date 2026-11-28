@@ -84,6 +84,9 @@
                       ToolTip.Tip="{Binding VersionText}">
             <ui:Glyph Classes="logo" Data="{StaticResource Icon.Logo}" />
             <TextBlock Classes="brand" VerticalAlignment="Center" Text="ED VEKTOR" />
+            <!-- The running version, small beside the name (Settings › Updates looks for a newer one). -->
+            <TextBlock VerticalAlignment="Center" Margin="-4,3,0,0" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
+                       Foreground="{StaticResource FaintBrush}" Text="{Binding Updates.CurrentText}" />
           </StackPanel>
 
           <!-- Tabs layout: one tab per group. With more groups than fit (System › Menu editor), the row is shrunk to fit. -->
