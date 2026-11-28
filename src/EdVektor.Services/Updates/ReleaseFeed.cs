@@ -42,7 +42,7 @@ public sealed record CheckResult(CheckOutcome Outcome, IReadOnlyList<Release> Ne
 /// </summary>
 public sealed class ReleaseFeed(HttpClient http, string repository = ReleaseFeed.Repository)
 {
-    public const string Repository = "WeeRuz/elite-dangerous-helper-app";
+    public const string Repository = "WeeRuz/ed-vektor";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
 
     public string ReleasesPage => $"https://github.com/{repository}/releases";

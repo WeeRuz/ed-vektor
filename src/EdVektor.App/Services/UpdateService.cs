@@ -248,7 +248,7 @@ public sealed class UpdateService : ObservableObject
     private void ShowDemo()
     {
         var next = Current with { Minor = Current.Minor + 1, Patch = 0, Prerelease = "" };
-        const string notes = "## What's Changed\n* Updates: look for new versions on GitHub and install them when you choose by @WeeRuz in https://github.com/WeeRuz/elite-dangerous-helper-app/pull/130\n* Menu editor by @WeeRuz in https://github.com/WeeRuz/elite-dangerous-helper-app/pull/128\n\n**Full Changelog**: https://github.com/WeeRuz/elite-dangerous-helper-app/compare/v0.1.0...v0.2.0";
+        const string notes = "## What's Changed\n* Updates: look for new versions on GitHub and install them when you choose by @WeeRuz in https://github.com/WeeRuz/ed-vektor/pull/130\n* Menu editor by @WeeRuz in https://github.com/WeeRuz/ed-vektor/pull/128\n\n**Full Changelog**: https://github.com/WeeRuz/ed-vektor/compare/v0.1.0...v0.2.0";
         _newer = [new Release(next, $"v{next}", $"v{next}", notes, _feed.ReleasesPage, DateTimeOffset.UtcNow.AddDays(-1), null, null, 0, null)];
         _newest = _newer[0];
         _notInstallable = null;   // the buttons show; Update now stops at "no Windows zip"
