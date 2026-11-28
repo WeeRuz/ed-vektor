@@ -79,6 +79,12 @@ public sealed class SettingsViewModel : ObservableObject
         };
     }
 
+    // ---- Report a bug ----
+
+    /// <summary>A prefilled GitHub issue, sent by you from the browser.</summary>
+    public BugReportViewModel BugReport => _bugReport ??= new BugReportViewModel(_store, _shell);
+    private BugReportViewModel? _bugReport;
+
     // ---- Updates ----
 
     /// <summary>New versions on GitHub: the check, the release notes, and installing when you choose to.</summary>
