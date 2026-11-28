@@ -123,6 +123,11 @@ one releases are built for. On Linux the app finds the journal in Steam's Proton
 The journal is read from `%USERPROFILE%\Saved Games\Frontier Developments\Elite Dangerous` (found automatically, even
 if the folder was moved) and can be changed under System › Settings. The app only reads it.
 
+## How it was made
+
+Most of ED Vektor's code was written by Claude, Anthropic's AI, working in Claude Code. WeeRuz came up with the app,
+decided what it should do and how it should look, and tested it in the game.
+
 ## Licences and credits
 
 The exobiology species prediction is a port of [EDEXO](https://bahuckel.com/projects/edexo-compare) by bahuckel,
