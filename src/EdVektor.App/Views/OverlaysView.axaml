@@ -97,7 +97,7 @@
             <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" IsVisible="{Binding HotkeysFailed}"
                        Text="Ctrl+Alt+O or Ctrl+Alt+H could not be set up: another program already uses them. The buttons here still work." />
             <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,6,0,0"
-                       Text="Drag an overlay to move it, scroll on it to make it bigger or smaller. The toasts have their own settings under System › Alerts › Toasts." />
+                       Text="Drag an overlay to move it, scroll on it to make it bigger or smaller. The toasts have their own settings under Systems › Alerts › Toasts." />
           </StackPanel>
         </Grid>
       </Border>

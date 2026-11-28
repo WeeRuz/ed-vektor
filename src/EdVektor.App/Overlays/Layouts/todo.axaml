@@ -1,12 +1,12 @@
 <!--
   ED Vektor overlay: To-do.
 
-  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  This file is read while the app runs. Save it and the overlay (and the preview on Systems › HUD overlays) changes at
   once; if something is broken the last layout that worked stays and the error is shown on that page.
   Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, EliteOrangeBrush,
   TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
 
-  What you can bind to ({Binding Name}) — the same data as Scanners › Exploration › To-do, in its order:
+  What you can bind to ({Binding Name}) — the same data as Helm › Exploration › To-do, in its order:
     FssShort                                "HONK FIRST", "3 LEFT IN FSS", "FSS DONE"
     SummaryText                             "4 bodies · about 38.2M CR left to earn"
     Shown (list), HasNoShown, EmptyText     the first 8 tasks, or "Nothing left to do here"

@@ -1,7 +1,7 @@
 <!--
   ED Vektor overlay: Accolade toasts.
 
-  This file is read while the app runs. Save it and the accolade toasts (and the preview on System › Alerts ›
+  This file is read while the app runs. Save it and the accolade toasts (and the preview on Systems › Alerts ›
   Accolades) change at once; if something is broken the last layout that worked stays and the error is shown there.
   The accolade toast is a reward: gold, a thick frame and a star beside the text. It moves like the alert toasts
   (ui:ToastStack): a new one slides in from the strip's edge, the older glide aside, and one whose time is up glides

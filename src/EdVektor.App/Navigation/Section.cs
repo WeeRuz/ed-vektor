@@ -1,6 +1,6 @@
 namespace EdVektor.App.Navigation;
 
-/// <summary>Every section (page) of the main window. The order here is the order in the menu.</summary>
+/// <summary>Every section (page) of the main window. The menu order is the order of <see cref="Sections.All"/>.</summary>
 public enum SectionId
 {
     Dashboard,
@@ -49,19 +49,23 @@ public static class Sections
     [
         new(SectionId.Dashboard, "Bridge", "Cockpit", "Icon.Dashboard",
             "Commander, ship and location at a glance.", "dashboard overview home status cmdr"),
-        new(SectionId.Navigation, "Route", "Cockpit", "Icon.Navigation",
-            "Plotted route, jumps left, fuel and scoopable stars.", "navigation route jump plotter neutron fuel"),
 
-        new(SectionId.Exploration, "Exploration", "Scanners", "Icon.Exploration",
+        new(SectionId.Navigation, "Route", "Helm", "Icon.Navigation",
+            "Plotted route, jumps left, fuel and scoopable stars.", "navigation route jump plotter neutron fuel"),
+        new(SectionId.Exploration, "Exploration", "Helm", "Icon.Exploration",
             "Systems scanned, bodies found and what the data is worth.", "scan fss dss cartographics value"),
-        new(SectionId.Boxel, "Boxel", "Scanners", "Icon.Boxel",
-            "Fly a boxel's systems by number, find its end, and find boxels near you.", "boxel cube sector procedural mass code finder find end"),
-        new(SectionId.Body, "Body", "Scanners", "Icon.Body",
+        new(SectionId.Body, "Body", "Helm", "Icon.Body",
             "The body you are at: atmosphere, gravity, rings and signals.", "planet moon star landable gravity"),
-        new(SectionId.Exobiology, "Exobiology", "Scanners", "Icon.Exobiology",
-            "Species on nearby bodies, samples taken and payouts.", "bio organics genus species sample vista"),
-        new(SectionId.GalaxyMap, "Galaxy map", "Scanners", "Icon.GalaxyMap",
+        new(SectionId.GalaxyMap, "Galaxy map", "Helm", "Icon.GalaxyMap",
             "The whole galaxy: your path through it, the current route, landmarks and your pins.", "map travel history path route pin landmark poi sector"),
+
+        new(SectionId.Boxel, "Boxel", "Sensors", "Icon.Boxel",
+            "Fly a boxel's systems by number, find its end, and find boxels near you.", "boxel cube sector procedural mass code finder find end"),
+        new(SectionId.Exobiology, "Exobiology", "Sensors", "Icon.Exobiology",
+            "Species on nearby bodies, samples taken and payouts.", "bio organics genus species sample vista"),
+        new(SectionId.Discoveries, "Discoveries", "Sensors", "Icon.Cartographic",
+            "Your unsold data, every first discovery, mapping and footfall, what you sold and lost, and the codex.",
+            "unsold data sell sales sold earnings cartographics universal vista genomics firsts first discovered mapped footfall lost died death rebuy codex voucher"),
 
         new(SectionId.Market, "Market", "Economy", "Icon.Market",
             "Prices at the current station, your cargo and trades, and good trades nearby.", "trade market commodities buy sell cargo profit eddn"),
@@ -84,12 +88,6 @@ public static class Sections
         new(SectionId.Bgs, "Factions", "Commander", "Icon.Bgs",
             "The factions where you are, the BGS work you do for them, your reputation and Powerplay.",
             "bgs powerplay background simulation faction influence power merits tick reputation superpower war election conflict state"),
-        new(SectionId.Discoveries, "Discoveries", "Commander", "Icon.Cartographic",
-            "Your unsold data, every first discovery, mapping and footfall, what you sold and lost, and the codex.",
-            "unsold data sell sales sold earnings cartographics universal vista genomics firsts first discovered mapped footfall lost died death rebuy codex voucher"),
-
-        new(SectionId.Logbook, "Logbook", "Records", "Icon.Logbook",
-            "Everything the game has written to its journal.", "journal events history log activity"),
 
         new(SectionId.AccoladesOverview, "Overview", "Accolades", "Icon.Accolades",
             "All your accolades at a glance: level and score, everything you have earned and what is next.",
@@ -104,24 +102,26 @@ public static class Sections
             "Made-up missions for points: daily, weekly, time-limited and contracts, to fit where you are. Take them or turn them down.",
             "app missions app-missions board offers accept decline daily weekly timed time-limited contract procedural random challenge bounty points accolades"),
 
-        new(SectionId.Overlays, "HUD overlays", "System", "Icon.Overlays",
+        new(SectionId.Overlays, "HUD overlays", "Systems", "Icon.Overlays",
             "In-game overlays and how they look.", "overlays hud overlay in-game"),
-        new(SectionId.Contextuals, "App Contextuals", "System", "Icon.Contextuals",
+        new(SectionId.Contextuals, "App Contextuals", "Systems", "Icon.Contextuals",
             "What the app does by itself as you move about the game: the page it opens in the FSS, docked, on the galaxy map and more.",
             "contextual contextuals context automatic auto switch page menu game view state fss dss docked supercruise galaxy map system map planet"),
-        new(SectionId.Accounts, "Connections", "System", "Icon.Accounts",
+        new(SectionId.Accounts, "Connections", "Systems", "Icon.Accounts",
             "EDSM, Inara, EDDN and Spansh connections.", "accounts sync edsm inara eddn spansh upload api key"),
-        new(SectionId.MarketData, "Market data", "System", "Icon.MarketData",
+        new(SectionId.MarketData, "Market data", "Systems", "Icon.MarketData",
             "The price book behind Market: what it holds, how old it is, the live feed, and tidying it.", "database feed eddn prices price book market data storage cache"),
-        new(SectionId.Alerts, "Alerts", "System", "Icon.Alerts",
+        new(SectionId.Alerts, "Alerts", "Systems", "Icon.Alerts",
             "How the app tells you things: toasts at the edge of the screen and a voice that speaks.", "alerts toasts notifications spoken valuable bio scoopable voice speech tts kitten kittentts speak windows natural sapi mix own voices"),
-        new(SectionId.Storage, "Storage", "System", "Icon.Storage",
+        new(SectionId.Storage, "Storage", "Systems", "Icon.Storage",
             "What ED Vektor keeps on disk, how big it is, and removing what can be fetched again.", "disk space size cache delete remove clean files data folder kitten kittentts voice download"),
-        new(SectionId.MenuEditor, "Menu editor", "System", "Icon.Sidebar",
+        new(SectionId.MenuEditor, "Menu editor", "Systems", "Icon.Sidebar",
             "Lay out the menu yourself: move pages between groups, change their order, rename groups and make new ones.",
             "menu order layout groups rearrange move reorder sort rename new group custom json"),
-        new(SectionId.Settings, "Settings", "System", "Icon.Settings",
+        new(SectionId.Settings, "Settings", "Systems", "Icon.Settings",
             "Journal folder, appearance and behaviour.", "preferences options journal folder path menu status bar"),
+        new(SectionId.Logbook, "Logbook", "Systems", "Icon.Logbook",
+            "Everything the game has written to its journal.", "journal events history log activity"),
     ];
 
     /// <summary>The menu as the app ships it: the groups of <see cref="All"/> in order, with their icons.</summary>
@@ -143,10 +143,10 @@ public static class Sections
     public static string GroupIconKey(string group) => group switch
     {
         "Cockpit" => "Icon.Dashboard",
-        "Scanners" => "Icon.Exploration",
+        "Helm" => "Icon.Exploration",
+        "Sensors" => "Icon.Cartographic",
         "Economy" => "Icon.Market",
         "Commander" => "Icon.Fleet",
-        "Records" => "Icon.Logbook",
         "Accolades" => "Icon.Accolades",
         _ => "Icon.Settings",
     };

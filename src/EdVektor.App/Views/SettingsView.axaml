@@ -31,7 +31,7 @@
           <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsDock}"
                      Text="Every section as an icon in a grouped bar along the bottom." />
           <Button Classes="flat outline small" HorizontalAlignment="Left" Margin="0,4,0,0" Content="Edit menu order"
-                  Command="{Binding EditMenuCommand}" ToolTip.Tip="System › Menu editor: move pages between groups, rename groups and make new ones." />
+                  Command="{Binding EditMenuCommand}" ToolTip.Tip="Systems › Menu editor: move pages between groups, rename groups and make new ones." />
         </StackPanel>
       </Border>
 

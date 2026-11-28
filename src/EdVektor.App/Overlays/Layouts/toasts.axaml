@@ -1,7 +1,7 @@
 <!--
   ED Vektor overlay: Toasts.
 
-  This file is read while the app runs. Save it and the toasts (and the preview on System › Alerts › Toasts) change at
+  This file is read while the app runs. Save it and the toasts (and the preview on Systems › Alerts › Toasts) change at
   once; if something is broken the last layout that worked stays and the error is shown on that page.
   Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoldBrush, GoodBrush, WarnBrush, BadBrush,
   TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
@@ -15,7 +15,7 @@
   What you can bind to:
     AreaWidth, AreaHeight                   the strip's size
     Edge                                    Right, Left, Top or Bottom: the screen edge the strip is against (Move on
-                                            System › Alerts › Toasts); toasts come in from it
+                                            Systems › Alerts › Toasts); toasts come in from it
     Toasts (list), each with:
       Caption                               "EXPLORATION", "EXOBIOLOGY", "NAVIGATION"...
       Title, Text, HasText                  "Earth-like world · A 3", "First discovery · not mapped by anyone"
