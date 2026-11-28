@@ -126,7 +126,7 @@ if the folder was moved) and can be changed under System › Settings. The app o
 ## How it was made
 
 Most of ED Vektor's code was written by Claude, Anthropic's AI, working in Claude Code. WeeRuz came up with the app,
-decided what it should do and how it should look, and tested it in the game.
+decided what it should do and how it should look, audits every change before it is merged, and tests it in the game.
 
 ## Licences and credits
 
