@@ -141,6 +141,12 @@
                 <TextBlock Classes="dim" Classes.live="{Binding Journal.IsLive}" Text="{Binding Journal.StatusText}" />
               </StackPanel>
             </Border>
+            <!-- Report a bug (Settings › Report a bug) -->
+            <Button Classes="flat capsule" Command="{Binding OpenBugReportCommand}"
+                    WindowDecorationProperties.ElementRole="User"
+                    ToolTip.Tip="Report a bug: opens a ready-made issue on GitHub">
+              <ui:Glyph Data="{StaticResource Icon.Bug}" Width="16" Height="16" Foreground="{StaticResource DimBrush}" />
+            </Button>
           </StackPanel>
 
           <!-- Window buttons -->

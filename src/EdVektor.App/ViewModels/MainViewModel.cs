@@ -72,6 +72,7 @@ public sealed class MainViewModel : ObservableObject
         Updates = new UpdateService(settings, () =>
             (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown());
         OpenUpdatesCommand = new RelayCommand(() => Navigate(SectionId.Settings));
+        OpenBugReportCommand = new RelayCommand(() => Navigate(SectionId.Settings));
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
         var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
@@ -149,6 +150,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>The top bar's "update available" button: opens Settings, where the update and its notes are.</summary>
     public RelayCommand OpenUpdatesCommand { get; }
+
+    /// <summary>The bug button in the top bar: Settings, where the report form is.</summary>
+    public RelayCommand OpenBugReportCommand { get; }
 
     /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (System › Alerts › Voice).</summary>
     public EdVektor.Voice.VoiceService Voice { get; }
