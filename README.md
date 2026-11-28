@@ -126,7 +126,8 @@ if the folder was moved) and can be changed under System › Settings. The app o
 ## How it was made
 
 WeeRuz wanted features from several different Elite Dangerous apps in one place. Since WeeRuz's own coding skills are
-limited, the simplest way was to build a new app with the help of AI, drawing ideas and inspiration from those apps. Code
+limited, the simplest way was to build a new app with the help of AI, drawing ideas and inspiration from those apps.
+The biggest inspirations were Elite Nexus and [EDEXO](https://bahuckel.com/projects/edexo-compare) by bahuckel. Code
 that was ported from other projects is credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the
 [licenses/](licenses/) folder.
 
