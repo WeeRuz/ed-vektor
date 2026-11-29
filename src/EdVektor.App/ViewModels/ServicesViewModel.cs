@@ -67,6 +67,16 @@ public sealed class ServicesViewModel : ObservableObject
         _openConnections = openConnections;
         var saved = SavedState.Load<Saved>(StateFile);
         _kind = Kinds.FirstOrDefault(k => k.Key == saved?.Service) ?? Kinds[0];
+        Sort = new ColumnSort<ServiceRow>("services", () => Show(Rows.ToList()),
+            new("Station", r => r.Station),
+            new("System", r => r.System),
+            new("Distance", r => r.DistanceLy),
+            new("Arrival", r => r.ArrivalLs),
+            new("Pad", r => OfferRow.PadRank(r.Pad), DescendingFirst: true),
+            new("Economy", r => r.EconomyText),
+            new("Also", r => r.ServicesText),
+            new("Seen", r => r.Updated, DescendingFirst: true),
+            new("Source", r => r.SourceText));
         _maxDistance = saved?.MaxDistance ?? "0";
         _largePad = saved?.LargePad ?? false;
         _carriers = saved?.Carriers ?? false;
@@ -120,6 +130,16 @@ public sealed class ServicesViewModel : ObservableObject
     public RelayCommand CancelCommand { get; }
     public RelayCommand OpenConnectionsCommand { get; }
     public ObservableCollection<ServiceRow> Rows { get; } = [];
+
+    /// <summary>The column the list is sorted by (click a heading); the order of the answer until one is chosen.</summary>
+    public ColumnSort<ServiceRow> Sort { get; }
+
+    private void Show(IEnumerable<ServiceRow> rows)
+    {
+        var made = Sort.Apply(rows).ToList();
+        Rows.Clear();
+        foreach (var r in made) Rows.Add(r);
+    }
 
     public ServiceKind Kind
     {
@@ -237,8 +257,7 @@ public sealed class ServicesViewModel : ObservableObject
         _isSearching = false;
         _searchedAt = DateTimeOffset.UtcNow;
         _searchedFrom = _market.Trade.System;
-        Rows.Clear();
-        foreach (var h in hits) Rows.Add(new ServiceRow(h, _kind));
+        Show(hits.Select(h => new ServiceRow(h, _kind)));
         foreach (var n in new[] { nameof(IsSearching), nameof(HasRows), nameof(HasNoRows), nameof(SearchedText), nameof(BookText), nameof(FeedText) })
             OnPropertyChanged(n);
     }
@@ -304,6 +323,10 @@ public sealed class ServiceRow : ObservableObject
         (StationServices.Rearm, "Rearm", "Rearm"),
     ];
 
+    public double? DistanceLy { get; }
+    public double? ArrivalLs { get; }
+    public char? Pad { get; }
+
     public ServiceRow(ServiceHit h, ServiceKind kind)
     {
         var s = h.Station;
@@ -315,6 +338,9 @@ public sealed class ServiceRow : ObservableObject
         DistanceTip = h.DistanceLy is null ? "The system's position is not known yet" : "From where you are";
         ArrivalText = s.DistanceLs is { } ls ? ls.ToString("#,0", Inv) + " ls" : "?";
         PadText = s.Pad?.ToString() ?? "?";
+        DistanceLy = h.DistanceLy;
+        ArrivalLs = s.DistanceLs;
+        Pad = s.Pad;
         EconomyText = s.Economy ?? "?";
         var parts = new List<string>();
         var tips = new List<string>();

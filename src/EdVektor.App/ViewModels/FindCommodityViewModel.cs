@@ -57,7 +57,18 @@ public sealed class FindCommodityViewModel : ObservableObject
         _nearestFirst = saved?.NearestFirst ?? false;
         _searchedAt = saved?.SearchedAt;
         _searchedFrom = saved?.SearchedFrom;
-        foreach (var r in saved?.Rows ?? []) Rows.Add(new OfferRow(r, market));
+        Sort = new ColumnSort<OfferRow>("find-commodity", Resort,
+            new("Station", r => r.Station),
+            new("System", r => r.System),
+            new("Distance", r => r.Saved.DistanceLy),
+            new("Arrival", r => r.Saved.DistanceLs),
+            new("Pad", r => OfferRow.PadRank(r.Saved.Pad), DescendingFirst: true),
+            new("Price", r => r.Saved.Price),
+            new("VsAverage", r => r.Saved.Mean > 0 ? (double)r.Saved.Price / r.Saved.Mean : null),
+            new("Quantity", r => r.Saved.Quantity, DescendingFirst: true),
+            new("Seen", r => r.Saved.Updated, DescendingFirst: true),
+            new("Source", r => r.SourceText));
+        foreach (var r in Sort.Apply((saved?.Rows ?? []).Select(r => new OfferRow(r, market)))) Rows.Add(r);
         market.PinsChanged += () => { foreach (var r in Rows) r.Pin?.Refresh(); };
 
         Names = [.. CommodityCatalog.Tradeable.Select(c => c.Name).Distinct()];
@@ -103,6 +114,17 @@ public sealed class FindCommodityViewModel : ObservableObject
     public IReadOnlyList<SegmentChoice> Ages { get; }
     public IReadOnlyList<SegmentChoice> Orders { get; }
     public ObservableCollection<OfferRow> Rows { get; } = [];
+
+    /// <summary>The column the list is sorted by (click a heading); the order of the answer until one is chosen.</summary>
+    public ColumnSort<OfferRow> Sort { get; }
+
+    private void Resort()
+    {
+        var sorted = Sort.Apply(Rows.ToList()).ToList();
+        Rows.Clear();
+        foreach (var r in sorted) Rows.Add(r);
+        Save();
+    }
     public RelayCommand SearchCommand { get; }
     public RelayCommand CancelCommand { get; }
     public RelayCommand OpenConnectionsCommand { get; }
@@ -223,7 +245,8 @@ public sealed class FindCommodityViewModel : ObservableObject
             ? offers.OrderBy(o => o.DistanceLy ?? double.MaxValue).ThenBy(o => q.Buying ? o.Row.Buy : -o.Row.Sell)
             : offers;
         Rows.Clear();
-        foreach (var o in ordered.Take(200)) Rows.Add(new OfferRow(OfferRow.From(o, q.Buying, mean, Journal.Commodity.Symbol(q.Symbol)), _market));
+        var made = ordered.Take(200).Select(o => new OfferRow(OfferRow.From(o, q.Buying, mean, Journal.Commodity.Symbol(q.Symbol)), _market)).ToList();
+        foreach (var r in Sort.Apply(made)) Rows.Add(r);
         _searchedAt = DateTimeOffset.UtcNow;
         _searchedFrom = from;
         Save();
@@ -253,6 +276,9 @@ public sealed class OfferRow : ObservableObject
     }
 
     public PinButton? Pin { get; }
+
+    /// <summary>Largest pad first when sorting: large, medium, small, not known.</summary>
+    internal static int PadRank(char? pad) => pad switch { 'L' => 3, 'M' => 2, 'S' => 1, _ => 0 };
 
     public Data Saved { get; }
 

@@ -31,6 +31,14 @@ public sealed class HistoryViewModel : ObservableObject
             new(HistoryFilter.Lost, "Lost", this),
             new(HistoryFilter.HighValue, "High value", this),
         ];
+        Sort = new ColumnSort<HistoryRow>("exploration-history", Rebuild,
+            new("System", r => r.Name),
+            new("Visit", r => r.System.LastVisit, DescendingFirst: true),
+            new("Bodies", r => r.System.ScannedCount, DescendingFirst: true),
+            new("Value", r => r.System.Value, DescendingFirst: true),
+            new("First", r => r.FirstCount, DescendingFirst: true),
+            new("High", r => r.HighValueCount, DescendingFirst: true),
+            new("Data", r => (int)r.System.Status));
         history.Changed += Rebuild;
         // The high value threshold changed in Settings.
         if (view is not null) view.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SystemViewOption.HighValue)) Rebuild(); };
@@ -40,6 +48,9 @@ public sealed class HistoryViewModel : ObservableObject
     private sealed record Saved(HistoryFilter Filter);
 
     public ObservableCollection<HistoryRow> Systems { get; } = [];
+
+    /// <summary>The column the list is sorted by (click a heading); newest visit first until one is chosen.</summary>
+    public ColumnSort<HistoryRow> Sort { get; }
     public IReadOnlyList<HistoryFilterChoice> Filters { get; }
 
     public HistoryFilter Filter
@@ -66,7 +77,7 @@ public sealed class HistoryViewModel : ObservableObject
             .Select(s => new HistoryRow(s)).ToList();
         foreach (var f in Filters) f.Count = all.Count(r => Keeps(f.Filter, r));
         Systems.Clear();
-        foreach (var r in all.Where(r => Keeps(Filter, r)).OrderByDescending(r => r.System.LastVisit)) Systems.Add(r);
+        foreach (var r in Sort.Apply(all.Where(r => Keeps(Filter, r)).OrderByDescending(r => r.System.LastVisit))) Systems.Add(r);
         var unsold = all.Where(r => r.System.Status == DataStatus.Unsold).ToList();
         SummaryText = all.Count == 0 ? "" : $"{all.Count:#,0} systems scanned · {all.Sum(r => r.System.ScannedCount):#,0} bodies";
         UnsoldText = unsold.Count == 0 ? "Everything sold" : $"≈ {Format.CreditsShort(unsold.Sum(r => r.System.Value))} unsold in {unsold.Count} {(unsold.Count == 1 ? "system" : "systems")}";

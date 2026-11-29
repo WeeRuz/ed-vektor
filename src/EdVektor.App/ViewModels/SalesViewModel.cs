@@ -32,6 +32,14 @@ public sealed class SalesViewModel : ObservableObject
             new("Cartographics", () => Filter == SalesFilter.Cartographics, () => Filter = SalesFilter.Cartographics),
             new("Exobiology", () => Filter == SalesFilter.Exobiology, () => Filter = SalesFilter.Exobiology),
         ];
+        Sort = new ColumnSort<SaleRow>("sales", Rebuild,
+            new("When", r => r.Sale.Timestamp, DescendingFirst: true),
+            new("To", r => r.KindText),
+            new("Where", r => r.WhereText),
+            new("What", r => r.Items.Count, DescendingFirst: true),
+            new("Value", r => r.Sale.BaseValue, DescendingFirst: true),
+            new("Bonus", r => r.Sale.Bonus, DescendingFirst: true),
+            new("Paid", r => r.Sale.Total, DescendingFirst: true)).Start("When", descending: true);
         log.Changed += Rebuild;
         Rebuild();
     }
@@ -40,6 +48,9 @@ public sealed class SalesViewModel : ObservableObject
 
     public ObservableCollection<SaleRow> Sales { get; } = [];
     public IReadOnlyList<SegmentChoice> Filters { get; }
+
+    /// <summary>The column the list is sorted by (click a heading); newest first until one is chosen.</summary>
+    public ColumnSort<SaleRow> Sort { get; }
 
     public SalesFilter Filter
     {
@@ -91,12 +102,14 @@ public sealed class SalesViewModel : ObservableObject
         var best = all.MaxBy(s => s.Total);
         BestText = best is null ? "" : Format.CreditsShort(best.Total);
         BestDetail = best is null ? "" : $"{best.Timestamp.ToLocalTime():yyyy-MM-dd} · {(best.Kind == SaleKind.Exobiology ? "Vista Genomics" : "Universal Cartographics")}";
+        var rows = new List<SaleRow>();
         foreach (var s in all.Where(Keeps).Reverse())
         {
             var row = new SaleRow(s, this);
             if (_open.Contains(row.Key)) row.SetOpen(true);
-            Sales.Add(row);
+            rows.Add(row);
         }
+        foreach (var row in Sort.Apply(rows)) Sales.Add(row);
         Filters[0].Count = all.Count;
         Filters[1].Count = carto.Count;
         Filters[2].Count = exo.Count;

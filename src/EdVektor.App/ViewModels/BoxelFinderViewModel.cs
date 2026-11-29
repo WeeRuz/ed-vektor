@@ -68,9 +68,18 @@ public sealed class BoxelFinderViewModel : ObservableObject
             MarkDone();
             Refresh();
         };
+        Sort = new ColumnSort<FinderBoxelRow>("boxel-finder", Refresh,
+            new("Name", r => r.Name),
+            new("Away", r => r.Distance),
+            new("Systems", r => r.Size, DescendingFirst: true),
+            new("Visited", r => r.Visited, DescendingFirst: true),
+            new("Status", r => r.StatusRank));
         Restore();
         Refresh();
     }
+
+    /// <summary>The column the list is sorted by (click a heading).</summary>
+    public ColumnSort<FinderBoxelRow> Sort { get; }
 
     public RelayCommand SearchCommand { get; }
     public RelayCommand ContinueCommand { get; }
@@ -234,12 +243,16 @@ public sealed class BoxelFinderViewModel : ObservableObject
         MarkDone();
         Rows.Clear();
         if (_search is { } s)
+        {
+            var shown = new List<FinderBoxelRow>();
             foreach (var b in s.Boxels.Where(Visible).Take(LimitValue))
             {
                 var status = StatusOf(b);
                 var grown = status == BoxelStatus.Grown && _done.TryGetValue(b.Key, out var d) ? b.Size - d.Size : 0;
-                Rows.Add(new FinderBoxelRow(b, VisitedBelow(b), status, grown, () => _open(b.Name)));
+                shown.Add(new FinderBoxelRow(b, VisitedBelow(b), status, grown, () => _open(b.Name)));
             }
+            foreach (var r in Sort.Apply(shown)) Rows.Add(r);
+        }
         foreach (var n in new[] { nameof(HasRows), nameof(HasSearch), nameof(HasNoneShown), nameof(SearchTitle), nameof(SearchSummary), nameof(StatusText), nameof(CanContinue) })
             OnPropertyChanged(n);
     }
@@ -283,6 +296,10 @@ public sealed class FinderBoxelRow(FinderBoxel b, int visited, BoxelStatus statu
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     public string Name => b.Name;
+    public double Distance => b.Distance;
+    public int Size => b.Size;
+    public int Visited => visited;
+    public int StatusRank => (int)status;
     public string DistanceText => b.Distance.ToString("0.0", Inv) + " ly";
     public string SizeText => b.Exact ? b.Size.ToString("#,0", Inv) : "≥ " + b.Size.ToString("#,0", Inv);
     public string SizeTip => b.Exact

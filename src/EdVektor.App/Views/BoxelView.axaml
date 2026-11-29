@@ -296,11 +296,11 @@
           <TextBlock Classes="dim" TextWrapping="Wrap" Text="No boxel found fits the filters. Lower the number of systems, show the completed ones or widen the radius." />
         </Border>
         <Grid Margin="12,4,12,4" ColumnDefinitions="2.4*,90,100,110,120,80" IsVisible="{Binding HasRows}">
-          <TextBlock Classes="th" Text="Boxel" ToolTip.Tip="Click a row to copy the boxel's name" />
-          <TextBlock Grid.Column="1" Classes="th" Text="Away" HorizontalAlignment="Right" Margin="0,0,14,0" ToolTip.Tip="To its nearest logged system inside the radius" />
-          <TextBlock Grid.Column="2" Classes="th" Text="Systems" HorizontalAlignment="Right" Margin="0,0,14,0" />
-          <TextBlock Grid.Column="3" Classes="th" Text="Visited" />
-          <TextBlock Grid.Column="4" Classes="th" Text="Status" />
+          <ui:SortHeader Sort="{Binding Sort}" Key="Name" Text="Boxel" ToolTip.Tip="Click a row to copy the boxel's name" />
+          <ui:SortHeader Grid.Column="1" Sort="{Binding Sort}" Key="Away" Text="Away" Numeric="True" Margin="0,0,14,0" ToolTip.Tip="To its nearest logged system inside the radius" />
+          <ui:SortHeader Grid.Column="2" Sort="{Binding Sort}" Key="Systems" Text="Systems" Numeric="True" Margin="0,0,14,0" />
+          <ui:SortHeader Grid.Column="3" Sort="{Binding Sort}" Key="Visited" Text="Visited" />
+          <ui:SortHeader Grid.Column="4" Sort="{Binding Sort}" Key="Status" Text="Status" />
         </Grid>
       </StackPanel>
       <ListBox Grid.Row="4" Classes="rows" ItemsSource="{Binding Rows}">
