@@ -52,8 +52,8 @@
   <StreamGeometry x:Key="Icon.MarketData">M5,6 A7,2.6 0 1 0 19,6 A7,2.6 0 1 0 5,6 M5,6 L5,18 A7,2.6 0 0 0 19,18 L19,6 M5,12 A7,2.6 0 0 0 19,12</StreamGeometry>
   <StreamGeometry x:Key="Icon.Accolades">M12,3.3 L14.35,9.56 L21.04,9.86 L15.8,14.04 L17.58,20.49 L12,16.8 L6.42,20.49 L8.2,14.04 L2.96,9.86 L9.65,9.56 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Records">M7,4 H17 V9 A5,5 0 0 1 7,9 Z M7,10.1 A2.6,2.6 0 0 1 7,4.9 M17,4.9 A2.6,2.6 0 0 1 17,10.1 M12,14 L12,17.5 M8,17.5 H16 V20 H8 Z</StreamGeometry>
-  <!-- Active app-missions: a reticle with a tick in it -->
+  <!-- Active Vektor Missions: a reticle with a tick in it -->
   <StreamGeometry x:Key="Icon.AppMissions">M12,3 L12,6 M12,18 L12,21 M3,12 L6,12 M18,12 L21,12 M5.5,12 A6.5,6.5 0 1 0 18.5,12 A6.5,6.5 0 1 0 5.5,12 Z M9,12.2 L11.2,14.4 L15.2,9.8</StreamGeometry>
-  <!-- App-mission board: a board with cards pinned on it -->
+  <!-- Vektor Mission Board: a board with cards pinned on it -->
   <StreamGeometry x:Key="Icon.MissionBoard">M3,4 H21 V20 H3 Z M6,7.5 H11 V12.5 H6 Z M13,7.5 H18 V10 H13 Z M13,12.5 H18 V16.5 H13 Z M6,15 H11 V16.5 H6 Z</StreamGeometry>
 </ResourceDictionary>

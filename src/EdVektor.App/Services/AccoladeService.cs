@@ -51,7 +51,7 @@ public sealed class AccoladeService : ObservableObject
 
     private readonly List<IAccoladeSource> _sources = [];
 
-    /// <summary>Another page that earns accolades (app-missions...): its points join the score, its accolades the timeline.</summary>
+    /// <summary>Another page that earns accolades (Vektor Missions...): its points join the score, its accolades the timeline.</summary>
     public void AddSource(IAccoladeSource source)
     {
         _sources.Add(source);

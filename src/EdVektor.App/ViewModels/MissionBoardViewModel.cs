@@ -6,7 +6,7 @@ using EdVektor.Services.AppMissions;
 namespace EdVektor.App.ViewModels;
 
 /// <summary>
-/// Accolades › App-mission board: what is on offer. Daily and weekly missions on the left, time-limited and contracts on
+/// Accolades › Vektor Mission Board: what is on offer. Daily and weekly missions on the left, time-limited and contracts on
 /// the right, each card with Accept and Decline. Says where you are and what that leaves out.
 /// </summary>
 public sealed class MissionBoardViewModel : ObservableObject
@@ -49,7 +49,7 @@ public sealed class MissionBoardViewModel : ObservableObject
 
     private void Rebuild()
     {
-        using var _ = Perf.Activity("App-mission board rebuild");
+        using var _ = Perf.Activity("Vektor Mission Board rebuild");
         var s = _missions.Board.State;
         bool CanAccept() => _missions.Board.CanAccept;
         void Fill(ObservableCollection<MissionCardViewModel> list, MissionTempo tempo)

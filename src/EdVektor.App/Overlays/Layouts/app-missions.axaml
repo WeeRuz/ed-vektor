@@ -1,5 +1,5 @@
 <!--
-  ED Vektor overlay: App-missions.
+  ED Vektor overlay: Vektor Missions.
 
   This file is read while the app runs. Save it and the overlay (and the preview on Systems › HUD overlays) changes at
   once; if something is broken the last layout that worked stays and the error is shown on that page.
@@ -7,7 +7,7 @@
   EliteOrangeBrush, TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
 
   What you can bind to ({Binding Name}):
-    HasMissions / HasNoMissions, EmptyText  missions taken, or "No app-missions taken"
+    HasMissions / HasNoMissions, EmptyText  missions taken, or "No Vektor Missions taken"
     CountText, PointsText                   "2 OF 3", "1,240 points"
     Missions (list)                         the closest deadline first:
       Title, CategoryText, CategoryBrush    "Probe precision", "CARTOGRAPHY", its colour
@@ -58,7 +58,7 @@
 
   <StackPanel Spacing="7">
     <Grid ColumnDefinitions="*,Auto">
-      <TextBlock Classes="caption" Text="APP-MISSIONS" />
+      <TextBlock Classes="caption" Text="VEKTOR MISSIONS" />
       <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding CountText}" IsVisible="{Binding HasMissions}" />
     </Grid>
 

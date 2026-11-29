@@ -158,7 +158,7 @@
                   <TextBlock Classes="caption faint" Text="{Binding RecordsDetail}" />
                 </StackPanel>
                 <StackPanel Classes="statBlock" IsVisible="{Binding HasMissions}">
-                  <TextBlock Classes="th" Text="App-missions" />
+                  <TextBlock Classes="th" Text="Vektor Missions" />
                   <TextBlock Classes="stat" Text="{Binding MissionsText}" />
                   <TextBlock Classes="caption faint" Text="{Binding MissionsDetail}" />
                 </StackPanel>
@@ -175,7 +175,7 @@
                 <TextBlock Classes="headline" VerticalAlignment="Center" Text="Recently earned" />
               </StackPanel>
               <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoTimeline}"
-                         Text="Nothing earned yet. Beat a record, make a rare find, reach a milestone or finish an app-mission and it shows up here, with a gold toast in the game." />
+                         Text="Nothing earned yet. Beat a record, make a rare find, reach a milestone or finish a Vektor Mission and it shows up here, with a gold toast in the game." />
               <TextBlock Classes="caption faint" IsVisible="{Binding HasTimeline}" Text="{Binding TimelineNote}" />
               <ItemsControl ItemsSource="{Binding Timeline}" IsVisible="{Binding HasTimeline}">
                 <ItemsControl.ItemsPanel>
@@ -240,7 +240,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Classes="caption faint" TextWrapping="Wrap"
-                         Text="Points: a rare find 50, a milestone tier 10 to 160, a record beaten 2, an app-mission 10 to 500. Level n needs 25 × (n − 1)² points." />
+                         Text="Points: a rare find 50, a milestone tier 10 to 160, a record beaten 2, a Vektor Mission 10 to 500. Level n needs 25 × (n − 1)² points." />
             </StackPanel>
           </Border>
         </ui:CardColumns>

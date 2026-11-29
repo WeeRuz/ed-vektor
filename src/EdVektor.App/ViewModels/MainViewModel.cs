@@ -61,7 +61,7 @@ public sealed class MainViewModel : ObservableObject
         Missions = new MissionService(journal, Alerts);
         // Accolades: records, rare finds and milestones, with their own gold toast (Accolades, System › Alerts › Accolades).
         Accolades = new AccoladeService(journal, settings, Alerts);
-        // App-missions: made-up missions for accolade points (Accolades › Active app-missions and App-mission board).
+        // Vektor Missions: made-up missions for accolade points (Accolades › Active Vektor Missions and Vektor Mission Board).
         AppMissions = new AppMissionService(journal, Accolades, Alerts);
         Colonisation = new ColonisationService(journal);
         Mining = new MiningService(journal, Alerts);
@@ -246,7 +246,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Records, rare finds and milestones, and the accolade toast (Accolades).</summary>
     public AccoladeService Accolades { get; }
 
-    /// <summary>The app-mission board, what you took and what you did (Accolades).</summary>
+    /// <summary>The Vektor Mission Board, what you took and what you did (Accolades).</summary>
     public AppMissionService AppMissions { get; }
 
     /// <summary>Your missions, massacre stacks and mission history, from the whole journal (Commander › Missions).</summary>

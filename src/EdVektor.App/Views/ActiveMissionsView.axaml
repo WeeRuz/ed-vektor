@@ -4,7 +4,7 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.ActiveMissionsView"
              x:DataType="vm:ActiveMissionsViewModel">
-  <!-- Accolades › Active app-missions. Tabs: Active and Completed. -->
+  <!-- Accolades › Active Vektor Missions. Tabs: Active and Completed. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.stat">
       <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
@@ -131,7 +131,7 @@
           <Grid ColumnDefinitions="*,Auto">
             <WrapPanel>
               <StackPanel Classes="statBlock">
-                <TextBlock Classes="th" Text="Earned from app-missions" />
+                <TextBlock Classes="th" Text="Earned from Vektor Missions" />
                 <TextBlock Classes="stat gold" Text="{Binding PointsText}" />
                 <TextBlock Classes="caption faint" Text="added to your accolade score" />
               </StackPanel>
@@ -151,16 +151,16 @@
                 <TextBlock Classes="caption faint" Text="{Binding OfferedText}" />
               </StackPanel>
             </WrapPanel>
-            <Button Grid.Column="1" Classes="primary" VerticalAlignment="Top" Command="{Binding OpenBoardCommand}" Content="App-mission board" />
+            <Button Grid.Column="1" Classes="primary" VerticalAlignment="Top" Command="{Binding OpenBoardCommand}" Content="Vektor Mission Board" />
           </Grid>
         </Border>
 
         <Border Classes="card" IsVisible="{Binding HasNoActive}">
           <StackPanel Spacing="10" HorizontalAlignment="Center" Margin="0,24">
             <ui:Glyph Data="{StaticResource Icon.AppMissions}" Foreground="{StaticResource FaintBrush}" Width="40" Height="40" HorizontalAlignment="Center" />
-            <TextBlock Classes="headline" HorizontalAlignment="Center" Text="No app-missions taken" />
+            <TextBlock Classes="headline" HorizontalAlignment="Center" Text="No Vektor Missions taken" />
             <TextBlock Classes="dim" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460"
-                       Text="Pick some on the App-mission board. What you do in the game counts from the moment you accept, and every mission done is an accolade with points." />
+                       Text="Pick some on the Vektor Mission Board. What you do in the game counts from the moment you accept, and every mission done is an accolade with points." />
           </StackPanel>
         </Border>
 
@@ -240,7 +240,7 @@
       <ui:CardColumns Margin="0,0,16,0" IsVisible="{Binding !IsLoading}">
         <Border Classes="card" ui:CardColumns.Column="0">
           <StackPanel Spacing="10">
-            <TextBlock Classes="headline" Text="Finished app-missions" />
+            <TextBlock Classes="headline" Text="Finished Vektor Missions" />
             <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoHistory}"
                        Text="Nothing finished yet. Missions you complete, run out of time on or abandon end up here." />
             <TextBlock Classes="caption faint" IsVisible="{Binding HasHistory}" Text="{Binding HistoryNote}" />
@@ -278,7 +278,7 @@
           <StackPanel Spacing="10">
             <TextBlock Classes="headline" Text="What you did most" />
             <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding !HasCategories}"
-                       Text="Once you finish app-missions, here is what kind of work they were." />
+                       Text="Once you finish Vektor Missions, here is what kind of work they were." />
             <ItemsControl ItemsSource="{Binding Categories}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:MissionCategoryRow">

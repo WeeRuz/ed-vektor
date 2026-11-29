@@ -7,7 +7,7 @@ using EdVektor.Services.AppMissions;
 namespace EdVektor.App.Overlays;
 
 /// <summary>
-/// What the App-missions overlay shows: the app-missions you took (Accolades › Active app-missions), the closest
+/// What the Vektor Missions overlay shows: the Vektor Missions you took (Accolades › Active Vektor Missions), the closest
 /// deadline first, each with its objectives and how far along, the time left and the points. The same cards as the
 /// page (<see cref="MissionCardViewModel"/> on <see cref="AppMissionService"/>), rebuilt only when the board changes
 /// and their clocks moved on by its tick. Layout: Overlays/Layouts/app-missions.axaml.
@@ -16,8 +16,8 @@ public sealed class AppMissionsOverlay : ObservableObject
 {
     public const string Key = "app-missions";
 
-    public static readonly OverlayDefinition Definition = new(Key, "App-missions",
-        "The app-missions you took: each objective and how far along, the time left and the points.",
+    public static readonly OverlayDefinition Definition = new(Key, "Vektor Missions",
+        "The Vektor Missions you took: each objective and how far along, the time left and the points.",
         "app-missions.axaml", new Point(0.03, 0.40), IconKey: "Icon.AppMissions",
         DefaultModes:
         [
@@ -45,7 +45,7 @@ public sealed class AppMissionsOverlay : ObservableObject
     public bool HasMissions => Missions.Count > 0;
     public bool HasNoMissions => Missions.Count == 0;
 
-    public string EmptyText => _missions.IsReady ? "No app-missions taken" : "Reading the journal…";
+    public string EmptyText => _missions.IsReady ? "No Vektor Missions taken" : "Reading the journal…";
 
     /// <summary>"2 OF 3".</summary>
     public string CountText => $"{Missions.Count} OF {MissionBoard.MaxActive}";

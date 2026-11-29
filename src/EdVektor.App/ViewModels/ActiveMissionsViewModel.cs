@@ -7,7 +7,7 @@ using EdVektor.Services.AppMissions;
 namespace EdVektor.App.ViewModels;
 
 /// <summary>
-/// Accolades › Active app-missions. Tab Active: what you took, how far along, how long is left, your points and daily
+/// Accolades › Active Vektor Missions. Tab Active: what you took, how far along, how long is left, your points and daily
 /// streak. Tab Completed: every mission done, failed or abandoned, and what you did most. The tab is saved.
 /// </summary>
 public sealed class ActiveMissionsViewModel : ObservableObject, IPageTabs
@@ -25,8 +25,8 @@ public sealed class ActiveMissionsViewModel : ObservableObject, IPageTabs
         _settings = settings;
         Tabs =
         [
-            new(ActiveTab, "Active", "The app-missions you took: progress, time left, points and your daily streak.", Select),
-            new(CompletedTab, "Completed", "Every app-mission done, run out of time or abandoned, and what you did most.", Select),
+            new(ActiveTab, "Active", "The Vektor Missions you took: progress, time left, points and your daily streak.", Select),
+            new(CompletedTab, "Completed", "Every Vektor Mission done, run out of time or abandoned, and what you did most.", Select),
         ];
         var tab = settings?.Current.SectionPages.GetValueOrDefault(nameof(SectionId.AppMissions));
         _tab = Tabs.FirstOrDefault(t => t.Key == tab) ?? Tabs[0];
@@ -68,7 +68,7 @@ public sealed class ActiveMissionsViewModel : ObservableObject, IPageTabs
 
     private void Rebuild()
     {
-        using var _ = Perf.Activity("Active app-missions rebuild");
+        using var _ = Perf.Activity("Active Vektor Missions rebuild");
         var s = _missions.Board.State;
         Active.Clear();
         foreach (var m in s.Active.OrderBy(m => m.Deadline ?? DateTimeOffset.MaxValue))

@@ -48,7 +48,7 @@ The menu is split into groups. Every page keeps its state, so you can close the 
 
 **Accolades**
 - **Overview** and **Personal Records**: milestones, rare finds and records for bodies, travel, landings and exobiology.
-- **App-missions**: made-up daily, weekly, time-limited and contract missions that fit where you are, for points.
+- **Vektor Missions**: made-up daily, weekly, time-limited and contract missions that fit where you are, for points.
 
 **System**
 - **HUD overlays**: transparent, click-through overlays on top of the game (next jump, system scan, toasts and more).

@@ -5,7 +5,7 @@ using EdVektor.Services.AppMissions;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>The colour and glyph of each app-mission category, shared by the board and the active page.</summary>
+/// <summary>The colour and glyph of each Vektor Mission category, shared by the board and the active page.</summary>
 public static class MissionLook
 {
     private static readonly Dictionary<MissionCategory, IBrush> Brushes = new()
@@ -58,7 +58,7 @@ public sealed class MissionObjectiveRow(MissionObjective o)
 }
 
 /// <summary>
-/// An app-mission as a card: on the board (with Accept and Decline) or taken (with progress, the clock and Abandon).
+/// An Vektor Mission as a card: on the board (with Accept and Decline) or taken (with progress, the clock and Abandon).
 /// The time text moves on with the clock (<see cref="Refresh"/>).
 /// </summary>
 public sealed class MissionCardViewModel : ObservableObject
