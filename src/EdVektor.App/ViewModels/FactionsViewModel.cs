@@ -73,7 +73,6 @@ public sealed class FactionsPrefs
     /// <summary>The hour (UTC) of the daily BGS tick, for "Since the tick".</summary>
     public int TickHourUtc { get; set; } = 13;
 
-    public ReputationSort RepSort { get; set; } = ReputationSort.Reputation;
     public ReputationFilter RepFilter { get; set; } = ReputationFilter.All;
 
     public static FactionsPrefs Load()

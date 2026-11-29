@@ -4,7 +4,6 @@ using EdVektor.Journal.Factions;
 
 namespace EdVektor.App.ViewModels;
 
-public enum ReputationSort { Reputation, Name, LastSeen }
 public enum ReputationFilter { All, Friends, Enemies }
 
 /// <summary>
@@ -20,12 +19,14 @@ public sealed class ReputationViewModel : ObservableObject
     {
         _service = service;
         _prefs = prefs;
-        Sorts =
-        [
-            new("Reputation", () => Sort == ReputationSort.Reputation, () => Sort = ReputationSort.Reputation),
-            new("Name", () => Sort == ReputationSort.Name, () => Sort = ReputationSort.Name),
-            new("Last seen", () => Sort == ReputationSort.LastSeen, () => Sort = ReputationSort.LastSeen),
-        ];
+        Sort = new ColumnSort<KnownFactionRow>("reputation", Rebuild,
+            new("Faction", r => r.Name),
+            new("Detail", r => r.Detail),
+            new("Standing", r => r.Faction.Reputation, DescendingFirst: true),
+            new("Reputation", r => r.Faction.Reputation, DescendingFirst: true),
+            new("System", r => r.LastSystem),
+            new("When", r => r.Faction.LastSeen, DescendingFirst: true),
+            new("Systems", r => r.Faction.Systems, DescendingFirst: true)).Start("Reputation", descending: true);
         Filters =
         [
             new("All", () => Filter == ReputationFilter.All, () => Filter = ReputationFilter.All),
@@ -36,20 +37,9 @@ public sealed class ReputationViewModel : ObservableObject
         Rebuild();
     }
 
-    public IReadOnlyList<SegmentChoice> Sorts { get; }
+    /// <summary>The column the factions are sorted by (click a heading); best reputation first until one is chosen.</summary>
+    public ColumnSort<KnownFactionRow> Sort { get; }
     public IReadOnlyList<SegmentChoice> Filters { get; }
-
-    public ReputationSort Sort
-    {
-        get => _prefs.RepSort;
-        set
-        {
-            if (_prefs.RepSort == value) return;
-            _prefs.RepSort = value;
-            _prefs.Save();
-            Rebuild();
-        }
-    }
 
     public ReputationFilter Filter
     {
@@ -97,17 +87,11 @@ public sealed class ReputationViewModel : ObservableObject
             ReputationFilter.Enemies => all.Where(f => f.Reputation <= -35),
             _ => all,
         };
-        list = Sort switch
-        {
-            ReputationSort.Name => list.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase),
-            ReputationSort.LastSeen => list.OrderByDescending(f => f.LastSeen),
-            _ => list.OrderByDescending(f => f.Reputation ?? double.MinValue).ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase),
-        };
-        Factions = [.. list.Select(f => new KnownFactionRow(f))];
+        list = list.OrderByDescending(f => f.Reputation ?? double.MinValue).ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase);
+        Factions = [.. Sort.Apply(list.Select(f => new KnownFactionRow(f)))];
         Filters[0].Count = all.Count;
         Filters[1].Count = all.Count(f => f.Reputation >= 35);
         Filters[2].Count = all.Count(f => f.Reputation <= -35);
-        foreach (var s in Sorts) s.Refresh();
         foreach (var f in Filters) f.Refresh();
         OnPropertyChanged(string.Empty);
     }
@@ -123,6 +107,7 @@ public sealed class SuperpowerRow(string name, double? value)
 /// <summary>A faction you have met.</summary>
 public sealed class KnownFactionRow(KnownFaction f)
 {
+    public KnownFaction Faction { get; } = f;
     public string Name { get; } = f.Name;
     public string Detail { get; } = string.Join(" · ", new[] { f.Allegiance, f.Government }.Where(s => !string.IsNullOrWhiteSpace(s)));
     public Rep Reputation { get; } = Rep.Of(f.Reputation);

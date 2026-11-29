@@ -39,6 +39,13 @@ public sealed class CodexViewModel : ObservableObject
         ];
         ToggleNewCommand = new RelayCommand(() => NewOnly = !NewOnly);
         ClearSearchCommand = new RelayCommand(() => Search = "");
+        Sort = new ColumnSort<CodexRow>("codex", Rebuild,
+            new("When", r => r.Record.Timestamp, DescendingFirst: true),
+            new("Entry", r => r.Name),
+            new("Type", r => r.KindText),
+            new("System", r => r.System),
+            new("Body", r => r.BodyText),
+            new("Region", r => r.Region)).Start("When", descending: true);
         service.Changed += Rebuild;
         Rebuild();
     }
@@ -46,6 +53,9 @@ public sealed class CodexViewModel : ObservableObject
     private sealed record Saved(CodexKind Kind, bool NewOnly, string? Search);
 
     public ObservableCollection<CodexRow> Entries { get; } = [];
+
+    /// <summary>The column the list is sorted by (click a heading); newest first until one is chosen.</summary>
+    public ColumnSort<CodexRow> Sort { get; }
     public IReadOnlyList<CodexKindChoice> Kinds { get; }
     public RelayCommand ToggleNewCommand { get; }
     public RelayCommand ClearSearchCommand { get; }
@@ -118,8 +128,8 @@ public sealed class CodexViewModel : ObservableObject
 
         var q = _search.Trim();
         Entries.Clear();
-        foreach (var c in shown.Where(c => (_kind == CodexKind.All || KindOf(c) == _kind) && Matches(c, q)).Reverse())
-            Entries.Add(new CodexRow(c));
+        var rows = shown.Where(c => (_kind == CodexKind.All || KindOf(c) == _kind) && Matches(c, q)).Reverse().Select(c => new CodexRow(c));
+        foreach (var r in Sort.Apply(rows)) Entries.Add(r);
         foreach (var k in Kinds) k.Refresh();
         OnPropertyChanged(string.Empty);
     }

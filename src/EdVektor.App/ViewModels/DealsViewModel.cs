@@ -72,6 +72,27 @@ public sealed class DealsViewModel : ObservableObject
             new("Station pays at least", () => NewStationBuys, () => NewStationBuys = true),
             new("Station sells for at most", () => !NewStationBuys, () => NewStationBuys = false),
         ];
+        DealSort = new ColumnSort<UnusualPriceRow>("deals", ReorderDeals,
+            new("Commodity", r => r.Commodity),
+            new("Station", r => r.Station),
+            new("Pad", r => OfferRow.PadRank(r.Deal.Market.Pad), DescendingFirst: true),
+            new("Price", r => r.Deal.Price),
+            new("Average", r => r.Deal.Average),
+            new("Off", r => r.Deal.Ratio, DescendingFirst: true),
+            new("Quantity", r => r.Deal.Quantity, DescendingFirst: true),
+            new("Gain", r => r.Deal.Gain, DescendingFirst: true),
+            new("Distance", r => r.Deal.DistanceLy),
+            new("Prices", r => r.Updated, DescendingFirst: true),
+            new("Source", r => r.SourceText));
+        HitSort = new ColumnSort<AlertHitRow>("deal-alerts", RebuildHits,
+            new("When", r => r.Hit.At, DescendingFirst: true),
+            new("Commodity", r => r.Commodity),
+            new("What", r => r.WhatText),
+            new("Price", r => r.Hit.Price, DescendingFirst: true),
+            new("Quantity", r => r.Hit.Quantity, DescendingFirst: true),
+            new("Station", r => r.Station),
+            new("Distance", r => r.Hit.DistanceLy),
+            new("Source", r => r.SourceText));
         SearchCommand = new RelayCommand(() => _ = SearchAsync());
         AddAlertCommand = new RelayCommand(AddAlert);
         ClearHitsCommand = new RelayCommand(() => { _market.ClearHits(); RebuildHits(); });
@@ -109,6 +130,19 @@ public sealed class DealsViewModel : ObservableObject
     public RelayCommand AddAlertCommand { get; }
     public RelayCommand ClearHitsCommand { get; }
     public ObservableCollection<UnusualPriceRow> Deals { get; } = [];
+
+    /// <summary>The column the unusual prices are sorted by (click a heading); the biggest gain first until one is chosen.</summary>
+    public ColumnSort<UnusualPriceRow> DealSort { get; }
+
+    /// <summary>The column the fired alerts are sorted by (click a heading); newest first until one is chosen.</summary>
+    public ColumnSort<AlertHitRow> HitSort { get; }
+
+    private void ReorderDeals()
+    {
+        var sorted = DealSort.Apply(Deals.ToList()).ToList();
+        Deals.Clear();
+        foreach (var r in sorted) Deals.Add(r);
+    }
     public ObservableCollection<AlertRuleRow> Rules { get; } = [];
     public ObservableCollection<AlertHitRow> Hits { get; } = [];
 
@@ -196,12 +230,12 @@ public sealed class DealsViewModel : ObservableObject
         _found = deals.Count;
         _searchedAt = DateTimeOffset.UtcNow;
         Deals.Clear();
-        foreach (var deal in deals.Take(100))
-            Deals.Add(new UnusualPriceRow(deal, q.StationBuys)
-            {
-                Pin = new PinButton(_market, new MarketPin(deal.Market.MarketId, deal.Market.Station, deal.Market.System, deal.Market.IsFleetCarrier,
-                    deal.Symbol, q.StationBuys, deal.Price, deal.Quantity, DateTimeOffset.UtcNow)),
-            });
+        var made = deals.Take(100).Select(deal => new UnusualPriceRow(deal, q.StationBuys)
+        {
+            Pin = new PinButton(_market, new MarketPin(deal.Market.MarketId, deal.Market.Station, deal.Market.System, deal.Market.IsFleetCarrier,
+                deal.Symbol, q.StationBuys, deal.Price, deal.Quantity, DateTimeOffset.UtcNow)),
+        });
+        foreach (var r in DealSort.Apply(made)) Deals.Add(r);
         foreach (var n in new[] { nameof(IsSearching), nameof(HasDeals), nameof(HasNoDeals), nameof(SearchedText) }) OnPropertyChanged(n);
     }
 
@@ -243,7 +277,7 @@ public sealed class DealsViewModel : ObservableObject
     private void RebuildHits()
     {
         Hits.Clear();
-        foreach (var h in _market.Hits) Hits.Add(new AlertHitRow(h));
+        foreach (var r in HitSort.Apply(_market.Hits.Select(h => new AlertHitRow(h)))) Hits.Add(r);
         OnPropertyChanged(nameof(HasHits));
         OnPropertyChanged(nameof(HasNoHits));
     }
@@ -253,6 +287,8 @@ public sealed class DealsViewModel : ObservableObject
 public sealed class UnusualPriceRow(Deal d, bool stationBuys)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    public Deal Deal { get; } = d;
 
     public string Commodity { get; } = CommodityCatalog.NameOf(d.Symbol);
     public PinButton? Pin { get; init; }
@@ -328,6 +364,8 @@ public sealed class AlertRuleRow : ObservableObject
 public sealed class AlertHitRow(AlertHit h)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    public AlertHit Hit { get; } = h;
 
     public string TimeText { get; } = h.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv);
     public string AgoText { get; } = Format.Ago(h.At);

@@ -11,8 +11,6 @@ public enum FirstWhich { All, Discovered, Mapped, Footfall }
 /// <summary>Which kind of body the list shows.</summary>
 public enum FirstType { All, Stars, EarthLike, Water, Ammonia, Terraformable, GasGiants, Landable }
 
-/// <summary>The order of the firsts.</summary>
-public enum FirstSort { Newest, Value }
 
 /// <summary>
 /// Commander › Discoveries › Firsts: every body you were first to discover, first to map or first to set foot on, over
@@ -30,7 +28,6 @@ public sealed class FirstsViewModel : ObservableObject
     private bool _built;
     private FirstWhich _which;
     private FirstType _type;
-    private FirstSort _sort;
     private string _search;
 
     public FirstsViewModel(ExplorationHistoryService history, DiscoveryLogService log, ExobiologyService exobiology)
@@ -41,7 +38,6 @@ public sealed class FirstsViewModel : ObservableObject
         var saved = SavedState.Load<Saved>(StateFile);
         _which = saved?.Which ?? FirstWhich.All;
         _type = saved?.Type ?? FirstType.All;
-        _sort = saved?.Sort ?? FirstSort.Newest;
         _search = saved?.Search ?? "";
         Whiches =
         [
@@ -61,11 +57,14 @@ public sealed class FirstsViewModel : ObservableObject
             Type(FirstType.GasGiants, "Gas giants"),
             Type(FirstType.Landable, "Landable"),
         ];
-        Sorts =
-        [
-            new("Newest", () => Sort == FirstSort.Newest, () => Sort = FirstSort.Newest),
-            new("Value", () => Sort == FirstSort.Value, () => Sort = FirstSort.Value),
-        ];
+        Sort = new ColumnSort<FirstRow>("firsts", Show,
+            new("When", r => r.When, DescendingFirst: true),
+            new("Body", r => r.Name),
+            new("System", r => r.SystemName),
+            new("Type", r => r.TypeText),
+            new("First", r => r.FirstRank),
+            new("Value", r => r.Value, DescendingFirst: true),
+            new("Data", r => (int)r.System.Status)).Start("When", descending: true);
         ClearSearchCommand = new RelayCommand(() => Search = "");
         _rebuild = new Debounce(TimeSpan.FromSeconds(1), Rebuild);
         history.Changed += OnChanged;
@@ -74,7 +73,7 @@ public sealed class FirstsViewModel : ObservableObject
         Rebuild();
     }
 
-    private sealed record Saved(FirstWhich Which, FirstType Type, FirstSort Sort, string? Search);
+    private sealed record Saved(FirstWhich Which, FirstType Type, string? Search);
 
     private SegmentChoice Which(FirstWhich w, string label) => new(label, () => _which == w, () => WhichFilter = w);
     private SegmentChoice Type(FirstType t, string label) => new(label, () => _type == t, () => TypeFilter = t);
@@ -82,12 +81,12 @@ public sealed class FirstsViewModel : ObservableObject
     public ObservableCollection<FirstRow> Bodies { get; } = [];
     public IReadOnlyList<SegmentChoice> Whiches { get; }
     public IReadOnlyList<SegmentChoice> Types { get; }
-    public IReadOnlyList<SegmentChoice> Sorts { get; }
+    /// <summary>The column the list is sorted by (click a heading); newest first until one is chosen.</summary>
+    public ColumnSort<FirstRow> Sort { get; }
     public RelayCommand ClearSearchCommand { get; }
 
     public FirstWhich WhichFilter { get => _which; set { if (Set(ref _which, value)) Changed(); } }
     public FirstType TypeFilter { get => _type; set { if (Set(ref _type, value)) Changed(); } }
-    public FirstSort Sort { get => _sort; set { if (Set(ref _sort, value)) Changed(); } }
 
     public string Search
     {
@@ -118,7 +117,7 @@ public sealed class FirstsViewModel : ObservableObject
 
     private void Changed()
     {
-        SavedState.Save(StateFile, new Saved(_which, _type, _sort, _search));
+        SavedState.Save(StateFile, new Saved(_which, _type, _search));
         Show();
     }
 
@@ -165,13 +164,11 @@ public sealed class FirstsViewModel : ObservableObject
         if (q.Length > 0)
             shown = shown.Where(r => r.FullName.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || r.TypeText.Contains(q, StringComparison.OrdinalIgnoreCase));
-        shown = _sort == FirstSort.Value
-            ? shown.OrderByDescending(r => r.Value).ThenByDescending(r => r.When)
-            : shown.OrderByDescending(r => r.When);
+        shown = Sort.Apply(shown.OrderByDescending(r => r.When));
         Bodies.Clear();
         foreach (var r in shown) Bodies.Add(r);
         ShownText = Bodies.Count == _all.Count ? "" : $"{Bodies.Count:#,0} of {_all.Count:#,0}";
-        foreach (var c in Whiches.Concat(Types).Concat(Sorts)) c.Refresh();
+        foreach (var c in Whiches.Concat(Types)) c.Refresh();
         OnPropertyChanged(string.Empty);
     }
 
@@ -252,6 +249,8 @@ public sealed class FirstRow
     /// <summary>When the first of your firsts here happened.</summary>
     public DateTimeOffset When { get; }
     public long Value { get; }
+    /// <summary>What kind of first it is, for sorting: discovered, mapped, footfall.</summary>
+    public int FirstRank => IsFirstDiscovered ? 0 : IsFirstMapped ? 1 : 2;
 
     public string FullName => Body.Name;
     public string SystemName => System.Name;
