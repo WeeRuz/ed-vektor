@@ -4,7 +4,7 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.MissionBoardView"
              x:DataType="vm:MissionBoardViewModel">
-  <!-- Accolades › App-mission board: daily and weekly on the left, time-limited and contracts on the right. -->
+  <!-- Accolades › Vektor Mission Board: daily and weekly on the left, time-limited and contracts on the right. -->
   <UserControl.Styles>
     <!-- A mission card: a band in its category's colour down the left, gold frame for Elite -->
     <Style Selector="Border.offer">
@@ -152,8 +152,8 @@
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="16,0,0,0">
               <TextBlock Classes="mono" VerticalAlignment="Center" Classes.urgent="{Binding IsFull}" Text="{Binding TakenText}"
-                         ToolTip.Tip="How many app-missions you have taken; up to eight at a time" />
-              <Button Classes="flat" Command="{Binding OpenActiveCommand}" Content="Active app-missions" />
+                         ToolTip.Tip="How many Vektor Missions you have taken; up to eight at a time" />
+              <Button Classes="flat" Command="{Binding OpenActiveCommand}" Content="Active Vektor Missions" />
             </StackPanel>
           </Grid>
         </Border>

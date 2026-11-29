@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace EdVektor.Services.AppMissions;
 
-/// <summary>The words of app-missions: planet classes, star groups, objective lines and amounts.</summary>
+/// <summary>The words of Vektor Missions: planet classes, star groups, objective lines and amounts.</summary>
 public static class MissionText
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;

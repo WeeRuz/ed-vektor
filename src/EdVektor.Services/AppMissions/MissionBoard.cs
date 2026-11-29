@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace EdVektor.Services.AppMissions;
 
-/// <summary>Everything about app-missions that is saved between runs: the board, what you took, what you did.</summary>
+/// <summary>Everything about Vektor Missions that is saved between runs: the board, what you took, what you did.</summary>
 public sealed class MissionBoardState
 {
     public List<AppMission> Offers { get; set; } = [];
@@ -23,7 +23,7 @@ public sealed class MissionBoardState
     /// <summary>The last mission number given out.</summary>
     public int Serial { get; set; }
 
-    /// <summary>All points ever earned from app-missions (the history may have dropped old ones).</summary>
+    /// <summary>All points ever earned from Vektor Missions (the history may have dropped old ones).</summary>
     public long Points { get; set; }
     public int Completed { get; set; }
     public int Failed { get; set; }
@@ -36,7 +36,7 @@ public sealed class MissionBoardState
 }
 
 /// <summary>
-/// The app-mission board: makes up daily, weekly, time-limited and contract missions, lets you take them or turn
+/// The Vektor Mission Board: makes up daily, weekly, time-limited and contract missions, lets you take them or turn
 /// them down, counts journal lines towards what you took, and hands out points when one is done. No UI and no clock of
 /// its own: the app calls <see cref="Tick"/> now and then and feeds the journal to <see cref="Observe"/>.
 /// </summary>

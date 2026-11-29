@@ -1,6 +1,6 @@
 namespace EdVektor.Services.AppMissions;
 
-/// <summary>What an app-mission is about. Each has its own colour and glyph on the pages.</summary>
+/// <summary>What a Vektor Mission is about. Each has its own colour and glyph on the pages.</summary>
 public enum MissionCategory
 {
     /// <summary>Finding bodies: water worlds, first discoveries, big systems.</summary>
@@ -21,10 +21,10 @@ public enum MissionCategory
     Commerce,
 }
 
-/// <summary>How hard an app-mission is; it decides the size of the goal and the points.</summary>
+/// <summary>How hard a Vektor Mission is; it decides the size of the goal and the points.</summary>
 public enum MissionDifficulty { Easy, Medium, Hard, Elite }
 
-/// <summary>How long an app-mission lives.</summary>
+/// <summary>How long a Vektor Mission lives.</summary>
 public enum MissionTempo
 {
     /// <summary>On the board for the day (UTC); done by the end of the day.</summary>
@@ -157,7 +157,7 @@ public sealed class MissionObjective
 }
 
 /// <summary>
-/// One app-mission: made up by the <see cref="MissionGenerator"/>, offered on the App-mission board, taken (or turned
+/// One Vektor Mission: made up by the <see cref="MissionGenerator"/>, offered on the Vektor Mission Board, taken (or turned
 /// down), counted from the journal and, done, worth accolade points. Plain properties so it saves as JSON.
 /// </summary>
 public sealed class AppMission

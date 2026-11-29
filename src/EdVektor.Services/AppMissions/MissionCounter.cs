@@ -6,7 +6,7 @@ namespace EdVektor.Services.AppMissions;
 /// <summary>Counts journal lines towards objectives. The <see cref="MissionWorld"/> has already taken the line in.</summary>
 public static class MissionCounter
 {
-    /// <summary>Every journal event an app-mission (or the world behind them) reads.</summary>
+    /// <summary>Every journal event a Vektor Mission (or the world behind them) reads.</summary>
     public static readonly HashSet<string> Events =
     [
         "LoadGame", "Location", "FSDJump", "CarrierJump", "StartJump", "Docked", "Scan", "FSSDiscoveryScan", "FSSAllBodiesFound",

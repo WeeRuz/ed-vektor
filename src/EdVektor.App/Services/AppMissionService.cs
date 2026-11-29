@@ -8,7 +8,7 @@ using EdVektor.Services.AppMissions;
 namespace EdVektor.App.Services;
 
 /// <summary>
-/// App-missions (Accolades › Active app-missions and App-mission board): the <see cref="MissionBoard"/> kept on the UI
+/// Vektor Missions (Accolades › Active Vektor Missions and Vektor Mission Board): the <see cref="MissionBoard"/> kept on the UI
 /// thread, saved to app-missions.json after every change, moved on by a clock and fed the journal. When the journal is
 /// read, what you took is counted afresh from it in the background, so play while the app was closed counts. A mission
 /// done while playing is an accolade (gold toast, chime, voice); its points join the accolade score.
@@ -86,7 +86,7 @@ public sealed class AppMissionService : ObservableObject, IAccoladeSource
     private void Saved()
     {
         SavedState.Save(StateFile, Board.State);
-        Perf.Raise(Changed, "App-missions");
+        Perf.Raise(Changed, "Vektor Missions");
     }
 
     private void Tick()
@@ -94,17 +94,17 @@ public sealed class AppMissionService : ObservableObject, IAccoladeSource
         if (IsReady && Board.Tick(DateTimeOffset.UtcNow))
         {
             Saved();
-            // A time-limited mission turned up: a toast (System › Alerts › Accolades › New time-limited app-mission).
+            // A time-limited mission turned up: a toast (System › Alerts › Accolades › New time-limited Vektor Mission).
             foreach (var m in Board.TakeNewTimed()) _alerts.Fire(OfferedAlert(m, DateTimeOffset.UtcNow));
         }
-        Perf.Raise(Clock, "App-missions clock");
+        Perf.Raise(Clock, "Vektor Missions clock");
     }
 
-    /// <summary>"New time-limited app-mission · Probe precision": what it asks, how long, the points.</summary>
+    /// <summary>"New time-limited Vektor Mission · Probe precision": what it asks, how long, the points.</summary>
     public static EdVektor.Services.Alerts.Alert OfferedAlert(AppMission m, DateTimeOffset now) => new(
-        EdVektor.Services.Alerts.AlertKind.AppMissionOffered, "New time-limited app-mission · " + m.Title,
+        EdVektor.Services.Alerts.AlertKind.AppMissionOffered, "New time-limited Vektor Mission · " + m.Title,
         $"{string.Join(" · ", m.Objectives.Select(o => o.Text))} · {MissionText.Span(m.Window ?? TimeSpan.Zero)} once taken, on the board for {MissionText.Span(MissionBoard.TimedLinger)}",
-        $"New time-limited app-mission. {m.Title}, {m.Points} points.", EdVektor.Services.Alerts.AlertTone.Gold, "+" + m.Points, now);
+        $"New time-limited Vektor Mission. {m.Title}, {m.Points} points.", EdVektor.Services.Alerts.AlertTone.Gold, "+" + m.Points, now);
 
     // ---- The journal ----------------------------------------------------------------------------------------------
 
@@ -114,7 +114,7 @@ public sealed class AppMissionService : ObservableObject, IAccoladeSource
         IsReady = false;
         // The background works on a copy, so the board on screen is never touched from two threads.
         var copy = JsonSerializer.Deserialize<MissionBoardState>(JsonSerializer.Serialize(Board.State, Copier), Copier) ?? new();
-        Perf.Raise(Changed, "App-missions");
+        Perf.Raise(Changed, "Vektor Missions");
         Task.Run(() =>
         {
             var board = new MissionBoard(copy);

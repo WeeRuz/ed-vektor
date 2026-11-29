@@ -42,7 +42,7 @@ public sealed class AccoladeSettings
     /// <summary>Milestones give a toast.</summary>
     public bool Milestones { get; set; } = true;
 
-    /// <summary>Completed app-missions give a toast.</summary>
+    /// <summary>Completed Vektor Missions give a toast.</summary>
     public bool Missions { get; set; } = true;
 
     /// <summary>Whether an accolade of this kind is told.</summary>

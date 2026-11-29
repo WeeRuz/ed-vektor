@@ -2,7 +2,7 @@ using static EdVektor.Services.AppMissions.ObjectiveKind;
 
 namespace EdVektor.Services.AppMissions;
 
-/// <summary>Every kind of app-mission the board can make up.</summary>
+/// <summary>Every kind of Vektor Mission the board can make up.</summary>
 public static class MissionTemplates
 {
     private static readonly MissionTempo[] Any = [MissionTempo.Daily, MissionTempo.Weekly, MissionTempo.Timed, MissionTempo.Contract];

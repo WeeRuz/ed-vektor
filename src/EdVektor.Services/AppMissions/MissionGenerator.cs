@@ -1,7 +1,7 @@
 namespace EdVektor.Services.AppMissions;
 
 /// <summary>
-/// Makes up app-missions: a template (what to do, who asks, a line of story) is picked to fit where you are, then
+/// Makes up Vektor Missions: a template (what to do, who asks, a line of story) is picked to fit where you are, then
 /// sized by difficulty and tempo. Weekly and Elite missions get an operation code name. The same random source gives
 /// the same missions, so tests (and a board made again) are stable.
 /// </summary>
@@ -168,7 +168,7 @@ public sealed class Pick(MissionDifficulty difficulty, MissionTempo tempo, Rando
         new() { Kind = kind, Target = target, Param = param, Threshold = threshold };
 }
 
-/// <summary>One kind of app-mission.</summary>
+/// <summary>One kind of Vektor Mission.</summary>
 /// <param name="Key">Stable name; the board avoids two of the same.</param>
 /// <param name="Make">The objectives, sized by the <see cref="Pick"/>.</param>
 /// <param name="Fits">Extra rule on where you are (null: anywhere the needs allow).</param>

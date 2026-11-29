@@ -82,7 +82,7 @@ src/
                              and the services behind each page
     Assets/                  own icons (Icons.axaml, drawn by tools/icons/build_icons.py) and fonts (Tomorrow, Share Tech Mono; OFL)
   EdVektor.Journal/          the journal layer: find the folder, read the files, describe the events, game knowledge. No UI, no network.
-  EdVektor.Services/         online services, settings, encrypted keys, alerts, accolades, app-missions. No UI.
+  EdVektor.Services/         online services, settings, encrypted keys, alerts, accolades, Vektor Missions. No UI.
   EdVektor.Voice/            spoken alerts: Windows voices (SAPI) and KittenTTS via sherpa-onnx
 tests/
   EdVektor.Journal.Tests/    tests for the journal layer (xUnit), run with `dotnet test`
