@@ -32,8 +32,11 @@ public sealed class ContextualSettings
     /// <summary>Open a page by itself when the game's view changes.</summary>
     public bool SwitchPages { get; set; } = true;
 
-    /// <summary>The game must stay in a view this long before the page changes (a panel opened for a moment does nothing).</summary>
-    public double WaitSeconds { get; set; } = DefaultWait;
+    /// <summary>
+    /// Lock view: no page opens by itself until unlocked (the lock button at the right of the section menu). Kept
+    /// across restarts like every other setting, and shown lit while on.
+    /// </summary>
+    public bool Locked { get; set; }
 
     /// <summary>No switching while you use the app (its window in front and touched in the last few seconds).</summary>
     public bool HoldWhileUsing { get; set; } = true;
@@ -43,8 +46,6 @@ public sealed class ContextualSettings
 
     /// <summary>A rule per game view, in <see cref="GameModes.All"/> order.</summary>
     public List<PageRule> Pages { get; set; } = [];
-
-    public const double DefaultWait = 1.5;
 
     /// <summary>The rule for the game closing (the journal's Shutdown): no <see cref="GameMode"/> of its own.</summary>
     public const string GameClosed = "GameClosed";
@@ -56,13 +57,11 @@ public sealed class ContextualSettings
     public static string Key(GameMode? mode) => mode?.ToString() ?? GameClosed;
 
     public static string Label(GameMode? mode) => mode is { } m ? GameModes.Label(m) : "Game closed";
-    public static readonly IReadOnlyList<double> Waits = [0, 0.5, 1.5, 3, 5];
 
     /// <summary>Every game view has one rule, in order; unknown views are dropped, missing ones get the default.</summary>
     public ContextualSettings Normalize()
     {
         Pages ??= [];
-        if (!Waits.Contains(WaitSeconds)) WaitSeconds = DefaultWait;
         var byMode = new Dictionary<string, PageRule>();
         foreach (var r in Pages)
             if (r is not null && Keys.Contains(r.Mode) && !byMode.ContainsKey(r.Mode)) byMode[r.Mode] = r;

@@ -166,6 +166,28 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
+  <!-- Lock view (at the right of the section menu): dim until locked, then lit in the accent -->
+  <Style Selector="ToggleButton.lockView">
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.lockView:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.lockView:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.lockView:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBgBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.lockView:checked ui|Glyph">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+
   <!-- A section's own pages (Route: Current route, Galaxy plotter...), in four styles -->
   <Style Selector="Border.pagebar">
     <Setter Property="Background" Value="{StaticResource SidebarBrush}" />

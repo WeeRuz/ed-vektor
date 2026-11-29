@@ -8,7 +8,7 @@ namespace EdVektor.App.ViewModels;
 /// <summary>
 /// System › App Contextuals: what the app does by itself as you move about the game. First: the page it opens for each
 /// view of the game (a row per view: a tick, the page and, for a section with pages, which one), and when it may
-/// switch (the wait, not while you use the app, back afterwards). Settings are saved as they change.
+/// switch (not while you use the app, the lock, back afterwards). Settings are saved as they change.
 /// </summary>
 public sealed class AppContextualsViewModel : ObservableObject
 {
@@ -40,8 +40,6 @@ public sealed class AppContextualsViewModel : ObservableObject
             new("Cockpit panels", "The four panels around the cockpit. Usually only open for a moment.",
                 [Row(GameMode.LeftPanel), Row(GameMode.RightPanel), Row(GameMode.CommsPanel), Row(GameMode.RolePanel)]),
         ];
-        Waits = [.. ContextualSettings.Waits.Select(w => new SegmentChoice(w == 0 ? "At once" : $"{w:0.#} s",
-            () => Settings.WaitSeconds == w, () => { Settings.WaitSeconds = w; Changed(); RefreshWaits(); }))];
         foreach (var r in Groups.SelectMany(g => g.Rows)) r.Owner = this;
         _sections = sections;
         _tabsOf = TabsFor;
@@ -54,7 +52,6 @@ public sealed class AppContextualsViewModel : ObservableObject
     private ContextualSettings Settings => _service.Settings;
 
     public IReadOnlyList<RuleGroup> Groups { get; }
-    public IReadOnlyList<SegmentChoice> Waits { get; }
 
     public bool SwitchPages
     {
@@ -66,6 +63,13 @@ public sealed class AppContextualsViewModel : ObservableObject
     {
         get => Settings.HoldWhileUsing;
         set { if (Settings.HoldWhileUsing == value) return; Settings.HoldWhileUsing = value; OnPropertyChanged(); Changed(); }
+    }
+
+    /// <summary>Lock view, the same as the lock at the right of the section menu.</summary>
+    public bool Locked
+    {
+        get => _service.Locked;
+        set => _service.Locked = value;
     }
 
     public bool GoBack
@@ -101,16 +105,12 @@ public sealed class AppContextualsViewModel : ObservableObject
         OnPropertyChanged(nameof(TickedText));
     }
 
-    private void RefreshWaits()
-    {
-        foreach (var w in Waits) w.Refresh();
-    }
-
     private void Refresh()
     {
         OnPropertyChanged(nameof(ModeText));
         OnPropertyChanged(nameof(KnowsMode));
         OnPropertyChanged(nameof(LastSwitchText));
+        OnPropertyChanged(nameof(Locked));
         foreach (var r in Groups.SelectMany(g => g.Rows)) r.RaiseCurrent();
     }
 }
