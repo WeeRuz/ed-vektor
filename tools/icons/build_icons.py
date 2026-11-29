@@ -251,6 +251,10 @@ ICONS = {
     "Contextuals": " ".join([circle(7, 12, 3.5), line(7, 6.5, 7, 7.5), line(7, 16.5, 7, 17.5), line(1.5, 12, 2.5, 12),
                              line(11.5, 12, 15, 12), poly([(13.2, 10.2), (15, 12), (13.2, 13.8)], closed=False),
                              rect(16, 4.5, 5, 15), line(17.5, 8, 19.5, 8), line(17.5, 11, 19.5, 11)]),
+    # Lock: a padlock (Lock view: the game's view opens no page by itself)
+    "Lock": " ".join([rect(5.5, 10.5, 13, 10), "M8.5,10.5 L8.5,7.5 A3.5,3.5 0 0 1 15.5,7.5 L15.5,10.5", line(12, 14.5, 12, 16.5)]),
+    # Unlock: the padlock open
+    "Unlock": " ".join([rect(5.5, 10.5, 13, 10), "M8.5,10.5 L8.5,7.5 A3.5,3.5 0 0 1 15.5,7.5 L15.5,8", line(12, 14.5, 12, 16.5)]),
     # Stop: a square (stop speaking)
     "Stop": rect(6.5, 6.5, 11, 11),
     # Alerts: a bell (System › Alerts)

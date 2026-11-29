@@ -109,6 +109,8 @@ public sealed class MainViewModel : ObservableObject
         };
         // The game's view opens the page you chose for it (System › App Contextuals).
         Contextuals = new AppContextualsService(settings, journal, CurrentPageRef, OpenPage, IsUsingApp);
+        Contextuals.Changed += () => OnPropertyChanged(nameof(ViewLocked));
+        ToggleLockCommand = new RelayCommand(() => ViewLocked = !ViewLocked);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
         _byId = Sections.All.ToDictionary(s => s.Id, s => new NavItemViewModel(s, item => Navigate(item)));
@@ -183,6 +185,15 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Pages opened by the game's view (System › App Contextuals).</summary>
     public AppContextualsService Contextuals { get; }
+
+    /// <summary>Lock view: the game's view opens no page by itself until unlocked (the lock at the right of the section menu).</summary>
+    public bool ViewLocked
+    {
+        get => Contextuals.Locked;
+        set { if (Contextuals.Locked != value) { Contextuals.Locked = value; OnPropertyChanged(); } }
+    }
+
+    public RelayCommand ToggleLockCommand { get; }
 
     /// <summary>When you last clicked, scrolled, typed or moved the mouse in the main window (set by the window).</summary>
     public DateTime LastInput { get; set; } = DateTime.MinValue;

@@ -222,6 +222,18 @@
         <!-- Tabs layout: the open group's sections -->
         <Border Grid.Row="0" Classes="subbar" IsVisible="{Binding IsTabsNav}">
           <Border.Styles><StyleInclude Source="avares://EdVektor/Theme/ChromeStyles.axaml" /></Border.Styles>
+          <Grid ColumnDefinitions="*,Auto">
+          <!-- Lock view, at the far right: the game's view opens no page by itself until unlocked (System › App Contextuals) -->
+          <ToggleButton Grid.Column="1" Classes="flat lockView" IsChecked="{Binding ViewLocked}" VerticalAlignment="Center" Margin="0,0,0,4"
+                        ToolTip.Tip="Lock view: the game's view opens no page by itself until you unlock (System › App Contextuals)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Panel Width="16" Height="16">
+                <ui:Glyph Data="{StaticResource Icon.Unlock}" Width="16" Height="16" IsVisible="{Binding !ViewLocked}" />
+                <ui:Glyph Data="{StaticResource Icon.Lock}" Width="16" Height="16" IsVisible="{Binding ViewLocked}" />
+              </Panel>
+              <TextBlock VerticalAlignment="Center" Text="Lock view" />
+            </StackPanel>
+          </ToggleButton>
           <ItemsControl ItemsSource="{Binding CurrentGroup.Items}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
@@ -238,6 +250,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          </Grid>
         </Border>
 
         <!-- Page tabs, style "Bar": a third bar under the menu with an accent line along its whole width -->
@@ -276,8 +289,20 @@
               </ItemsControl>
             </Border>
           </StackPanel>
+          <!-- Rail and Dock have no section bar: Lock view sits at the right of the title instead -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <ToggleButton Classes="flat lockView" IsChecked="{Binding ViewLocked}" VerticalAlignment="Center" IsVisible="{Binding !IsTabsNav}"
+                        ToolTip.Tip="Lock view: the game's view opens no page by itself until you unlock (System › App Contextuals)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Panel Width="16" Height="16">
+                <ui:Glyph Data="{StaticResource Icon.Unlock}" Width="16" Height="16" IsVisible="{Binding !ViewLocked}" />
+                <ui:Glyph Data="{StaticResource Icon.Lock}" Width="16" Height="16" IsVisible="{Binding ViewLocked}" />
+              </Panel>
+              <TextBlock VerticalAlignment="Center" Text="Lock view" />
+            </StackPanel>
+          </ToggleButton>
           <!-- Page tabs, style "Switch": a segmented switch to the right of the title -->
-          <Border Grid.Column="1" Classes="segmented" VerticalAlignment="Center" IsVisible="{Binding IsPageTabSwitch}">
+          <Border Classes="segmented" VerticalAlignment="Center" IsVisible="{Binding IsPageTabSwitch}">
             <ItemsControl ItemsSource="{Binding PageTabs}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -290,6 +315,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </Border>
+          </StackPanel>
         </Grid>
 
         <!-- Section content; page tabs, style "Side": a list down the left -->

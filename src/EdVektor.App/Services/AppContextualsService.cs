@@ -7,8 +7,8 @@ namespace EdVektor.App.Services;
 /// <summary>
 /// System › App Contextuals: opens the page you chose for each view of the game (the FSS, docked, the galaxy map...)
 /// when the game moves to it. Where you are comes from the same place as the HUD overlays' contextual settings
-/// (<see cref="JournalService.Mode"/>); when to switch is <see cref="PageSwitcher"/>. Nothing switches before
-/// <see cref="Start"/> (the app opens on the page you left it on), and a timer runs only while a switch waits.
+/// (<see cref="JournalService.Mode"/>); when to switch is <see cref="PageSwitcher"/>: at once on the change, unless you are using the app. Nothing switches before
+/// <see cref="Start"/> (the app opens on the page you left it on), and a timer runs only while a switch waits for you to stop using the app.
 /// </summary>
 public sealed class AppContextualsService
 {
@@ -51,10 +51,23 @@ public sealed class AppContextualsService
 
     public void Save() => _store.Save();
 
-    /// <summary>A setting changed: a waiting switch follows the new settings, and off drops it.</summary>
+    /// <summary>Lock view: no page opens by itself until unlocked (the lock at the right of the section menu).</summary>
+    public bool Locked
+    {
+        get => Settings.Locked;
+        set
+        {
+            if (Settings.Locked == value) return;
+            Settings.Locked = value;
+            SettingsChanged();
+            Perf.Raise(Changed, "Contextuals Changed");
+        }
+    }
+
+    /// <summary>A setting changed: a waiting switch follows the new settings, and off or locked drops it.</summary>
     public void SettingsChanged()
     {
-        if (!Settings.SwitchPages)
+        if (!Settings.SwitchPages || Settings.Locked)
         {
             Switcher.Cancel();
             Switcher.Forget();

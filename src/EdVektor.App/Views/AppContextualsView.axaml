@@ -90,7 +90,7 @@
               <TextBlock Classes="headline" VerticalAlignment="Center" Text="Page switching" />
             </StackPanel>
             <TextBlock Classes="dim" TextWrapping="Wrap"
-                       Text="The app opens the page you choose when the game moves to a view: the FSS, docked, the galaxy map and the rest. Only the change switches, so a page you open yourself stays open until the game moves on." />
+                       Text="The app opens the page you choose as soon as the game moves to a view: the FSS, docked, the galaxy map and the rest. Only the change switches, so a page you open yourself stays open until the game moves on." />
             <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
               <StackPanel>
                 <TextBlock Text="Switch pages with the game" />
@@ -115,19 +115,14 @@
           </StackPanel>
 
           <StackPanel Grid.Column="1" Spacing="10">
-            <TextBlock Classes="caption faint" Text="WAIT BEFORE SWITCHING" />
-            <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="How long the game must stay in a view first, for Where you are and the cockpit panels. Maps, scanners and the station menu switch at once." />
-            <Border Classes="segmented" HorizontalAlignment="Left">
-              <ItemsControl ItemsSource="{Binding Waits}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:SegmentChoice">
-                    <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </Border>
-            <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto" RowSpacing="6" Margin="0,10,0,0">
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Lock view" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="Stops page switching for now, without losing your rows. The same as the lock at the right of the section menu." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding Locked}" />
+            </Grid>
+            <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto" RowSpacing="6" Margin="0,4,0,0">
               <TextBlock Classes="dim" Text="In the game now" />
               <TextBlock Grid.Column="1" Classes="accent" Classes.faint="{Binding !KnowsMode}" Text="{Binding ModeText}" />
               <TextBlock Grid.Row="1" Classes="dim" Text="Last switch" />
