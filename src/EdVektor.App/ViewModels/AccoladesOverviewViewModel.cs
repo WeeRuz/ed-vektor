@@ -46,6 +46,9 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
     public bool HasNew { get; private set; }
 
     /// <summary>Accolades earned, newest first.</summary>
+    /// <summary>How many of the latest accolades the Recently earned card lists.</summary>
+    private const int TimelineShown = 100;
+
     public ObservableCollection<AccoladeRow> Timeline { get; } = [];
     public bool HasTimeline => !IsLoading && Timeline.Count > 0;
     public bool HasNoTimeline => !IsLoading && Timeline.Count == 0;
@@ -96,12 +99,12 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
         {
             var isNew = seen is { } s && a.Time > s;
             if (isNew) newCount++;
-            Timeline.Add(new AccoladeRow(a, isNew));
+            if (Timeline.Count < TimelineShown) Timeline.Add(new AccoladeRow(a, isNew));
         }
         HasNew = newCount > 0;
         NewText = newCount == 1 ? "1 new" : $"{newCount} new";
-        TimelineNote = _accolades.EarnedCount > timeline.Count
-            ? $"The newest {timeline.Count:#,0} of {_accolades.EarnedCount:#,0}." : "";
+        TimelineNote = _accolades.EarnedCount > Timeline.Count
+            ? $"The newest {Timeline.Count:#,0} of {_accolades.EarnedCount:#,0}." : "";
 
         var rows = Milestones.All.Select(m => new MilestoneRow(m, r)).ToList();
         NextUp.Clear();
