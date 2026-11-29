@@ -30,6 +30,8 @@
                      Text="Group icons on the left and a panel with the open group's sections. Ctrl+B hides the panel." />
           <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsDock}"
                      Text="Every section as an icon in a grouped bar along the bottom." />
+          <Button Classes="flat outline small" HorizontalAlignment="Left" Margin="0,4,0,0" Content="Edit menu order"
+                  Command="{Binding EditMenuCommand}" ToolTip.Tip="Systems › Menu editor: move pages between groups, rename groups and make new ones." />
         </StackPanel>
       </Border>
 
@@ -54,6 +56,82 @@
                      Text="A row for every star with its planets. Rings down the side join stars that circle each other." />
           <TextBlock Classes="caption faint" TextWrapping="Wrap" IsVisible="{Binding IsSystemOrrery}"
                      Text="The system seen from above, every body where it is on its orbit now. Not to scale. Scroll to zoom, drag to move, double-click to fit." />
+        </StackPanel>
+      </Border>
+
+      <!-- Report a bug: opens a prefilled GitHub issue; nothing is posted by the app. -->
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Body}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Report a bug" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Opens a ready-made issue on GitHub in your browser. You read it and send it with your own GitHub account; ED Vektor posts nothing by itself. Your draft is kept until you clear it." />
+          <TextBox Text="{Binding BugReport.Title, UpdateSourceTrigger=LostFocus}" MaxLength="120" PlaceholderText="Short title, e.g. Orrery freezes when I jump" />
+          <TextBox Text="{Binding BugReport.What, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="200" MaxLength="2000"
+                   PlaceholderText="What happened, and what did you expect?" />
+          <TextBox Text="{Binding BugReport.Steps, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="200" MaxLength="2000"
+                   PlaceholderText="How can it be made to happen again? (optional)" />
+          <CheckBox IsChecked="{Binding BugReport.IncludeInfo}" Content="Add version, system and the open page" />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap" FontFamily="{StaticResource MonoFont}" Text="{Binding BugReport.InfoText}" />
+          <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding BugReport.Status}" IsVisible="{Binding BugReport.HasStatus}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="primary" Content="Open on GitHub" Command="{Binding BugReport.OpenCommand}"
+                    ToolTip.Tip="Opens github.com/WeeRuz/ed-vektor/issues/new with your text filled in. Nothing is sent until you press Submit there." />
+            <Button x:Name="CopyBugButton" Classes="flat outline" Content="Copy text" ToolTip.Tip="Copies the issue text, to paste it yourself" />
+            <Button Classes="flat" Content="Clear" Command="{Binding BugReport.ClearCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Updates: nothing is installed unless you press Update now. -->
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Down}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Updates" />
+            <TextBlock Classes="dim" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" Text="{Binding Updates.CurrentText}" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Looks on GitHub for a new release of ED Vektor. Nothing is installed unless you say so: read what is new, then update now, later or skip that version." />
+          <CheckBox IsChecked="{Binding Updates.CheckAutomatically}" Content="Look for new versions when the app starts, and every 6 hours" />
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Updates.Status}" />
+              <TextBlock Classes="caption faint" Text="{Binding Updates.LastCheckText}" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="flat outline small" VerticalAlignment="Center" Margin="12,0,0,0" Content="Check now"
+                    Command="{Binding Updates.CheckCommand}" IsEnabled="{Binding !Updates.IsBusy}" />
+          </Grid>
+
+          <ProgressBar Minimum="0" Maximum="1" Value="{Binding Updates.Progress}" Foreground="{StaticResource AccentBrush}"
+                       IsVisible="{Binding Updates.IsDownloading}" />
+
+          <StackPanel Spacing="8" IsVisible="{Binding Updates.HasUpdate}">
+            <Separator Margin="0,4" Background="{StaticResource SeparatorBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="headline" Foreground="{StaticResource AccentBrush}" Text="{Binding Updates.NewestText}" />
+              <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding Updates.NewestDate}" />
+            </StackPanel>
+            <TextBlock Classes="caption faint" Text="What is new" />
+            <Border Background="{StaticResource FieldBrush}" Padding="12,10" MaxHeight="260">
+              <ScrollViewer>
+                <SelectableTextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Updates.Notes}" />
+              </ScrollViewer>
+            </Border>
+            <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Updates.NotInstallableText}" IsVisible="{Binding !Updates.CanInstall}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="primary" Content="Update now" Command="{Binding Updates.InstallCommand}" IsVisible="{Binding Updates.ShowInstall}"
+                      ToolTip.Tip="Downloads the new version, puts it in place of EDVektor.exe and restarts the app. Your settings and data stay." />
+              <Button Classes="flat outline" Content="Later" Command="{Binding Updates.LaterCommand}" IsVisible="{Binding Updates.ShowBadge}"
+                      ToolTip.Tip="Hides the reminder in the top bar until the app is started again" />
+              <Button Classes="flat outline" Content="Skip this version" Command="{Binding Updates.SkipCommand}"
+                      IsVisible="{Binding !Updates.IsSkipped}" IsEnabled="{Binding !Updates.IsBusy}"
+                      ToolTip.Tip="No reminder for this version, only for the next one. You can still install it here." />
+              <Button Classes="flat" Content="Release page" Command="{Binding Updates.OpenReleasesCommand}" />
+            </StackPanel>
+          </StackPanel>
         </StackPanel>
       </Border>
 

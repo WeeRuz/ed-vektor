@@ -43,7 +43,7 @@ public class CustomAlertTests
     };
 
     [Fact]
-    public void Linuses_example_fills_in_system_body_and_value()
+    public void WeeRuzs_example_fills_in_system_body_and_value()
     {
         var c = Context(System(), Mapped);
         var def = Def("{SAAScanComplete}", "Mapped {1} {2}, value mapped {3}.", "system.name", "body.short", "body.mappedvalue");

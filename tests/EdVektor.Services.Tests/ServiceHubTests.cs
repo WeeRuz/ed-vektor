@@ -79,6 +79,6 @@ public class ServiceHubTests
         ]));
         Assert.Equal(["FSDJump", "Music"], client.Live.Select(e => e.Name));
         Assert.Equal("Sol", client.Live[0].Context.SystemName);
-        Assert.Equal("/journals", client.Live[0].Folder);
+        Assert.Equal(TestJournal.Folder, client.Live[0].Folder);
     }
 }

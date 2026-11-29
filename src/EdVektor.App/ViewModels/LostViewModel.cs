@@ -28,6 +28,15 @@ public sealed class LostViewModel : ObservableObject
         _exobiology = exobiology;
         _open = new HashSet<string>(SavedState.Load<Saved>(StateFile)?.Open ?? [], StringComparer.Ordinal);
         _rebuild = new Debounce(TimeSpan.FromSeconds(1), Rebuild);
+        Sort = new ColumnSort<DeathRow>("lost", Rebuild,
+            new("Died", r => r.Death.Timestamp, DescendingFirst: true),
+            new("Where", r => r.WhereText),
+            new("Ship", r => r.ShipText),
+            new("Cause", r => r.CauseText),
+            new("Rebuy", r => r.Death.RebuyCost ?? 0, DescendingFirst: true),
+            new("Carto", r => r.CartoValue, DescendingFirst: true),
+            new("Exobio", r => r.BioValue, DescendingFirst: true),
+            new("Lost", r => r.Total, DescendingFirst: true)).Start("Died", descending: true);
         log.Changed += OnChanged;
         history.Changed += OnChanged;
         exobiology.Changed += OnChanged;
@@ -37,6 +46,9 @@ public sealed class LostViewModel : ObservableObject
     private sealed record Saved(string[]? Open);
 
     public ObservableCollection<DeathRow> Deaths { get; } = [];
+
+    /// <summary>The column the list is sorted by (click a heading); newest first until one is chosen.</summary>
+    public ColumnSort<DeathRow> Sort { get; }
 
     public bool IsLoading => !_log.IsReady || !_history.IsReady || !_exobiology.IsReady;
     public bool HasDeaths => !IsLoading && Deaths.Count > 0;
@@ -67,11 +79,8 @@ public sealed class LostViewModel : ObservableObject
         Deaths.Clear();
         _built = !IsLoading;
         var rows = IsLoading ? [] : Build(_log.Log.Deaths, _history.Systems, _exobiology.Tracker.Analysed, this);
-        foreach (var r in rows.AsEnumerable().Reverse())
-        {
-            if (_open.Contains(r.Key)) r.SetOpen(true);
-            Deaths.Add(r);
-        }
+        foreach (var r in rows) if (_open.Contains(r.Key)) r.SetOpen(true);
+        foreach (var r in Sort.Apply(rows.AsEnumerable().Reverse())) Deaths.Add(r);
         DeathsText = $"{rows.Count:#,0}";
         var last = rows.LastOrDefault();
         DeathsDetail = last is null ? "" : $"Last {last.WhenText}";

@@ -41,9 +41,12 @@
     <ui:CachedViewTemplate DataType="{x:Type vm:MissionsViewModel}" ViewType="{x:Type views:MissionsView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:AccoladesOverviewViewModel}" ViewType="{x:Type views:AccoladesOverviewView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:PersonalRecordsViewModel}" ViewType="{x:Type views:PersonalRecordsView}" />
+    <ui:CachedViewTemplate DataType="{x:Type vm:ActiveMissionsViewModel}" ViewType="{x:Type views:ActiveMissionsView}" />
+    <ui:CachedViewTemplate DataType="{x:Type vm:MissionBoardViewModel}" ViewType="{x:Type views:MissionBoardView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:ColonisationViewModel}" ViewType="{x:Type views:ColonisationView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:MiningViewModel}" ViewType="{x:Type views:MiningView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:HangarViewModel}" ViewType="{x:Type views:HangarView}" />
+    <ui:CachedViewTemplate DataType="{x:Type vm:BridgeViewModel}" ViewType="{x:Type views:BridgeView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:FleetCarrierViewModel}" ViewType="{x:Type views:FleetCarrierView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:FactionsViewModel}" ViewType="{x:Type views:FactionsView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:MarketViewModel}" ViewType="{x:Type views:MarketView}" />
@@ -63,6 +66,7 @@
     <ui:CachedViewTemplate DataType="{x:Type vm:StorageViewModel}" ViewType="{x:Type views:StorageView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:OverlaysViewModel}" ViewType="{x:Type views:OverlaysView}" />
     <ui:CachedViewTemplate DataType="{x:Type vm:AppContextualsViewModel}" ViewType="{x:Type views:AppContextualsView}" />
+    <ui:CachedViewTemplate DataType="{x:Type vm:MenuEditorViewModel}" ViewType="{x:Type views:MenuEditorView}" />
     <DataTemplate DataType="vm:SettingsViewModel">
       <views:SettingsView />
     </DataTemplate>
@@ -80,10 +84,15 @@
                       ToolTip.Tip="{Binding VersionText}">
             <ui:Glyph Classes="logo" Data="{StaticResource Icon.Logo}" />
             <TextBlock Classes="brand" VerticalAlignment="Center" Text="ED VEKTOR" />
+            <!-- The running version, small beside the name (Settings › Updates looks for a newer one). -->
+            <TextBlock VerticalAlignment="Center" Margin="-4,3,0,0" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
+                       Foreground="{StaticResource FaintBrush}" Text="{Binding Updates.CurrentText}" />
           </StackPanel>
 
-          <!-- Tabs layout: one tab per group -->
-          <ItemsControl Grid.Column="1" ItemsSource="{Binding Groups}" IsVisible="{Binding IsTabsNav}" VerticalAlignment="Stretch">
+          <!-- Tabs layout: one tab per group. With more groups than fit (System › Menu editor), the row is shrunk to fit. -->
+          <Viewbox Grid.Column="1" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center"
+                   IsVisible="{Binding IsTabsNav}">
+          <ItemsControl ItemsSource="{Binding Groups}" Height="51">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
@@ -96,6 +105,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          </Viewbox>
 
           <!-- Rail and dock layouts: where you are -->
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
@@ -106,6 +116,15 @@
           </StackPanel>
 
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
+            <!-- A new version is out (Settings › Updates): until you update, skip it or say Later. -->
+            <Button Classes="flat capsule" Command="{Binding OpenUpdatesCommand}" IsVisible="{Binding Updates.ShowBadge}"
+                    WindowDecorationProperties.ElementRole="User"
+                    ToolTip.Tip="A new version of ED Vektor is out. Open Settings › Updates to read what is new and update.">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <ui:Glyph Data="{StaticResource Icon.Down}" Width="15" Height="15" Foreground="{StaticResource AccentBrush}" />
+                <TextBlock VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}" Text="{Binding Updates.NewestText, StringFormat='Update {0}'}" />
+              </StackPanel>
+            </Button>
             <Button Classes="flat capsule" Command="{Binding OpenSwitcherCommand}"
                     WindowDecorationProperties.ElementRole="User"
                     ToolTip.Tip="Jump to any section by typing its name">
@@ -122,6 +141,12 @@
                 <TextBlock Classes="dim" Classes.live="{Binding Journal.IsLive}" Text="{Binding Journal.StatusText}" />
               </StackPanel>
             </Border>
+            <!-- Report a bug (Settings › Report a bug) -->
+            <Button Classes="flat capsule" Command="{Binding OpenBugReportCommand}"
+                    WindowDecorationProperties.ElementRole="User"
+                    ToolTip.Tip="Report a bug: opens a ready-made issue on GitHub">
+              <ui:Glyph Data="{StaticResource Icon.Bug}" Width="16" Height="16" Foreground="{StaticResource DimBrush}" />
+            </Button>
           </StackPanel>
 
           <!-- Window buttons -->

@@ -37,6 +37,7 @@ public sealed class AccoladeToastSettingsViewModel : ObservableObject
         TestRecordCommand = new RelayCommand(() => accolades.Test(AccoladeKind.Record));
         TestFindCommand = new RelayCommand(() => accolades.Test(AccoladeKind.Find));
         TestMilestoneCommand = new RelayCommand(() => accolades.Test(AccoladeKind.Milestone));
+        TestMissionCommand = new RelayCommand(() => accolades.Test(AccoladeKind.Mission));
         overlays.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(OverlayManager.IsEditing)) return;
@@ -59,6 +60,7 @@ public sealed class AccoladeToastSettingsViewModel : ObservableObject
     public bool Records { get => S.Records; set => Change(S.Records, value, v => S.Records = v); }
     public bool Finds { get => S.Finds; set => Change(S.Finds, value, v => S.Finds = v); }
     public bool Milestones { get => S.Milestones; set => Change(S.Milestones, value, v => S.Milestones = v); }
+    public bool Missions { get => S.Missions; set => Change(S.Missions, value, v => S.Missions = v); }
     public bool Voice { get => S.Voice; set => Change(S.Voice, value, v => S.Voice = v); }
     public bool Sound { get => S.Sound; set => Change(S.Sound, value, v => S.Sound = v); }
 
@@ -134,6 +136,7 @@ public sealed class AccoladeToastSettingsViewModel : ObservableObject
     public RelayCommand TestRecordCommand { get; }
     public RelayCommand TestFindCommand { get; }
     public RelayCommand TestMilestoneCommand { get; }
+    public RelayCommand TestMissionCommand { get; }
 
     /// <summary>The accolade strip with example toasts, from the same layout as in the game.</summary>
     public Control? Preview

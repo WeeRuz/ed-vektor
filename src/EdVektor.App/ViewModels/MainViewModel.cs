@@ -7,7 +7,10 @@ namespace EdVektor.App.ViewModels;
 /// <summary>The main window: which section is open, the menu, history and the quick switcher.</summary>
 public sealed class MainViewModel : ObservableObject
 {
-    private readonly List<NavItemViewModel> _items;
+    /// <summary>Every section in menu order (the order of <see cref="Groups"/>).</summary>
+    private readonly List<NavItemViewModel> _items = [];
+    private readonly Dictionary<SectionId, NavItemViewModel> _byId;
+    private List<EdVektor.Services.Ui.MenuGroupEntry> _menu = [];
     private readonly Dictionary<SectionId, object> _pages = [];
     private readonly List<NavItemViewModel> _back = [];
     private readonly List<NavItemViewModel> _forward = [];
@@ -58,9 +61,23 @@ public sealed class MainViewModel : ObservableObject
         Missions = new MissionService(journal, Alerts);
         // Accolades: records, rare finds and milestones, with their own gold toast (Accolades, System › Alerts › Accolades).
         Accolades = new AccoladeService(journal, settings, Alerts);
+        // Vektor Missions: made-up missions for accolade points (Accolades › Active Vektor Missions and Vektor Mission Board).
+        AppMissions = new AppMissionService(journal, Accolades, Alerts);
         Colonisation = new ColonisationService(journal);
         Mining = new MiningService(journal, Alerts);
         Carrier = new FleetCarrierService(journal, Alerts);
+        Bridge = new BridgeService(journal);
+        CompanionFiles = new CompanionFileService(journal);
+        // New versions on GitHub (Settings › Updates). Checks start once the window is up (App); installing is your choice.
+        Updates = new UpdateService(settings, () =>
+            (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown());
+        OpenUpdatesCommand = new RelayCommand(() => Navigate(SectionId.Settings));
+        OpenBugReportCommand = new RelayCommand(() =>
+        {
+            // Remember the page the bug was seen on; the report form lives in Settings.
+            if (Current.Section.Id != SectionId.Settings) BugReportFrom = PageName();
+            Navigate(SectionId.Settings);
+        });
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
         var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
@@ -71,9 +88,10 @@ public sealed class MainViewModel : ObservableObject
             (EdVektor.App.Overlays.SystemScanOverlay.Definition, new EdVektor.App.Overlays.SystemScanOverlay(CurrentSystem)),
             (EdVektor.App.Overlays.BiologyOverlay.Definition, new EdVektor.App.Overlays.BiologyOverlay(CurrentSystem, Journal)),
             (EdVektor.App.Overlays.SamplingOverlay.Definition, new SamplingViewModel(Sampling, CurrentSystem)),
-            (EdVektor.App.Overlays.TodoOverlay.Definition, new TodoViewModel(CurrentSystem, _ => { })),
+            (EdVektor.App.Overlays.TodoOverlay.Definition, new TodoViewModel(CurrentSystem, _ => { }, overlay: true)),
             (EdVektor.App.Overlays.NotableBodiesOverlay.Definition, new EdVektor.App.Overlays.NotableBodiesOverlay(CurrentSystem, Notable, SystemView)),
             (EdVektor.App.Overlays.UnsoldOverlay.Definition, new EdVektor.App.Overlays.UnsoldOverlay(Journal)),
+            (EdVektor.App.Overlays.AppMissionsOverlay.Definition, new EdVektor.App.Overlays.AppMissionsOverlay(AppMissions)),
             (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
             (EdVektor.App.Overlays.AccoladeToastOverlay.Definition, Accolades.Toasts),
         ]);
@@ -93,11 +111,9 @@ public sealed class MainViewModel : ObservableObject
         Contextuals = new AppContextualsService(settings, journal, CurrentPageRef, OpenPage, IsUsingApp);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
-        _items = Sections.All.Select(s => new NavItemViewModel(s, item => Navigate(item))).ToList();
-        Groups = _items
-            .GroupBy(i => i.Group)
-            .Select(g => new NavGroupViewModel(g.Key, Sections.GroupIconKey(g.Key), g.ToList(), group => Navigate(group.LastItem)))
-            .ToList();
+        _byId = Sections.All.ToDictionary(s => s.Id, s => new NavItemViewModel(s, item => Navigate(item)));
+        // The menu as you laid it out (System › Menu editor), or the default one.
+        ApplyMenu(EdVektor.Services.Ui.MenuOrder.Resolve(EdVektor.Services.Ui.MenuOrder.Load(MenuPath), Sections.DefaultMenu()));
 
         _pageTabStyle = Enum.TryParse<PageTabStyle>(settings.Current.PageTabStyle, out var tabStyle) ? tabStyle : PageTabStyle.Bar;
         _menuLayout = Enum.TryParse<MenuLayout>(settings.Current.MenuLayout, out var layout) ? layout : MenuLayout.Tabs;
@@ -112,6 +128,7 @@ public sealed class MainViewModel : ObservableObject
 
         // Pages that follow the whole journal are made at once, so they fill in while the journal is read in the
         // background and are ready when opened.
+        PageFor(Item(SectionId.Dashboard));
         PageFor(Item(SectionId.Discoveries));
         PageFor(Item(SectionId.Market));
         PageFor(Item(SectionId.MarketData));
@@ -124,12 +141,27 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.Bgs));
         PageFor(Item(SectionId.AccoladesOverview));
         PageFor(Item(SectionId.PersonalRecords));
+        PageFor(Item(SectionId.AppMissions));
+        PageFor(Item(SectionId.MissionBoard));
 
         ToggleSidebarCommand = new RelayCommand(() => SidebarCollapsed = !SidebarCollapsed);
         OpenSwitcherCommand = new RelayCommand(OpenSwitcher);
     }
 
     public JournalService Journal { get; }
+
+    /// <summary>New versions of the app (Settings › Updates).</summary>
+    public UpdateService Updates { get; }
+
+    /// <summary>The top bar's "update available" button: opens Settings, where the update and its notes are.</summary>
+    public RelayCommand OpenUpdatesCommand { get; }
+
+    /// <summary>The bug button in the top bar: Settings, where the report form is.</summary>
+    public RelayCommand OpenBugReportCommand { get; }
+
+    /// <summary>The page that was open when the bug button was pressed, until you leave Settings again.</summary>
+    public string? BugReportFrom { get => _bugReportFrom; private set => Set(ref _bugReportFrom, value); }
+    private string? _bugReportFrom;
 
     /// <summary>Speaks: KittenTTS once it is downloaded, the Windows voice until then (System › Alerts › Voice).</summary>
     public EdVektor.Voice.VoiceService Voice { get; }
@@ -214,6 +246,9 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Records, rare finds and milestones, and the accolade toast (Accolades).</summary>
     public AccoladeService Accolades { get; }
 
+    /// <summary>The Vektor Mission Board, what you took and what you did (Accolades).</summary>
+    public AppMissionService AppMissions { get; }
+
     /// <summary>Your missions, massacre stacks and mission history, from the whole journal (Commander › Missions).</summary>
     public MissionService Missions { get; }
 
@@ -224,6 +259,11 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Your ships, their builds and your stored modules, from the whole journal (Commander › Hangar).</summary>
     public FleetService Fleet { get; }
+    /// <summary>The commander, where you are and your play sessions, from the whole journal (Cockpit › Bridge).</summary>
+    public BridgeService Bridge { get; }
+
+    /// <summary>Status.json, Market.json … as the game last wrote them (Records › Logbook).</summary>
+    public CompanionFileService CompanionFiles { get; }
 
     /// <summary>Your fleet carrier and your squadron's, from the whole journal (Economy › Fleet carrier).</summary>
     public FleetCarrierService Carrier { get; }
@@ -306,7 +346,57 @@ public sealed class MainViewModel : ObservableObject
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
             .FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "dev");
-    public IReadOnlyList<NavGroupViewModel> Groups { get; }
+    public IReadOnlyList<NavGroupViewModel> Groups { get; private set; } = [];
+
+    /// <summary>Where your own menu is kept: menu.json next to settings.json.</summary>
+    public string MenuPath => Path.Combine(_settings.Folder, "menu.json");
+
+    /// <summary>The menu as it is now: every group in order (empty ones too), with its pages.</summary>
+    public IReadOnlyList<EdVektor.Services.Ui.MenuGroupEntry> Menu => _menu;
+
+    /// <summary>The menu changed (System › Menu editor).</summary>
+    public event Action? MenuChanged;
+
+    /// <summary>
+    /// Lays the menu out like this and saves it to <see cref="MenuPath"/>; null goes back to the default menu (and
+    /// removes the file). Pages that are missing are put back where they belong by default.
+    /// </summary>
+    public void SetMenu(IReadOnlyList<EdVektor.Services.Ui.MenuGroupEntry>? menu)
+    {
+        var defaults = Sections.DefaultMenu();
+        var resolved = EdVektor.Services.Ui.MenuOrder.Resolve(menu is null ? null : new EdVektor.Services.Ui.MenuFile { Groups = [.. menu] }, defaults);
+        if (EdVektor.Services.Ui.MenuOrder.IsDefault(resolved, defaults)) EdVektor.Services.Ui.MenuOrder.Delete(MenuPath);
+        else EdVektor.Services.Ui.MenuOrder.Save(MenuPath, resolved);
+        using (Perf.Activity("Lay out menu")) ApplyMenu(resolved);
+        Perf.Raise(MenuChanged, "MenuChanged");
+    }
+
+    /// <summary>Builds <see cref="Groups"/> from the menu. Groups with no pages are left out of the menu.</summary>
+    private void ApplyMenu(List<EdVektor.Services.Ui.MenuGroupEntry> menu)
+    {
+        _menu = menu;
+        var old = Groups;
+        var groups = new List<NavGroupViewModel>();
+        _items.Clear();
+        foreach (var g in menu)
+        {
+            var items = g.Pages.Select(p => Enum.TryParse<SectionId>(p, out var id) && _byId.TryGetValue(id, out var item) ? item : null)
+                .OfType<NavItemViewModel>().ToList();
+            if (items.Count == 0) continue;
+            foreach (var item in items) item.Group = g.Name;
+            var group = new NavGroupViewModel(g.Name, g.Icon ?? "Icon.Settings", items, gr => Navigate(gr.LastItem));
+            if (old.FirstOrDefault(o => o.Title == g.Name) is { } before && items.Contains(before.LastItem)) group.LastItem = before.LastItem;
+            groups.Add(group);
+            _items.AddRange(items);
+        }
+        Groups = groups;
+        OnPropertyChanged(nameof(Groups));
+        if (_current is null) return;
+        _currentGroup = GroupOf(_current);
+        _currentGroup.IsActive = true;
+        _currentGroup.LastItem = _current;
+        OnPropertyChanged(nameof(CurrentGroup));
+    }
     public RelayCommand ToggleSidebarCommand { get; }
     public RelayCommand OpenSwitcherCommand { get; }
 
@@ -317,6 +407,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (_current == value) return;
             var started = Perf.StartLoad();
+            if (value.Section.Id != SectionId.Settings) BugReportFrom = null;
             _current.IsSelected = false;
             value.IsSelected = true;
             Set(ref _current, value);
@@ -495,7 +586,7 @@ public sealed class MainViewModel : ObservableObject
 
     // ---- Helpers ----------------------------------------------------------------------------
 
-    private NavItemViewModel Item(SectionId id) => _items.First(i => i.Section.Id == id);
+    private NavItemViewModel Item(SectionId id) => _byId[id];
 
     private NavGroupViewModel GroupOf(NavItemViewModel item) => Groups.First(g => g.Items.Contains(item));
 
@@ -516,24 +607,29 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
                 SectionId.Missions => new MissionsViewModel(Missions, _settings),
-                SectionId.AccoladesOverview => new AccoladesOverviewViewModel(Accolades),
+                SectionId.AccoladesOverview => new AccoladesOverviewViewModel(Accolades, AppMissions),
                 SectionId.PersonalRecords => new PersonalRecordsViewModel(Accolades, _settings),
+                SectionId.AppMissions => new ActiveMissionsViewModel(AppMissions, () => Navigate(SectionId.MissionBoard), _settings),
+                SectionId.MissionBoard => new MissionBoardViewModel(AppMissions, () => Navigate(SectionId.AppMissions)),
                 SectionId.Colonisation => new ColonisationViewModel(Colonisation, Market, Connections, () => Navigate(SectionId.Accounts), _settings),
                 SectionId.Mining => new MiningViewModel(Mining, _settings, Market, Connections),
                 SectionId.Fleet => new HangarViewModel(Fleet, _settings),
+                SectionId.Dashboard => new BridgeViewModel(Bridge, Journal, Fleet, Factions, CurrentSystem, Routes, Missions, Carrier,
+                    _settings, Navigate),
                 SectionId.Carrier => new FleetCarrierViewModel(Carrier, _settings, PlanCarrierRoute),
                 SectionId.Bgs => new FactionsViewModel(Factions, _settings),
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
                 SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts), Routes, ShowCurrentRoute),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
-                SectionId.Logbook => new LogbookViewModel(Journal, () => Navigate(SectionId.Settings)),
+                SectionId.Logbook => new LogbookViewModel(Journal, CompanionFiles, () => Navigate(SectionId.Settings)),
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
                 SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays, AlertWatcher, Accolades),
                 SectionId.Overlays => new OverlaysViewModel(Overlays, _settings),
-                SectionId.Contextuals => new AppContextualsViewModel(Contextuals, TabsOf),
+                SectionId.Contextuals => new AppContextualsViewModel(Contextuals, TabsOf, id => _byId[id].Group),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
+                SectionId.MenuEditor => new MenuEditorViewModel(this),
                 _ => new PlaceholderViewModel(item),
             };
             _pages[item.Section.Id] = page;

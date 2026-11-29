@@ -19,8 +19,13 @@ public sealed class RouteService : IDisposable
     /// <summary>The fed route, kept between runs (none: the game's route is shown).</summary>
     public const string StateFile = "current-route.json";
 
+    /// <summary>The two "copy the next system" switches, kept between runs.</summary>
+    public const string CopyStateFile = "route-copy.json";
+
     private readonly JournalService _journal;
     private RouteTracker _tracker = new();
+    private CopySettings _copy = new(false, false);
+    private GameMode? _lastMode;
     private int _generation;
     private DispatcherTimer? _retry;
 
@@ -30,6 +35,11 @@ public sealed class RouteService : IDisposable
         Lookup = lookup;
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
+        journal.TargetChanged += TargetMayHaveChanged;
+        journal.ModeChanged += TargetMayHaveChanged;
+        journal.ModeChanged += OnModeChanged;
+        _lastMode = journal.Mode;
+        _copy = SavedState.Load<CopySettings>(CopyStateFile) ?? _copy;
         lookup.Changed += () => Dispatcher.UIThread.Post(() => Perf.Raise(LookupsChanged, "Route LookupsChanged"));
         if (SavedState.Load<PlannedRoute>(StateFile) is { Stops.Count: > 0 } saved) _tracker.Feed(saved);
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -57,6 +67,55 @@ public sealed class RouteService : IDisposable
     public IReadOnlyList<RouteStop> Remaining => _tracker.Remaining;
     public SystemVisit? Visit(RouteStop stop) => _tracker.Visit(stop);
 
+    /// <summary>
+    /// The system the game is aimed at next (Status.json Destination while the game runs, else the last FSDTarget not
+    /// reached yet): the stop on the route when it is on it (with what the planner knows), else just the system, with
+    /// its star class from FSDTarget. Null when the game has no system targeted.
+    /// </summary>
+    public RouteStop? Target { get; private set; }
+
+    /// <summary>Where <see cref="Target"/> is on the active route; -1 when it is not on it (or there is none).</summary>
+    public int TargetIndex { get; private set; } = -1;
+
+    /// <summary>Where you are in the galaxy (from the last jump).</summary>
+    public (double X, double Y, double Z)? Position => _tracker.Position;
+
+    private (RouteStop? Stop, int Index) FindTarget()
+    {
+        long? address;
+        string? name;
+        if (_journal.Mode is not null)
+        {
+            // The game runs: Status.json says what is targeted. A body in this system is not a jump.
+            var t = _journal.Target;
+            if (t.TargetSystem is not { } system || system == _tracker.SystemAddress) return (null, -1);
+            address = system;
+            name = t.TargetName;
+        }
+        else
+        {
+            if (_tracker.FsdTarget is not { } last) return (null, -1);
+            address = last.SystemAddress;
+            name = last.Name;
+        }
+        var stops = Active.Stops;
+        var from = Math.Max(0, CurrentIndex);
+        for (var i = from; i < stops.Count; i++)
+            if (stops[i].IsSameSystem(address, name)) return (stops[i], i);
+        for (var i = 0; i < from; i++)
+            if (stops[i].IsSameSystem(address, name)) return (stops[i], i);
+        if (_tracker.FsdTarget is { } fsd && fsd.IsSameSystem(address, name)) return (fsd, -1);
+        return name is { Length: > 0 } ? (new RouteStop(name, address, null, null), -1) : (null, -1);
+    }
+
+    private void TargetMayHaveChanged()
+    {
+        if (!IsReady) return;
+        var (stop, index) = FindTarget();
+        if (stop == Target && index == TargetIndex) return;
+        Updated();
+    }
+
     /// <summary>The commander in the journal (to tell "you" apart from other discoverers).</summary>
     public string? Commander => _journal.Commander.Commander;
 
@@ -73,6 +132,49 @@ public sealed class RouteService : IDisposable
 
     /// <summary>A looping route from the next stop on (see <see cref="RouteTracker.Ahead"/>).</summary>
     public IReadOnlyList<(RouteStop Stop, int Index)> Ahead => _tracker.Ahead;
+
+    /// <summary>Copy the next system to the clipboard after each jump (the journal's FSDJump).</summary>
+    public bool CopyAfterJump
+    {
+        get => _copy.AfterJump;
+        set { if (_copy.AfterJump != value) SetCopy(_copy with { AfterJump = value }); }
+    }
+
+    /// <summary>Copy the next system to the clipboard when the galaxy map opens (Status.json GuiFocus).</summary>
+    public bool CopyOnGalaxyMap
+    {
+        get => _copy.OnGalaxyMap;
+        set { if (_copy.OnGalaxyMap != value) SetCopy(_copy with { OnGalaxyMap = value }); }
+    }
+
+    private void SetCopy(CopySettings copy)
+    {
+        _copy = copy;
+        SavedState.Save(CopyStateFile, _copy);
+        CopySettingsChanged?.Invoke();
+    }
+
+    /// <summary>A copy switch was changed.</summary>
+    public event Action? CopySettingsChanged;
+
+    /// <summary>The next system should be on the clipboard: the name to copy. On the UI thread; the window does the copying.</summary>
+    public event Action<string>? CopyRequested;
+
+    /// <summary>The next stop to jump to: the first of <see cref="Remaining"/> (on a loop, the one after the stop you are at).</summary>
+    public RouteStop? NextStop => Remaining.Count > 0 ? Remaining[0] : null;
+
+    private void RequestCopy()
+    {
+        if (NextStop is { Name.Length: > 0 } next) CopyRequested?.Invoke(next.Name);
+    }
+
+    private void OnModeChanged()
+    {
+        var mode = _journal.Mode;
+        var opened = mode == GameMode.GalaxyMap && _lastMode != GameMode.GalaxyMap;
+        _lastMode = mode;
+        if (opened && _copy.OnGalaxyMap && IsReady) RequestCopy();
+    }
 
     /// <summary>Switches looping on or off for the route from a planner; kept between runs.</summary>
     public void SetLoop(bool on)
@@ -121,6 +223,8 @@ public sealed class RouteService : IDisposable
         foreach (var e in entries) changed |= Apply(_tracker, e);
         if (_tracker.RouteFilePending) ReadRouteFile(0);
         if (changed) Updated();
+        // After the jump the route has moved on: what is next is what to have ready for the galaxy map.
+        if (_copy.AfterJump && entries.Any(e => e.Event == "FSDJump")) RequestCopy();
     }
 
     /// <summary>The game writes NavRoute.json around the event; if it is not there yet, look again shortly.</summary>
@@ -159,7 +263,8 @@ public sealed class RouteService : IDisposable
 
     private void Updated()
     {
-        Lookup.Want([.. Remaining.Take(Lookahead)]);
+        (Target, TargetIndex) = FindTarget();
+        Lookup.Want([.. (Target is { } t && TargetIndex < 0 ? [t] : Array.Empty<RouteStop>()).Concat(Remaining).Take(Lookahead)]);
         Perf.Raise(Changed, "Route");
     }
 
@@ -167,6 +272,12 @@ public sealed class RouteService : IDisposable
     {
         _journal.HistoryLoaded -= OnHistory;
         _journal.LiveEntries -= OnLive;
+        _journal.TargetChanged -= TargetMayHaveChanged;
+        _journal.ModeChanged -= TargetMayHaveChanged;
+        _journal.ModeChanged -= OnModeChanged;
         _retry?.Stop();
     }
 }
+
+/// <summary>Which events put the next system on the clipboard (Navigation › Current route).</summary>
+public sealed record CopySettings(bool AfterJump, bool OnGalaxyMap);

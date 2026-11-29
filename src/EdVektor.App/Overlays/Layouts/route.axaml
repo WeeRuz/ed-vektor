@@ -1,13 +1,13 @@
 <!--
   ED Vektor overlay: Route.
 
-  This file is read while the app runs. Save it and the overlay (and the preview on System › HUD overlays) changes at
+  This file is read while the app runs. Save it and the overlay (and the preview on Systems › HUD overlays) changes at
   once; if something is broken the last layout that worked stays and the error is shown on that page.
   Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, EliteOrangeBrush,
   TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
 
   What you can bind to ({Binding Name}) — the same data as Next jump:
-    HasNext / HasNoNext, EmptyText          a route ahead, or why there is none ("No route plotted", "Arrived at ...")
+    HasRoute / HasNoRoute, RouteEmptyText     a route ahead, or why there is none ("No route plotted", "Arrived at ...")
     JumpsLeftText, DistanceLeftText         "12 jumps left", "486 ly"
     DestinationText, HasDestination         the route's last system
     SourceText                              "In-game route", or the planner the route came from
@@ -66,11 +66,11 @@
     <!-- Heading: what this is, and how many jumps are left. -->
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Classes="caption" Text="ROUTE" />
-      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding JumpsLeftText}" IsVisible="{Binding HasNext}" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding JumpsLeftText}" IsVisible="{Binding HasRoute}" />
     </Grid>
 
     <!-- No route -->
-    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoNext}" />
+    <TextBlock Classes="dim" Text="{Binding RouteEmptyText}" IsVisible="{Binding HasNoRoute}" />
 
     <!-- The stars after it -->
     <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasAhead}">

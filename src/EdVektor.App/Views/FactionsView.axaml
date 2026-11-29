@@ -593,17 +593,6 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
-        <TextBlock Classes="dim" VerticalAlignment="Center" Margin="0,0,8,6" Text="Order by" />
-        <Border Classes="segmented" Margin="0,0,12,6">
-          <ItemsControl ItemsSource="{Binding Sorts}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:SegmentChoice">
-                <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </Border>
       </WrapPanel>
 
       <Border Grid.Row="2" Classes="card" VerticalAlignment="Top" Margin="0,6,0,0" IsVisible="{Binding HasNoFactions}">
@@ -612,13 +601,13 @@
 
       <Grid Grid.Row="2" Margin="0,6,0,0" RowDefinitions="Auto,*" IsVisible="{Binding HasFactions}">
         <Grid Margin="12,6,12,4" ColumnDefinitions="2.4*,1.6*,120,150,1.6*,100,80">
-          <TextBlock Classes="th" Text="Faction" />
-          <TextBlock Grid.Column="1" Classes="th" Text="Allegiance · government" />
-          <TextBlock Grid.Column="2" Classes="th" Text="Standing" />
-          <TextBlock Grid.Column="3" Classes="th" Text="Reputation" ToolTip.Tip="−100 hostile to +100 allied" />
-          <TextBlock Grid.Column="4" Classes="th" Text="Last seen in" />
-          <TextBlock Grid.Column="5" Classes="th num" Text="When" />
-          <TextBlock Grid.Column="6" Classes="th num" Text="Systems" ToolTip.Tip="Systems you have seen it in" />
+          <ui:SortHeader Sort="{Binding Sort}" Key="Faction" Text="Faction" />
+          <ui:SortHeader Grid.Column="1" Sort="{Binding Sort}" Key="Detail" Text="Allegiance · government" />
+          <ui:SortHeader Grid.Column="2" Sort="{Binding Sort}" Key="Standing" Text="Standing" />
+          <ui:SortHeader Grid.Column="3" Sort="{Binding Sort}" Key="Reputation" Text="Reputation" ToolTip.Tip="−100 hostile to +100 allied" />
+          <ui:SortHeader Grid.Column="4" Sort="{Binding Sort}" Key="System" Text="Last seen in" />
+          <ui:SortHeader Grid.Column="5" Sort="{Binding Sort}" Key="When" Text="When" Numeric="True" />
+          <ui:SortHeader Grid.Column="6" Sort="{Binding Sort}" Key="Systems" Text="Systems" Numeric="True" ToolTip.Tip="Systems you have seen it in" />
         </Grid>
         <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Factions}">
           <ListBox.ItemTemplate>

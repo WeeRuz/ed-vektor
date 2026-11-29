@@ -79,6 +79,7 @@ public sealed class JournalService : ObservableObject, IDisposable
         _lastEvent = null;
         _entries.Clear();
         Commander = CommanderStatus.Empty;
+        Ship = null;
         State = JournalState.Loading;
         var token = _run.Token;
         Task.Run(() => RunAsync(folder, token), token);
@@ -96,8 +97,10 @@ public sealed class JournalService : ObservableObject, IDisposable
             var target = StatusFile.ReadTarget(folder);
             var where = StatusFile.ReadSurface(folder);
             var flags = GameModes.Read(folder);
+            var ship = StatusFile.ReadShip(folder);
             Post(token, () =>
             {
+                SetShip(ship);
                 SetSurface(where);
                 FileCount = reader.FileCount;
                 // If the game was writing a moment ago, it is probably still running.
@@ -121,8 +124,10 @@ public sealed class JournalService : ObservableObject, IDisposable
                 var aim = StatusFile.ReadTarget(folder);
                 var surface = StatusFile.ReadSurface(folder);
                 var modeFlags = GameModes.Read(folder);
+                var shipNow = StatusFile.ReadShip(folder);
                 Post(token, () =>
                 {
+                    SetShip(shipNow);
                     FileCount = files;
                     Commander = now;
                     SetTarget(aim);
@@ -182,6 +187,20 @@ public sealed class JournalService : ObservableObject, IDisposable
         if (mode == Mode) return;
         Mode = mode;
         Perf.Raise(ModeChanged, "Journal ModeChanged");
+    }
+
+    /// <summary>Fuel, cargo and legal state from Status.json while the game runs; null when it has not said.</summary>
+    public ShipStatus? Ship { get; private set; }
+
+    /// <summary><see cref="Ship"/> changed. On the UI thread.</summary>
+    public event Action? ShipChanged;
+
+    private void SetShip(ShipStatus? ship)
+    {
+        // Unreadable now (the game was rewriting it): keep what it said last.
+        if (ship is null || ship == Ship) return;
+        Ship = ship;
+        Perf.Raise(ShipChanged, "Journal ShipChanged");
     }
 
     /// <summary>Where you are on a planet's surface (Status.json, while the game runs); null away from surfaces.</summary>

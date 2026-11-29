@@ -52,6 +52,8 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         BackToGameRouteCommand = new RelayCommand(routes.BackToGameRoute);
         OpenAccountsCommand = new RelayCommand(() => _openAccounts());
         routes.Changed += Rebuild;
+        routes.CopyRequested += ShowCopied;
+        routes.CopySettingsChanged += () => { OnPropertyChanged(nameof(CopyAfterJump)); OnPropertyChanged(nameof(CopyOnGalaxyMap)); };
         routes.LookupsChanged += RefreshLookups;
         journal.PropertyChanged += (_, e) =>
         {
@@ -141,6 +143,20 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
     {
         get => _routes.IsLoop;
         set => _routes.SetLoop(value);
+    }
+
+    /// <summary>Copy the next system to the clipboard after each jump. Kept between runs.</summary>
+    public bool CopyAfterJump
+    {
+        get => _routes.CopyAfterJump;
+        set => _routes.CopyAfterJump = value;
+    }
+
+    /// <summary>Copy the next system when the galaxy map opens. Kept between runs.</summary>
+    public bool CopyOnGalaxyMap
+    {
+        get => _routes.CopyOnGalaxyMap;
+        set => _routes.CopyOnGalaxyMap = value;
     }
 
     public string HereText => _routes.SystemName is { } s ? s : "Unknown";
@@ -246,6 +262,8 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         {
             // Where you are is shown above the list ("You are in").
             if (i == current) continue;
+            // A plain A-to-B route: stops you have passed are not needed any more. (A loop keeps them, see above.)
+            if (current >= 0 && i < current) continue;
             var jump = i > 0 ? stops[i - 1].DistanceTo(stops[i]) : null;
             var ahead = i >= aheadFrom;
             var lookedUp = ahead && i < aheadFrom + RouteService.Lookahead;

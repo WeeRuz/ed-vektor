@@ -1,0 +1,107 @@
+<!--
+  ED Vektor overlay: Vektor Missions.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on Systems › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, GoldBrush,
+  EliteOrangeBrush, TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}):
+    HasMissions / HasNoMissions, EmptyText  missions taken, or "No Vektor Missions taken"
+    CountText, PointsText                   "2 OF 3", "1,240 points"
+    Missions (list)                         the closest deadline first:
+      Title, CategoryText, CategoryBrush    "Probe precision", "CARTOGRAPHY", its colour
+      DifficultyText, TempoText             "HARD", "DAILY"
+      PointsText, PercentText, Fraction     "+120", "40%", 0.4
+      TimeText, IsUrgent                    "3 h 12 min left" (urgent under an hour), "No clock"
+      Objectives (list)                     Text, ProgressText ("3 / 5"), Fraction, IsDone
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,10"
+        Background="#D90A0E13"
+        BorderBrush="#663DD9EB"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+    <Style Selector="TextBlock.missionTime.urgent"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.missionDone"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.missionDone.done"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+
+    <!-- An objective's bar: ice cyan, green once done. -->
+    <Style Selector="ProgressBar.missionBar">
+      <Setter Property="Height" Value="3" />
+      <Setter Property="MinHeight" Value="3" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="#1AFFFFFF" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.missionBar.done"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="VEKTOR MISSIONS" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding CountText}" IsVisible="{Binding HasMissions}" />
+    </Grid>
+
+    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoMissions}" />
+
+    <!-- One mission a block: a bar in its category's colour, the title and points, each objective with its bar, the clock -->
+    <ItemsControl ItemsSource="{Binding Missions}" IsVisible="{Binding HasMissions}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border BorderThickness="2,0,0,0" BorderBrush="{Binding CategoryBrush}" Padding="8,1,0,1">
+            <StackPanel Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Title}" />
+                <TextBlock Grid.Column="1" Classes="mono" Margin="8,0,0,0" Foreground="{DynamicResource GoldBrush}" Text="{Binding PointsText}" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Objectives}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Spacing="2">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding Text}" />
+                        <TextBlock Grid.Column="1" Classes="mono missionDone" Classes.done="{Binding IsDone}" FontSize="11" Margin="8,0,0,0"
+                                   VerticalAlignment="Top" Text="{Binding ProgressText}" />
+                      </Grid>
+                      <ProgressBar Classes="missionBar" Classes.done="{Binding IsDone}" Value="{Binding Fraction}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="caption" Foreground="{Binding CategoryBrush}" Text="{Binding CategoryText}" />
+                <TextBlock Grid.Column="1" Classes="mono dim missionTime" Classes.urgent="{Binding IsUrgent}" FontSize="11" Text="{Binding TimeText}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</Border>

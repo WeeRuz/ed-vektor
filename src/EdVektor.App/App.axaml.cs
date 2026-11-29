@@ -107,6 +107,8 @@ public partial class App : Application
         window.Reveal();
         // Only now may the game's view open pages by itself (System › App Contextuals).
         main.Contextuals.Start();
+        // Finishes off an update just made and, if allowed, looks for a new version now and then (Settings › Updates).
+        main.Updates.Start();
         Perf.FinishStartup(main.PageName());
     }
 

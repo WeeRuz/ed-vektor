@@ -1087,16 +1087,16 @@
         <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding SearchedText}" />
       </Grid>
       <Grid Grid.Row="1" Margin="12,6,12,4" ColumnDefinitions="2*,1.6*,90,90,40,100,70,100,110,70">
-        <TextBlock Classes="th" Text="Station" />
-        <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a name to copy it" />
-        <TextBlock Grid.Column="2" Classes="th num" Text="Distance" />
-        <TextBlock Grid.Column="3" Classes="th num" Text="Arrival" ToolTip.Tip="From the arrival star" />
-        <TextBlock Grid.Column="4" Classes="th" Text="Pad" ToolTip.Tip="Largest landing pad" />
-        <TextBlock Grid.Column="5" Classes="th num" Text="{Binding PriceHead}" />
-        <TextBlock Grid.Column="6" Classes="th num" Text="vs avg" ToolTip.Tip="Against the galactic average" />
-        <TextBlock Grid.Column="7" Classes="th num" Text="{Binding QuantityHead}" />
-        <TextBlock Grid.Column="8" Classes="th num" Text="Prices from" ToolTip.Tip="How old the prices are. Older than a day in yellow, older than a week in red" />
-        <TextBlock Grid.Column="9" Classes="th" Text="Source" />
+        <ui:SortHeader Sort="{Binding Sort}" Key="Station" Text="Station" />
+        <ui:SortHeader Grid.Column="1" Sort="{Binding Sort}" Key="System" Text="System" ToolTip.Tip="Click a name to copy it" />
+        <ui:SortHeader Grid.Column="2" Sort="{Binding Sort}" Key="Distance" Text="Distance" Numeric="True" />
+        <ui:SortHeader Grid.Column="3" Sort="{Binding Sort}" Key="Arrival" Text="Arrival" Numeric="True" ToolTip.Tip="From the arrival star" />
+        <ui:SortHeader Grid.Column="4" Sort="{Binding Sort}" Key="Pad" Text="Pad" ToolTip.Tip="Largest landing pad" />
+        <ui:SortHeader Grid.Column="5" Sort="{Binding Sort}" Key="Price" Text="{Binding PriceHead}" Numeric="True" />
+        <ui:SortHeader Grid.Column="6" Sort="{Binding Sort}" Key="VsAverage" Text="vs avg" Numeric="True" ToolTip.Tip="Against the galactic average" />
+        <ui:SortHeader Grid.Column="7" Sort="{Binding Sort}" Key="Quantity" Text="{Binding QuantityHead}" Numeric="True" />
+        <ui:SortHeader Grid.Column="8" Sort="{Binding Sort}" Key="Seen" Text="Prices from" Numeric="True" ToolTip.Tip="How old the prices are. Older than a day in yellow, older than a week in red" />
+        <ui:SortHeader Grid.Column="9" Sort="{Binding Sort}" Key="Source" Text="Source" />
       </Grid>
       <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}">
         <ListBox.ItemTemplate>
@@ -1225,6 +1225,16 @@
             <Button Grid.Column="1" Classes="flat small" IsVisible="{Binding HasHits}" Command="{Binding ClearHitsCommand}" Content="Clear" />
           </Grid>
           <TextBlock Classes="dim" IsVisible="{Binding HasNoHits}" Text="None yet. Alerts that fire are listed here, newest first." />
+          <Grid ColumnDefinitions="140,1*,80,120,140,2*,90,70" Margin="8,0,8,4" IsVisible="{Binding HasHits}">
+            <ui:SortHeader Sort="{Binding HitSort}" Key="When" Text="When" />
+            <ui:SortHeader Grid.Column="1" Sort="{Binding HitSort}" Key="Commodity" Text="Commodity" />
+            <ui:SortHeader Grid.Column="2" Sort="{Binding HitSort}" Key="What" Text="What" />
+            <ui:SortHeader Grid.Column="3" Sort="{Binding HitSort}" Key="Price" Text="Price" Numeric="True" />
+            <ui:SortHeader Grid.Column="4" Sort="{Binding HitSort}" Key="Quantity" Text="Amount" Numeric="True" />
+            <ui:SortHeader Grid.Column="5" Sort="{Binding HitSort}" Key="Station" Text="Station" ToolTip.Tip="Click a name to copy it" />
+            <ui:SortHeader Grid.Column="6" Sort="{Binding HitSort}" Key="Distance" Text="Distance" Numeric="True" />
+            <ui:SortHeader Grid.Column="7" Sort="{Binding HitSort}" Key="Source" Text="Source" />
+          </Grid>
           <ItemsControl ItemsSource="{Binding Hits}" IsVisible="{Binding HasHits}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -1308,17 +1318,17 @@
           <TextBlock Classes="dim" IsVisible="{Binding HasNoDeals}" Text="No price that far off the average among the markets the app knows. Try a smaller ratio or older prices." />
           <StackPanel IsVisible="{Binding HasDeals}" Spacing="0">
             <Grid ColumnDefinitions="1.5*,1.9*,40,110,110,70,100,130,80,120,70" Margin="8,0,8,4">
-              <TextBlock Classes="th" Text="Commodity" />
-              <TextBlock Grid.Column="1" Classes="th" Text="Station" ToolTip.Tip="Click a name to copy it" />
-              <TextBlock Grid.Column="2" Classes="th" Text="Pad" />
-              <TextBlock Grid.Column="3" Classes="th num" Text="{Binding PriceHead}" />
-              <TextBlock Grid.Column="4" Classes="th num" Text="Average" ToolTip.Tip="The galactic average" />
-              <TextBlock Grid.Column="5" Classes="th num" Text="Off" />
-              <TextBlock Grid.Column="6" Classes="th num" Text="{Binding QuantityHead}" />
-              <TextBlock Grid.Column="7" Classes="th num" Text="Gain" ToolTip.Tip="On a full hold, against the average price" />
-              <TextBlock Grid.Column="8" Classes="th num" Text="Distance" />
-              <TextBlock Grid.Column="9" Classes="th num" Text="Prices from" ToolTip.Tip="Older than a day in yellow, older than a week in red" />
-              <TextBlock Grid.Column="10" Classes="th" Text="Source" />
+              <ui:SortHeader Sort="{Binding DealSort}" Key="Commodity" Text="Commodity" />
+              <ui:SortHeader Grid.Column="1" Sort="{Binding DealSort}" Key="Station" Text="Station" ToolTip.Tip="Click a name to copy it" />
+              <ui:SortHeader Grid.Column="2" Sort="{Binding DealSort}" Key="Pad" Text="Pad" />
+              <ui:SortHeader Grid.Column="3" Sort="{Binding DealSort}" Key="Price" Text="{Binding PriceHead}" Numeric="True" />
+              <ui:SortHeader Grid.Column="4" Sort="{Binding DealSort}" Key="Average" Text="Average" Numeric="True" ToolTip.Tip="The galactic average" />
+              <ui:SortHeader Grid.Column="5" Sort="{Binding DealSort}" Key="Off" Text="Off" Numeric="True" />
+              <ui:SortHeader Grid.Column="6" Sort="{Binding DealSort}" Key="Quantity" Text="{Binding QuantityHead}" Numeric="True" />
+              <ui:SortHeader Grid.Column="7" Sort="{Binding DealSort}" Key="Gain" Text="Gain" Numeric="True" ToolTip.Tip="On a full hold, against the average price" />
+              <ui:SortHeader Grid.Column="8" Sort="{Binding DealSort}" Key="Distance" Text="Distance" Numeric="True" />
+              <ui:SortHeader Grid.Column="9" Sort="{Binding DealSort}" Key="Prices" Text="Prices from" Numeric="True" ToolTip.Tip="Older than a day in yellow, older than a week in red" />
+              <ui:SortHeader Grid.Column="10" Sort="{Binding DealSort}" Key="Source" Text="Source" />
             </Grid>
             <ItemsControl ItemsSource="{Binding Deals}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -1465,15 +1475,15 @@
         </StackPanel>
       </Grid>
       <Grid Grid.Row="1" Margin="12,6,12,4" ColumnDefinitions="2*,1.6*,90,90,40,130,2*,110,70">
-        <TextBlock Classes="th" Text="Station" ToolTip.Tip="Click a name to copy it" />
-        <TextBlock Grid.Column="1" Classes="th" Text="System" ToolTip.Tip="Click a name to copy it" />
-        <TextBlock Grid.Column="2" Classes="th num" Text="Distance" />
-        <TextBlock Grid.Column="3" Classes="th num" Text="Arrival" ToolTip.Tip="From the arrival star" />
-        <TextBlock Grid.Column="4" Classes="th" Text="Pad" ToolTip.Tip="Largest landing pad" />
-        <TextBlock Grid.Column="5" Classes="th" Text="Economy" ToolTip.Tip="The station's main economy" />
-        <TextBlock Grid.Column="6" Classes="th" Text="Also there" ToolTip.Tip="Other services at the station" />
-        <TextBlock Grid.Column="7" Classes="th num" Text="Seen" ToolTip.Tip="When the station was last seen. Older than a month in yellow, older than a year in red" />
-        <TextBlock Grid.Column="8" Classes="th" Text="Source" />
+        <ui:SortHeader Sort="{Binding Sort}" Key="Station" Text="Station" ToolTip.Tip="Click a name to copy it" />
+        <ui:SortHeader Grid.Column="1" Sort="{Binding Sort}" Key="System" Text="System" ToolTip.Tip="Click a name to copy it" />
+        <ui:SortHeader Grid.Column="2" Sort="{Binding Sort}" Key="Distance" Text="Distance" Numeric="True" />
+        <ui:SortHeader Grid.Column="3" Sort="{Binding Sort}" Key="Arrival" Text="Arrival" Numeric="True" ToolTip.Tip="From the arrival star" />
+        <ui:SortHeader Grid.Column="4" Sort="{Binding Sort}" Key="Pad" Text="Pad" ToolTip.Tip="Largest landing pad" />
+        <ui:SortHeader Grid.Column="5" Sort="{Binding Sort}" Key="Economy" Text="Economy" ToolTip.Tip="The station's main economy" />
+        <ui:SortHeader Grid.Column="6" Sort="{Binding Sort}" Key="Also" Text="Also there" ToolTip.Tip="Other services at the station" />
+        <ui:SortHeader Grid.Column="7" Sort="{Binding Sort}" Key="Seen" Text="Seen" Numeric="True" ToolTip.Tip="When the station was last seen. Older than a month in yellow, older than a year in red" />
+        <ui:SortHeader Grid.Column="8" Sort="{Binding Sort}" Key="Source" Text="Source" />
       </Grid>
       <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}">
         <ListBox.ItemTemplate>

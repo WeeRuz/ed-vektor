@@ -97,7 +97,7 @@
             <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" IsVisible="{Binding HotkeysFailed}"
                        Text="Ctrl+Alt+O or Ctrl+Alt+H could not be set up: another program already uses them. The buttons here still work." />
             <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="0,6,0,0"
-                       Text="Drag an overlay to move it, scroll on it to make it bigger or smaller. The toasts have their own settings under System › Alerts › Toasts." />
+                       Text="Drag an overlay to move it, scroll on it to make it bigger or smaller. The toasts have their own settings under Systems › Alerts › Toasts." />
           </StackPanel>
         </Grid>
       </Border>
@@ -147,7 +147,7 @@
               <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding ScaleText}" />
             </Grid>
             <Grid ColumnDefinitions="90,*,60">
-              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Opacity" />
+              <TextBlock Classes="dim" VerticalAlignment="Center" Text="Background" ToolTip.Tip="How see-through the panel behind the text is; the text stays fully visible" />
               <Slider Grid.Column="1" Minimum="{Binding MinOpacity}" Maximum="1" Value="{Binding Opacity}"
                       SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center" />
               <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding OpacityText}" />
@@ -170,7 +170,7 @@
                 <LayoutTransformControl.LayoutTransform>
                   <ScaleTransform ScaleX="{Binding Scale}" ScaleY="{Binding Scale}" />
                 </LayoutTransformControl.LayoutTransform>
-                <ContentControl Content="{Binding Preview}" Opacity="{Binding Opacity}" />
+                <ContentControl Content="{Binding Preview}" />
               </LayoutTransformControl>
             </Border>
           </StackPanel>
@@ -213,7 +213,7 @@
                     <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding ScaleText}" />
                   </Grid>
                   <Grid ColumnDefinitions="90,*,60">
-                    <TextBlock Classes="dim" VerticalAlignment="Center" Text="Opacity" />
+                    <TextBlock Classes="dim" VerticalAlignment="Center" Text="Background" ToolTip.Tip="How see-through the panel behind the text is; the text stays fully visible" />
                     <Slider Grid.Column="1" Minimum="{Binding MinOpacity}" Maximum="1" Value="{Binding Opacity}"
                             SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="mono dim" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding OpacityText}" />
@@ -251,7 +251,7 @@
                       <LayoutTransformControl.LayoutTransform>
                         <ScaleTransform ScaleX="{Binding Scale}" ScaleY="{Binding Scale}" />
                       </LayoutTransformControl.LayoutTransform>
-                      <ContentControl Content="{Binding Preview}" Opacity="{Binding Opacity}" />
+                      <ContentControl Content="{Binding Preview}" />
                     </LayoutTransformControl>
                   </Border>
                 </StackPanel>

@@ -12,6 +12,27 @@ public enum AccoladeKind
     Find,
     /// <summary>A tier of a milestone reached: 1,000 jumps, 100 Earth-like worlds...</summary>
     Milestone,
+    /// <summary>An Vektor Mission completed (Accolades › Vektor Mission Board); its tier is the difficulty, 1 to 4.</summary>
+    Mission,
+}
+
+/// <summary>
+/// Something besides Personal Records that earns accolades (Vektor Missions...). Accolades adds its points to the score
+/// and its accolades to the timeline.
+/// </summary>
+public interface IAccoladeSource
+{
+    /// <summary>All points it has given.</summary>
+    long Points { get; }
+
+    /// <summary>How many accolades it has given.</summary>
+    int Count { get; }
+
+    /// <summary>The accolades it gave, any order (the newest few hundred is enough).</summary>
+    IEnumerable<Accolade> Earned { get; }
+
+    /// <summary>Points or accolades changed (on the UI thread).</summary>
+    event Action? Changed;
 }
 
 /// <summary>
@@ -35,6 +56,7 @@ public sealed record Accolade(AccoladeKind Kind, string Key, string Title, strin
     {
         AccoladeKind.Record => "NEW RECORD",
         AccoladeKind.Find => "RARE FIND",
+        AccoladeKind.Mission => "VEKTOR MISSION COMPLETE",
         _ => "MILESTONE",
     };
 
@@ -43,6 +65,7 @@ public sealed record Accolade(AccoladeKind Kind, string Key, string Title, strin
     {
         AccoladeKind.Record => "New record. " + Title + (Value is { Length: > 0 } v ? ", " + v : "") + ".",
         AccoladeKind.Find => "Rare find. " + Title + ".",
+        AccoladeKind.Mission => "Vektor Mission complete. " + Title + ". " + Points + " points.",
         _ => "Milestone reached. " + Title + ".",
     };
 }

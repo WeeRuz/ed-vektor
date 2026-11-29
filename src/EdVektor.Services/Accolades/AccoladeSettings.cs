@@ -42,11 +42,15 @@ public sealed class AccoladeSettings
     /// <summary>Milestones give a toast.</summary>
     public bool Milestones { get; set; } = true;
 
+    /// <summary>Completed Vektor Missions give a toast.</summary>
+    public bool Missions { get; set; } = true;
+
     /// <summary>Whether an accolade of this kind is told.</summary>
     public bool Wants(AccoladeKind kind) => Enabled && kind switch
     {
         AccoladeKind.Record => Records,
         AccoladeKind.Find => Finds,
+        AccoladeKind.Mission => Missions,
         _ => Milestones,
     };
 

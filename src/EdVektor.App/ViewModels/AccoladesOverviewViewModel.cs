@@ -14,10 +14,12 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private readonly AccoladeService _accolades;
+    private readonly AppMissionService? _missions;
 
-    public AccoladesOverviewViewModel(AccoladeService accolades)
+    public AccoladesOverviewViewModel(AccoladeService accolades, AppMissionService? missions = null)
     {
         _accolades = accolades;
+        _missions = missions;
         MarkSeenCommand = new RelayCommand(() => _accolades.MarkSeen());
         accolades.Changed += Rebuild;
         Rebuild();
@@ -37,10 +39,16 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
     public string TiersDetail { get; private set; } = "";
     public string RecordsText { get; private set; } = "";
     public string RecordsDetail { get; private set; } = "";
+    public string MissionsText { get; private set; } = "";
+    public string MissionsDetail { get; private set; } = "";
+    public bool HasMissions => _missions is not null;
     public string NewText { get; private set; } = "";
     public bool HasNew { get; private set; }
 
     /// <summary>Accolades earned, newest first.</summary>
+    /// <summary>How many of the latest accolades the Recently earned card lists.</summary>
+    private const int TimelineShown = 100;
+
     public ObservableCollection<AccoladeRow> Timeline { get; } = [];
     public bool HasTimeline => !IsLoading && Timeline.Count > 0;
     public bool HasNoTimeline => !IsLoading && Timeline.Count == 0;
@@ -59,15 +67,16 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
         var r = _accolades.Records;
         var seen = _accolades.SeenUntil;
 
-        var level = r.Level;
+        var score = _accolades.Score;
+        var level = _accolades.Level;
         var start = AccoladePoints.LevelStart(level);
         var next = AccoladePoints.LevelStart(level + 1);
         LevelText = level.ToString(Inv);
-        ScoreText = r.Score.ToString("#,0", Inv) + " points";
-        NextLevelText = $"{(next - r.Score):#,0} points to level {level + 1}";
-        LevelProgress = next > start ? (double)(r.Score - start) / (next - start) : 0;
+        ScoreText = score.ToString("#,0", Inv) + " points";
+        NextLevelText = $"{(next - score):#,0} points to level {level + 1}";
+        LevelProgress = next > start ? (double)(score - start) / (next - start) : 0;
 
-        EarnedText = r.Earned.ToString("#,0", Inv);
+        EarnedText = _accolades.EarnedCount.ToString("#,0", Inv);
         EarnedDetail = "accolades from your whole journal";
         FindsText = $"{r.Found.Count} of {RecordKinds.Finds.Count}";
         FindsDetail = r.Found.Count == RecordKinds.Finds.Count ? "every rare find made" : $"{RecordKinds.Finds.Count - r.Found.Count} still to find";
@@ -76,19 +85,26 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
         TiersDetail = $"{r.Reached.Values.Count(v => v.Tier == Milestones.TierCount)} milestones at tier V";
         RecordsText = r.Best.Count.ToString("#,0", Inv);
         RecordsDetail = $"held · {r.RecordsBeaten:#,0} beaten so far";
+        if (_missions is { } missions)
+        {
+            var st = missions.Board.State;
+            MissionsText = st.Completed.ToString("#,0", Inv);
+            MissionsDetail = $"done · {st.Points:#,0} points · {st.Active.Count} active";
+        }
 
         Timeline.Clear();
         var newCount = 0;
-        foreach (var a in r.Timeline.Reverse())
+        var timeline = _accolades.Timeline;
+        foreach (var a in timeline.Reverse())
         {
             var isNew = seen is { } s && a.Time > s;
             if (isNew) newCount++;
-            Timeline.Add(new AccoladeRow(a, isNew));
+            if (Timeline.Count < TimelineShown) Timeline.Add(new AccoladeRow(a, isNew));
         }
         HasNew = newCount > 0;
         NewText = newCount == 1 ? "1 new" : $"{newCount} new";
-        TimelineNote = r.Earned > r.TimelineCount
-            ? $"The newest {r.TimelineCount:#,0} of {r.Earned:#,0}." : "";
+        TimelineNote = _accolades.EarnedCount > Timeline.Count
+            ? $"The newest {Timeline.Count:#,0} of {_accolades.EarnedCount:#,0}." : "";
 
         var rows = Milestones.All.Select(m => new MilestoneRow(m, r)).ToList();
         NextUp.Clear();
@@ -98,7 +114,7 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
         {
             nameof(IsLoading), nameof(LevelText), nameof(ScoreText), nameof(NextLevelText), nameof(LevelProgress), nameof(EarnedText),
             nameof(EarnedDetail), nameof(FindsText), nameof(FindsDetail), nameof(TiersText), nameof(TiersDetail), nameof(RecordsText),
-            nameof(RecordsDetail), nameof(NewText), nameof(HasNew), nameof(HasTimeline), nameof(HasNoTimeline), nameof(TimelineNote),
+            nameof(RecordsDetail), nameof(MissionsText), nameof(MissionsDetail), nameof(NewText), nameof(HasNew), nameof(HasTimeline), nameof(HasNoTimeline), nameof(TimelineNote),
             nameof(HasNextUp),
         }) OnPropertyChanged(name);
     }

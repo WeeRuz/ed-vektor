@@ -1,3 +1,4 @@
+using Avalonia.Input.Platform;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -123,6 +124,10 @@ public partial class MainWindow : Window
         base.OnDataContextChanged(e);
         if (Vm is { } vm)
         {
+            vm.Routes.CopyRequested += async name =>
+            {
+                if (Clipboard is { } clipboard) await clipboard.SetTextAsync(name);
+            };
             vm.PropertyChanged += (_, args) =>
             {
                 if (args.PropertyName == nameof(MainViewModel.IsSwitcherOpen) && vm.IsSwitcherOpen)

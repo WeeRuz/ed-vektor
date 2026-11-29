@@ -7,6 +7,15 @@
              x:DataType="vm:ExplorationViewModel">
   <!-- Exploration. Tab 1: Current system. The strip draws the system, the list has the numbers, the card the body. -->
   <UserControl.Styles>
+    <!-- Column headings that sort the list (as on Market) -->
+    <Style Selector="Button.head">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.head:pointerover TextBlock, Button.head.active TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
     <Style Selector="TextBlock.stat">
       <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
       <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
@@ -342,17 +351,6 @@
             <TextBlock Classes="dim" Classes.warn="{Binding IsFssLeft}" Text="{Binding FssText}" />
             <TextBlock Classes="stat" Foreground="{StaticResource GoldBrush}" Margin="0,6,0,0" IsVisible="{Binding HasTasks}" Text="{Binding SummaryText}" />
           </StackPanel>
-          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-            <TextBlock Classes="th" Text="Order" />
-            <Border Classes="segmented">
-              <StackPanel Orientation="Horizontal">
-                <Button Classes="flat segment" Classes.active="{Binding IsNearest}" Command="{Binding SortNearestCommand}" Content="Nearest"
-                        ToolTip.Tip="Shortest trip from where your ship is" />
-                <Button Classes="flat segment" Classes.active="{Binding IsDistance}" Command="{Binding SortDistanceCommand}" Content="From the star" />
-                <Button Classes="flat segment" Classes.active="{Binding IsValue}" Command="{Binding SortValueCommand}" Content="Value left" />
-              </StackPanel>
-            </Border>
-          </StackPanel>
         </Grid>
       </Border>
 
@@ -365,11 +363,27 @@
 
       <Grid Grid.Row="2" Margin="0,12,0,0" RowDefinitions="Auto,*,Auto" IsVisible="{Binding HasTasks}">
         <Grid Margin="12,6,12,4" ColumnDefinitions="32,2*,1.6*,100,90,1.2*">
-          <TextBlock Grid.Column="1" Classes="th" Text="Body" />
-          <TextBlock Grid.Column="2" Classes="th" Text="To do" />
-          <TextBlock Grid.Column="3" Classes="th num" Text="Distance" />
-          <TextBlock Grid.Column="4" Classes="th num" Text="Trip" ToolTip.Tip="Rough supercruise time from where your ship is" />
-          <TextBlock Grid.Column="5" Classes="th num" Text="Worth left" />
+          <!-- Click a heading to sort by it, again to turn the order round -->
+          <Button Grid.Column="1" Classes="head" Classes.active="{Binding IsBodySort}" Command="{Binding SortBodyCommand}"
+                  ToolTip.Tip="In the system's order">
+            <TextBlock Classes="th" Text="{Binding BodyHeading}" />
+          </Button>
+          <Button Grid.Column="2" Classes="head" Classes.active="{Binding IsTaskSort}" Command="{Binding SortTaskCommand}"
+                  ToolTip.Tip="By what is left to do: biology left first, then mapping">
+            <TextBlock Classes="th" Text="{Binding TaskHeading}" />
+          </Button>
+          <Button Grid.Column="3" Classes="head" HorizontalAlignment="Right" Classes.active="{Binding IsDistanceSort}"
+                  Command="{Binding SortDistanceCommand}" ToolTip.Tip="Distance from the arrival star">
+            <TextBlock Classes="th num" Text="{Binding DistanceHeading}" />
+          </Button>
+          <Button Grid.Column="4" Classes="head" HorizontalAlignment="Right" Classes.active="{Binding IsTripSort}"
+                  Command="{Binding SortNearestCommand}" ToolTip.Tip="Rough supercruise time from where your ship is">
+            <TextBlock Classes="th num" Text="{Binding TripHeading}" />
+          </Button>
+          <Button Grid.Column="5" Classes="head" HorizontalAlignment="Right" Classes.active="{Binding IsWorthSort}"
+                  Command="{Binding SortValueCommand}" ToolTip.Tip="What the body is worth in all once mapped and sampled">
+            <TextBlock Classes="th num" Text="{Binding WorthHeading}" />
+          </Button>
         </Grid>
         <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Tasks}">
           <ListBox.ItemTemplate>
@@ -441,13 +455,13 @@
 
       <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,*" IsVisible="{Binding HasSystems}">
         <Grid Margin="12,6,12,4" ColumnDefinitions="2.4*,140,90,100,70,80,100">
-          <TextBlock Classes="th" Text="System" ToolTip.Tip="Click a row to copy the system's name" />
-          <TextBlock Grid.Column="1" Classes="th" Text="Last visit" />
-          <TextBlock Grid.Column="2" Classes="th num" Text="Bodies" ToolTip.Tip="Scanned / in the system (from the discovery scan)" />
-          <TextBlock Grid.Column="3" Classes="th num" Text="Value" ToolTip.Tip="Estimated value of the data you have from the system" />
-          <TextBlock Grid.Column="4" Classes="th num" Text="1st" ToolTip.Tip="Bodies you discovered first" />
-          <TextBlock Grid.Column="5" Classes="th num" Text="High value" ToolTip.Tip="Planets worth at least the high value threshold (Settings)" />
-          <TextBlock Grid.Column="6" Classes="th" Margin="16,0,0,0" Text="Data" />
+          <ui:SortHeader Sort="{Binding Sort}" Key="System" Text="System" ToolTip.Tip="Click a row to copy the system's name" />
+          <ui:SortHeader Grid.Column="1" Sort="{Binding Sort}" Key="Visit" Text="Last visit" />
+          <ui:SortHeader Grid.Column="2" Sort="{Binding Sort}" Key="Bodies" Text="Bodies" Numeric="True" ToolTip.Tip="Scanned / in the system (from the discovery scan)" />
+          <ui:SortHeader Grid.Column="3" Sort="{Binding Sort}" Key="Value" Text="Value" Numeric="True" ToolTip.Tip="Estimated value of the data you have from the system" />
+          <ui:SortHeader Grid.Column="4" Sort="{Binding Sort}" Key="First" Text="1st" Numeric="True" ToolTip.Tip="Bodies you discovered first" />
+          <ui:SortHeader Grid.Column="5" Sort="{Binding Sort}" Key="High" Text="High value" Numeric="True" ToolTip.Tip="Planets worth at least the high value threshold (Settings)" />
+          <ui:SortHeader Grid.Column="6" Sort="{Binding Sort}" Key="Data" Text="Data" Margin="16,0,0,0" />
         </Grid>
         <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Systems}">
           <ListBox.ItemTemplate>

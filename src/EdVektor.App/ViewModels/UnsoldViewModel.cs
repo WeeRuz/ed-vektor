@@ -9,7 +9,6 @@ namespace EdVektor.App.ViewModels;
 public enum UnsoldKind { All, Cartographics, Exobiology }
 
 /// <summary>The order of the unsold systems.</summary>
-public enum UnsoldSort { Value, Newest, Oldest }
 
 /// <summary>
 /// Commander › Discoveries › Unsold data: everything you carry that is not sold yet, per system and body. Cartographic
@@ -27,7 +26,6 @@ public sealed class UnsoldViewModel : ObservableObject
     private readonly Func<DateTimeOffset> _now;
     private readonly HashSet<string> _open;
     private UnsoldKind _kind;
-    private UnsoldSort _sort;
 
     public UnsoldViewModel(ExplorationHistoryService history, ExobiologyService exobiology, Func<DateTimeOffset>? now = null)
     {
@@ -36,7 +34,6 @@ public sealed class UnsoldViewModel : ObservableObject
         _now = now ?? (() => DateTimeOffset.Now);
         var saved = SavedState.Load<Saved>(StateFile);
         _kind = saved?.Kind ?? UnsoldKind.All;
-        _sort = saved?.Sort ?? UnsoldSort.Value;
         _open = new HashSet<string>(saved?.Open ?? [], StringComparer.OrdinalIgnoreCase);
         Kinds =
         [
@@ -44,12 +41,15 @@ public sealed class UnsoldViewModel : ObservableObject
             new("Cartographics", () => Kind == UnsoldKind.Cartographics, () => Kind = UnsoldKind.Cartographics),
             new("Exobiology", () => Kind == UnsoldKind.Exobiology, () => Kind = UnsoldKind.Exobiology),
         ];
-        Sorts =
-        [
-            new("Value", () => Sort == UnsoldSort.Value, () => Sort = UnsoldSort.Value),
-            new("Newest", () => Sort == UnsoldSort.Newest, () => Sort = UnsoldSort.Newest),
-            new("Oldest", () => Sort == UnsoldSort.Oldest, () => Sort = UnsoldSort.Oldest),
-        ];
+        Sort = new ColumnSort<UnsoldSystemRow>("unsold", Rebuild,
+            new("System", r => r.Name),
+            new("Visit", r => r.LastVisit, DescendingFirst: true),
+            new("Bodies", r => r.CartoBodies, DescendingFirst: true),
+            new("First", r => r.FirstCount, DescendingFirst: true),
+            new("Mapped", r => r.MappedCount, DescendingFirst: true),
+            new("Carto", r => r.CartoValue, DescendingFirst: true),
+            new("Exobio", r => r.BioValue, DescendingFirst: true),
+            new("Total", r => r.Total, DescendingFirst: true)).Start("Total", descending: true);
         ExpandAllCommand = new RelayCommand(() => SetAllOpen(true));
         CollapseAllCommand = new RelayCommand(() => SetAllOpen(false));
         _rebuild = new Debounce(TimeSpan.FromSeconds(1), Rebuild);
@@ -58,7 +58,7 @@ public sealed class UnsoldViewModel : ObservableObject
         Rebuild();
     }
 
-    private sealed record Saved(UnsoldKind Kind, UnsoldSort Sort, string[]? Open);
+    private sealed record Saved(UnsoldKind Kind, string[]? Open);
 
     private readonly Debounce _rebuild;
     private bool _built;
@@ -72,7 +72,8 @@ public sealed class UnsoldViewModel : ObservableObject
 
     public ObservableCollection<UnsoldSystemRow> Systems { get; } = [];
     public IReadOnlyList<SegmentChoice> Kinds { get; }
-    public IReadOnlyList<SegmentChoice> Sorts { get; }
+    /// <summary>The column the list is sorted by (click a heading); most valuable first until one is chosen.</summary>
+    public ColumnSort<UnsoldSystemRow> Sort { get; }
     public RelayCommand ExpandAllCommand { get; }
     public RelayCommand CollapseAllCommand { get; }
 
@@ -82,17 +83,6 @@ public sealed class UnsoldViewModel : ObservableObject
         set
         {
             if (!Set(ref _kind, value)) return;
-            Save();
-            Rebuild();
-        }
-    }
-
-    public UnsoldSort Sort
-    {
-        get => _sort;
-        set
-        {
-            if (!Set(ref _sort, value)) return;
             Save();
             Rebuild();
         }
@@ -135,7 +125,7 @@ public sealed class UnsoldViewModel : ObservableObject
         Save();
     }
 
-    private void Save() => SavedState.Save(StateFile, new Saved(_kind, _sort, [.. _open.Order(StringComparer.OrdinalIgnoreCase)]));
+    private void Save() => SavedState.Save(StateFile, new Saved(_kind, [.. _open.Order(StringComparer.OrdinalIgnoreCase)]));
 
     private void Rebuild()
     {
@@ -147,19 +137,15 @@ public sealed class UnsoldViewModel : ObservableObject
             var all = Build(_history.Systems, _exobiology.Tracker.Analysed);
             Summarise(all);
             var shown = all.Select(s => s.For(Kind)).OfType<UnsoldSystemRow>();
-            shown = Sort switch
-            {
-                UnsoldSort.Newest => shown.OrderByDescending(s => s.LastVisit),
-                UnsoldSort.Oldest => shown.OrderBy(s => s.LastVisit),
-                _ => shown.OrderByDescending(s => s.Total).ThenByDescending(s => s.LastVisit),
-            };
+            shown = shown.OrderByDescending(s => s.Total).ThenByDescending(s => s.LastVisit);
+            shown = Sort.Apply(shown);
             foreach (var r in shown)
             {
                 r.Attach(this, _open.Contains(r.Name));
                 Systems.Add(r);
             }
         }
-        foreach (var c in Kinds.Concat(Sorts)) c.Refresh();
+        foreach (var c in Kinds) c.Refresh();
         OnPropertyChanged(string.Empty);
     }
 
