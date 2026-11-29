@@ -42,7 +42,7 @@ public sealed class PageSwitcher(ContextualSettings settings)
             _pending = null;
             return null;
         }
-        if ((now - p.Since).TotalSeconds < settings.WaitSeconds) return null;
+        if ((now - p.Since).TotalSeconds < WaitFor(p.Mode)) return null;
         if (usingApp && settings.HoldWhileUsing) return null;
         _pending = null;
 
@@ -58,6 +58,15 @@ public sealed class PageSwitcher(ContextualSettings settings)
         _switchedTo = target;
         return new PageSwitch(target, p.Mode, IsBack: false);
     }
+
+    /// <summary>
+    /// A map, scanner or station menu is opened on purpose and is there to be used, so its page comes at once, as the
+    /// overlays do. Where you are (docked, supercruise...) and the cockpit panels, which are often open for a moment
+    /// only, wait <see cref="ContextualSettings.WaitSeconds"/>.
+    /// </summary>
+    public double WaitFor(GameMode? mode) =>
+        mode is GameMode.StationMenu or GameMode.GalaxyMap or GameMode.SystemMap or GameMode.Fss or GameMode.Dss or GameMode.Codex
+            ? 0 : settings.WaitSeconds;
 
     /// <summary>Drops a waiting switch and the page to go back to.</summary>
     public void Forget()

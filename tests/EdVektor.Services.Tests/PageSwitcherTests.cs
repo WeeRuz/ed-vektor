@@ -12,6 +12,10 @@ public class PageSwitcherTests
     private static (ContextualSettings Settings, PageSwitcher Switcher) Make()
     {
         var s = new ContextualSettings().Normalize();
+        // A view that waits (the role panel; the FSS and the maps switch at once) opening Exploration.
+        s.Rule(GameMode.RolePanel).On = true;
+        s.Rule(GameMode.RolePanel).Section = "Exploration";
+        s.Rule(GameMode.RolePanel).Tab = "current";
         return (s, new PageSwitcher(s));
     }
 
@@ -33,13 +37,27 @@ public class PageSwitcherTests
     public void Switches_once_the_view_has_lasted_the_wait()
     {
         var (_, sw) = Make();
-        sw.OnMode(GameMode.Fss, Logbook, T0);
+        sw.OnMode(GameMode.RolePanel, Logbook, T0);
         Assert.Null(sw.Tick(Logbook, T0.AddSeconds(1), usingApp: false));
         var go = sw.Tick(Logbook, T0.AddSeconds(2), usingApp: false);
         Assert.Equal(Exploration, go?.To);
         Assert.False(sw.IsPending);
         // Only the change switches: the view staying the same does nothing more.
         Assert.Null(sw.Tick(Logbook, T0.AddSeconds(5), usingApp: false));
+    }
+
+    [Fact]
+    public void A_map_or_scanner_switches_at_once_but_a_panel_waits()
+    {
+        var (s, sw) = Make();
+        s.Rule(GameMode.GalaxyMap).On = true;
+        s.Rule(GameMode.LeftPanel).On = true;
+        s.Rule(GameMode.LeftPanel).Section = "Market";
+        sw.OnMode(GameMode.GalaxyMap, Logbook, T0);
+        Assert.Equal(new PageRef("Navigation", "galaxy"), sw.Tick(Logbook, T0, false)?.To);
+        sw.OnMode(GameMode.LeftPanel, Logbook, T0);
+        Assert.Null(sw.Tick(Logbook, T0, false));
+        Assert.NotNull(sw.Tick(Logbook, T0.AddSeconds(2), false));
     }
 
     [Fact]
@@ -54,7 +72,7 @@ public class PageSwitcherTests
     public void Waits_while_you_use_the_app_and_switches_when_you_stop()
     {
         var (_, sw) = Make();
-        sw.OnMode(GameMode.Fss, Logbook, T0);
+        sw.OnMode(GameMode.RolePanel, Logbook, T0);
         Assert.Null(sw.Tick(Logbook, T0.AddSeconds(3), usingApp: true));
         Assert.True(sw.IsPending);
         Assert.Equal(Exploration, sw.Tick(Logbook, T0.AddSeconds(9), usingApp: false)?.To);
@@ -65,7 +83,7 @@ public class PageSwitcherTests
     {
         var (s, sw) = Make();
         s.HoldWhileUsing = false;
-        sw.OnMode(GameMode.Fss, Logbook, T0);
+        sw.OnMode(GameMode.RolePanel, Logbook, T0);
         Assert.NotNull(sw.Tick(Logbook, T0.AddSeconds(3), usingApp: true));
     }
 
@@ -73,7 +91,7 @@ public class PageSwitcherTests
     public void A_page_you_open_yourself_while_it_waits_wins()
     {
         var (_, sw) = Make();
-        sw.OnMode(GameMode.Fss, Logbook, T0);
+        sw.OnMode(GameMode.RolePanel, Logbook, T0);
         Assert.Null(sw.Tick(new PageRef("Market", "cargo"), T0.AddSeconds(3), usingApp: false));
         Assert.False(sw.IsPending);
     }
@@ -82,7 +100,7 @@ public class PageSwitcherTests
     public void A_short_view_is_replaced_by_the_next()
     {
         var (_, sw) = Make();
-        sw.OnMode(GameMode.Fss, Logbook, T0);
+        sw.OnMode(GameMode.RolePanel, Logbook, T0);
         sw.OnMode(GameMode.Supercruise, Logbook, T0.AddSeconds(0.5));
         Assert.Null(sw.Tick(Logbook, T0.AddSeconds(5), usingApp: false));
     }
@@ -91,7 +109,7 @@ public class PageSwitcherTests
     public void Already_on_the_page_does_nothing_and_a_rule_without_tab_keeps_the_tab()
     {
         var (_, sw) = Make();
-        sw.OnMode(GameMode.Fss, Exploration, T0);
+        sw.OnMode(GameMode.RolePanel, Exploration, T0);
         Assert.Null(sw.Tick(Exploration, T0.AddSeconds(3), usingApp: false));
         sw.OnMode(GameMode.Dss, new PageRef("Body"), T0);
         Assert.Null(sw.Tick(new PageRef("Body"), T0.AddSeconds(3), usingApp: false));
@@ -102,7 +120,7 @@ public class PageSwitcherTests
     {
         var (s, sw) = Make();
         s.GoBack = true;
-        sw.OnMode(GameMode.Fss, Logbook, T0);
+        sw.OnMode(GameMode.RolePanel, Logbook, T0);
         Assert.Equal(Exploration, sw.Tick(Logbook, T0.AddSeconds(2), false)?.To);
         // FSS then mapping: still back to the Logbook, not to Exploration.
         sw.OnMode(GameMode.Dss, Exploration, T0.AddSeconds(10));
@@ -118,7 +136,7 @@ public class PageSwitcherTests
     {
         var (s, sw) = Make();
         s.GoBack = true;
-        sw.OnMode(GameMode.Fss, Logbook, T0);
+        sw.OnMode(GameMode.RolePanel, Logbook, T0);
         sw.Tick(Logbook, T0.AddSeconds(2), false);
         var mine = new PageRef("Market", "cargo");
         sw.OnMode(GameMode.Supercruise, mine, T0.AddSeconds(10));
@@ -141,7 +159,7 @@ public class PageSwitcherTests
     {
         var (s, sw) = Make();
         s.SwitchPages = false;
-        sw.OnMode(GameMode.Fss, Logbook, T0);
+        sw.OnMode(GameMode.RolePanel, Logbook, T0);
         Assert.Null(sw.Tick(Logbook, T0.AddSeconds(3), false));
     }
 }

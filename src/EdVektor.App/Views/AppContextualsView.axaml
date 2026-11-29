@@ -116,7 +116,7 @@
 
           <StackPanel Grid.Column="1" Spacing="10">
             <TextBlock Classes="caption faint" Text="WAIT BEFORE SWITCHING" />
-            <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="How long the game must stay in a view first. A panel or map opened for a moment then does nothing." />
+            <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="How long the game must stay in a view first, for Where you are and the cockpit panels. Maps, scanners and the station menu switch at once." />
             <Border Classes="segmented" HorizontalAlignment="Left">
               <ItemsControl ItemsSource="{Binding Waits}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

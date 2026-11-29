@@ -28,7 +28,7 @@ public sealed class AppContextualsService
         _open = open;
         _usingApp = usingApp;
         Switcher = new PageSwitcher(Settings);
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
         _timer.Tick += (_, _) => Tick();
         journal.ModeChanged += OnModeChanged;
     }
@@ -68,6 +68,8 @@ public sealed class AppContextualsService
         if (_started)
         {
             Switcher.OnMode(_journal.Mode, _current(), DateTime.UtcNow);
+            // Try at once: a view without a wait (a map or scanner) switches in this very frame, like the overlays.
+            Tick();
             if (Switcher.IsPending) _timer.Start(); else _timer.Stop();
         }
         Perf.Raise(Changed, "Contextuals Changed");
