@@ -67,7 +67,17 @@ public sealed class OverlayWindow : Window
     /// <summary>Builds the overlay's content again from its layout (after the layout file changed).</summary>
     public void Rebuild()
     {
-        if (_entry.Build() is { } content) _host.Content = content;
+        if (_entry.Build() is not { } content) return;
+        _host.Content = content;
+        ApplyBackground();
+    }
+
+    /// <summary>The opacity setting fades the panel behind the overlay, not what is written on it.</summary>
+    private void ApplyBackground()
+    {
+        var opacity = _entry.Settings.Opacity;
+        if (_host.Content is Panel list && _entry is OverlayList) OverlayLook.ApplyBackgroundToChildren(list, opacity);
+        else OverlayLook.ApplyBackground(_host.Content as Control, opacity);
     }
 
     /// <summary>Size and opacity from the settings.</summary>
@@ -75,7 +85,7 @@ public sealed class OverlayWindow : Window
     {
         var s = _entry.Settings;
         _scaler.LayoutTransform = new ScaleTransform(s.Scale, s.Scale);
-        _host.Opacity = s.Opacity;
+        ApplyBackground();
     }
 
     protected override void OnOpened(EventArgs e)

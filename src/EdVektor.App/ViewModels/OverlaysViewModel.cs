@@ -113,6 +113,7 @@ public sealed class OverlayItemViewModel : ObservableObject
         };
         entry.LookChanged += () =>
         {
+            OverlayLook.ApplyBackground(_preview, Opacity);
             OnPropertyChanged(nameof(Scale));
             OnPropertyChanged(nameof(ScaleText));
             OnPropertyChanged(nameof(Opacity));
@@ -176,6 +177,7 @@ public sealed class OverlayItemViewModel : ObservableObject
             {
                 c.DataContext = _entry.Data;
                 _preview = c;
+                OverlayLook.ApplyBackground(c, Opacity);
             }
             return _preview;
         }
@@ -242,6 +244,7 @@ public sealed class OverlayListViewModel : ObservableObject
         foreach (var e in manager.Entries) e.Layout.Changed += () => { if (e.IsDocked) Refresh(); };
         manager.List.LookChanged += () =>
         {
+            OverlayLook.ApplyBackgroundToChildren(_preview as Panel, Opacity);
             OnPropertyChanged(nameof(Scale));
             OnPropertyChanged(nameof(ScaleText));
             OnPropertyChanged(nameof(Opacity));
@@ -270,7 +273,14 @@ public sealed class OverlayListViewModel : ObservableObject
     public string MoveText => _manager.IsEditing ? "Done moving" : "Move the list";
 
     /// <summary>The list as it looks in the game: the overlays in it that are on, one under the other.</summary>
-    public Control? Preview => _preview ??= _manager.List.BuildPanel(all: true);
+    public Control? Preview => _preview ??= BuildPreview();
+
+    private Control BuildPreview()
+    {
+        var panel = _manager.List.BuildPanel(all: true);
+        OverlayLook.ApplyBackgroundToChildren(panel, Opacity);
+        return panel;
+    }
 
     public RelayCommand ResetPlaceCommand { get; }
     public RelayCommand MoveCommand { get; }
