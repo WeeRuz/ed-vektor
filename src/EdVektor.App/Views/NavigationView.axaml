@@ -948,6 +948,14 @@
             </StackPanel>
           </Grid>
 
+          <!-- Copy the next system, ready to paste in the galaxy map -->
+          <StackPanel Orientation="Horizontal" Spacing="22">
+            <CheckBox IsChecked="{Binding CopyAfterJump}" Content="Copy next system after jump"
+                      ToolTip.Tip="After each jump (FSDJump in the journal) the next system on the route is put on the clipboard" />
+            <CheckBox IsChecked="{Binding CopyOnGalaxyMap}" Content="Copy next system when opening galaxy map"
+                      ToolTip.Tip="When the galaxy map opens in the game (Status.json) the next system on the route is put on the clipboard" />
+          </StackPanel>
+
           <!-- No route plotted -->
           <StackPanel Spacing="4" IsVisible="{Binding HasNoRoute}">
             <TextBlock Classes="dim" TextWrapping="Wrap"
