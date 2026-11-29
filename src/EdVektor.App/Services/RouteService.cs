@@ -19,8 +19,13 @@ public sealed class RouteService : IDisposable
     /// <summary>The fed route, kept between runs (none: the game's route is shown).</summary>
     public const string StateFile = "current-route.json";
 
+    /// <summary>The two "copy the next system" switches, kept between runs.</summary>
+    public const string CopyStateFile = "route-copy.json";
+
     private readonly JournalService _journal;
     private RouteTracker _tracker = new();
+    private CopySettings _copy = new(false, false);
+    private GameMode? _lastMode;
     private int _generation;
     private DispatcherTimer? _retry;
 
@@ -32,6 +37,9 @@ public sealed class RouteService : IDisposable
         journal.LiveEntries += OnLive;
         journal.TargetChanged += TargetMayHaveChanged;
         journal.ModeChanged += TargetMayHaveChanged;
+        journal.ModeChanged += OnModeChanged;
+        _lastMode = journal.Mode;
+        _copy = SavedState.Load<CopySettings>(CopyStateFile) ?? _copy;
         lookup.Changed += () => Dispatcher.UIThread.Post(() => Perf.Raise(LookupsChanged, "Route LookupsChanged"));
         if (SavedState.Load<PlannedRoute>(StateFile) is { Stops.Count: > 0 } saved) _tracker.Feed(saved);
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -125,6 +133,49 @@ public sealed class RouteService : IDisposable
     /// <summary>A looping route from the next stop on (see <see cref="RouteTracker.Ahead"/>).</summary>
     public IReadOnlyList<(RouteStop Stop, int Index)> Ahead => _tracker.Ahead;
 
+    /// <summary>Copy the next system to the clipboard after each jump (the journal's FSDJump).</summary>
+    public bool CopyAfterJump
+    {
+        get => _copy.AfterJump;
+        set { if (_copy.AfterJump != value) SetCopy(_copy with { AfterJump = value }); }
+    }
+
+    /// <summary>Copy the next system to the clipboard when the galaxy map opens (Status.json GuiFocus).</summary>
+    public bool CopyOnGalaxyMap
+    {
+        get => _copy.OnGalaxyMap;
+        set { if (_copy.OnGalaxyMap != value) SetCopy(_copy with { OnGalaxyMap = value }); }
+    }
+
+    private void SetCopy(CopySettings copy)
+    {
+        _copy = copy;
+        SavedState.Save(CopyStateFile, _copy);
+        CopySettingsChanged?.Invoke();
+    }
+
+    /// <summary>A copy switch was changed.</summary>
+    public event Action? CopySettingsChanged;
+
+    /// <summary>The next system should be on the clipboard: the name to copy. On the UI thread; the window does the copying.</summary>
+    public event Action<string>? CopyRequested;
+
+    /// <summary>The next stop to jump to: the first of <see cref="Remaining"/> (on a loop, the one after the stop you are at).</summary>
+    public RouteStop? NextStop => Remaining.Count > 0 ? Remaining[0] : null;
+
+    private void RequestCopy()
+    {
+        if (NextStop is { Name.Length: > 0 } next) CopyRequested?.Invoke(next.Name);
+    }
+
+    private void OnModeChanged()
+    {
+        var mode = _journal.Mode;
+        var opened = mode == GameMode.GalaxyMap && _lastMode != GameMode.GalaxyMap;
+        _lastMode = mode;
+        if (opened && _copy.OnGalaxyMap && IsReady) RequestCopy();
+    }
+
     /// <summary>Switches looping on or off for the route from a planner; kept between runs.</summary>
     public void SetLoop(bool on)
     {
@@ -172,6 +223,8 @@ public sealed class RouteService : IDisposable
         foreach (var e in entries) changed |= Apply(_tracker, e);
         if (_tracker.RouteFilePending) ReadRouteFile(0);
         if (changed) Updated();
+        // After the jump the route has moved on: what is next is what to have ready for the galaxy map.
+        if (_copy.AfterJump && entries.Any(e => e.Event == "FSDJump")) RequestCopy();
     }
 
     /// <summary>The game writes NavRoute.json around the event; if it is not there yet, look again shortly.</summary>
@@ -221,6 +274,10 @@ public sealed class RouteService : IDisposable
         _journal.LiveEntries -= OnLive;
         _journal.TargetChanged -= TargetMayHaveChanged;
         _journal.ModeChanged -= TargetMayHaveChanged;
+        _journal.ModeChanged -= OnModeChanged;
         _retry?.Stop();
     }
 }
+
+/// <summary>Which events put the next system on the clipboard (Navigation › Current route).</summary>
+public sealed record CopySettings(bool AfterJump, bool OnGalaxyMap);
