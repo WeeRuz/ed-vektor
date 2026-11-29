@@ -246,6 +246,8 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         {
             // Where you are is shown above the list ("You are in").
             if (i == current) continue;
+            // A plain A-to-B route: stops you have passed are not needed any more. (A loop keeps them, see above.)
+            if (current >= 0 && i < current) continue;
             var jump = i > 0 ? stops[i - 1].DistanceTo(stops[i]) : null;
             var ahead = i >= aheadFrom;
             var lookedUp = ahead && i < aheadFrom + RouteService.Lookahead;
