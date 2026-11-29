@@ -924,21 +924,67 @@
 
       <!-- Summary -->
       <Border Classes="card" IsVisible="{Binding !IsNotFound}">
-        <StackPanel Spacing="14">
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <ui:Glyph Data="{StaticResource Icon.Navigation}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,4,0,0" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0" VerticalAlignment="Top">
-              <TextBlock Classes="headline" VerticalAlignment="Center" Text="Current route" />
-              <Border Classes="chip source">
-                <TextBlock Text="{Binding SourceText}" />
-              </Border>
-              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasCopied}" VerticalAlignment="Center">
-                <ui:Glyph Data="{StaticResource Icon.Copy}" Width="12" Height="12" Foreground="{StaticResource GoodBrush}" />
-                <TextBlock Classes="caption" Foreground="{StaticResource GoodBrush}" Text="{Binding CopiedText}" />
+        <!-- Two columns: the route on the left, its switches on the right -->
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="Auto,*">
+              <ui:Glyph Data="{StaticResource Icon.Navigation}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,4,0,0" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0" VerticalAlignment="Top">
+                <TextBlock Classes="headline" VerticalAlignment="Center" Text="Current route" />
+                <Border Classes="chip source">
+                  <TextBlock Text="{Binding SourceText}" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasCopied}" VerticalAlignment="Center">
+                  <ui:Glyph Data="{StaticResource Icon.Copy}" Width="12" Height="12" Foreground="{StaticResource GoodBrush}" />
+                  <TextBlock Classes="caption" Foreground="{StaticResource GoodBrush}" Text="{Binding CopiedText}" />
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+
+            <!-- No route plotted -->
+            <StackPanel Spacing="4" IsVisible="{Binding HasNoRoute}">
+              <TextBlock Classes="dim" TextWrapping="Wrap"
+                         Text="No route is plotted. Plot one in the galaxy map and it shows up here as soon as the game writes it." />
+              <TextBlock Classes="caption faint" TextWrapping="Wrap">
+                <Run Text="You are in" />
+                <Run Foreground="{StaticResource TextBrush}" Text="{Binding HereText}" />
+              </TextBlock>
+            </StackPanel>
+
+            <WrapPanel IsVisible="{Binding HasRoute}">
+              <StackPanel Classes="statBlock" MaxWidth="320">
+                <TextBlock Classes="th" Text="You are in" />
+                <TextBlock Classes="stat" Text="{Binding HereText}" />
+              </StackPanel>
+              <StackPanel Classes="statBlock" MaxWidth="320">
+                <TextBlock Classes="th" Text="{Binding DestinationLabel}" />
+                <TextBlock Classes="stat" Foreground="{StaticResource AccentBrush}" Text="{Binding DestinationText}" />
+              </StackPanel>
+              <StackPanel Classes="statBlock">
+                <TextBlock Classes="th" Text="Jumps left" />
+                <TextBlock Classes="stat" Text="{Binding JumpsLeftText}" />
+              </StackPanel>
+              <StackPanel Classes="statBlock">
+                <TextBlock Classes="th" Text="Route distance" />
+                <TextBlock Classes="stat" Text="{Binding DistanceLeftText}" />
+              </StackPanel>
+            </WrapPanel>
+
+            <StackPanel Spacing="2" IsVisible="{Binding HasRoute}">
+              <TextBlock Classes="caption faint" TextWrapping="Wrap">
+                <Run Text="{Binding PlottedText}" />
+                <Run Text="  ·  " />
+                <Run Text="{Binding ScoopableText}" />
+              </TextBlock>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding LookupText}" />
+                <Button Classes="link" IsVisible="{Binding LookupsOff}" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
               </StackPanel>
             </StackPanel>
+          </StackPanel>
+
             <!-- Switches, right-aligned, one per row -->
-            <StackPanel Grid.Column="2" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <StackPanel Grid.Column="1" Margin="24,0,0,0" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Top">
               <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" IsVisible="{Binding IsFedRoute}">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                             ToolTip.Tip="Go round: a stop you reach goes back on the end of the list">
@@ -960,49 +1006,7 @@
                 <ToggleButton Classes="switch" IsChecked="{Binding CopyOnGalaxyMap}" />
               </StackPanel>
             </StackPanel>
-          </Grid>
-
-          <!-- No route plotted -->
-          <StackPanel Spacing="4" IsVisible="{Binding HasNoRoute}">
-            <TextBlock Classes="dim" TextWrapping="Wrap"
-                       Text="No route is plotted. Plot one in the galaxy map and it shows up here as soon as the game writes it." />
-            <TextBlock Classes="caption faint" TextWrapping="Wrap">
-              <Run Text="You are in" />
-              <Run Foreground="{StaticResource TextBrush}" Text="{Binding HereText}" />
-            </TextBlock>
-          </StackPanel>
-
-          <WrapPanel IsVisible="{Binding HasRoute}">
-            <StackPanel Classes="statBlock" MaxWidth="320">
-              <TextBlock Classes="th" Text="You are in" />
-              <TextBlock Classes="stat" Text="{Binding HereText}" />
-            </StackPanel>
-            <StackPanel Classes="statBlock" MaxWidth="320">
-              <TextBlock Classes="th" Text="{Binding DestinationLabel}" />
-              <TextBlock Classes="stat" Foreground="{StaticResource AccentBrush}" Text="{Binding DestinationText}" />
-            </StackPanel>
-            <StackPanel Classes="statBlock">
-              <TextBlock Classes="th" Text="Jumps left" />
-              <TextBlock Classes="stat" Text="{Binding JumpsLeftText}" />
-            </StackPanel>
-            <StackPanel Classes="statBlock">
-              <TextBlock Classes="th" Text="Route distance" />
-              <TextBlock Classes="stat" Text="{Binding DistanceLeftText}" />
-            </StackPanel>
-          </WrapPanel>
-
-          <StackPanel Spacing="2" IsVisible="{Binding HasRoute}">
-            <TextBlock Classes="caption faint" TextWrapping="Wrap">
-              <Run Text="{Binding PlottedText}" />
-              <Run Text="  ·  " />
-              <Run Text="{Binding ScoopableText}" />
-            </TextBlock>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding LookupText}" />
-              <Button Classes="link" IsVisible="{Binding LookupsOff}" Command="{Binding OpenAccountsCommand}" Content="Open Connections" />
-            </StackPanel>
-          </StackPanel>
-        </StackPanel>
+        </Grid>
       </Border>
 
       <!-- Column headers -->
