@@ -133,6 +133,11 @@ public sealed class WindowPlacementKeeper
             _targetSize = new Size(_window.Width, _window.Height);
             _targetMaximized = saved.Maximized;
             Log($"restore to {fit} (scaling {scaling}), size {_targetSize.Width}x{_targetSize.Height}");
+            // This is the place it returns to from maximised. Known from the start, so a window that stays maximised
+            // all session and is moved to another monitor while maximised takes it along (FollowMaximised).
+            _normalPosition = _target.Value;
+            _normalSize = _targetSize;
+            _haveNormal = true;
         }
         else if (saved.Width > 0 && saved.Height > 0)
         {
@@ -229,6 +234,7 @@ public sealed class WindowPlacementKeeper
         if (now is null || was is null || now.Equals(was) || Rect(now.WorkingArea) == Rect(was.WorkingArea)) return;
         var moved = WindowPlacementFit.MoveTo(normal, Rect(was.WorkingArea), Rect(now.WorkingArea));
         _normalPosition = new PixelPoint(moved.X, moved.Y);
+        Log($"maximised on another monitor: place to return to moved to {_normalPosition}");
     }
 
     private static ScreenRect Rect(PixelRect r) => new(r.X, r.Y, r.Width, r.Height);
