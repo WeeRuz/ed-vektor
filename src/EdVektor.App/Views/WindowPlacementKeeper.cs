@@ -22,6 +22,15 @@ public sealed class WindowPlacementKeeper
     private bool _haveNormal;
     private bool _maximized;
 
+    // Where Restore put the window (pixels, and its size in window units), to put it there again once it is shown.
+    private PixelPoint? _target;
+    private Size _targetSize;
+    private bool _targetMaximized;
+
+    // False until the window has been shown and put back in place: nothing is saved before that, so a place Windows
+    // gave the window on its own for a moment is never kept.
+    private bool _settled;
+
     // Saves a moment after the window stops moving, so the place is kept even if the app is killed
     // (Ctrl+C in Git Bash, stopping it from an IDE) and never gets to close normally. The wait also
     // lets Windows finish maximising before the state is read: it moves the window first.
@@ -49,7 +58,19 @@ public sealed class WindowPlacementKeeper
         {
             if (e.Property == Window.ClientSizeProperty || e.Property == Window.WindowStateProperty) keeper.Changed();
         };
-        window.Opened += (_, _) => keeper.Changed();
+        window.Opened += (_, _) =>
+        {
+            // Windows moves a new window to the monitor the app was started from (the taskbar or Start menu you clicked)
+            // the first time it is shown, whatever place it was given before. So put it back once more now, and once
+            // more after this pass in case anything moves it later in the start.
+            keeper.PutBack();
+            Dispatcher.UIThread.Post(() =>
+            {
+                keeper.PutBack();
+                keeper._settled = true;
+                keeper.Changed();
+            }, DispatcherPriority.Background);
+        };
         window.Closing += (_, _) =>
         {
             keeper._saveSoon.Stop();
@@ -78,6 +99,9 @@ public sealed class WindowPlacementKeeper
             _window.Position = new PixelPoint(fit.X, fit.Y);
             _window.Width = Math.Max(_window.MinWidth, fit.Width / scaling);
             _window.Height = Math.Max(_window.MinHeight, fit.Height / scaling);
+            _target = new PixelPoint(fit.X, fit.Y);
+            _targetSize = new Size(_window.Width, _window.Height);
+            _targetMaximized = saved.Maximized;
         }
         else if (saved.Width > 0 && saved.Height > 0)
         {
@@ -89,8 +113,42 @@ public sealed class WindowPlacementKeeper
         if (saved.Maximized) _window.WindowState = WindowState.Maximized;
     }
 
+    /// <summary>Puts the shown window back where Restore placed it, if Windows has moved it to another place.</summary>
+    private void PutBack()
+    {
+        if (_target is not { } target || _settled) return;
+        switch (_window.WindowState)
+        {
+            case WindowState.Normal when _window.Position != target:
+                _window.Position = target;
+                _window.Width = _targetSize.Width;
+                _window.Height = _targetSize.Height;
+                break;
+            case WindowState.Maximized when _targetMaximized && !OnScreenOf(target):
+                // Maximised on the wrong monitor: restore, move, maximise again (on the monitor it is on now).
+                _window.WindowState = WindowState.Normal;
+                _window.Position = target;
+                _window.Width = _targetSize.Width;
+                _window.Height = _targetSize.Height;
+                _window.WindowState = WindowState.Maximized;
+                break;
+        }
+    }
+
+    /// <summary>The window's middle is on the same monitor as <paramref name="point"/>.</summary>
+    private bool OnScreenOf(PixelPoint point)
+    {
+        var scaling = _window.RenderScaling;
+        var middle = new PixelPoint(_window.Position.X + (int)(_window.ClientSize.Width * scaling / 2),
+            _window.Position.Y + (int)(_window.ClientSize.Height * scaling / 2));
+        var here = _window.Screens.ScreenFromPoint(middle);
+        var there = _window.Screens.ScreenFromPoint(point);
+        return here is not null && there is not null && Rect(here.Bounds) == Rect(there.Bounds);
+    }
+
     private void Track()
     {
+        if (!_settled) return;
         switch (_window.WindowState)
         {
             case WindowState.Normal:
@@ -131,6 +189,8 @@ public sealed class WindowPlacementKeeper
     /// <summary>Puts the current placement in the settings; true when it changed.</summary>
     private bool Store()
     {
+        // Closed before it was shown and put back: keep what was saved.
+        if (!_settled) return false;
         Track();
         var saved = _settings.Current.Window ?? new WindowPlacement();
         var before = (saved.X, saved.Y, saved.Width, saved.Height, saved.Maximized, _settings.Current.Window is null);
