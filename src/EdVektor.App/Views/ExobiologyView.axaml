@@ -245,8 +245,16 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="2,0,0,8"
-                   Text="Prediction model: EDEXO by bahuckel (bahuckel.com/projects/edexo-compare), PolyForm Noncommercial 1.0.0. Data: EDEXO, EDAstro (CMDR Orvidius), Spansh, EDSM and EDDN, under CC BY-NC-SA 3.0. Chances are estimates; the DSS makes them sharper." />
+        <StackPanel Margin="2,0,0,8" Spacing="2">
+          <WrapPanel>
+            <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="Prediction model: EDEXO by bahuckel (" />
+            <Button Classes="link" Padding="0" VerticalAlignment="Center" Content="bahuckel.com/projects/edexo-compare"
+                    Tag="https://bahuckel.com/projects/edexo-compare" Click="OnLink" />
+            <TextBlock Classes="caption faint" VerticalAlignment="Center"
+                       Text="), PolyForm Noncommercial 1.0.0. Data: EDEXO, EDAstro (CMDR Orvidius), Spansh, EDSM and EDDN, under CC BY-NC-SA 3.0. Chances are estimates; the DSS makes them sharper." />
+          </WrapPanel>
+          <TextBlock Classes="caption faint" Text="Thank you Bahuckel for permission and the kind words" />
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
    </Panel>
