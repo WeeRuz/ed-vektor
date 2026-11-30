@@ -216,19 +216,6 @@ public sealed class JournalService : ObservableObject, IDisposable
         Perf.Raise(SurfaceChanged, "Journal SurfaceChanged");
     }
 
-    /// <summary>Where you are on a planet's surface (Status.json, while the game runs); null away from surfaces.</summary>
-    public SurfacePosition? Surface { get; private set; }
-
-    /// <summary>You moved, turned, or left or reached a surface.</summary>
-    public event Action? SurfaceChanged;
-
-    private void SetSurface(SurfacePosition? surface)
-    {
-        if (surface == Surface) return;
-        Surface = surface;
-        SurfaceChanged?.Invoke();
-    }
-
     /// <summary>Status.json holds the live credit balance while the game runs.</summary>
     private static void ApplyStatusFile(string folder, CommanderTracker tracker)
     {
