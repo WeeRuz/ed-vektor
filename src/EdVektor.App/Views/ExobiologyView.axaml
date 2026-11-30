@@ -114,6 +114,11 @@
     <Style Selector="TextBlock.gold">
       <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
     </Style>
+    <!-- A link inside a line of text -->
+    <Style Selector="Button.link.inline">
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
     <!-- Sampling: the three samples -->
     <Style Selector="Ellipse.pip">
       <Setter Property="Stroke" Value="{StaticResource FaintBrush}" />
@@ -246,10 +251,12 @@
         </ItemsControl>
 
         <StackPanel Margin="2,0,0,8" Spacing="4">
-          <TextBlock Classes="caption faint" TextWrapping="Wrap"
-                     Text="Prediction model: EDEXO by bahuckel (bahuckel.com/projects/edexo-compare), PolyForm Noncommercial 1.0.0. Data: EDEXO, EDAstro (CMDR Orvidius), Spansh, EDSM and EDDN, under CC BY-NC-SA 3.0. Chances are estimates; the DSS makes them sharper." />
-          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Content="bahuckel.com/projects/edexo-compare ↗"
-                  Tag="https://bahuckel.com/projects/edexo-compare" Click="OnLink" ToolTip.Tip="Open EDEXO in the browser" />
+          <TextBlock Classes="caption faint" TextWrapping="Wrap">
+            <Run Text="Prediction model: EDEXO by bahuckel (" /><InlineUIContainer BaselineAlignment="TextBottom"><Button
+              Classes="link inline" Tag="https://bahuckel.com/projects/edexo-compare" Click="OnLink" ToolTip.Tip="Open EDEXO in the browser"><TextBlock
+                Text="bahuckel.com/projects/edexo-compare" TextDecorations="Underline" /></Button></InlineUIContainer><Run
+              Text="), PolyForm Noncommercial 1.0.0. Data: EDEXO, EDAstro (CMDR Orvidius), Spansh, EDSM and EDDN, under CC BY-NC-SA 3.0. Chances are estimates; the DSS makes them sharper." />
+          </TextBlock>
           <TextBlock Classes="caption faint" Text="Thank you Bahuckel for permission and the kind words" />
         </StackPanel>
       </StackPanel>
