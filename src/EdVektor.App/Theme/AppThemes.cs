@@ -11,6 +11,9 @@ public sealed record AppTheme(string Key, string Name, string Summary, string Fi
 
     /// <summary>Light panels and dark text: the built-in controls (text boxes, menus, scroll bars) use their light look too.</summary>
     public bool Light { get; init; }
+
+    /// <summary>My theme only: when its file was last written, so an edit counts as a change that needs a restart.</summary>
+    public long Stamp { get; init; }
 }
 
 /// <summary>The themes there are. A theme is picked in Settings › Themes and used from the next start.</summary>
@@ -48,5 +51,6 @@ public static class AppThemes
     public static readonly IReadOnlyList<AppTheme> All = [Vektor, EliteDangerous, Federation, Empire, Alliance, DeepSpace, Nebula, Daylight, Starport];
 
     /// <summary>The theme with this key; Vektor for none or one that no longer exists.</summary>
-    public static AppTheme ByKey(string? key) => All.FirstOrDefault(t => t.Key == key) ?? Vektor;
+    public static AppTheme ByKey(string? key) =>
+        (key == CustomTheme.Key ? CustomTheme.Theme() : All.FirstOrDefault(t => t.Key == key)) ?? Vektor;
 }

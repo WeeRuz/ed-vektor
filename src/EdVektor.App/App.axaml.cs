@@ -24,10 +24,22 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(this);
         _settings = new SettingsStore();
         CurrentTheme = AppThemes.ByKey(_settings.Current.Theme);
-        RequestedThemeVariant = CurrentTheme.Light ? ThemeVariant.Light : ThemeVariant.Dark;
         var app = new Uri("avares://EdVektor/");
         // The theme's colours first, then the styles that use them.
-        Resources.MergedDictionaries.Insert(0, new ResourceInclude(app) { Source = CurrentTheme.Source });
+        if (CurrentTheme.Key == CustomTheme.Key)
+        {
+            // My theme lies on top of Vektor (the later dictionary wins), so a key it lacks still has a colour.
+            Resources.MergedDictionaries.Insert(0, new ResourceInclude(app) { Source = AppThemes.Vektor.Source });
+            var (colours, error) = CustomTheme.Load();
+            if (colours is not null) Resources.MergedDictionaries.Insert(1, colours);
+            else
+            {
+                CustomTheme.StartError = error;
+                CurrentTheme = AppThemes.Vektor;
+            }
+        }
+        else Resources.MergedDictionaries.Insert(0, new ResourceInclude(app) { Source = CurrentTheme.Source });
+        RequestedThemeVariant = CurrentTheme.Light ? ThemeVariant.Light : ThemeVariant.Dark;
         Styles.Add(new StyleInclude(app) { Source = new Uri("avares://EdVektor/Theme/Styles.axaml") });
     }
 
