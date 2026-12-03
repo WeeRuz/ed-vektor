@@ -48,8 +48,8 @@
 
     <!-- The toast: dark glass, a thin frame, and a bar on the edge it came in from in its colour. -->
     <Style Selector="Border.toast">
-      <Setter Property="Background" Value="#E00A0E13" />
-      <Setter Property="BorderBrush" Value="#663DD9EB" />
+      <Setter Property="Background" Value="{StaticResource OverlayToastBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OverlayEdgeBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="12,9,12,10" />
     </Style>
@@ -61,10 +61,10 @@
     <Style Selector="Border.bar.good"><Setter Property="Background" Value="{DynamicResource GoodBrush}" /></Style>
     <Style Selector="Border.bar.warn"><Setter Property="Background" Value="{DynamicResource WarnBrush}" /></Style>
     <Style Selector="Border.bar.bad"><Setter Property="Background" Value="{DynamicResource BadBrush}" /></Style>
-    <Style Selector="Border.toast.gold"><Setter Property="BorderBrush" Value="#66E8C55A" /></Style>
-    <Style Selector="Border.toast.good"><Setter Property="BorderBrush" Value="#665BE39A" /></Style>
-    <Style Selector="Border.toast.warn"><Setter Property="BorderBrush" Value="#66F2C14E" /></Style>
-    <Style Selector="Border.toast.bad"><Setter Property="BorderBrush" Value="#66FF5A6A" /></Style>
+    <Style Selector="Border.toast.gold"><Setter Property="BorderBrush" Value="{StaticResource OverlayGoldEdgeBrush}" /></Style>
+    <Style Selector="Border.toast.good"><Setter Property="BorderBrush" Value="{StaticResource OverlayGoodEdgeBrush}" /></Style>
+    <Style Selector="Border.toast.warn"><Setter Property="BorderBrush" Value="{StaticResource OverlayWarnEdgeBrush}" /></Style>
+    <Style Selector="Border.toast.bad"><Setter Property="BorderBrush" Value="{StaticResource OverlayBadEdgeBrush}" /></Style>
 
     <Style Selector="TextBlock.value">
       <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />

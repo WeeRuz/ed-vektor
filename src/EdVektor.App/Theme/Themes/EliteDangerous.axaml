@@ -99,4 +99,19 @@
   <x:Double x:Key="HeadlineSize">16</x:Double>
   <x:Double x:Key="BodySize">14</x:Double>
   <x:Double x:Key="CaptionSize">12</x:Double>
+
+  <!-- HUD overlays (the built-in layouts; a layout of your own in %APPDATA%\EDVektor\overlays keeps its own colours). -->
+  <SolidColorBrush x:Key="OverlayPanelBrush" Color="#D90B0805" />
+  <SolidColorBrush x:Key="OverlayEdgeBrush" Color="#66FF7A00" />
+  <SolidColorBrush x:Key="OverlayToastBrush" Color="#E00B0805" />
+  <SolidColorBrush x:Key="OverlayAccentTintBrush" Color="#26FF7A00" />
+  <SolidColorBrush x:Key="OverlayBoostTintBrush" Color="#24FF7A00" />
+  <SolidColorBrush x:Key="OverlayScoopTintBrush" Color="#247FD97A" />
+  <SolidColorBrush x:Key="OverlayDryTintBrush" Color="#24FF4436" />
+  <SolidColorBrush x:Key="OverlayDryDotTintBrush" Color="#1FFF4436" />
+  <SolidColorBrush x:Key="OverlayGoldEdgeBrush" Color="#66F2D27A" />
+  <SolidColorBrush x:Key="OverlayGoodEdgeBrush" Color="#667FD97A" />
+  <SolidColorBrush x:Key="OverlayWarnEdgeBrush" Color="#66FFE14D" />
+  <SolidColorBrush x:Key="OverlayBadEdgeBrush" Color="#66FF4436" />
+
 </ResourceDictionary>

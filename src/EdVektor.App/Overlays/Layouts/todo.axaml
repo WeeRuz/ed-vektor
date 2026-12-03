@@ -20,8 +20,8 @@
         x:CompileBindings="False"
         Width="330"
         Padding="12,9,12,10"
-        Background="#D90A0E13"
-        BorderBrush="#663DD9EB"
+        Background="{StaticResource OverlayPanelBrush}"
+        BorderBrush="{StaticResource OverlayEdgeBrush}"
         BorderThickness="1">
 
   <Border.Styles>
