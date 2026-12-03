@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Theme "Starport", a light theme (see AppThemes). Same keys as Themes/Vektor.axaml.
+  <!-- Theme "Eye Blaster" (key Starport), a light theme (see AppThemes). Same keys as Themes/Vektor.axaml.
        Every view and style uses these keys, never raw values: change the look here. -->
 
   <!-- Surfaces, back to front -->

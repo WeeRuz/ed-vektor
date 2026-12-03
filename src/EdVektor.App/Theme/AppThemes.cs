@@ -39,10 +39,10 @@ public static class AppThemes
     public static readonly AppTheme Nebula = new("Nebula", "Nebula", "Deep plum and nebula magenta, blue for information.", "Nebula.axaml",
         "#0D0710", "#180E1D", "#F5EAF5", "#A88FAA", "#FF5FD2", "#7AA7FF");
 
-    public static readonly AppTheme Daylight = new("Daylight", "Daylight", "A light theme: cool grey-white panels, deep cyan for what you can act on. For a bright room.", "Daylight.axaml",
+    public static readonly AppTheme Daylight = new("Daylight", "Retina Burner", "A light theme: cool grey-white panels, deep cyan for what you can act on. For a bright room.", "Daylight.axaml",
         "#EEF2F5", "#FFFFFF", "#0F1A24", "#4E6070", "#0A8EA3", "#3563D6") { Light = true };
 
-    public static readonly AppTheme Starport = new("Starport", "Starport", "A light theme: warm paper-white panels and the game's orange, blue for information.", "Starport.axaml",
+    public static readonly AppTheme Starport = new("Starport", "Eye Blaster", "A light theme: warm paper-white panels and the game's orange, blue for information.", "Starport.axaml",
         "#F4EFE8", "#FFFDF9", "#1F160D", "#6B5844", "#D86200", "#1F6FC2") { Light = true };
 
     public static readonly IReadOnlyList<AppTheme> All = [Vektor, EliteDangerous, Federation, Empire, Alliance, DeepSpace, Nebula, Daylight, Starport];
