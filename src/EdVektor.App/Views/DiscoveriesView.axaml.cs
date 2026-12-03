@@ -46,4 +46,11 @@ public partial class DiscoveriesView : UserControl
         if (sender is Control { DataContext: CodexRow row } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
             { await clipboard.SetTextAsync(row.System); Controls.Copy.Flash(sender); }
     }
+
+    /// <summary>Clicking a lit codex chip copies the system it was last logged in.</summary>
+    private async void OnCodexChipPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control { DataContext: CodexChip { LastSystem: { } system } } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            { await clipboard.SetTextAsync(system); Controls.Copy.Flash(sender); }
+    }
 }

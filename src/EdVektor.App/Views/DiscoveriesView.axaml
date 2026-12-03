@@ -124,7 +124,76 @@
       <Setter Property="MinHeight" Value="34" />
       <Setter Property="VerticalContentAlignment" Value="Top" />
     </Style>
+    <!-- Codex collection: one chip per entry, lit green once in your codex (as Exobiology's Collection card) -->
+    <Style Selector="Border.entry">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="Margin" Value="0,0,5,5" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+    </Style>
+    <Style Selector="Border.entry TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    </Style>
+    <Style Selector="Border.entry.done">
+      <Setter Property="Background" Value="#1A5BE39A" />
+      <Setter Property="BorderBrush" Value="#665BE39A" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.entry.done TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="TextBlock.genus">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.genus.complete">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
   </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:CodexCollectionCard">
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Exobiology}" Foreground="{StaticResource GoodBrush}" IsVisible="{Binding IsBiology}" />
+            <ui:Glyph Data="{StaticResource Icon.Exploration}" Foreground="{StaticResource AccentBrush}" IsVisible="{Binding !IsBiology}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="{Binding Title}" />
+            <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding CountText}" />
+          </StackPanel>
+          <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Caption}" />
+          <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:CodexCollectionGroup">
+                <DockPanel Margin="0,4,0,0">
+                  <StackPanel DockPanel.Dock="Left" Width="150" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top" Margin="0,2,0,0" IsVisible="{Binding HasName}">
+                    <TextBlock Classes="genus" Classes.complete="{Binding IsComplete}" Text="{Binding Name}" />
+                    <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding CountText}" />
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding Chips}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:CodexChip">
+                        <Border Classes="entry" Classes.done="{Binding IsDone}" ToolTip.Tip="{Binding Tip}"
+                                PointerPressed="OnCodexChipPressed">
+                          <TextBlock Text="{Binding Text}" />
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
 
   <Panel>
    <!-- ==================================== Unsold data ==================================== -->
@@ -582,6 +651,14 @@
           </WrapPanel>
           <WrapPanel>
             <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,12,6">
+              <StackPanel Orientation="Horizontal">
+                <Button Classes="flat segment" Classes.active="{Binding IsCollectionView}" Command="{Binding ShowCollectionCommand}" Content="Collection"
+                        ToolTip.Tip="Entries as chips by kind, lit once in your codex" />
+                <Button Classes="flat segment" Classes.active="{Binding IsListView}" Command="{Binding ShowListCommand}" Content="List"
+                        ToolTip.Tip="Every entry you have logged, one per line" />
+              </StackPanel>
+            </Border>
+            <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,12,6">
               <ItemsControl ItemsSource="{Binding Kinds}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -610,11 +687,21 @@
         </StackPanel>
       </Border>
 
-      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" VerticalAlignment="Top" IsVisible="{Binding HasNone}">
+      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" VerticalAlignment="Top" IsVisible="{Binding ShowNone}">
         <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoneText}" />
       </Border>
 
-      <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,*" IsVisible="{Binding HasEntries}">
+      <ScrollViewer Grid.Row="1" Margin="0,12,0,0" IsVisible="{Binding ShowCollection}">
+        <ui:CardColumns>
+          <ContentControl ui:CardColumns.Column="0" Content="{Binding BiologyCard}" IsVisible="{Binding BiologyCard.IsShown, FallbackValue=False}" />
+          <ContentControl ui:CardColumns.Column="{Binding SideColumn}" Content="{Binding StarsCard}" IsVisible="{Binding StarsCard.IsShown, FallbackValue=False}" />
+          <ContentControl ui:CardColumns.Column="{Binding SideColumn}" Content="{Binding PlanetsCard}" IsVisible="{Binding PlanetsCard.IsShown, FallbackValue=False}" />
+          <ContentControl ui:CardColumns.Column="{Binding SideColumn}" Content="{Binding GeologyCard}" IsVisible="{Binding GeologyCard.IsShown, FallbackValue=False}" />
+          <ContentControl ui:CardColumns.Column="{Binding SideColumn}" Content="{Binding OtherCard}" IsVisible="{Binding OtherCard.IsShown, FallbackValue=False}" />
+        </ui:CardColumns>
+      </ScrollViewer>
+
+      <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,*" IsVisible="{Binding ShowList}">
         <Grid Margin="12,6,12,4" ColumnDefinitions="140,2.2*,1.3*,2*,90,1.4*">
           <ui:SortHeader Sort="{Binding Sort}" Key="When" Text="Logged" />
           <ui:SortHeader Grid.Column="1" Sort="{Binding Sort}" Key="Entry" Text="Entry" />
