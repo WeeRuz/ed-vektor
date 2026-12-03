@@ -1,3 +1,15 @@
+// =====================================================================================================================
+//  EXOBIOLOGY PREDICTION: PORTED FROM EDEXO BY BAHUCKEL (by way of Elite Nexus's port)
+//  EDEXO: https://github.com/bahuckel/EDEXO
+//
+//  Required Notice: Copyright (c) 2026 bahuckel (https://bahuckel.com/projects/edexo-compare)
+//
+//  Code: PolyForm Noncommercial License 1.0.0 with EDEXO's additional permissions (licenses/EDEXO-LICENSE.txt).
+//  Data (edexo-db.json): CC BY-NC-SA 3.0, partly derived from EDAstro (CMDR Orvidius) (licenses/EDEXO-DATA-LICENSE.txt);
+//  region map MIT (c) 2020 Ben Peddell. Non-commercial use only. See THIRD-PARTY-NOTICES.md.
+//  Used in ED Vektor with permission granted by bahuckel on 2026-11-30.
+// =====================================================================================================================
+
 using EdVektor.Journal.Exo;
 
 namespace EdVektor.Journal;
