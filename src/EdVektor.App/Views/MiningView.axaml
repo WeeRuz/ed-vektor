@@ -41,7 +41,7 @@
       <Setter Property="Foreground" Value="{StaticResource AccentSoftBrush}" />
     </Style>
     <Style Selector="Border.chip.low">
-      <Setter Property="Background" Value="#14FFFFFF" />
+      <Setter Property="Background" Value="{StaticResource ShadeBrush}" />
     </Style>
     <Style Selector="Border.chip.low TextBlock">
       <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
@@ -59,7 +59,7 @@
       <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
     </Style>
     <Style Selector="Border.chip.older">
-      <Setter Property="Background" Value="#14FFFFFF" />
+      <Setter Property="Background" Value="{StaticResource ShadeBrush}" />
     </Style>
     <Style Selector="Border.chip.older TextBlock">
       <Setter Property="Foreground" Value="{StaticResource DimBrush}" />

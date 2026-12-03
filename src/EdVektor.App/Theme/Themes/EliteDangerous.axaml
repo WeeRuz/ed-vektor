@@ -64,6 +64,9 @@
   <!-- A faint wash of the accent, e.g. the market row you can act on -->
   <SolidColorBrush x:Key="AccentTintBrush" Color="#1CFF7A00" />
   <SolidColorBrush x:Key="ZebraBrush" Color="#06FFFFFF" />
+  <!-- A light wash over a card: a track, a chip that is off. -->
+  <SolidColorBrush x:Key="ShadeBrush" Color="#14FFFFFF" />
+  <SolidColorBrush x:Key="ShadeSoftBrush" Color="#0DFFFFFF" />
   <SolidColorBrush x:Key="ScrimBrush" Color="#B3080502" />
 
   <SolidColorBrush x:Key="SelectedBrush" Color="{StaticResource SelectedColor}" />

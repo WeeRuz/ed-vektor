@@ -117,7 +117,7 @@
       <Setter Property="Opacity" Value="0.45" />
     </Style>
     <Style Selector="Border.chip.colour">
-      <Setter Property="Background" Value="#14FFFFFF" />
+      <Setter Property="Background" Value="{StaticResource ShadeBrush}" />
     </Style>
     <Style Selector="Border.chip.colour TextBlock">
       <Setter Property="Foreground" Value="{StaticResource DimBrush}" />

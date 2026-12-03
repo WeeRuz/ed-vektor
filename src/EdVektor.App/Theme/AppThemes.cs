@@ -8,6 +8,9 @@ public sealed record AppTheme(string Key, string Name, string Summary, string Fi
     string Window, string Card, string Text, string Dim, string Accent, string Info)
 {
     public Uri Source => new($"avares://EdVektor/Theme/Themes/{File}");
+
+    /// <summary>Light panels and dark text: the built-in controls (text boxes, menus, scroll bars) use their light look too.</summary>
+    public bool Light { get; init; }
 }
 
 /// <summary>The themes there are. A theme is picked in Settings › Themes and used from the next start.</summary>
@@ -36,7 +39,13 @@ public static class AppThemes
     public static readonly AppTheme Nebula = new("Nebula", "Nebula", "Deep plum and nebula magenta, blue for information.", "Nebula.axaml",
         "#0D0710", "#180E1D", "#F5EAF5", "#A88FAA", "#FF5FD2", "#7AA7FF");
 
-    public static readonly IReadOnlyList<AppTheme> All = [Vektor, EliteDangerous, Federation, Empire, Alliance, DeepSpace, Nebula];
+    public static readonly AppTheme Daylight = new("Daylight", "Daylight", "A light theme: cool grey-white panels, deep cyan for what you can act on. For a bright room.", "Daylight.axaml",
+        "#EEF2F5", "#FFFFFF", "#0F1A24", "#4E6070", "#0A8EA3", "#3563D6") { Light = true };
+
+    public static readonly AppTheme Starport = new("Starport", "Starport", "A light theme: warm paper-white panels and the game's orange, blue for information.", "Starport.axaml",
+        "#F4EFE8", "#FFFDF9", "#1F160D", "#6B5844", "#D86200", "#1F6FC2") { Light = true };
+
+    public static readonly IReadOnlyList<AppTheme> All = [Vektor, EliteDangerous, Federation, Empire, Alliance, DeepSpace, Nebula, Daylight, Starport];
 
     /// <summary>The theme with this key; Vektor for none or one that no longer exists.</summary>
     public static AppTheme ByKey(string? key) => All.FirstOrDefault(t => t.Key == key) ?? Vektor;

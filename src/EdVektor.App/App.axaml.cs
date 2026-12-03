@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using EdVektor.App.Services;
 using EdVektor.App.Themes;
@@ -23,6 +24,7 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(this);
         _settings = new SettingsStore();
         CurrentTheme = AppThemes.ByKey(_settings.Current.Theme);
+        RequestedThemeVariant = CurrentTheme.Light ? ThemeVariant.Light : ThemeVariant.Dark;
         var app = new Uri("avares://EdVektor/");
         // The theme's colours first, then the styles that use them.
         Resources.MergedDictionaries.Insert(0, new ResourceInclude(app) { Source = CurrentTheme.Source });
