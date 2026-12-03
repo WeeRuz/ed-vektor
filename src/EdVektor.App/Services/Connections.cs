@@ -3,6 +3,7 @@ using EdVektor.Services;
 using EdVektor.Services.Boxels;
 using EdVektor.Services.Eddn;
 using EdVektor.Services.Gec;
+using EdVektor.Services.Inara;
 using EdVektor.Services.Market;
 using EdVektor.Services.Edsm;
 using EdVektor.Services.Spansh;
@@ -41,6 +42,7 @@ public sealed class Connections : IAsyncDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd(Software.UserAgent);
         var state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EDVektor");
         Hub.Register(new EdsmClient(_http, api.Edsm, stateFile: Path.Combine(state, "edsm-sync.json")));
+        Hub.Register(new InaraClient(_http, api.Inara, stateFile: Path.Combine(state, "inara-sync.json")));
         var eddn = new EddnClient(_http, api.Eddn, stateFile: Path.Combine(state, "eddn-queue.json"));
         // Every commander's markets from the live feed go into the price book, which is kept on disk.
         eddn.FeedMessage += (schema, message) => Feed.Count(schema, Prices.OnFeed(schema, message));

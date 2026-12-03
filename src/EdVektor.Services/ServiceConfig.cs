@@ -108,7 +108,7 @@ public sealed record ServiceConfig(
         },
         ServiceId.Inara => InaraSyncWanted switch
         {
-            true when InaraSync is not null => new(ServiceReadiness.Ready, "Syncing your commander profile"),
+            true when InaraSync is not null => new(ServiceReadiness.Ready, "Sends your profile when you quit the game"),
             true => new(ServiceReadiness.NeedsSetup, "Needs your Inara API key"),
             _ => new(ServiceReadiness.Off, "Turned off"),
         },
