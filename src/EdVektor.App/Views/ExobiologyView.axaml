@@ -60,34 +60,6 @@
       <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
     </Style>
 
-    <!-- The collection: one chip per species, lit green once analysed -->
-    <Style Selector="Border.species">
-      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
-      <Setter Property="Padding" Value="7,2" />
-      <Setter Property="Margin" Value="0,0,5,5" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
-    </Style>
-    <Style Selector="Border.species TextBlock">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
-    </Style>
-    <Style Selector="Border.species.done">
-      <Setter Property="Background" Value="#1A5BE39A" />
-      <Setter Property="BorderBrush" Value="#665BE39A" />
-    </Style>
-    <Style Selector="Border.species.done TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
-    </Style>
-    <Style Selector="TextBlock.genus">
-      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
-      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="TextBlock.genus.complete">
-      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
-    </Style>
-
     <Style Selector="TextBlock.cell">
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -631,43 +603,8 @@
             </StackPanel>
           </Border>
 
-          <!-- Collection -->
-          <Border Classes="card" ui:CardColumns.Column="1">
-            <StackPanel Spacing="10">
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <ui:Glyph Data="{StaticResource Icon.Exobiology}" Foreground="{StaticResource GoodBrush}" />
-                <TextBlock Classes="headline" VerticalAlignment="Center" Text="Collection" />
-              </StackPanel>
-              <TextBlock Classes="caption dim" TextWrapping="Wrap"
-                         Text="Every species there is, by genus. The ones you have analysed are lit; ×2 means two colours. Hover a species for its value and colours." />
-              <ItemsControl ItemsSource="{Binding Collection}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="vm:GenusCollection">
-                    <Grid ColumnDefinitions="150,*" Margin="0,4,0,0">
-                      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Top" Margin="0,2,0,0">
-                        <TextBlock Classes="genus" Classes.complete="{Binding IsComplete}" Text="{Binding Genus}" />
-                        <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="{Binding CountText}" />
-                      </StackPanel>
-                      <ItemsControl Grid.Column="1" ItemsSource="{Binding Species}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate DataType="vm:SpeciesChip">
-                            <Border Classes="species" Classes.done="{Binding IsDone}" ToolTip.Tip="{Binding Tip}">
-                              <TextBlock Text="{Binding Text}" />
-                            </Border>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
           <!-- Latest analysed -->
-          <Border Classes="card" ui:CardColumns.Column="0">
+          <Border Classes="card" ui:CardColumns.Column="1">
             <StackPanel Spacing="10">
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <ui:Glyph Data="{StaticResource Icon.Logbook}" Foreground="{StaticResource AccentBrush}" />
