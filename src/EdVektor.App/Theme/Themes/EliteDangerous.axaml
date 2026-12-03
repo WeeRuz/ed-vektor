@@ -1,39 +1,40 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- The app's look, "Vektor". Cold cockpit HUD. Blue-black glass, ice cyan for what you can act on, sharp corners, a thin square-ended line, wide technical type (Tomorrow, Share Tech Mono).
+  <!-- Theme "Elite Dangerous": the game's own cockpit colours. Warm black panels, the HUD's orange for what you can act on,
+       blue for information, the same sharp corners and type as Vektor. Same keys as Themes/Vektor.axaml.
        Every view and style uses these keys, never raw values: change the look here. -->
 
   <!-- Surfaces, back to front -->
-  <Color x:Key="WindowColor">#0A0E13</Color>
-  <Color x:Key="SidebarColor">#0E141B</Color>
-  <Color x:Key="CardColor">#111922</Color>
-  <Color x:Key="CardHiColor">#1A2531</Color>
-  <Color x:Key="FieldColor">#0C1218</Color>
-  <Color x:Key="SeparatorColor">#1D2935</Color>
+  <Color x:Key="WindowColor">#0B0805</Color>
+  <Color x:Key="SidebarColor">#110C07</Color>
+  <Color x:Key="CardColor">#17110A</Color>
+  <Color x:Key="CardHiColor">#241A0F</Color>
+  <Color x:Key="FieldColor">#0E0A06</Color>
+  <Color x:Key="SeparatorColor">#33261A</Color>
 
   <!-- Text: primary, secondary, tertiary -->
-  <Color x:Key="TextColor">#E6EEF5</Color>
-  <Color x:Key="DimColor">#8497A8</Color>
-  <Color x:Key="FaintColor">#55687A</Color>
+  <Color x:Key="TextColor">#F5EADB</Color>
+  <Color x:Key="DimColor">#B38E68</Color>
+  <Color x:Key="FaintColor">#715942</Color>
 
   <!-- Accent: the one colour for what you can act on and what is selected -->
-  <Color x:Key="AccentColor">#3DD9EB</Color>
-  <Color x:Key="AccentSoftColor">#8BEAF4</Color>
-  <Color x:Key="AccentBgColor">#0F3A44</Color>
-  <Color x:Key="OnAccentColor">#03151A</Color>
+  <Color x:Key="AccentColor">#FF7A00</Color>
+  <Color x:Key="AccentSoftColor">#FFAD5C</Color>
+  <Color x:Key="AccentBgColor">#40220A</Color>
+  <Color x:Key="OnAccentColor">#160A00</Color>
 
   <!-- Meaning -->
-  <Color x:Key="GoodColor">#5BE39A</Color>
-  <Color x:Key="WarnColor">#F2C94C</Color>
-  <Color x:Key="BadColor">#FF5A6A</Color>
-  <Color x:Key="InfoColor">#7AA7FF</Color>
-  <Color x:Key="GoldColor">#E8C25A</Color>
+  <Color x:Key="GoodColor">#7FD97A</Color>
+  <Color x:Key="WarnColor">#FFE14D</Color>
+  <Color x:Key="BadColor">#FF4436</Color>
+  <Color x:Key="InfoColor">#5CB8FF</Color>
+  <Color x:Key="GoldColor">#F2D27A</Color>
   <!-- Bodies nobody has mapped yet. -->
   <Color x:Key="UnmappedColor">#C792FF</Color>
   <!-- Signals other than biological (geological, human, Thargoid, Guardian). -->
-  <Color x:Key="SignalColor">#FFB27A</Color>
-  <!-- The game's HUD orange, used only to point at things that belong to the game (other commanders). -->
-  <Color x:Key="EliteOrangeColor">#FF7A1A</Color>
+  <Color x:Key="SignalColor">#6FD3FF</Color>
+  <!-- Other commanders. In Vektor this is the game's orange; here the accent already is, so a lighter amber stands apart. -->
+  <Color x:Key="EliteOrangeColor">#FFC46B</Color>
 
   <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
   <SolidColorBrush x:Key="SidebarBrush" Color="{StaticResource SidebarColor}" />
@@ -58,10 +59,12 @@
   <SolidColorBrush x:Key="EliteOrangeBrush" Color="{StaticResource EliteOrangeColor}" />
 
   <!-- Overlays for hover, selection, alternate rows and dialogs -->
-  <SolidColorBrush x:Key="HoverBrush" Color="#123DD9EB" />
-  <Color x:Key="SelectedColor">#1F3DD9EB</Color>
+  <SolidColorBrush x:Key="HoverBrush" Color="#14FF7A00" />
+  <Color x:Key="SelectedColor">#26FF7A00</Color>
+  <!-- A faint wash of the accent, e.g. the market row you can act on -->
+  <SolidColorBrush x:Key="AccentTintBrush" Color="#1CFF7A00" />
   <SolidColorBrush x:Key="ZebraBrush" Color="#06FFFFFF" />
-  <SolidColorBrush x:Key="ScrimBrush" Color="#B3050709" />
+  <SolidColorBrush x:Key="ScrimBrush" Color="#B3080502" />
 
   <SolidColorBrush x:Key="SelectedBrush" Color="{StaticResource SelectedColor}" />
 

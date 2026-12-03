@@ -4,8 +4,32 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
-  <!-- The voice is in System › Alerts. -->
-  <ScrollViewer>
+  <UserControl.Styles>
+    <!-- A theme's card: the whole card is the button. -->
+    <Style Selector="Button.themeCard">
+      <Setter Property="Background" Value="{StaticResource CardBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource SeparatorBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="16" />
+      <Setter Property="CornerRadius" Value="{StaticResource PanelRadius}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.themeCard:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource CardHiBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource DimBrush}" />
+    </Style>
+    <Style Selector="Button.themeCard.chosen /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.card.restart">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Tabs: General and Themes. The voice is in System › Alerts. -->
+  <Panel>
+  <ScrollViewer IsVisible="{Binding IsGeneralTab}">
     <!-- Two columns of cards; one column when the window is narrow. -->
     <ui:CardColumns MaxWidth="1760" HorizontalAlignment="Stretch" Margin="0,0,16,0">
 
@@ -292,4 +316,76 @@
 
     </ui:CardColumns>
   </ScrollViewer>
+
+  <!-- Themes: every theme with its colours; the chosen one is used from the next start. -->
+  <ScrollViewer IsVisible="{Binding IsThemesTab}">
+    <StackPanel Spacing="16" MaxWidth="1760" Margin="0,0,16,0" DataContext="{Binding Themes}" x:DataType="vm:ThemesViewModel">
+
+      <Border Classes="card" Classes.restart="{Binding NeedsRestart}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <ui:Glyph Data="{StaticResource Icon.Settings}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Margin="10,0,16,0" Spacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="headline" Text="Theme" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding RestartText}" />
+            <TextBlock Classes="caption" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                       Text="{Binding RestartError}" IsVisible="{Binding RestartError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+          <!-- Lights up once another theme is chosen. -->
+          <Button Grid.Column="2" Classes="primary" VerticalAlignment="Center" IsVisible="{Binding NeedsRestart}"
+                  Command="{Binding RestartCommand}" Content="Restart now" />
+          <Button Grid.Column="2" Classes="flat outline" VerticalAlignment="Center" IsVisible="{Binding !NeedsRestart}"
+                  IsEnabled="False" Content="Restart" />
+        </Grid>
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding Themes}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <ui:CardColumns />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ThemeOption">
+            <Button Classes="themeCard" Classes.chosen="{Binding IsChosen}" Command="{Binding ChooseCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <StackPanel Spacing="12">
+                <!-- A small picture of the theme: a window with a card, text and the accent. -->
+                <Border Background="{Binding WindowBrush}" Height="120" Padding="14" CornerRadius="{StaticResource ControlRadius}">
+                  <Grid ColumnDefinitions="70,*" ColumnSpacing="12">
+                    <StackPanel Spacing="8">
+                      <Border Height="6" Width="50" HorizontalAlignment="Left" Background="{Binding AccentBrush}" />
+                      <Border Height="6" Width="40" HorizontalAlignment="Left" Background="{Binding DimBrush}" />
+                      <Border Height="6" Width="46" HorizontalAlignment="Left" Background="{Binding DimBrush}" />
+                      <Border Height="6" Width="36" HorizontalAlignment="Left" Background="{Binding DimBrush}" />
+                    </StackPanel>
+                    <Border Grid.Column="1" Background="{Binding CardBrush}" Padding="12" CornerRadius="{StaticResource ControlRadius}">
+                      <StackPanel Spacing="7">
+                        <TextBlock Text="{Binding Name}" Foreground="{Binding TextBrush}" FontWeight="SemiBold" />
+                        <Border Height="5" Width="120" HorizontalAlignment="Left" Background="{Binding DimBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Border Height="18" Width="60" Background="{Binding AccentBrush}" />
+                          <Border Height="18" Width="44" BorderThickness="1" BorderBrush="{Binding InfoBrush}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </Border>
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="headline" Text="{Binding Name}" />
+                    <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Summary}" />
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="chip" VerticalAlignment="Top" Margin="12,0,0,0"
+                          IsVisible="{Binding StateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding StateText}" />
+                  </Border>
+                </Grid>
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+  </Panel>
 </UserControl>

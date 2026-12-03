@@ -30,6 +30,9 @@ public sealed class AppSettings
     /// <summary>Where the main window was, its size and whether it was maximised. Null: first start.</summary>
     public EdVektor.Services.Ui.WindowPlacement? Window { get; set; }
 
+    /// <summary>The look (Settings › Themes), by key; used from the next start. Null: Vektor.</summary>
+    public string? Theme { get; set; }
+
     /// <summary>The open page of each section that has pages (section id -> page key).</summary>
     public Dictionary<string, string> SectionPages { get; set; } = [];
 
