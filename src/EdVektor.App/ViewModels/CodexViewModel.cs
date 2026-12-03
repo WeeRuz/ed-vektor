@@ -10,7 +10,8 @@ public enum CodexKind { All, Biology, Geology, Stars, Planets, Other }
 
 /// <summary>
 /// Commander › Discoveries › Codex: everything you have logged in the codex, newest first, with what was new to your codex for the
-/// region. Kind, "new only" and the search are saved between runs.
+/// region. Shown as a collection (like Exobiology's Collection card) or as a list; the view, kind, "new only" and the search are
+/// saved between runs.
 /// </summary>
 public sealed class CodexViewModel : ObservableObject
 {
@@ -20,6 +21,7 @@ public sealed class CodexViewModel : ObservableObject
     private CodexKind _kind;
     private bool _newOnly;
     private string _search;
+    private bool _listView;
 
     public CodexViewModel(ExobiologyService service)
     {
@@ -28,6 +30,7 @@ public sealed class CodexViewModel : ObservableObject
         _kind = saved?.Kind ?? CodexKind.All;
         _newOnly = saved?.NewOnly ?? false;
         _search = saved?.Search ?? "";
+        _listView = saved?.List ?? false;
         Kinds =
         [
             new(CodexKind.All, "All", this),
@@ -39,6 +42,8 @@ public sealed class CodexViewModel : ObservableObject
         ];
         ToggleNewCommand = new RelayCommand(() => NewOnly = !NewOnly);
         ClearSearchCommand = new RelayCommand(() => Search = "");
+        ShowCollectionCommand = new RelayCommand(() => IsListView = false);
+        ShowListCommand = new RelayCommand(() => IsListView = true);
         Sort = new ColumnSort<CodexRow>("codex", Rebuild,
             new("When", r => r.Record.Timestamp, DescendingFirst: true),
             new("Entry", r => r.Name),
@@ -50,7 +55,7 @@ public sealed class CodexViewModel : ObservableObject
         Rebuild();
     }
 
-    private sealed record Saved(CodexKind Kind, bool NewOnly, string? Search);
+    private sealed record Saved(CodexKind Kind, bool NewOnly, string? Search, bool? List = null);
 
     public ObservableCollection<CodexRow> Entries { get; } = [];
 
@@ -59,6 +64,32 @@ public sealed class CodexViewModel : ObservableObject
     public IReadOnlyList<CodexKindChoice> Kinds { get; }
     public RelayCommand ToggleNewCommand { get; }
     public RelayCommand ClearSearchCommand { get; }
+    public RelayCommand ShowCollectionCommand { get; }
+    public RelayCommand ShowListCommand { get; }
+
+    /// <summary>The list instead of the collection cards.</summary>
+    public bool IsListView
+    {
+        get => _listView;
+        set
+        {
+            if (!Set(ref _listView, value)) return;
+            Save();
+            OnPropertyChanged(string.Empty);
+        }
+    }
+
+    public bool IsCollectionView => !_listView;
+
+    // The collection view's cards, one per kind.
+    public CodexCollectionCard? BiologyCard { get; private set; }
+    public CodexCollectionCard? StarsCard { get; private set; }
+    public CodexCollectionCard? PlanetsCard { get; private set; }
+    public CodexCollectionCard? GeologyCard { get; private set; }
+    public CodexCollectionCard? OtherCard { get; private set; }
+
+    /// <summary>The other kinds go beside Biology; on their own they share both columns.</summary>
+    public int SideColumn => BiologyCard?.IsShown == true ? 1 : -1;
 
     public CodexKind Kind
     {
@@ -96,6 +127,9 @@ public sealed class CodexViewModel : ObservableObject
     public bool IsLoading => !_service.IsReady;
     public bool HasEntries => Entries.Count > 0;
     public bool HasNone => _service.IsReady && Entries.Count == 0;
+    public bool ShowList => _listView && HasEntries;
+    public bool ShowCollection => !_listView && new[] { BiologyCard, StarsCard, PlanetsCard, GeologyCard, OtherCard }.Any(c => c?.IsShown == true);
+    public bool ShowNone => _service.IsReady && !ShowList && !ShowCollection;
     public bool HasSearch => _search.Length > 0;
     public string NewOnlyLabel { get; private set; } = "";
     public string SummaryText { get; private set; } = "";
@@ -108,7 +142,7 @@ public sealed class CodexViewModel : ObservableObject
         ? "Nothing in the codex yet. Scan a star, a planet or a plant and the codex entry shows up here."
         : "No entries match.";
 
-    private void Save() => SavedState.Save(StateFile, new Saved(_kind, _newOnly, _search.Length > 0 ? _search : null));
+    private void Save() => SavedState.Save(StateFile, new Saved(_kind, _newOnly, _search.Length > 0 ? _search : null, _listView));
 
     private void Rebuild()
     {
@@ -128,8 +162,16 @@ public sealed class CodexViewModel : ObservableObject
 
         var q = _search.Trim();
         Entries.Clear();
-        var rows = shown.Where(c => (_kind == CodexKind.All || KindOf(c) == _kind) && Matches(c, q)).Reverse().Select(c => new CodexRow(c));
-        foreach (var r in Sort.Apply(rows)) Entries.Add(r);
+        var matching = shown.Where(c => (_kind == CodexKind.All || KindOf(c) == _kind) && Matches(c, q)).ToList();
+        foreach (var r in Sort.Apply(matching.AsEnumerable().Reverse().Select(c => new CodexRow(c)))) Entries.Add(r);
+
+        List<CodexRecord> Of(CodexKind kind) => [.. matching.Where(c => KindOf(c) == kind)];
+        bool Shows(CodexKind kind) => _kind == CodexKind.All || _kind == kind;
+        BiologyCard = CodexCollection.Biology(Of(CodexKind.Biology), q, Shows(CodexKind.Biology));
+        StarsCard = CodexCollection.Logged("Stars", Of(CodexKind.Stars), Shows(CodexKind.Stars));
+        PlanetsCard = CodexCollection.Logged("Planets", Of(CodexKind.Planets), Shows(CodexKind.Planets));
+        GeologyCard = CodexCollection.Logged("Geology and anomalies", Of(CodexKind.Geology), Shows(CodexKind.Geology));
+        OtherCard = CodexCollection.Logged("Other", Of(CodexKind.Other), Shows(CodexKind.Other));
         foreach (var k in Kinds) k.Refresh();
         OnPropertyChanged(string.Empty);
     }
