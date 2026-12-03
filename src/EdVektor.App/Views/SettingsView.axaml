@@ -341,7 +341,8 @@
       <ItemsControl ItemsSource="{Binding Themes}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <ui:CardColumns />
+            <!-- A grid, so the cards in a row line up and share a height whatever their text. -->
+            <UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="16" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
