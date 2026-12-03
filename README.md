@@ -137,10 +137,15 @@ decided what it should do and how it should look, audits every change before it 
 
 ## Licences and credits
 
+ED Vektor's own code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). In short (a summary, not
+part of the terms): anyone may use the app, change it, and publish their own versions based on it, as long as it is
+for non-commercial purposes and the `Required Notice:` line in [LICENSE](LICENSE) is passed on with every copy. Selling
+it, or any part of it, is not allowed. This is a source-available licence, not an OSI "open source" licence.
+
 The exobiology species prediction is a port of [EDEXO](https://bahuckel.com/projects/edexo-compare) by bahuckel,
 licensed under PolyForm Noncommercial 1.0.0, and its data is CC BY-NC-SA 3.0. This is one reason ED Vektor is free
 and non-commercial. ED Vektor also uses community data from EDCD (FDevIDs), EDEngineer, EDDiscovery, EDAstro and
-others. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the [licenses/](licenses/) folder; both ship in the
-release zip.
+others. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the [licenses/](licenses/) folder. LICENSE,
+THIRD-PARTY-NOTICES.md and licenses/ all ship in the release zip.
 
 Elite Dangerous and its content are © Frontier Developments plc.
