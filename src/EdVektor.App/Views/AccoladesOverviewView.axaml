@@ -108,7 +108,7 @@
     </StackPanel>
 
     <!-- ==================================== Overview ==================================== -->
-    <ScrollViewer>
+    <ScrollViewer IsVisible="{Binding IsOverviewTab}">
       <StackPanel Spacing="16" Margin="0,0,16,0" IsVisible="{Binding !IsLoading}">
         <Border Classes="card">
           <Grid ColumnDefinitions="Auto,*">
@@ -246,6 +246,43 @@
         </ui:CardColumns>
       </StackPanel>
     </ScrollViewer>
+
+    <!-- ==================================== Earned history ==================================== -->
+    <Grid RowDefinitions="Auto,Auto,*" Margin="0,0,16,0" IsVisible="{Binding IsHistoryTab}">
+      <Border Classes="card" IsVisible="{Binding HasNoHistory}">
+        <TextBlock Classes="dim" TextWrapping="Wrap"
+                   Text="Nothing earned yet. Beat a record, make a rare find, reach a milestone or finish a Vektor Mission and it shows up here." />
+      </Border>
+      <TextBlock Grid.Row="0" Classes="caption faint" Margin="12,0,0,4" IsVisible="{Binding HasHistory}"
+                 Text="{Binding HistoryText}" />
+      <Grid Grid.Row="1" Margin="12,6,12,4" ColumnDefinitions="175,130,2*,2*,1.2*,1.2*,70" IsVisible="{Binding HasHistory}">
+        <ui:SortHeader Sort="{Binding Sort}" Key="When" Text="When" />
+        <ui:SortHeader Grid.Column="1" Sort="{Binding Sort}" Key="Kind" Text="Kind" />
+        <ui:SortHeader Grid.Column="2" Sort="{Binding Sort}" Key="Accolade" Text="Accolade" />
+        <ui:SortHeader Grid.Column="3" Sort="{Binding Sort}" Key="Where" Text="Where" ToolTip.Tip="Click a name to copy it" />
+        <ui:SortHeader Grid.Column="4" Sort="{Binding Sort}" Key="Value" Text="Value" Numeric="True" />
+        <ui:SortHeader Grid.Column="5" Sort="{Binding Sort}" Key="Was" Text="Was" Numeric="True" ToolTip.Tip="The record it beat" />
+        <ui:SortHeader Grid.Column="6" Sort="{Binding Sort}" Key="Points" Text="Points" Numeric="True" />
+      </Grid>
+      <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding History}" IsVisible="{Binding HasHistory}">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="vm:AccoladeRow">
+            <Grid ColumnDefinitions="175,130,2*,2*,1.2*,1.2*,70">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Classes="newBadge" IsVisible="{Binding IsNew}"><TextBlock Text="NEW" /></Border>
+                <TextBlock Classes="cell mono" Text="{Binding TimeText}" />
+              </StackPanel>
+              <TextBlock Grid.Column="1" Classes="cell kind" Margin="0,0,10,0" Text="{Binding Caption}" />
+              <TextBlock Grid.Column="2" Classes="cell" FontWeight="SemiBold" Margin="0,0,10,0" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" />
+              <TextBlock Grid.Column="3" Classes="cell dim" HorizontalAlignment="Left" Margin="0,0,10,0" ui:Copy.OnClick="True" Text="{Binding Detail}" />
+              <TextBlock Grid.Column="4" Classes="cell mono gold" HorizontalAlignment="Right" Text="{Binding Value}" />
+              <TextBlock Grid.Column="5" Classes="cell caption faint" HorizontalAlignment="Right" Text="{Binding Was}" />
+              <TextBlock Grid.Column="6" Classes="cell mono gold" HorizontalAlignment="Right" Text="{Binding PointsText}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
 
   </Panel>
 </UserControl>
