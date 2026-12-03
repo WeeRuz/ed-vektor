@@ -102,6 +102,12 @@
   <x:Double x:Key="BodySize">14</x:Double>
   <x:Double x:Key="CaptionSize">12</x:Double>
 
+  <!-- Space: the orrery and the galaxy map stay dark in a light theme, with their own text and lines. -->
+  <SolidColorBrush x:Key="SpaceBrush" Color="#0C1219" />
+  <SolidColorBrush x:Key="SpaceTextBrush" Color="#E6EEF5" />
+  <SolidColorBrush x:Key="SpaceDimBrush" Color="#8497A8" />
+  <SolidColorBrush x:Key="SpaceLineBrush" Color="#2A3846" />
+
   <!-- HUD overlays (the built-in layouts; a layout of your own in %APPDATA%\EDVektor\overlays keeps its own colours). -->
   <SolidColorBrush x:Key="OverlayPanelBrush" Color="#E6FFFFFF" />
   <SolidColorBrush x:Key="OverlayEdgeBrush" Color="#800A8EA3" />

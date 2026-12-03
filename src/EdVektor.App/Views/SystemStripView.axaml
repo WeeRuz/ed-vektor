@@ -140,6 +140,11 @@
     <Style Selector="Border.chip.high TextBlock">
       <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
     </Style>
+    <!-- Body names in the orrery: on space, which stays dark in a light theme -->
+    <Style Selector="ItemsControl#OrreryBox TextBlock.bodyName"><Setter Property="Foreground" Value="{StaticResource SpaceTextBrush}" /></Style>
+    <Style Selector="ItemsControl#OrreryBox TextBlock.bodyName.moon"><Setter Property="Foreground" Value="{StaticResource SpaceDimBrush}" /></Style>
+    <Style Selector="ItemsControl#OrreryBox TextBlock.bodyName.selected"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Style>
+    <Style Selector="ItemsControl#OrreryBox TextBlock.bodyName.high"><Setter Property="Foreground" Value="{StaticResource GoldBrush}" /></Style>
   </UserControl.Styles>
 
   <UserControl.Resources>
@@ -272,10 +277,10 @@
       </ScrollViewer>
 
       <!-- Orrery: seen from above; zoom with the wheel, drag to move, double-click to fit -->
-      <ItemsControl x:Name="OrreryBox" Height="560" MinHeight="320" ItemsSource="{Binding Orrery.Bodies}" IsVisible="{Binding View.IsOrrery}">
+      <ItemsControl x:Name="OrreryBox" Height="560" MinHeight="320" Background="{StaticResource SpaceBrush}" ItemsSource="{Binding Orrery.Bodies}" IsVisible="{Binding View.IsOrrery}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <ui:OrreryPanel Orrery="{Binding Orrery}" Stroke="{StaticResource SeparatorBrush}" />
+            <ui:OrreryPanel Orrery="{Binding Orrery}" Stroke="{StaticResource SpaceLineBrush}" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>

@@ -455,7 +455,7 @@ public sealed class GalaxyMapControl : Control
 
     private void DrawMarks(DrawingContext ctx, Rect view, GalaxyScene scene, List<Rect> placed)
     {
-        var landmark = Res("TextBrush", Brushes.White);
+        var landmark = Res("SpaceTextBrush", Brushes.White);
         var gold = Res("GoldBrush", Brushes.Gold);
         var accent = Res("AccentSoftBrush", Brushes.Cyan);
         var poi = Res("InfoBrush", Brushes.CornflowerBlue);
@@ -518,7 +518,7 @@ public sealed class GalaxyMapControl : Control
     {
         if (scene.Selected is not { } sel) return;
         var p = ToScreen(sel.X, sel.Z);
-        var pen = new Pen(Res("TextBrush", Brushes.White), 1.5);
+        var pen = new Pen(Res("SpaceTextBrush", Brushes.White), 1.5);
         // Corner brackets, like a target lock.
         const double r = 10, l = 4;
         foreach (var (sx, sy) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
@@ -529,7 +529,7 @@ public sealed class GalaxyMapControl : Control
         }
         // A pin, landmark or you already carry the name.
         var named = scene.You?.Name == sel.Name || scene.Marks.Any(m => m.Target.Name == sel.Name);
-        if (!named) Label(ctx, placed, p, 14, sel.Name, Res("TextBrush", Brushes.White), bold: true, force: true);
+        if (!named) Label(ctx, placed, p, 14, sel.Name, Res("SpaceTextBrush", Brushes.White), bold: true, force: true);
     }
 
     private void DrawHover(DrawingContext ctx, Rect view, GalaxyScene scene)
@@ -538,18 +538,18 @@ public sealed class GalaxyMapControl : Control
         // Where the pointer is, in the corner.
         var (wx, wz) = ToWorld(at);
         var coords = $"X {wx.ToString("#,0", Inv)}  Z {wz.ToString("#,0", Inv)}  ·  {Math.Sqrt(wx * wx + wz * wz).ToString("#,0", Inv)} ly from Sol";
-        var ft = Text(coords, 11, Res("DimBrush", Brushes.Gray), mono: true);
+        var ft = Text(coords, 11, Res("SpaceDimBrush", Brushes.Gray), mono: true);
         ctx.DrawText(ft, new Point(view.Width - ft.Width - 12, view.Height - ft.Height - 10));
 
         if (_hover is not { } h || ReferenceEquals(h, scene.Selected)) return;
         var p = ToScreen(h.X, h.Z);
-        ctx.DrawEllipse(null, new Pen(Res("TextBrush", Brushes.White), 1), p, 6, 6);
-        var name = Text(h.Name, 12, Res("TextBrush", Brushes.White), bold: true);
+        ctx.DrawEllipse(null, new Pen(Res("SpaceTextBrush", Brushes.White), 1), p, 6, 6);
+        var name = Text(h.Name, 12, Res("SpaceTextBrush", Brushes.White), bold: true);
         var box = new Rect(p.X + 12, p.Y - name.Height - 10, name.Width + 12, name.Height + 6);
         if (box.Right > view.Width) box = box.WithX(p.X - box.Width - 12);
         if (box.Top < 0) box = box.WithY(p.Y + 10);
         ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(225, 14, 20, 27)), box);
-        ctx.DrawRectangle(new Pen(Res("SeparatorBrush", Brushes.Gray), 1), box);
+        ctx.DrawRectangle(new Pen(Res("SpaceLineBrush", Brushes.Gray), 1), box);
         ctx.DrawText(name, new Point(box.X + 6, box.Y + 3));
     }
 
@@ -566,13 +566,13 @@ public sealed class GalaxyMapControl : Control
         var len = ly * S;
         var y = view.Height - 16;
         const double x = 14;
-        var pen = new Pen(Res("DimBrush", Brushes.Gray), 1.5);
+        var pen = new Pen(Res("SpaceDimBrush", Brushes.Gray), 1.5);
         ctx.DrawLine(pen, new Point(x, y), new Point(x + len, y));
         ctx.DrawLine(pen, new Point(x, y - 4), new Point(x, y + 1));
         ctx.DrawLine(pen, new Point(x + len, y - 4), new Point(x + len, y + 1));
-        var label = Text(ly.ToString("#,0", Inv) + " ly", 11, Res("DimBrush", Brushes.Gray), mono: true);
+        var label = Text(ly.ToString("#,0", Inv) + " ly", 11, Res("SpaceDimBrush", Brushes.Gray), mono: true);
         ctx.DrawText(label, new Point(x + len + 8, y - label.Height / 2 - 1));
-        var up = Text("▲ Galactic centre", 11, Res("DimBrush", Brushes.Gray), mono: true);
+        var up = Text("▲ Galactic centre", 11, Res("SpaceDimBrush", Brushes.Gray), mono: true);
         ctx.DrawText(up, new Point(x + len + label.Width + 24, y - up.Height / 2 - 1));
     }
 
