@@ -28,7 +28,7 @@
       <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
     </Style>
     <Style Selector="Border.chip.buy">
-      <Setter Property="Background" Value="#1A3DD9EB" />
+      <Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
     </Style>
     <Style Selector="Border.chip.buy TextBlock">
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />

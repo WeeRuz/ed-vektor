@@ -4,9 +4,15 @@ using EdVektor.Journal;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>Settings: the journal folder, the menu, the status bar and how systems are drawn. The voice is in System › Alerts.</summary>
-public sealed class SettingsViewModel : ObservableObject
+/// <summary>
+/// Settings. Tabs: General (the journal folder, the menu, the status bar, how systems are drawn, updates, bug reports)
+/// and Themes (the app's look). The voice is in System › Alerts.
+/// </summary>
+public sealed class SettingsViewModel : ObservableObject, IPageTabs
 {
+    public const string GeneralTab = "general";
+    public const string ThemesTab = "themes";
+    private PageTabViewModel _tab;
 
     private readonly SettingsStore _store;
     private readonly JournalService _journal;
@@ -17,6 +23,16 @@ public sealed class SettingsViewModel : ObservableObject
     public SettingsViewModel(SettingsStore store, JournalService journal, MainViewModel shell)
     {
         _shell = shell;
+        Tabs =
+        [
+            new(GeneralTab, "General", "The journal folder, the menu, the status bar, how systems are drawn, updates and bug reports.", Select),
+            new(ThemesTab, "Themes", "The app's colours. A new theme is used from the next start.", Select),
+        ];
+        var saved = store.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Settings));
+        _tab = Tabs.FirstOrDefault(t => t.Key == saved) ?? Tabs[0];
+        _tab.IsSelected = true;
+        Themes = new ThemesViewModel(store, () =>
+            (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown());
         UseTabsCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Tabs);
         UseRailCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Rail);
         UseDockCommand = new RelayCommand(() => shell.MenuLayout = MenuLayout.Dock);
@@ -77,6 +93,30 @@ public sealed class SettingsViewModel : ObservableObject
         {
             if (e.PropertyName is nameof(JournalService.Folder)) OnPropertyChanged(nameof(IsChanged));
         };
+    }
+
+    // ---- Tabs ----
+
+    public IReadOnlyList<PageTabViewModel> Tabs { get; }
+    public bool IsGeneralTab => _tab.Key == GeneralTab;
+    public bool IsThemesTab => _tab.Key == ThemesTab;
+
+    /// <summary>Settings › Themes.</summary>
+    public ThemesViewModel Themes { get; }
+
+    /// <summary>Opens the General tab (updates and bug reports live there).</summary>
+    public void ShowGeneral() => Select(Tabs[0]);
+
+    private void Select(PageTabViewModel tab)
+    {
+        if (tab == _tab) return;
+        _tab.IsSelected = false;
+        _tab = tab;
+        tab.IsSelected = true;
+        OnPropertyChanged(nameof(IsGeneralTab));
+        OnPropertyChanged(nameof(IsThemesTab));
+        _store.Current.SectionPages[nameof(SectionId.Settings)] = tab.Key;
+        _store.Save();
     }
 
     // ---- Report a bug ----

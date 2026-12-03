@@ -1,0 +1,125 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Theme "Eye Blaster" (key Starport), a light theme (see AppThemes). Same keys as Themes/Vektor.axaml.
+       Every view and style uses these keys, never raw values: change the look here. -->
+
+  <!-- Surfaces, back to front -->
+  <Color x:Key="WindowColor">#F4EFE8</Color>
+  <Color x:Key="SidebarColor">#ECE4DA</Color>
+  <Color x:Key="CardColor">#FFFDF9</Color>
+  <Color x:Key="CardHiColor">#F1E7DA</Color>
+  <Color x:Key="FieldColor">#FAF6F0</Color>
+  <Color x:Key="SeparatorColor">#DDD0C0</Color>
+
+  <!-- Text: primary, secondary, tertiary -->
+  <Color x:Key="TextColor">#1F160D</Color>
+  <Color x:Key="DimColor">#6B5844</Color>
+  <Color x:Key="FaintColor">#A08F7C</Color>
+
+  <!-- Accent: the one colour for what you can act on and what is selected -->
+  <Color x:Key="AccentColor">#D86200</Color>
+  <Color x:Key="AccentSoftColor">#EE8424</Color>
+  <Color x:Key="AccentBgColor">#FBE3CC</Color>
+  <Color x:Key="OnAccentColor">#FFFFFF</Color>
+
+  <!-- Meaning -->
+  <Color x:Key="GoodColor">#2E8B3E</Color>
+  <Color x:Key="WarnColor">#A87800</Color>
+  <Color x:Key="BadColor">#C8301F</Color>
+  <Color x:Key="InfoColor">#1F6FC2</Color>
+  <Color x:Key="GoldColor">#9A7300</Color>
+  <!-- Bodies nobody has mapped yet. -->
+  <Color x:Key="UnmappedColor">#8A4FD8</Color>
+  <!-- Signals other than biological (geological, human, Thargoid, Guardian). -->
+  <Color x:Key="SignalColor">#1C8FB8</Color>
+  <!-- Other commanders: the game's orange, darker to read on white. -->
+  <Color x:Key="EliteOrangeColor">#B84E00</Color>
+
+  <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
+  <SolidColorBrush x:Key="SidebarBrush" Color="{StaticResource SidebarColor}" />
+  <SolidColorBrush x:Key="CardBrush" Color="{StaticResource CardColor}" />
+  <SolidColorBrush x:Key="CardHiBrush" Color="{StaticResource CardHiColor}" />
+  <SolidColorBrush x:Key="FieldBrush" Color="{StaticResource FieldColor}" />
+  <SolidColorBrush x:Key="SeparatorBrush" Color="{StaticResource SeparatorColor}" />
+  <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+  <SolidColorBrush x:Key="DimBrush" Color="{StaticResource DimColor}" />
+  <SolidColorBrush x:Key="FaintBrush" Color="{StaticResource FaintColor}" />
+  <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+  <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
+  <SolidColorBrush x:Key="AccentBgBrush" Color="{StaticResource AccentBgColor}" />
+  <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
+  <SolidColorBrush x:Key="GoodBrush" Color="{StaticResource GoodColor}" />
+  <SolidColorBrush x:Key="WarnBrush" Color="{StaticResource WarnColor}" />
+  <SolidColorBrush x:Key="BadBrush" Color="{StaticResource BadColor}" />
+  <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
+  <SolidColorBrush x:Key="GoldBrush" Color="{StaticResource GoldColor}" />
+  <SolidColorBrush x:Key="UnmappedBrush" Color="{StaticResource UnmappedColor}" />
+  <SolidColorBrush x:Key="SignalBrush" Color="{StaticResource SignalColor}" />
+  <SolidColorBrush x:Key="EliteOrangeBrush" Color="{StaticResource EliteOrangeColor}" />
+
+  <!-- Overlays for hover, selection, alternate rows and dialogs -->
+  <SolidColorBrush x:Key="HoverBrush" Color="#1AD86200" />
+  <Color x:Key="SelectedColor">#2ED86200</Color>
+  <!-- A faint wash of the accent, e.g. the market row you can act on -->
+  <SolidColorBrush x:Key="AccentTintBrush" Color="#1CD86200" />
+  <SolidColorBrush x:Key="ZebraBrush" Color="#08000000" />
+  <!-- A light wash over a card: a track, a chip that is off. -->
+  <SolidColorBrush x:Key="ShadeBrush" Color="#12000000" />
+  <SolidColorBrush x:Key="ShadeSoftBrush" Color="#0C000000" />
+  <SolidColorBrush x:Key="ScrimBrush" Color="#991F160D" />
+
+  <SolidColorBrush x:Key="SelectedBrush" Color="{StaticResource SelectedColor}" />
+
+  <!-- The selected menu item -->
+  <SolidColorBrush x:Key="NavSelectedBrush" Color="{StaticResource SelectedColor}" />
+  <SolidColorBrush x:Key="NavSelectedTextBrush" Color="{StaticResource TextColor}" />
+  <SolidColorBrush x:Key="NavSelectedIconBrush" Color="{StaticResource AccentColor}" />
+
+  <!-- Shape -->
+  <CornerRadius x:Key="PanelRadius">2</CornerRadius>
+  <CornerRadius x:Key="BigRadius">2</CornerRadius>
+  <CornerRadius x:Key="ControlRadius">2</CornerRadius>
+  <CornerRadius x:Key="PillRadius">2</CornerRadius>
+  <CornerRadius x:Key="SmallRadius">1</CornerRadius>
+  <!-- Accent bar on the left edge of the selected menu item (0 = none) -->
+  <Thickness x:Key="NavIndicator">2,0,0,0</Thickness>
+
+  <!-- Icons: line width in pixels at 18 px, line ends and corners -->
+  <x:Double x:Key="IconStroke">1.4</x:Double>
+  <PenLineCap x:Key="IconCap">Square</PenLineCap>
+  <PenLineJoin x:Key="IconJoin">Miter</PenLineJoin>
+
+  <!-- Type -->
+  <FontFamily x:Key="DisplayFont">avares://EdVektor/Assets/Fonts#Tomorrow</FontFamily>
+  <FontFamily x:Key="UiFont">avares://EdVektor/Assets/Fonts#Tomorrow</FontFamily>
+  <FontFamily x:Key="MonoFont">avares://EdVektor/Assets/Fonts#Share Tech Mono</FontFamily>
+  <FontFamily x:Key="LabelFont">avares://EdVektor/Assets/Fonts#Tomorrow</FontFamily>
+  <FontWeight x:Key="TitleWeight">SemiBold</FontWeight>
+  <x:Double x:Key="GroupLetterSpacing">2</x:Double>
+  <x:Double x:Key="LargeTitleSize">28</x:Double>
+  <x:Double x:Key="TitleSize">22</x:Double>
+  <x:Double x:Key="HeadlineSize">16</x:Double>
+  <x:Double x:Key="BodySize">14</x:Double>
+  <x:Double x:Key="CaptionSize">12</x:Double>
+
+  <!-- Space: the orrery and the galaxy map stay dark in a light theme, with their own text and lines. -->
+  <SolidColorBrush x:Key="SpaceBrush" Color="#120D08" />
+  <SolidColorBrush x:Key="SpaceTextBrush" Color="#F5EADB" />
+  <SolidColorBrush x:Key="SpaceDimBrush" Color="#B38E68" />
+  <SolidColorBrush x:Key="SpaceLineBrush" Color="#3A2C1E" />
+
+  <!-- HUD overlays (the built-in layouts; a layout of your own in %APPDATA%\EDVektor\overlays keeps its own colours). -->
+  <SolidColorBrush x:Key="OverlayPanelBrush" Color="#E6FFFDF9" />
+  <SolidColorBrush x:Key="OverlayEdgeBrush" Color="#80D86200" />
+  <SolidColorBrush x:Key="OverlayToastBrush" Color="#F0FFFDF9" />
+  <SolidColorBrush x:Key="OverlayAccentTintBrush" Color="#26D86200" />
+  <SolidColorBrush x:Key="OverlayBoostTintBrush" Color="#24D86200" />
+  <SolidColorBrush x:Key="OverlayScoopTintBrush" Color="#242E8B3E" />
+  <SolidColorBrush x:Key="OverlayDryTintBrush" Color="#24C8301F" />
+  <SolidColorBrush x:Key="OverlayDryDotTintBrush" Color="#1FC8301F" />
+  <SolidColorBrush x:Key="OverlayGoldEdgeBrush" Color="#809A7300" />
+  <SolidColorBrush x:Key="OverlayGoodEdgeBrush" Color="#802E8B3E" />
+  <SolidColorBrush x:Key="OverlayWarnEdgeBrush" Color="#80A87800" />
+  <SolidColorBrush x:Key="OverlayBadEdgeBrush" Color="#80C8301F" />
+
+</ResourceDictionary>

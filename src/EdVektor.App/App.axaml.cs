@@ -1,8 +1,11 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using EdVektor.App.Services;
+using EdVektor.App.Themes;
 using EdVektor.App.ViewModels;
 using EdVektor.App.Views;
 
@@ -10,7 +13,32 @@ namespace EdVektor.App;
 
 public partial class App : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    // Made first: the theme is read from the settings before any style or window is made.
+    private SettingsStore? _settings;
+
+    /// <summary>The theme this run uses (Settings › Themes; a change takes effect at the next start).</summary>
+    public static AppTheme CurrentTheme { get; private set; } = AppThemes.Vektor;
+
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        _settings = new SettingsStore();
+        CurrentTheme = AppThemes.ByKey(_settings.Current.Theme);
+        var app = new Uri("avares://EdVektor/");
+        // The theme's colours first, then the styles that use them.
+        if (CustomTheme.IsCustom(CurrentTheme.Key))
+        {
+            // A theme of your own lies on top of Vektor (the later dictionary wins), so a key it lacks still has a colour.
+            Resources.MergedDictionaries.Insert(0, new ResourceInclude(app) { Source = AppThemes.Vektor.Source });
+            // A file with a mistake: Vektor this time (Settings › Themes shows the mistake on the theme's card).
+            var (colours, _) = CustomTheme.Load(CurrentTheme.Key);
+            if (colours is not null) Resources.MergedDictionaries.Insert(1, colours);
+            else CurrentTheme = AppThemes.Vektor;
+        }
+        else Resources.MergedDictionaries.Insert(0, new ResourceInclude(app) { Source = CurrentTheme.Source });
+        RequestedThemeVariant = CurrentTheme.Light ? ThemeVariant.Light : ThemeVariant.Dark;
+        Styles.Add(new StyleInclude(app) { Source = new Uri("avares://EdVektor/Theme/Styles.axaml") });
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -22,7 +50,7 @@ public partial class App : Application
 
             // The main window opens at once with its loading cover up; everything else is made behind the cover, step by
             // step, each step drawn on it first. Settings come first: the window opens where it was last time.
-            var settings = new SettingsStore();
+            var settings = _settings ?? new SettingsStore();
             var window = new MainWindow();
             WindowPlacementKeeper.Attach(window, settings);
             Perf.TopLevelForFrames = window;

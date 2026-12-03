@@ -71,12 +71,12 @@ public sealed class MainViewModel : ObservableObject
         // New versions on GitHub (Settings › Updates). Checks start once the window is up (App); installing is your choice.
         Updates = new UpdateService(settings, () =>
             (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown());
-        OpenUpdatesCommand = new RelayCommand(() => Navigate(SectionId.Settings));
+        OpenUpdatesCommand = new RelayCommand(OpenSettingsGeneral);
         OpenBugReportCommand = new RelayCommand(() =>
         {
             // Remember the page the bug was seen on; the report form lives in Settings.
             if (Current.Section.Id != SectionId.Settings) BugReportFrom = PageName();
-            Navigate(SectionId.Settings);
+            OpenSettingsGeneral();
         });
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
@@ -464,6 +464,13 @@ public sealed class MainViewModel : ObservableObject
 
     public void Navigate(SectionId id) => Navigate(Item(id));
 
+    /// <summary>Settings › General: the journal folder, updates and bug reports are there.</summary>
+    private void OpenSettingsGeneral()
+    {
+        Navigate(SectionId.Settings);
+        (PageFor(Item(SectionId.Settings)) as SettingsViewModel)?.ShowGeneral();
+    }
+
     public void Navigate(NavItemViewModel item)
     {
         CloseSwitcher();
@@ -632,7 +639,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
                 SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts), Routes, ShowCurrentRoute),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),
-                SectionId.Logbook => new LogbookViewModel(Journal, CompanionFiles, () => Navigate(SectionId.Settings)),
+                SectionId.Logbook => new LogbookViewModel(Journal, CompanionFiles, OpenSettingsGeneral),
                 SectionId.Accounts => new AccountsViewModel(Connections),
                 SectionId.MarketData => new MarketDataViewModel(Connections, () => Navigate(SectionId.Accounts)),
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),

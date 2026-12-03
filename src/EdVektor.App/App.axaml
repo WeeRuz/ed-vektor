@@ -5,14 +5,14 @@
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <!-- The look: colours, shapes, type and icon line (change it here) -->
-        <ResourceInclude Source="avares://EdVektor/Theme/Theme.axaml" />
+        <!-- The look (colours, shapes, type and icon line) is the chosen theme in Theme/Themes, added in App.Initialize
+             before the styles below, which use it. -->
         <ResourceInclude Source="avares://EdVektor/Assets/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
-    <StyleInclude Source="avares://EdVektor/Theme/Styles.axaml" />
+    <!-- Theme/Styles.axaml is added in App.Initialize, after the theme it uses. -->
   </Application.Styles>
 </Application>

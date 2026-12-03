@@ -34,7 +34,7 @@
     <Style Selector="Border.badge.bad TextBlock"><Setter Property="Foreground" Value="{StaticResource BadBrush}" /></Style>
     <Style Selector="Border.badge.warn"><Setter Property="Background" Value="#1AF2C14E" /></Style>
     <Style Selector="Border.badge.warn TextBlock"><Setter Property="Foreground" Value="{StaticResource WarnBrush}" /></Style>
-    <Style Selector="Border.badge.off"><Setter Property="Background" Value="#0DFFFFFF" /></Style>
+    <Style Selector="Border.badge.off"><Setter Property="Background" Value="{StaticResource ShadeSoftBrush}" /></Style>
     <Style Selector="Border.badge.off TextBlock"><Setter Property="Foreground" Value="{StaticResource FaintBrush}" /></Style>
     <Style Selector="TextBlock.good"><Setter Property="Foreground" Value="{StaticResource GoodBrush}" /></Style>
     <Style Selector="TextBlock.bad"><Setter Property="Foreground" Value="{StaticResource BadBrush}" /></Style>
