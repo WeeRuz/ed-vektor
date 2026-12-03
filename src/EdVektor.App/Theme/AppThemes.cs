@@ -52,5 +52,5 @@ public static class AppThemes
 
     /// <summary>The theme with this key; Vektor for none or one that no longer exists.</summary>
     public static AppTheme ByKey(string? key) =>
-        (key == CustomTheme.Key ? CustomTheme.Theme() : All.FirstOrDefault(t => t.Key == key)) ?? Vektor;
+        (CustomTheme.IsCustom(key) ? CustomTheme.Theme(key!) : All.FirstOrDefault(t => t.Key == key)) ?? Vektor;
 }

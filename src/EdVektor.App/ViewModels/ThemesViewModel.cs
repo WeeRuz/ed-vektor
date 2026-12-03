@@ -23,7 +23,7 @@ public sealed class ThemesViewModel : ObservableObject
         Themes = new ObservableCollection<ThemeOption>(AppThemes.All.Select(t => new ThemeOption(t, this)));
         RestartCommand = new RelayCommand(Restart);
         MakeOwnCommand = new RelayCommand(MakeOwn);
-        EditOwnCommand = new RelayCommand(() => Open(CustomTheme.FilePath, folder: false));
+        EditOwnCommand = new RelayCommand(() => { if (CanEditChosen) Open(CustomTheme.PathOf(Chosen.Key), folder: false); });
         OpenFolderCommand = new RelayCommand(() => Open(CustomTheme.Folder, folder: true));
         CheckOwn();
         WatchOwn();
@@ -31,19 +31,19 @@ public sealed class ThemesViewModel : ObservableObject
 
     public ObservableCollection<ThemeOption> Themes { get; }
 
-    // ---- My theme: a file of your own, like an overlay layout of your own ----
+    // ---- Themes of your own: .axaml files in the themes folder, like overlay layouts of your own ----
 
-    /// <summary>my-theme.axaml exists (its card is in the list).</summary>
-    public bool HasOwn => CustomTheme.Exists;
-    public bool NoOwn => !HasOwn;
+    public string OwnFolder => CustomTheme.Folder;
 
-    public string OwnPath => CustomTheme.FilePath;
+    /// <summary>The chosen theme is one of your own: the Edit button opens its file.</summary>
+    public bool CanEditChosen => CustomTheme.IsCustom(Chosen.Key);
+    public string EditText => $"Edit {Chosen.Name}";
 
-    public string OwnText => HasOwn
-        ? "Your theme is in the file below. Open it in any text editor: the notes in it say what each colour paints. Save, choose My theme and restart."
-        : $"Make a theme of your own. ED Vektor writes a copy of {Running.Name} to a file, with notes on what each colour paints. Change the colours in any text editor, then choose My theme and restart.";
+    public string OwnText =>
+        $"Make a theme of your own: New theme writes a copy of {Running.Name} to a file in the themes folder below, with notes on what each colour paints. " +
+        "Change the colours in any text editor, then choose it here and restart. Every .axaml file in that folder is a theme.";
 
-    /// <summary>What is wrong with my-theme.axaml (shown in red), or null.</summary>
+    /// <summary>Making a theme file failed (shown in red), or null.</summary>
     public string? OwnError { get => _ownError; private set => Set(ref _ownError, value); }
     private string? _ownError;
     public bool HasOwnError => OwnError is not null;
@@ -56,30 +56,28 @@ public sealed class ThemesViewModel : ObservableObject
     {
         try
         {
-            Open(CustomTheme.Create(Running), folder: false);
+            var key = CustomTheme.Create(Running);
+            Open(CustomTheme.PathOf(key), folder: false);
+            OwnError = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             OwnError = "Could not write the theme file: " + ex.Message;
-            return;
         }
         CheckOwn();
     }
 
-    /// <summary>Puts my theme's card in the list (or takes it out), and checks the file for mistakes.</summary>
+    /// <summary>Puts a card in the list for each theme of your own as its file says now, with any mistake in it.</summary>
     private void CheckOwn()
     {
-        var own = CustomTheme.Theme();
-        var old = Themes.FirstOrDefault(o => o.Theme.Key == CustomTheme.Key);
-        if (old is not null) Themes.Remove(old);
-        if (own is not null) Themes.Add(new ThemeOption(own, this));
-
-        string? error = null;
-        if (own is not null && CustomTheme.Load().Error is { } e) error = "Your theme file has a mistake, so ED Vektor would start with Vektor: " + e;
-        OwnError = error;
-
+        foreach (var old in Themes.Where(o => CustomTheme.IsCustom(o.Theme.Key)).ToList()) Themes.Remove(old);
+        foreach (var own in CustomTheme.All())
+        {
+            var error = CustomTheme.Load(own.Key).Error;
+            Themes.Add(new ThemeOption(own, this) { Error = error is null ? null : "This file has a mistake, so ED Vektor would start with Vektor: " + error });
+        }
         foreach (var option in Themes) option.Refresh();
-        foreach (var n in new[] { nameof(HasOwn), nameof(NoOwn), nameof(OwnText), nameof(HasOwnError), nameof(Chosen), nameof(NeedsRestart), nameof(RestartText) })
+        foreach (var n in new[] { nameof(OwnText), nameof(CanEditChosen), nameof(EditText), nameof(Chosen), nameof(NeedsRestart), nameof(RestartText) })
             OnPropertyChanged(n);
     }
 
@@ -147,9 +145,8 @@ public sealed class ThemesViewModel : ObservableObject
         _store.Current.Theme = theme.Key == AppThemes.Vektor.Key ? null : theme.Key;
         _store.Save();
         foreach (var option in Themes) option.Refresh();
-        OnPropertyChanged(nameof(Chosen));
-        OnPropertyChanged(nameof(NeedsRestart));
-        OnPropertyChanged(nameof(RestartText));
+        foreach (var n in new[] { nameof(Chosen), nameof(NeedsRestart), nameof(RestartText), nameof(CanEditChosen), nameof(EditText) })
+            OnPropertyChanged(n);
     }
 
     /// <summary>
@@ -211,6 +208,10 @@ public sealed class ThemeOption(AppTheme theme, ThemesViewModel owner) : Observa
     };
 
     public RelayCommand ChooseCommand { get; } = new(() => owner.Choose(theme));
+
+    /// <summary>A theme of your own whose file has a mistake (shown in red on its card), or null.</summary>
+    public string? Error { get; init; }
+    public bool HasError => Error is not null;
 
     internal void Refresh()
     {

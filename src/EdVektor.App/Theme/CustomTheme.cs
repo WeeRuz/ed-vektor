@@ -7,60 +7,83 @@ using EdVektor.App.Services;
 namespace EdVektor.App.Themes;
 
 /// <summary>
-/// "My theme": a theme of your own in themes\my-theme.axaml next to settings.json, like a layout of your own for an
-/// overlay. Settings › Themes writes it as a copy of the theme in use, with notes on what every colour paints; you
-/// change it in any text editor and restart. Under it lies Vektor, so a key it leaves out (or one added in a later
-/// version) still has a colour.
+/// Themes of your own: every .axaml file in the themes folder next to settings.json is one, like a layout of your own
+/// for an overlay. Settings › Themes writes a new one as a copy of the theme in use, with notes on what every colour
+/// paints; you change it in any text editor and restart. Under it lies Vektor, so a key it leaves out (or one added in
+/// a later version) still has a colour.
 /// </summary>
 public static partial class CustomTheme
 {
-    public const string Key = "Custom";
-    private const string FileName = "my-theme.axaml";
+    /// <summary>A theme of your own is saved as this followed by its file name, e.g. "Custom:my-theme.axaml".</summary>
+    public const string Prefix = "Custom:";
 
     public static string Folder { get; set; } = Path.Combine(SavedState.Folder, "themes");
-    public static string FilePath => Path.Combine(Folder, FileName);
-    public static bool Exists => File.Exists(FilePath);
 
-    /// <summary>Why my theme could not be used at this start (the app fell back to Vektor), or null.</summary>
-    public static string? StartError { get; set; }
+    public static bool IsCustom(string? key) => key is not null && (key == "Custom" || key.StartsWith(Prefix, StringComparison.Ordinal));
 
-    /// <summary>The theme card for my theme, from what the file says now; null when there is no file.</summary>
-    public static AppTheme? Theme()
+    /// <summary>The file a theme of your own is in. "Custom" alone (the first version) is my-theme.axaml.</summary>
+    public static string PathOf(string key) =>
+        Path.Combine(Folder, Path.GetFileName(key.StartsWith(Prefix, StringComparison.Ordinal) ? key[Prefix.Length..] : "my-theme.axaml"));
+
+    /// <summary>Every theme of your own, from what its file says now, by name.</summary>
+    public static IReadOnlyList<AppTheme> All()
     {
-        if (!Exists) return null;
+        try
+        {
+            if (!Directory.Exists(Folder)) return [];
+            return Directory.GetFiles(Folder, "*.axaml")
+                .Select(f => Theme(Prefix + Path.GetFileName(f)))
+                .OfType<AppTheme>()
+                .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The theme card for a theme of your own, from what its file says now; null when there is no file.</summary>
+    public static AppTheme? Theme(string key)
+    {
+        var path = PathOf(key);
         string text;
         DateTime stamp;
         try
         {
-            text = File.ReadAllText(FilePath);
-            stamp = File.GetLastWriteTimeUtc(FilePath);
+            if (!File.Exists(path)) return null;
+            text = File.ReadAllText(path);
+            stamp = File.GetLastWriteTimeUtc(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
         }
-        string Colour(string key, string fallback) =>
-            Regex.Match(text, $"x:Key=\"{key}Color\">\\s*(#[0-9A-Fa-f]{{6,8}})") is { Success: true } m ? m.Groups[1].Value : fallback;
+        string Colour(string name, string fallback) =>
+            Regex.Match(text, $"x:Key=\"{name}Color\">\\s*(#[0-9A-Fa-f]{{6,8}})") is { Success: true } m ? m.Groups[1].Value : fallback;
+        var file = Path.GetFileName(path);
+        var name = NameKey().Match(text) is { Success: true } n && n.Groups[1].Value.Trim() is { Length: > 0 } given ? given : Path.GetFileNameWithoutExtension(file);
         var v = AppThemes.Vektor;
-        return new AppTheme(Key, "My theme", "Your own colours, from " + FileName + " in the themes folder. Edit it, then restart.", "",
+        return new AppTheme(Prefix + file, name, $"Your own theme, in {file} in the themes folder.", "",
             Colour("Window", v.Window), Colour("Card", v.Card), Colour("Text", v.Text), Colour("Dim", v.Dim), Colour("Accent", v.Accent), Colour("Info", v.Info))
         {
-            Light = IsLightText(text),
+            Light = LightKey().Match(text) is { Success: true } m && m.Groups[1].Value.Equals("True", StringComparison.OrdinalIgnoreCase),
             Stamp = stamp.Ticks,
         };
     }
 
-    private static bool IsLightText(string text) => LightKey().Match(text) is { Success: true } m && m.Groups[1].Value.Equals("True", StringComparison.OrdinalIgnoreCase);
-
     [GeneratedRegex("x:Key=\"ThemeIsLight\">\\s*(True|False)", RegexOptions.IgnoreCase)]
     private static partial Regex LightKey();
 
-    /// <summary>Reads and checks the file: the colours, or why they can't be used.</summary>
-    public static (ResourceDictionary? Colours, string? Error) Load()
+    [GeneratedRegex("x:Key=\"ThemeName\">([^<]*)<")]
+    private static partial Regex NameKey();
+
+    /// <summary>Reads and checks a theme's file: the colours, or why they can't be used.</summary>
+    public static (ResourceDictionary? Colours, string? Error) Load(string key)
     {
         try
         {
-            var text = File.ReadAllText(FilePath);
+            var text = File.ReadAllText(PathOf(key));
             var dictionary = AvaloniaRuntimeXamlLoader.Parse<ResourceDictionary>(text, typeof(CustomTheme).Assembly);
             return (dictionary, null);
         }
@@ -71,8 +94,31 @@ public static partial class CustomTheme
         }
     }
 
-    /// <summary>Writes my-theme.axaml as a copy of <paramref name="from"/>, with notes. Returns the path.</summary>
+    /// <summary>
+    /// Writes a new theme of your own as a copy of <paramref name="from"/> (with notes, unless it is one of your own
+    /// already, which has them): my-theme.axaml, then my-theme-2.axaml and so on. Returns its key.
+    /// </summary>
     public static string Create(AppTheme from)
+    {
+        Directory.CreateDirectory(Folder);
+        var number = 1;
+        string file;
+        do file = number == 1 ? "my-theme.axaml" : $"my-theme-{number}.axaml";
+        while (File.Exists(Path.Combine(Folder, file)) && ++number < 1000);
+        var name = number == 1 ? "My theme" : $"My theme {number}";
+
+        string text;
+        if (IsCustom(from.Key) && File.Exists(PathOf(from.Key)))
+        {
+            text = File.ReadAllText(PathOf(from.Key));
+            text = NameKey().Replace(text, $"x:Key=\"ThemeName\">{name}<", 1);
+        }
+        else text = Annotated(from, name);
+        File.WriteAllText(Path.Combine(Folder, file), text);
+        return Prefix + file;
+    }
+
+    private static string Annotated(AppTheme from, string name)
     {
         var source = BuiltInText(from);
         // The theme's own heading goes; the guide below takes its place.
@@ -84,32 +130,30 @@ public static partial class CustomTheme
         var text = new StringBuilder();
         var head = body.IndexOf('>') + 1;
         text.Append(body[..head]);
-        text.Append(Guide(from, light));
+        text.Append(Guide(from, name, light));
         text.Append(body[head..].TrimEnd());
         text.Append("\n\n</ResourceDictionary>\n");
-        Directory.CreateDirectory(Folder);
-        File.WriteAllText(FilePath, text.ToString());
-        return FilePath;
+        return text.ToString();
     }
 
     private static string BuiltInText(AppTheme theme)
     {
         var name = string.IsNullOrEmpty(theme.File) ? AppThemes.Vektor.File : theme.File;
-        if (theme.Key == Key && Exists) return File.ReadAllText(FilePath);
         using var stream = typeof(CustomTheme).Assembly.GetManifestResourceStream("Theme." + name)
                            ?? throw new IOException($"The built-in theme {name} is missing from the app.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
 
-    private static string Guide(AppTheme from, string light) => $$"""
+    private static string Guide(AppTheme from, string name, string light) => $$"""
 
   <!--
     ====================================================================================================================
-    MY THEME  (made from "{{from.Name}}")
+    A THEME OF YOUR OWN  (made from "{{from.Name}}")
     ====================================================================================================================
-    This file is your own theme for ED Vektor. Change any colour below, save, then restart ED Vektor
-    (Settings > Themes > Restart now). Choose "My theme" there first if it isn't chosen.
+    This file is your own theme for ED Vektor. Every .axaml file in this folder is a theme: copy this file to make
+    another. Change any colour below, save, then restart ED Vektor (Settings > Themes > Restart now). Choose your
+    theme there first if it isn't chosen.
 
     HOW TO WRITE A COLOUR
       #RRGGBB     red, green, blue in hex, e.g. #FF7A00 is the game's orange.
@@ -127,9 +171,12 @@ public static partial class CustomTheme
       * Overlay... colours are the HUD overlays in the game. A layout of your own in the overlays folder keeps
         its own colours.
       * Something wrong in the file? ED Vektor starts with Vektor instead and shows the error in Settings > Themes.
-        Delete this file to start over: "Make my own theme" writes a fresh copy of the theme in use.
+        Delete this file to start over: "New theme" writes a fresh copy of the theme in use.
     ====================================================================================================================
   -->
+
+  <!-- The name on its card in Settings > Themes. -->
+  <x:String x:Key="ThemeName">{{name}}</x:String>
 
   <!-- Light or dark: True if your panels are light and your text dark. Text boxes, menus and scroll bars follow it. -->
   <x:Boolean x:Key="ThemeIsLight">{{light}}</x:Boolean>

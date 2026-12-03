@@ -26,17 +26,14 @@ public partial class App : Application
         CurrentTheme = AppThemes.ByKey(_settings.Current.Theme);
         var app = new Uri("avares://EdVektor/");
         // The theme's colours first, then the styles that use them.
-        if (CurrentTheme.Key == CustomTheme.Key)
+        if (CustomTheme.IsCustom(CurrentTheme.Key))
         {
-            // My theme lies on top of Vektor (the later dictionary wins), so a key it lacks still has a colour.
+            // A theme of your own lies on top of Vektor (the later dictionary wins), so a key it lacks still has a colour.
             Resources.MergedDictionaries.Insert(0, new ResourceInclude(app) { Source = AppThemes.Vektor.Source });
-            var (colours, error) = CustomTheme.Load();
+            // A file with a mistake: Vektor this time (Settings › Themes shows the mistake on the theme's card).
+            var (colours, _) = CustomTheme.Load(CurrentTheme.Key);
             if (colours is not null) Resources.MergedDictionaries.Insert(1, colours);
-            else
-            {
-                CustomTheme.StartError = error;
-                CurrentTheme = AppThemes.Vektor;
-            }
+            else CurrentTheme = AppThemes.Vektor;
         }
         else Resources.MergedDictionaries.Insert(0, new ResourceInclude(app) { Source = CurrentTheme.Source });
         RequestedThemeVariant = CurrentTheme.Light ? ThemeVariant.Light : ThemeVariant.Dark;

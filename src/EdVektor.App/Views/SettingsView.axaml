@@ -338,21 +338,21 @@
         </Grid>
       </Border>
 
-      <!-- My theme: a file of your own with notes in it, like an overlay layout of your own. -->
+      <!-- Themes of your own: files with notes in them, like overlay layouts of your own. -->
       <Border Classes="card">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <ui:Glyph Data="{StaticResource Icon.Settings}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
           <StackPanel Grid.Column="1" Margin="10,0,16,0" Spacing="4">
-            <TextBlock Classes="headline" Text="My theme" />
+            <TextBlock Classes="headline" Text="Your own themes" />
             <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding OwnText}" />
-            <SelectableTextBlock Classes="caption faint" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Text="{Binding OwnPath}" IsVisible="{Binding HasOwn}" />
+            <SelectableTextBlock Classes="caption faint" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Text="{Binding OwnFolder}" />
             <TextBlock Classes="caption" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
                        Text="{Binding OwnError}" IsVisible="{Binding HasOwnError}" />
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Button Classes="flat outline" Command="{Binding OpenFolderCommand}" Content="Open folder" />
-            <Button Classes="primary" Command="{Binding MakeOwnCommand}" IsVisible="{Binding NoOwn}" Content="Make my own theme" />
-            <Button Classes="primary" Command="{Binding EditOwnCommand}" IsVisible="{Binding HasOwn}" Content="Edit my theme" />
+            <Button Classes="flat outline" Command="{Binding EditOwnCommand}" IsVisible="{Binding CanEditChosen}" Content="{Binding EditText}" />
+            <Button Classes="primary" Command="{Binding MakeOwnCommand}" Content="New theme" />
           </StackPanel>
         </Grid>
       </Border>
@@ -394,6 +394,7 @@
                   <StackPanel Spacing="2">
                     <TextBlock Classes="headline" Text="{Binding Name}" />
                     <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Summary}" />
+                    <TextBlock Classes="caption" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding HasError}" />
                   </StackPanel>
                   <Border Grid.Column="1" Classes="chip" VerticalAlignment="Top" Margin="12,0,0,0"
                           IsVisible="{Binding StateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
