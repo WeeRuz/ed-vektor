@@ -3,11 +3,12 @@ using EdVektor.App.Services;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>The Exploration page and its tabs: Current system, To-do and History.</summary>
+/// <summary>The Exploration page and its tabs: Current system, To-do, Signals and History.</summary>
 public sealed class ExplorationViewModel : ObservableObject, IPageTabs
 {
     public const string CurrentTab = "current";
     public const string TodoTab = "todo";
+    public const string SignalsTab = "signals";
     public const string HistoryTab = "history";
 
     private readonly SettingsStore? _settings;
@@ -15,16 +16,18 @@ public sealed class ExplorationViewModel : ObservableObject, IPageTabs
 
     public ExplorationViewModel(CurrentSystemService system, JournalService journal, SettingsStore? settings = null,
         Action<int>? openBody = null, Action? openAccounts = null, SystemViewOption? view = null,
-        ExplorationHistoryService? history = null)
+        ExplorationHistoryService? history = null, NotableSignalsOption? notableSignals = null)
     {
         _settings = settings;
         Current = new CurrentSystemViewModel(system, journal, openBody, openAccounts, view);
         Todo = new TodoViewModel(system, ShowBody, openBody);
+        Signals = new SignalsViewModel(system, notableSignals ?? new NotableSignalsOption());
         History = history is null ? null : new HistoryViewModel(history, view);
         Tabs =
         [
             new(CurrentTab, "Current system", "The system you are in: its bodies, what they are worth and their signals.", Select),
             new(TodoTab, "To-do", "What is left to do in the system you are in: bodies to find, map and sample.", Select),
+            new(SignalsTab, "Signals", "The signals in space of the system you are in: stations, carriers, megaships, USS, beacons and phenomena.", Select),
             .. history is null ? Array.Empty<PageTabViewModel>()
                 : [new(HistoryTab, "History", "Every system you have scanned, and whether its data is sold, unsold or lost.", Select)],
         ];
@@ -40,10 +43,14 @@ public sealed class ExplorationViewModel : ObservableObject, IPageTabs
 
     public bool IsCurrentTab => _tab.Key == CurrentTab;
     public bool IsTodoTab => _tab.Key == TodoTab;
+    public bool IsSignalsTab => _tab.Key == SignalsTab;
     public bool IsHistoryTab => _tab.Key == HistoryTab;
 
     /// <summary>The To-do tab.</summary>
     public TodoViewModel Todo { get; }
+
+    /// <summary>The Signals tab.</summary>
+    public SignalsViewModel Signals { get; }
 
     /// <summary>The History tab; null without the history service (tests).</summary>
     public HistoryViewModel? History { get; }
@@ -63,6 +70,7 @@ public sealed class ExplorationViewModel : ObservableObject, IPageTabs
         tab.IsSelected = true;
         OnPropertyChanged(nameof(IsCurrentTab));
         OnPropertyChanged(nameof(IsTodoTab));
+        OnPropertyChanged(nameof(IsSignalsTab));
         OnPropertyChanged(nameof(IsHistoryTab));
         if (_settings is null) return;
         _settings.Current.SectionPages[nameof(SectionId.Exploration)] = tab.Key;

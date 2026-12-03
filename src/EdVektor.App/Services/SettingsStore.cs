@@ -54,6 +54,12 @@ public sealed class AppSettings
     /// <summary>What makes a body notable (Settings › Notable bodies; the Notable bodies overlay).</summary>
     public EdVektor.Journal.NotableRules Notable { get; set; } = new();
 
+    /// <summary>
+    /// The signal groups that count as notable (Settings › Notable signals; the Notable signals overlay), by their
+    /// <see cref="EdVektor.Journal.SignalCategory"/> name.
+    /// </summary>
+    public List<string> NotableSignals { get; set; } = [.. NotableSignalsOption.Defaults];
+
     /// <summary>What the app does by itself as the game's view changes (System › App Contextuals).</summary>
     public EdVektor.Services.Contextuals.ContextualSettings Contextuals { get; set; } = new EdVektor.Services.Contextuals.ContextualSettings().Normalize();
 
@@ -141,6 +147,7 @@ public sealed class SettingsStore
                 settings.Alerts = (settings.Alerts ?? new EdVektor.Services.Alerts.AlertSettings()).Normalize();
                 settings.Accolades = (settings.Accolades ?? new EdVektor.Services.Accolades.AccoladeSettings()).Normalize();
                 settings.Notable ??= new EdVektor.Journal.NotableRules();
+                settings.NotableSignals ??= [.. NotableSignalsOption.Defaults];
                 settings.Contextuals = (settings.Contextuals ?? new EdVektor.Services.Contextuals.ContextualSettings()).Normalize();
                 settings.Updates = (settings.Updates ?? new EdVektor.Services.Updates.UpdateSettings()).Normalize();
                 settings.BugReport = (settings.BugReport ?? new EdVektor.Services.Feedback.BugReportSettings()).Normalize();
