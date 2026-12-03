@@ -20,8 +20,8 @@ Data sources:
 - **Journal files** (`Journal.*.log`, one JSON event per line) and **companion files** (`Status.json`,
   `NavRoute.json`, `Market.json`, `Cargo.json`, `ModulesInfo.json`, `Outfitting.json`, `Shipyard.json`,
   `Backpack.json`, `ShipLocker.json`, `FCMaterials.json`). This is the core, and it works fully offline.
-- **Online services** (optional): Spansh (planners, look-ups), EDSM, EDDN (live market and system data), EDAstro.
-  Inara has settings but no client yet; Frontier's Companion API is not used.
+- **Online services** (optional): Spansh (planners, look-ups), EDSM, EDDN (live market and system data), Inara
+  (profile sync), EDAstro. Frontier's Companion API is not used.
 
 ## Architecture principles
 1. **Layers with a clear direction of dependency.**
@@ -138,8 +138,13 @@ Each layer is its own .NET project under `src/` so it can be tested without a UI
   `EDVEKTOR_DEMO_API=1` starts simulated traffic to see the bar at work.
 
 ### Connections (online services)
+- Inara sync (`Services/Inara`): send only, appName `EDVektorWeeRuz` (the name Inara approved; never change it).
+  Events are collected while playing (newest "set" event per key, all "add" events) and sent as one batch when the
+  journal says Shutdown, only if the session lasted over 5 minutes of game time and the last batch went at least
+  5 minutes earlier. Waiting events live in `%APPDATA%\EDVektor\inara-sync.json`. Inara down: 3 tries, then the
+  batch waits for the next quit or app start. A refused key stops sending until the settings change.
 - The page has one card per service: EDDN (receive the feed, share my data, pause, test mode), EDSM (sync the journal
-  with CMDR name and API key, look-ups), Inara (profile sync with API key, developer mode; settings only for now),
+  with CMDR name and API key, look-ups), Inara (profile sync with API key, developer mode),
   Spansh (routes and look-ups) and EDAstro. Frontier's Companion API is left out for now; its addresses stay in
   `ServiceEndpoints` so it is easy to add later. Everything that uploads is off until the player turns it on; only
   read-only services (the EDDN feed, EDSM and Spansh look-ups) are on from the start.

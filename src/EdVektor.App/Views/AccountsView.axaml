@@ -162,7 +162,7 @@
             <StackPanel>
               <TextBlock Text="Sync my commander profile to Inara" />
               <TextBlock Classes="caption dim" TextWrapping="Wrap"
-                         Text="Credits, ranks, reputation, ship and loadout, materials, cargo and location: sent when sync starts, then kept up to date as you play." />
+                         Text="Credits, ranks, reputation, ships and loadouts, materials, cargo, location, flight log and missions. Collected while you play and sent in one batch when you quit the game (sessions over 5 minutes); kept until then, even if the app closes." />
             </StackPanel>
             <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding InaraSync}" />
           </Grid>
@@ -190,7 +190,7 @@
           </Grid>
 
           <TextBlock Classes="caption faint" TextWrapping="Wrap"
-                     Text="Inara only accepts data from apps it has approved by name. ED Vektor has not been approved yet, so Inara may refuse the key until it is." />
+                     Text="Inara has approved ED Vektor. Only data from the Live galaxy is sent, never from beta or as crew in someone else's ship." />
 
           <Button Classes="link" Command="{Binding ToggleInaraOptionsCommand}" Content="More options" IsVisible="{Binding !ShowInaraOptions}" />
           <StackPanel Spacing="10" IsVisible="{Binding ShowInaraOptions}">
@@ -199,7 +199,7 @@
               <StackPanel>
                 <TextBlock Text="Developer mode" />
                 <TextBlock Classes="caption dim" TextWrapping="Wrap"
-                           Text="Tells Inara the app is still being developed: it then ignores shared data such as community goal progress, so test data cannot spoil it. Leave it on until ED Vektor is approved." />
+                           Text="Tells Inara the app is still being developed: it then ignores shared data such as community goal progress, so test data cannot spoil it. Turn it off once the sync works for you." />
               </StackPanel>
               <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding InaraDeveloperMode}" />
             </Grid>

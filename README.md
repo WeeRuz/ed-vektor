@@ -70,7 +70,8 @@ service with counts of what was sent and received.
   EDSM and others), and receives the live market feed. Only live events are sent, never old history.
 - **Spansh**: route planners and look-ups.
 - **EDAstro**: the Galactic Exploration Catalog on the galaxy map.
-- **Inara**: the settings are there, but profile sync is not built yet. Frontier's Companion API is not used.
+- **Inara**: profile sync with your personal API key (credits, ranks, ships, materials, cargo, location, flight log,
+  missions), sent in one batch when you quit the game. Frontier's Companion API is not used.
 
 Uploads are always opt-in. API keys are encrypted for your Windows account (DPAPI) and stay on your computer.
 ED Vektor never changes anything in the game's folder or settings.
