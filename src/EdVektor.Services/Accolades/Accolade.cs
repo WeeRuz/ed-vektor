@@ -28,7 +28,7 @@ public interface IAccoladeSource
     /// <summary>How many accolades it has given.</summary>
     int Count { get; }
 
-    /// <summary>The accolades it gave, any order (the newest few hundred is enough).</summary>
+    /// <summary>The accolades it gave, any order (all it keeps: Earned history lists them).</summary>
     IEnumerable<Accolade> Earned { get; }
 
     /// <summary>Points or accolades changed (on the UI thread).</summary>
