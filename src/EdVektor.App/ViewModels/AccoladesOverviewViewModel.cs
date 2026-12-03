@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using EdVektor.App.Navigation;
 using EdVektor.App.Services;
 using EdVektor.Services.Accolades;
 
@@ -10,17 +11,39 @@ namespace EdVektor.App.ViewModels;
 /// milestone tiers and records you have, everything earned (newest first, new ones marked) and the milestones closest
 /// to their next tier. Its own page (WeeRuz 2026-11-27): later Accolades pages add to it.
 /// </summary>
-public sealed class AccoladesOverviewViewModel : ObservableObject
+public sealed class AccoladesOverviewViewModel : ObservableObject, IPageTabs
 {
+    public const string OverviewTab = "overview", HistoryTab = "history";
+
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private readonly AccoladeService _accolades;
     private readonly AppMissionService? _missions;
+    private readonly SettingsStore? _settings;
+    private PageTabViewModel _tab;
+    private List<AccoladeRow> _all = [];
 
-    public AccoladesOverviewViewModel(AccoladeService accolades, AppMissionService? missions = null)
+    public AccoladesOverviewViewModel(AccoladeService accolades, AppMissionService? missions = null, SettingsStore? settings = null)
     {
         _accolades = accolades;
         _missions = missions;
+        _settings = settings;
         MarkSeenCommand = new RelayCommand(() => _accolades.MarkSeen());
+        Tabs =
+        [
+            new(OverviewTab, "Overview", "Your level and score, what you earned last and the milestones next up.", Select),
+            new(HistoryTab, "Earned history", "Every accolade you have earned, in a list you can sort by any column.", Select),
+        ];
+        var tab = settings?.Current.SectionPages.GetValueOrDefault(nameof(SectionId.AccoladesOverview));
+        _tab = Tabs.FirstOrDefault(t => t.Key == tab) ?? Tabs[0];
+        _tab.IsSelected = true;
+        Sort = new ColumnSort<AccoladeRow>("accolade-history", SortHistory,
+            new("When", r => r.Accolade.Time, DescendingFirst: true),
+            new("Kind", r => r.Caption),
+            new("Accolade", r => r.Title),
+            new("Where", r => r.Detail),
+            new("Value", r => r.Value),
+            new("Was", r => r.Was),
+            new("Points", r => r.Accolade.Points, DescendingFirst: true)).Start("When", descending: true);
         accolades.Changed += Rebuild;
         Rebuild();
     }
@@ -45,10 +68,14 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
     public string NewText { get; private set; } = "";
     public bool HasNew { get; private set; }
 
-    /// <summary>Accolades earned, newest first.</summary>
-    /// <summary>How many of the latest accolades the Recently earned card lists.</summary>
-    private const int TimelineShown = 100;
+    public IReadOnlyList<PageTabViewModel> Tabs { get; }
+    public bool IsOverviewTab => _tab.Key == OverviewTab;
+    public bool IsHistoryTab => _tab.Key == HistoryTab;
 
+    /// <summary>How many of the latest accolades the Recently earned card lists (about as tall as Next up; WeeRuz 2026-12-03).</summary>
+    private const int TimelineShown = 7;
+
+    /// <summary>The newest accolades, newest first.</summary>
     public ObservableCollection<AccoladeRow> Timeline { get; } = [];
     public bool HasTimeline => !IsLoading && Timeline.Count > 0;
     public bool HasNoTimeline => !IsLoading && Timeline.Count == 0;
@@ -59,6 +86,13 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
     public bool HasNextUp => NextUp.Count > 0;
 
     public RelayCommand MarkSeenCommand { get; }
+
+    /// <summary>Earned history: every accolade, in the order of the column clicked (newest first until one is).</summary>
+    public IReadOnlyList<AccoladeRow> History { get; private set; } = [];
+    public ColumnSort<AccoladeRow> Sort { get; }
+    public bool HasHistory => !IsLoading && _all.Count > 0;
+    public bool HasNoHistory => !IsLoading && _all.Count == 0;
+    public string HistoryText { get; private set; } = "";
 
 
     private void Rebuild()
@@ -94,17 +128,22 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
 
         Timeline.Clear();
         var newCount = 0;
-        var timeline = _accolades.Timeline;
-        foreach (var a in timeline.Reverse())
+        var all = new List<AccoladeRow>(_accolades.EarnedCount);
+        foreach (var a in _accolades.Timeline.Reverse())
         {
             var isNew = seen is { } s && a.Time > s;
             if (isNew) newCount++;
-            if (Timeline.Count < TimelineShown) Timeline.Add(new AccoladeRow(a, isNew));
+            var row = new AccoladeRow(a, isNew);
+            all.Add(row);
+            if (Timeline.Count < TimelineShown) Timeline.Add(row);
         }
+        _all = all;
+        HistoryText = all.Count == 1 ? "1 accolade" : $"{all.Count:#,0} accolades";
+        SortHistory();
         HasNew = newCount > 0;
         NewText = newCount == 1 ? "1 new" : $"{newCount} new";
         TimelineNote = _accolades.EarnedCount > Timeline.Count
-            ? $"The newest {Timeline.Count:#,0} of {_accolades.EarnedCount:#,0}." : "";
+            ? $"The newest {Timeline.Count:#,0} of {_accolades.EarnedCount:#,0}. Earned history lists them all." : "";
 
         var rows = Milestones.All.Select(m => new MilestoneRow(m, r)).ToList();
         NextUp.Clear();
@@ -115,7 +154,29 @@ public sealed class AccoladesOverviewViewModel : ObservableObject
             nameof(IsLoading), nameof(LevelText), nameof(ScoreText), nameof(NextLevelText), nameof(LevelProgress), nameof(EarnedText),
             nameof(EarnedDetail), nameof(FindsText), nameof(FindsDetail), nameof(TiersText), nameof(TiersDetail), nameof(RecordsText),
             nameof(RecordsDetail), nameof(MissionsText), nameof(MissionsDetail), nameof(NewText), nameof(HasNew), nameof(HasTimeline), nameof(HasNoTimeline), nameof(TimelineNote),
+            nameof(HasHistory), nameof(HasNoHistory), nameof(HistoryText),
             nameof(HasNextUp),
         }) OnPropertyChanged(name);
+    }
+
+    private void SortHistory()
+    {
+        History = [.. Sort.Apply(_all)];
+        OnPropertyChanged(nameof(History));
+    }
+
+    private void Select(PageTabViewModel tab)
+    {
+        if (tab == _tab) return;
+        _tab.IsSelected = false;
+        _tab = tab;
+        tab.IsSelected = true;
+        OnPropertyChanged(nameof(IsOverviewTab));
+        OnPropertyChanged(nameof(IsHistoryTab));
+        if (_settings is { } s)
+        {
+            s.Current.SectionPages[nameof(SectionId.AccoladesOverview)] = tab.Key;
+            s.Save();
+        }
     }
 }

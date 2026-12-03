@@ -66,10 +66,10 @@ public sealed class AccoladeService : ObservableObject
     /// <summary>How many accolades in all.</summary>
     public int EarnedCount => Records.Earned + _sources.Sum(s => s.Count);
 
-    /// <summary>Accolades earned from every source, oldest first (the newest <see cref="PersonalRecords.TimelineSize"/>).</summary>
+    /// <summary>Every accolade earned from every source, oldest first.</summary>
     public IReadOnlyList<Accolade> Timeline => _sources.Count == 0
         ? [.. Records.Timeline]
-        : [.. Records.Timeline.Concat(_sources.SelectMany(s => s.Earned)).OrderBy(a => a.Time).TakeLast(PersonalRecords.TimelineSize)];
+        : [.. Records.Timeline.Concat(_sources.SelectMany(s => s.Earned)).OrderBy(a => a.Time)];
 
     public bool IsReady { get; private set; }
 

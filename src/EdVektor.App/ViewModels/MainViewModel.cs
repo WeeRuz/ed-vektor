@@ -618,7 +618,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.GalaxyMap => new GalaxyMapViewModel(Travel, ExplorationHistory, Routes, Connections.Gec),
                 SectionId.Engineering => new EngineeringViewModel(Engineering, _settings),
                 SectionId.Missions => new MissionsViewModel(Missions, _settings),
-                SectionId.AccoladesOverview => new AccoladesOverviewViewModel(Accolades, AppMissions),
+                SectionId.AccoladesOverview => new AccoladesOverviewViewModel(Accolades, AppMissions, _settings),
                 SectionId.PersonalRecords => new PersonalRecordsViewModel(Accolades, _settings),
                 SectionId.AppMissions => new ActiveMissionsViewModel(AppMissions, () => Navigate(SectionId.MissionBoard), _settings),
                 SectionId.MissionBoard => new MissionBoardViewModel(AppMissions, () => Navigate(SectionId.AppMissions)),

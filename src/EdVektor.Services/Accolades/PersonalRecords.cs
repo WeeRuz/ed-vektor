@@ -27,9 +27,6 @@ public sealed class PersonalRecords
     /// <summary>Every how many light years from Sol is worth a word: going further each jump is no news, a new thousand is.</summary>
     public const double SolMilestone = 1000;
 
-    /// <summary>At most this many accolades are kept on the timeline (the newest).</summary>
-    public const int TimelineSize = 500;
-
     public static readonly HashSet<string> Events = new(SystemScanTracker.Events.Concat(
     [
         "JetConeBoost", "Synthesis", "FuelScoop", "LoadGame", "Shutdown", "Disembark", "SellOrganicData",
@@ -43,7 +40,7 @@ public sealed class PersonalRecords
     private readonly HashSet<string> _species = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(long, int), HashSet<string>> _speciesOnBody = [];
     private readonly List<Accolade> _news = [];
-    private readonly LinkedList<Accolade> _timeline = new();
+    private readonly List<Accolade> _timeline = [];
     private double? _boost;
     private bool _injection;
     private double _scoopRun;
@@ -66,7 +63,7 @@ public sealed class PersonalRecords
     /// <summary>The tier reached of each milestone (by key), and when.</summary>
     public Dictionary<string, (int Tier, DateTimeOffset Time)> Reached { get; } = [];
 
-    /// <summary>Accolades earned, oldest first (at most <see cref="TimelineSize"/>, the newest).</summary>
+    /// <summary>Every accolade earned, oldest first (Accolades › Overview › Earned history lists them all).</summary>
     public IEnumerable<Accolade> Timeline => _timeline;
 
     public int TimelineCount => _timeline.Count;
@@ -409,8 +406,7 @@ public sealed class PersonalRecords
     {
         Score += a.Points;
         Earned++;
-        _timeline.AddLast(a);
-        while (_timeline.Count > TimelineSize) _timeline.RemoveFirst();
+        _timeline.Add(a);
         _news.Add(a);
     }
 
