@@ -43,7 +43,6 @@ public sealed class BioStatisticsViewModel : ObservableObject
 
     public IReadOnlyList<BioRow> Latest { get; private set; } = [];
 
-    public IReadOnlyList<GenusCollection> Collection { get; private set; } = [];
 
     private void Rebuild()
     {
@@ -59,11 +58,6 @@ public sealed class BioStatisticsViewModel : ObservableObject
         // Species analysed or sold (a sale may be of something analysed before the journal starts).
         var done = analysed.Select(r => r.Species).Concat(t.Sales.Select(s => s.Species))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var colours = analysed.Where(r => r.Colour is not null).Select(r => (r.Species, r.Colour!))
-            .Concat(t.Sales.Where(s => s.Colour is not null).Select(s => (s.Species, s.Colour!)))
-            .GroupBy(x => x.Species, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Select(x => x.Item2).Distinct(StringComparer.OrdinalIgnoreCase).Order().ToList(),
-                StringComparer.OrdinalIgnoreCase);
         var catalogue = ExobiologyValue.AllSpecies;
 
         AnalysedText = analysed.Count.ToString("#,0", CultureInfo.InvariantCulture);
@@ -86,10 +80,6 @@ public sealed class BioStatisticsViewModel : ObservableObject
             .OrderByDescending(g => g.Earned)];
 
         Latest = [.. analysed.AsEnumerable().Reverse().Take(15).Select(r => new BioRow(r))];
-
-        Collection = [.. catalogue.GroupBy(ExobiologyValue.GenusOf)
-            .Select(g => new GenusCollection(g.Key, [.. g.Select(s => new SpeciesChip(g.Key, s, done.Contains(s),
-                colours.GetValueOrDefault(s) ?? []))]))];
 
         OnPropertyChanged(string.Empty);
     }
@@ -125,30 +115,4 @@ public sealed record GenusEarnings(string Genus, int Count, long Earned)
 {
     public string CountText => $"{Count} sold";
     public string EarnedText => Format.CreditsShort(Earned);
-}
-
-/// <summary>One genus of the collection, with its species.</summary>
-public sealed record GenusCollection(string Genus, IReadOnlyList<SpeciesChip> Species)
-{
-    public int Have => Species.Count(s => s.IsDone);
-    public string CountText => $"{Have}/{Species.Count}";
-    public bool IsComplete => Have == Species.Count;
-}
-
-/// <summary>A species in the collection: lit once you have analysed it.</summary>
-public sealed class SpeciesChip(string genus, string species, bool done, IReadOnlyList<string> colours)
-{
-    public string Species { get; } = species;
-    public bool IsDone { get; } = done;
-    public IReadOnlyList<string> Colours { get; } = colours;
-
-    /// <summary>"Tectonicas" for "Stratum Tectonicas"; the whole name when it is its own genus.</summary>
-    public string ShortName => Species.StartsWith(genus + " ", StringComparison.OrdinalIgnoreCase) ? Species[(genus.Length + 1)..]
-        : Species.EndsWith(" " + genus, StringComparison.OrdinalIgnoreCase) ? Species[..^(genus.Length + 1)] : Species;
-
-    public string Text => Colours.Count > 1 ? $"{ShortName} ×{Colours.Count}" : ShortName;
-
-    public string Tip => $"{Species} · {Format.CreditsShort(ExobiologyValue.Of(Species) ?? 0)}"
-        + (IsDone ? Colours.Count > 0 ? "\nColours: " + string.Join(", ", Colours) : "\nAnalysed" : "\nNot analysed yet")
-        + (IsDone && Colours.Count > 1 ? "\n×n is how many colours you have" : "");
 }
