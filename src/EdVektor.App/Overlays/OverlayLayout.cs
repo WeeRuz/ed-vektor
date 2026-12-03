@@ -111,12 +111,65 @@ public sealed class OverlayLayout : IDisposable
         if (!File.Exists(UserFile))
         {
             Directory.CreateDirectory(UserFolder);
-            File.WriteAllText(UserFile, BuiltInText());
+            File.WriteAllText(UserFile, WithGuide(BuiltInText()));
             EnsureWatched();
             Reload();
         }
         return UserFile;
     }
+
+    /// <summary>
+    /// Your copy gets a short guide after the layout's own notes (what it can bind to): how to change colours, sizes,
+    /// fonts and what is shown, and how to go back. Only in your copy; the built-in layouts stay as they are.
+    /// </summary>
+    internal static string WithGuide(string layout)
+    {
+        var end = layout.IndexOf("-->", StringComparison.Ordinal);
+        var at = end >= 0 && layout.TrimStart().StartsWith("<!--", StringComparison.Ordinal) ? end + 3 : 0;
+        return layout[..at] + Guide + layout[at..];
+    }
+
+    private const string Guide = """
+
+<!--
+  ======================================================================================================================
+  YOUR OWN COPY OF THIS OVERLAY
+  ======================================================================================================================
+  Change anything below and save: the overlay and its preview on Systems > HUD overlays change at once, no restart.
+  "Back to built-in" on that page goes back to the app's layout (this file is kept beside it as .bak).
+
+  COLOURS
+    {DynamicResource AccentBrush} and the other ...Brush names are the colours of the theme in use, so the overlay
+    follows when you change theme. The ones you have:
+      TextBrush, DimBrush, FaintBrush        text: main, secondary, quietest
+      AccentBrush, AccentSoftBrush           the theme's colour: headings, what matters
+      GoodBrush, WarnBrush, BadBrush         ok / careful / wrong (scoopable, missing data, danger)
+      GoldBrush, InfoBrush, EliteOrangeBrush valuable, neutral information, other commanders
+      OverlayPanelBrush, OverlayEdgeBrush    the dark glass behind the overlay and its thin frame
+    Or write a colour of your own: #RRGGBB, or #AARRGGBB with opacity first (00 = invisible, 80 = half, FF = solid),
+    e.g. Foreground="#FF7A00". A colour of your own stays the same in every theme.
+    The overlay's Opacity setting fades only the panel's Background (the outermost Border), never the text.
+
+  SIZES (all in pixels)
+    FontSize="12"          text size
+    Width="330"            how wide the overlay is (on the outermost Border); the height follows the content
+    Padding="12,9,12,11"   space inside an edge: left, top, right, bottom (one number = all four)
+    Margin="0,4,0,0"       space outside an element, the same order
+    Spacing="4"            the gap between the things in a StackPanel
+
+  FONTS
+    {DynamicResource UiFont}, MonoFont (numbers line up), DisplayFont (headings), LabelFont. A font installed on your
+    PC works too: FontFamily="Segoe UI". FontWeight="SemiBold" or "Bold" for heavier text.
+
+  SHOW LESS OR MORE
+    IsVisible="False" hides an element and everything in it. Delete it instead if you never want it.
+    To show something new, add a TextBlock with Text="{Binding Name}" using a name from the list at the top.
+
+  A MISTAKE?
+    The overlay keeps the last layout that worked, and Systems > HUD overlays shows the error with its line number.
+  ======================================================================================================================
+-->
+""";
 
     /// <summary>Goes back to the built-in layout. Your copy is kept beside it as .bak, in case.</summary>
     public void UseBuiltIn()
