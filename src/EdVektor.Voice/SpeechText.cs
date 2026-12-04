@@ -10,6 +10,11 @@ namespace EdVektor.Voice;
 /// The parts of generated system names are spelled too: "Dryeia Prao SP-A b20-0" -> "Dryeia Prao ess pee eh bee 20
 /// dash 0" (KittenTTS said "spa" and "b20-oh", WeeRuz 2026-11-24).
 /// <para>The spellings are checked against espeak-ng's phonemes: "ay" is read as "eye", "eff" is spelled out.</para>
+/// <para>
+/// Numbers are written out as words, with their units ("998 k" -> "nine hundred and ninety-eight k", "2.4M CR" -> "two
+/// point four million credits", "12.5 Ls" -> "twelve point five light seconds"): KittenTTS got numbers wrong
+/// (WeeRuz 2026-12-04), and the model was trained on text with numbers written out. "k" stays "k" (WeeRuz).
+/// </para>
 /// </summary>
 public static partial class SpeechText
 {
@@ -31,8 +36,15 @@ public static partial class SpeechText
     [GeneratedRegex(@"^(?<letter>[a-hA-H])(?<n>\d+)(?:-(?<m>\d+))?$")]
     private static partial Regex MassCode();
 
+    /// <summary>The line as KittenTTS should get it: letters in names spelled, numbers and units in words.</summary>
+    public static string ForKitten(string text) => Numbers(Letters_(Kelvin().Replace(text, " kelvin")));
+
+    /// <summary>"1,006 K" is a temperature: said "kelvin", not spelled as the letter (WeeRuz 2026-12-04).</summary>
+    [GeneratedRegex(@"(?<=\d)\s?K(?![\w])")]
+    private static partial Regex Kelvin();
+
     /// <summary>The line with lone body and star letters spelled as they are said.</summary>
-    public static string ForKitten(string text)
+    internal static string Letters_(string text)
     {
         var parts = text.Split(' ');
         var words = parts.Select(p => Token().Match(p) is { Success: true } m ? m.Groups["word"].Value : null).ToArray();
@@ -90,5 +102,93 @@ public static partial class SpeechText
             return c != 'I' || nextToNumber;
         }
         return word.Length <= 4 && word.All(c => c is >= 'A' and <= 'H') && (nextToNumber || after is null);
+    }
+
+    // ---- Numbers ----
+
+    /// <summary>
+    /// A number: an optional sign or "x" (times), digits with optional thousands commas, an optional decimal part, and
+    /// an optional suffix or unit. Not inside a word ("d3" in a system name is spelled before this runs).
+    /// </summary>
+    [GeneratedRegex(@"(?<![\w.,])(?<times>[x×]\s?)?(?<sign>[-−](?=\d))?(?<int>\d{1,3}(?:,\d{3})+|\d+)(?:\.(?<frac>\d+))?" +
+                    @"(?:(?<ord>st|nd|rd|th)\b|(?<big>[MB](?=\s|$|[.,!?;:)]))?(?:\s?(?<unit>%|Ls|ls|LS|ly|LY|Ly|CR|Cr|cr|AU|au|km|kg|ton|tons|t|g)(?![\w]))?)(?![\w])")]
+    private static partial Regex Number();
+
+    /// <summary>The line with every number written out in words.</summary>
+    internal static string Numbers(string text) => Number().Replace(text, m =>
+    {
+        var sb = new StringBuilder();
+        if (m.Groups["times"].Success) sb.Append("times ");
+        if (m.Groups["sign"].Success) sb.Append("minus ");
+        var digits = m.Groups["int"].Value.Replace(",", "");
+        if (!long.TryParse(digits, out var n) || digits.Length > 15) return m.Value; // far too big to say as a number
+        var ordinal = m.Groups["ord"].Success;
+        sb.Append(ordinal ? Ordinal(n) : Words(n));
+        var one = n == 1 && !m.Groups["frac"].Success;
+        if (m.Groups["frac"].Success)
+            sb.Append(" point ").Append(string.Join(' ', m.Groups["frac"].Value.Select(c => Small[c - '0'])));
+        if (m.Groups["big"].Success) sb.Append(m.Groups["big"].Value == "M" ? " million" : " billion");
+        if (m.Groups["unit"].Success)
+        {
+            var unit = m.Groups["unit"].Value;
+            sb.Append(' ').Append(unit switch
+            {
+                "%" => "percent",
+                "Ls" or "ls" or "LS" => one ? "light second" : "light seconds",
+                "ly" or "LY" or "Ly" => one ? "light year" : "light years",
+                "CR" or "Cr" or "cr" => one ? "credit" : "credits",
+                "AU" or "au" => "A U",
+                "km" => one ? "kilometre" : "kilometres",
+                "kg" => one ? "kilogram" : "kilograms",
+                "t" or "ton" or "tons" => one ? "ton" : "tons",
+                "g" => "gee",
+                _ => unit,
+            });
+        }
+        return sb.ToString();
+    });
+
+    private static readonly string[] Small =
+    [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+    ];
+
+    private static readonly string[] Tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+    private static readonly (long Size, string Name)[] Scales =
+        [(1_000_000_000_000, "trillion"), (1_000_000_000, "billion"), (1_000_000, "million"), (1_000, "thousand")];
+
+    /// <summary>"one thousand and six", "nine hundred and ninety-eight thousand", British style with "and" (WeeRuz 2026-12-04).</summary>
+    public static string Words(long n)
+    {
+        if (n < 0) return "minus " + Words(-n);
+        if (n < 20) return Small[n];
+        var parts = new List<string>();
+        foreach (var (size, name) in Scales)
+        {
+            if (n < size) continue;
+            parts.Add(Words(n / size) + " " + name);
+            n %= size;
+        }
+        if (n >= 100) { parts.Add(Small[n / 100] + " hundred"); n %= 100; }
+        if (n > 0) parts.Add((parts.Count > 0 ? "and " : "") + (n < 20 ? Small[n] : Tens[n / 10] + (n % 10 > 0 ? "-" + Small[n % 10] : "")));
+        return string.Join(' ', parts);
+    }
+
+    /// <summary>"first", "twenty-second", "one hundredth".</summary>
+    public static string Ordinal(long n)
+    {
+        var w = Words(n);
+        var cut = Math.Max(w.LastIndexOf(' '), w.LastIndexOf('-')) + 1;
+        var last = w[cut..];
+        var ord = last switch
+        {
+            "one" => "first", "two" => "second", "three" => "third", "five" => "fifth", "eight" => "eighth",
+            "nine" => "ninth", "twelve" => "twelfth",
+            _ when last.EndsWith('y') => last[..^1] + "ieth",
+            _ => last + "th",
+        };
+        return w[..cut] + ord;
     }
 }
