@@ -166,10 +166,6 @@
     <Style Selector="Border.chip.lost TextBlock">
       <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
     </Style>
-    <!-- Exploration › Signals: a signal of a notable group. -->
-    <Style Selector="TextBlock.signalNotable">
-      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-    </Style>
   </UserControl.Styles>
 
   <Panel>
@@ -418,65 +414,6 @@
         </ListBox>
         <TextBlock Grid.Row="2" Classes="caption faint" TextWrapping="Wrap" Margin="12,8,12,0"
                    Text="The trip is a rough supercruise time from the body your ship is at, from the difference in distance from the arrival star: a body on the other side of the star is further than that." />
-      </Grid>
-    </Grid>
-   </Panel>
-   </Panel>
-
-   <!-- ==================================== Signals ==================================== -->
-   <Panel IsVisible="{Binding IsSignalsTab}">
-   <Panel DataContext="{Binding Signals}" x:DataType="vm:SignalsViewModel">
-    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
-      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
-    </StackPanel>
-
-    <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsLoading}">
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Classes="stat" Text="{Binding SummaryText}" />
-          <Border Classes="segmented" HorizontalAlignment="Left">
-            <ItemsControl ItemsSource="{Binding Filters}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="vm:SignalFilterChoice">
-                  <Button Classes="flat segment" Classes.active="{Binding IsActive}" IsVisible="{Binding IsShown}"
-                          Command="{Binding SelectCommand}" Content="{Binding Label}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </Border>
-        </StackPanel>
-      </Border>
-
-      <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" VerticalAlignment="Top" IsVisible="{Binding HasNone}">
-        <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding NoneText}" />
-      </Border>
-
-      <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,*,Auto" IsVisible="{Binding HasSignals}">
-        <Grid Margin="12,6,12,4" ColumnDefinitions="2*,140,2.2*,100">
-          <ui:SortHeader Sort="{Binding Sort}" Key="Signal" Text="Signal" ToolTip.Tip="Click a name to copy it" />
-          <ui:SortHeader Grid.Column="1" Sort="{Binding Sort}" Key="Type" Text="Type" />
-          <ui:SortHeader Grid.Column="2" Sort="{Binding Sort}" Key="Details" Text="Details" ToolTip.Tip="Threat level, faction and state of a USS; the kind of station or carrier" />
-          <ui:SortHeader Grid.Column="3" Sort="{Binding Sort}" Key="Left" Text="Time left" Numeric="True" ToolTip.Tip="When the signal goes away" />
-        </Grid>
-        <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Signals}">
-          <ListBox.ItemTemplate>
-            <DataTemplate DataType="vm:SignalRow">
-              <Grid ColumnDefinitions="2*,140,2.2*,100" Background="Transparent">
-                <TextBlock Classes="bodyName" Classes.signalNotable="{Binding IsNotable}" VerticalAlignment="Center" HorizontalAlignment="Left"
-                           TextTrimming="CharacterEllipsis" ui:Copy.OnClick="True" Text="{Binding Title}" />
-                <TextBlock Grid.Column="1" Classes="cell" Text="{Binding TypeText}" />
-                <TextBlock Grid.Column="2" Classes="cell" TextTrimming="CharacterEllipsis" Text="{Binding DetailsText}" ToolTip.Tip="{Binding DetailsText}" />
-                <TextBlock Grid.Column="3" Classes="cell num" Classes.warn="{Binding IsEnding}" Text="{Binding LeftText}" />
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <TextBlock Grid.Row="2" Classes="caption faint" TextWrapping="Wrap" Margin="12,8,12,0"
-                   Text="Signals in space that the FSS and the discovery scan found; signals on planets are under Current system. Names in colour are notable (Settings › Notable signals)." />
       </Grid>
     </Grid>
    </Panel>

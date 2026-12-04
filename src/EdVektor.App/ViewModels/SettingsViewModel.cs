@@ -167,7 +167,6 @@ public sealed class SettingsViewModel : ObservableObject, IPageTabs
 
     /// <summary>The notable body rules (Settings › Notable bodies).</summary>
     public NotableOption Notable => _shell.Notable;
-    public NotableSignalsOption NotableSignals => _shell.NotableSignals;
 
     public RelayCommand ResetHighValueCommand => new(() => _shell.SystemView.HighValue = SystemViewOption.DefaultHighValue);
 

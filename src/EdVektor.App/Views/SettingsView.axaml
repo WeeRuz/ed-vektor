@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:EdVektor.App.Controls"
              xmlns:vm="using:EdVektor.App.ViewModels"
-             xmlns:svc="using:EdVektor.App.Services"
              x:Class="EdVektor.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <UserControl.Styles>
@@ -215,27 +214,6 @@
             <CheckBox IsChecked="{Binding Notable.WhiteDwarf}" Content="White dwarfs" />
             <CheckBox IsChecked="{Binding Notable.WolfRayet}" Content="Wolf-Rayet stars" />
           </UniformGrid>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card" ui:CardColumns.Column="1">
-        <StackPanel Spacing="10">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <ui:Glyph Data="{StaticResource Icon.Signal}" Foreground="{StaticResource AccentBrush}" />
-            <TextBlock Classes="headline" VerticalAlignment="Center" Text="Notable signals" />
-          </StackPanel>
-          <TextBlock Classes="dim" TextWrapping="Wrap"
-                     Text="Which signals in space the Notable signals overlay lists. Signals on planets are not counted." />
-          <ItemsControl ItemsSource="{Binding NotableSignals.Choices}" Margin="0,2,0,0">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="svc:NotableSignalChoice">
-                <CheckBox IsChecked="{Binding IsOn}" Content="{Binding Label}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
         </StackPanel>
       </Border>
 

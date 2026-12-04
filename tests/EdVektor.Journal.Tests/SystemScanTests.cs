@@ -232,44 +232,6 @@ public class SystemScanTests
     }
 
     [Fact]
-    public void Reads_the_details_of_space_signals_and_keeps_each_uss()
-    {
-        var t = new SystemScanTracker();
-        Feed(t, Jump());
-        string Uss(string time, string faction, double left) => $$"""{ "timestamp":"{{time}}", "event":"FSSSignalDiscovered", "SystemAddress":{{Address}}, "SignalName":"$USS_HighGradeEmissions;", "SignalName_Localised":"Unidentified signal source", "SignalType":"USS", "USSType":"$USS_Type_ValuableSalvage;", "USSType_Localised":"Encoded emissions", "SpawningState":"", "SpawningFaction":"{{faction}}", "ThreatLevel":2, "TimeRemaining":{{left}} }""";
-        Assert.True(Feed(t, Uss("2026-10-27T21:22:00Z", "The Azure Dragons", 600)));
-        // The same one, read again a minute later: it still runs out at the same time.
-        Assert.False(Feed(t, Uss("2026-10-27T21:23:00Z", "The Azure Dragons", 540.5)));
-        // Another of the same kind.
-        Assert.True(Feed(t, Uss("2026-10-27T21:23:00Z", "Emperor's Will", 1200)));
-        Assert.True(Feed(t, $$"""{ "timestamp":"2026-10-27T21:24:00Z", "event":"FSSSignalDiscovered", "SystemAddress":{{Address}}, "SignalName":"$Fixed_Event_Life_Cloud;", "SignalName_Localised":"Notable stellar phenomena", "SignalType":"Codex" }"""));
-
-        var signals = t.Current!.Signals;
-        Assert.Equal(3, signals.Count);
-        var uss = signals[0];
-        Assert.Equal(SignalCategory.Uss, uss.Category);
-        Assert.Equal("Encoded emissions", uss.Detail);
-        Assert.Equal(2, uss.ThreatLevel);
-        Assert.Equal("The Azure Dragons", uss.Faction);
-        Assert.Null(uss.State);
-        Assert.Equal(DateTimeOffset.Parse("2026-10-27T21:32:00Z"), uss.ExpiresAt);
-        Assert.True(uss.IsExpired(DateTimeOffset.Parse("2026-10-27T21:40:00Z")));
-        Assert.Equal(SignalCategory.Phenomenon, signals[2].Category);
-        Assert.Equal("Life cloud", signals[2].Detail);
-    }
-
-    [Theory]
-    [InlineData("StationCoriolis", SignalCategory.Station)]
-    [InlineData("Outpost", SignalCategory.Station)]
-    [InlineData("StationMegaShip", SignalCategory.Megaship)]
-    [InlineData("SquadronCarrier", SignalCategory.Carrier)]
-    [InlineData("TouristBeacon", SignalCategory.TouristBeacon)]
-    [InlineData("Combat", SignalCategory.ConflictZone)]
-    [InlineData("Generic", SignalCategory.Other)]
-    public void Files_signal_types_under_their_group(string type, SignalCategory category) =>
-        Assert.Equal(category, SignalCategories.Of(type));
-
-    [Fact]
     public void Sums_the_value_with_the_all_bodies_bonus()
     {
         var t = new SystemScanTracker();

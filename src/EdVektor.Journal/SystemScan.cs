@@ -20,37 +20,7 @@ public sealed record BodySignal(string Type, int Count);
 public sealed record OrganicProgress(string Genus, string Species, int Stage);
 
 /// <summary>A signal in the system that is not a body: a station, a carrier, a USS, a megaship…</summary>
-/// <param name="Name">The name as the game shows it ("Unidentified signal source", "Hamilton Gateway").</param>
-/// <param name="Type">The game's signal type: "USS", "FleetCarrier", "StationCoriolis", "Codex", "Megaship"…</param>
-public sealed record SystemSignal(string Name, string Type)
-{
-    /// <summary>The game's own name for it ("$USS_HighGradeEmissions;"), or the name when it has none.</summary>
-    public string RawName { get; init; } = Name;
-
-    /// <summary>What kind it is beyond its name: the USS type ("Encoded emissions") or the phenomenon ("Life cloud").</summary>
-    public string? Detail { get; init; }
-
-    /// <summary>A USS's threat level (0 is none).</summary>
-    public int? ThreatLevel { get; init; }
-
-    /// <summary>The faction or power the USS belongs to.</summary>
-    public string? Faction { get; init; }
-
-    /// <summary>The faction's state the USS spawned for ("Boom"), when there is one.</summary>
-    public string? State { get; init; }
-
-    /// <summary>When the signal goes away (USS and other short lived signals).</summary>
-    public DateTimeOffset? ExpiresAt { get; init; }
-
-    /// <summary>When the FSS found it.</summary>
-    public DateTimeOffset SeenAt { get; init; }
-
-    /// <summary>The group it is filed under (filters, notable signals).</summary>
-    public SignalCategory Category => SignalCategories.Of(Type);
-
-    /// <summary>Gone by <paramref name="now"/>: its time ran out.</summary>
-    public bool IsExpired(DateTimeOffset now) => ExpiresAt is { } end && end <= now;
-}
+public sealed record SystemSignal(string Name, string Type);
 
 /// <summary>One body of the current system as the journal tells it. Filled in by Scan, signals and mapping.</summary>
 public sealed class ScannedBody
@@ -473,25 +443,9 @@ public sealed class SystemScanTracker : IJournalObserver
                 var name = Str(e, "SignalName_Localised") ?? Str(e, "SignalName");
                 if (name is null) return false;
                 var type = Str(e, "SignalType") ?? (Bool(e, "IsStation") == true ? "Station" : Str(e, "USSType") is not null ? "USS" : "Other");
-                var raw = Str(e, "SignalName") ?? name;
-                var signal = new SystemSignal(name, type)
-                {
-                    RawName = raw,
-                    Detail = NonEmpty(Str(e, "USSType_Localised")) ?? SignalCategories.Phenomenon(raw),
-                    ThreatLevel = Int(e, "ThreatLevel"),
-                    Faction = NonEmpty(Str(e, "SpawningFaction_Localised") ?? Str(e, "SpawningFaction")) ?? NonEmpty(Str(e, "SpawningPower")),
-                    State = NonEmpty(Str(e, "SpawningState_Localised") ?? Str(e, "SpawningState")),
-                    ExpiresAt = Double(e, "TimeRemaining") is { } left and > 0 ? timestamp.AddSeconds(left) : null,
-                    SeenAt = timestamp,
-                };
-                // The same signal can be written again (re-scans, after loading the game). Signals that run out (a USS)
-                // share their name with many others: the same one runs out at the same time.
-                var same = sys.Signals.FindIndex(s => s.Type == type && s.RawName == raw && s.Name == name
-                    && (s.ExpiresAt is null || signal.ExpiresAt is null
-                        ? s.ExpiresAt is null && signal.ExpiresAt is null
-                        : s.Faction == signal.Faction && Math.Abs((s.ExpiresAt.Value - signal.ExpiresAt.Value).TotalSeconds) < 15));
-                if (same >= 0) return false;
-                sys.Signals.Add(signal);
+                // The same signal can be written again (re-scans, after loading the game).
+                if (sys.Signals.Any(s => s.Name == name && s.Type == type)) return false;
+                sys.Signals.Add(new SystemSignal(name, type));
                 return true;
             }
 
@@ -696,8 +650,6 @@ public sealed class SystemScanTracker : IJournalObserver
 
     private static double? Double(JsonElement e, string key) =>
         e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
-
-    private static string? NonEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
 
     private static bool? Bool(JsonElement e, string key) =>
         e.TryGetProperty(key, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
