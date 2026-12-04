@@ -16,6 +16,9 @@ public enum DiscKind { Planet, Star, WhiteDwarf, Neutron, BlackHole }
 public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, bool Bands, bool Rings, Color RingColor, int Seed, bool Landable = false,
     bool HighValue = false)
 {
+    /// <summary>What the planet's picture is made from (<see cref="PlanetTexture"/>); null for stars.</summary>
+    public PlanetSurface? Surface { get; init; }
+
     public static BodyLook For(ScannedBody b)
     {
         var seed = b.BodyId * 7919 + (int)(b.Mass * 1000 % 997);
@@ -43,7 +46,54 @@ public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, boo
         var c = (b.PlanetClass ?? "").ToLowerInvariant();
         var gas = c.Contains("giant");
         Color? atmo = b.Atmosphere.Length > 0 && !gas ? AtmosphereColor(b.Atmosphere) : null;
-        return new BodyLook(DiscKind.Planet, PlanetColor(c), atmo, gas, rings, ringColor, seed, b.Landable);
+        return new BodyLook(DiscKind.Planet, PlanetColor(c), atmo, gas, rings, ringColor, seed, b.Landable)
+        {
+            Surface = SurfaceOf(b, c, PlanetColor(c), atmo, seed),
+        };
+    }
+
+    /// <summary>The surface of a planet from its scan: its class, the air, how cold or hot it is and its materials.</summary>
+    internal static PlanetSurface SurfaceOf(ScannedBody b, string c, Color color, Color? air, int seed)
+    {
+        var style = c switch
+        {
+            _ when c.Contains("earthlike") => SurfaceStyle.Earthlike,
+            _ when c.Contains("water world") => SurfaceStyle.Water,
+            _ when c.Contains("ammonia world") => SurfaceStyle.Ammonia,
+            _ when c.Contains("giant") => SurfaceStyle.GasGiant,
+            _ when c.Contains("rocky ice") => SurfaceStyle.RockyIce,
+            _ when c.Contains("icy") => SurfaceStyle.Icy,
+            _ when c.Contains("high metal") => SurfaceStyle.HighMetal,
+            _ when c.Contains("metal rich") => SurfaceStyle.MetalRich,
+            _ => SurfaceStyle.Rocky,
+        };
+        var temp = b.TemperatureK ?? 200;
+        var pressure = b.PressureAtm ?? 0;
+        // Thin air a faint rim, a few atmospheres a thick haze.
+        var strength = air is null ? 0 : Math.Clamp(0.25 + Math.Log10(Math.Max(pressure, 1e-4) * 100 + 1) * 0.22, 0.2, 1);
+        // Ice at the poles of cold rock: further towards the equator the colder it is. Ice worlds are ice all over.
+        var cap = style switch
+        {
+            SurfaceStyle.Rocky or SurfaceStyle.HighMetal or SurfaceStyle.MetalRich or SurfaceStyle.Earthlike
+                => temp < 290 ? Math.Clamp((290 - temp) / 700.0, 0.03, 0.2) : 0,
+            SurfaceStyle.RockyIce => 0.16,
+            _ => 0,
+        };
+        if (style == SurfaceStyle.Earthlike) cap = Math.Min(cap, 0.1) + 0.05;
+        // Hot rock: the low ground glows.
+        var lava = style is SurfaceStyle.Rocky or SurfaceStyle.HighMetal or SurfaceStyle.MetalRich && temp > 700
+            ? Math.Clamp((temp - 700) / 1200.0, 0.15, 1) : 0;
+        var craters = style is not (SurfaceStyle.Earthlike or SurfaceStyle.Water or SurfaceStyle.Ammonia or SurfaceStyle.GasGiant)
+            && pressure < 0.1 && lava < 0.6;
+        // The materials that colour the ground most.
+        Color? tint = null;
+        foreach (var (name, _) in b.Materials.Take(3))
+        {
+            var n = name.ToLowerInvariant();
+            if (n == "sulphur") { tint = Color.Parse("#C9B04A"); break; }
+            if (n == "iron") { tint = Color.Parse("#9A5A3C"); break; }
+        }
+        return new PlanetSurface(style, color, air, strength, cap, lava, craters, tint, seed);
     }
 
     /// <summary>Colour of a planet class (lower case, as the journal names it).</summary>
@@ -95,19 +145,24 @@ public sealed record BodyLook(DiscKind Kind, Color Color, Color? Atmosphere, boo
         },
     });
 
+    /// <summary>The tint of a planet's air as the game shows it at the limb.</summary>
     private static Color AtmosphereColor(string a)
     {
         a = a.ToLowerInvariant();
         return Color.Parse(
-            a.Contains("oxygen") || a.Contains("nitrogen") || a.Contains("water") ? "#8FD0FF"
-            : a.Contains("sulphur") ? "#E8D36A"
+            a.Contains("silicate") ? "#E39A5C"
+            : a.Contains("metallic") ? "#C98A6E"
+            : a.Contains("sulphur") ? "#E6D88A"
+            : a.Contains("ammonia") && a.Contains("oxygen") ? "#A8D8E8"
             : a.Contains("ammonia") ? "#D9C27A"
             : a.Contains("methane") ? "#7FE0C8"
-            : a.Contains("carbon dioxide") ? "#E8B88A"
+            : a.Contains("oxygen") || a.Contains("nitrogen") ? "#8FC8FF"
+            : a.Contains("water") ? "#C4E2FF"
+            : a.Contains("carbon dioxide") ? "#9CC2F0"
             : a.Contains("neon") ? "#FF9FB8"
             : a.Contains("argon") ? "#B9A6FF"
             : a.Contains("helium") ? "#E6ECF0"
-            : "#C8D4DC");
+            : "#A8C4E0");
     }
 }
 
@@ -148,6 +203,15 @@ public sealed class BodyDisc : Avalonia.Controls.Control
         // A gold ring can reach further than the frame leaves room for (small discs in lists): make room for it.
         if (Look is { HighValue: true } look && look.Kind == DiscKind.Planet) s = Math.Max(s, 2 * OuterRadius(look, Diameter / 2) + 2);
         return new Size(s, s);
+    }
+
+    /// <summary>Screen pixels per unit, so a planet's picture is made sharp on high DPI screens.</summary>
+    private double _scaling = 1;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
     }
 
     public override void Render(DrawingContext ctx)
@@ -327,7 +391,7 @@ public sealed class BodyDisc : Avalonia.Controls.Control
     private static readonly IBrush GoldGlow = new SolidColorBrush(Color.FromArgb(70, 0xE8, 0xC2, 0x5A));
     private static readonly IBrush Gold = new SolidColorBrush(Color.FromArgb(0xF2, 0xE8, 0xC2, 0x5A));
 
-    private static void DrawPlanet(DrawingContext ctx, Point c, double r, BodyLook look)
+    private void DrawPlanet(DrawingContext ctx, Point c, double r, BodyLook look)
     {
         if (look.Atmosphere is { } atmo)
             ctx.DrawEllipse(Radial(0.5, 0.5, 0.5, (0.78, WithA(atmo, 0)), (0.84, WithA(atmo, 140)), (1, WithA(atmo, 0))),
@@ -335,6 +399,11 @@ public sealed class BodyDisc : Avalonia.Controls.Control
 
         if (look.Rings) DrawRings(ctx, c, r, look.RingColor, front: false);
 
+        var picture = look.Surface is { } surface ? PlanetTexture.Get(surface, PlanetTexture.SizeFor(r * 2 * _scaling), InvalidateVisual) : null;
+        if (picture is not null)
+            ctx.DrawImage(picture, new Rect(c.X - r, c.Y - r, r * 2, r * 2));
+        else
+        {
         var disc = new EllipseGeometry(new Rect(c.X - r, c.Y - r, r * 2, r * 2));
         using (ctx.PushGeometryClip(disc))
         {
@@ -345,6 +414,7 @@ public sealed class BodyDisc : Avalonia.Controls.Control
             ctx.DrawEllipse(Radial(0.32, 0.28, 0.95, (0, WithA(Colors.White, 70)), (0.35, WithA(Colors.White, 0)),
                     (0.7, WithA(Colors.Black, 90)), (1, WithA(Colors.Black, 230))),
                 null, c, r, r);
+        }
         }
 
         if (look.Atmosphere is { } a2)
