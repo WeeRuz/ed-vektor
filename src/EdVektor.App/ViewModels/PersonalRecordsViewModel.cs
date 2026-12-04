@@ -161,7 +161,7 @@ public sealed class PersonalRecordsViewModel : ObservableObject, IPageTabs
         var r = _accolades.Records;
         var stars = _bodies == RecordBodies.Stars;
         var classes = r.Best.Keys.Where(k => IsStarClass(r, k) == stars).Select(k => k.Class).Distinct()
-            .Select(c => new RecordClassRow(c, RecordKinds.ClassName(c, stars), r.Best.Count(kv => kv.Key.Class == c)))
+            .Select(c => new RecordClassRow(c, RecordKinds.ClassName(c, stars), r.Best.Count(kv => kv.Key.Class == c), stars))
             .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
         _filling = true;
         try
@@ -312,12 +312,22 @@ public sealed class FindRow(RareFind find, FindRecord? made, DateTimeOffset? see
     public bool IsNew => made is { } m && seen is { } s && m.Time > s;
     public string Body => made?.Body ?? "";
     public string WhenText => made?.Time.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+    /// <summary>So rare that explorer groups want to hear about it.</summary>
+    public bool IsExtremelyRare => RecordKinds.IsExtremelyRare(find);
+    /// <summary>Made and worth reporting: the tile links to the Galactic Exploration Catalog.</summary>
+    public bool CanReport => IsMade && IsExtremelyRare;
+    public string ReportUrl => RecordKinds.ReportUrl;
 }
 
 /// <summary>A planet class or star type in the Bodies list.</summary>
-public sealed record RecordClassRow(string Class, string Name, int Count)
+public sealed record RecordClassRow(string Class, string Name, int Count, bool Star)
 {
     public string CountText => Count == 1 ? "1 record" : $"{Count} records";
+    /// <summary>How rare the planet class is ("Very common" … "Extremely rare"); empty for stars.</summary>
+    public string RarityText => !Star && RecordKinds.RarityOf(Class) is { } r ? RecordKinds.Label(r) : "";
+    public bool HasRarity => RarityText.Length > 0;
+    /// <summary>Rare and rarer: the label shows in gold.</summary>
+    public bool IsRare => !Star && RecordKinds.RarityOf(Class) is >= Rarity.Rare;
 }
 
 /// <summary>One record of a class.</summary>

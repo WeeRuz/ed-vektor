@@ -45,7 +45,7 @@ public interface IAccoladeSource
 /// <param name="Detail">Where or what: "Synuefe AB-C d1-2 A 3", "Jumps · tier III of V".</param>
 /// <param name="Value">The figure: "4,212 km"; null when there is none (a find).</param>
 /// <param name="Was">The record it beat: "was 3,980 km"; null when nothing was beaten.</param>
-/// <param name="Tier">The milestone's tier (1 to 5); 0 for other kinds.</param>
+/// <param name="Tier">The milestone's tier (1 to 5); for a find, 1 when it is extremely rare; 0 otherwise.</param>
 /// <param name="Points">What it adds to your accolade score.</param>
 /// <param name="Time">When it happened (the journal's time).</param>
 public sealed record Accolade(AccoladeKind Kind, string Key, string Title, string Detail, string? Value, string? Was, int Tier,
@@ -55,7 +55,7 @@ public sealed record Accolade(AccoladeKind Kind, string Key, string Title, strin
     public string Caption => Kind switch
     {
         AccoladeKind.Record => "NEW RECORD",
-        AccoladeKind.Find => "RARE FIND",
+        AccoladeKind.Find => Tier > 0 ? "EXTREMELY RARE FIND" : "RARE FIND",
         AccoladeKind.Mission => "VEKTOR MISSION COMPLETE",
         _ => "MILESTONE",
     };
@@ -64,7 +64,7 @@ public sealed record Accolade(AccoladeKind Kind, string Key, string Title, strin
     public string Speech => Kind switch
     {
         AccoladeKind.Record => "New record. " + Title + (Value is { Length: > 0 } v ? ", " + v : "") + ".",
-        AccoladeKind.Find => "Rare find. " + Title + ".",
+        AccoladeKind.Find => Tier > 0 ? "Extremely rare find. " + Title + ". Worth reporting to explorer groups." : "Rare find. " + Title + ".",
         AccoladeKind.Mission => "Vektor Mission complete. " + Title + ". " + Points + " points.",
         _ => "Milestone reached. " + Title + ".",
     };
@@ -74,6 +74,7 @@ public sealed record Accolade(AccoladeKind Kind, string Key, string Title, strin
 public static class AccoladePoints
 {
     public const int Find = 50;
+    public const int ExtremelyRareFind = 100;
     public const int Record = 2;
 
     /// <summary>A milestone's tier: 10, 20, 40, 80, 160.</summary>

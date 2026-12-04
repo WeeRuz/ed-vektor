@@ -200,6 +200,9 @@
                       <TextBlock Classes="caption" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" ui:Copy.OnClick="True"
                                  IsVisible="{Binding IsMade}" Text="{Binding Body}" />
                       <TextBlock Classes="caption faint" IsVisible="{Binding IsMade}" Text="{Binding WhenText}" />
+                      <TextBlock Classes="kind" IsVisible="{Binding IsExtremelyRare}" Text="EXTREMELY RARE" />
+                      <Button Classes="link" HorizontalAlignment="Left" IsVisible="{Binding CanReport}" Tag="{Binding ReportUrl}" Click="OnLink"
+                              Content="Report it on GEC" ToolTip.Tip="Share it in the Galactic Exploration Catalog on EDAstro, where explorer groups collect notable finds" />
                     </StackPanel>
                   </Grid>
                 </Border>
@@ -238,9 +241,12 @@
           <ListBox Classes="rows" ItemsSource="{Binding Classes}" SelectedItem="{Binding SelectedClass}">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:RecordClassRow">
-                <Grid ColumnDefinitions="*,Auto">
+                <Grid ColumnDefinitions="*,Auto,Auto">
                   <TextBlock Classes="cell" Text="{Binding Name}" />
-                  <TextBlock Grid.Column="1" Classes="cell caption faint" Margin="8,0,0,0" Text="{Binding CountText}" />
+                  <TextBlock Grid.Column="1" Classes="cell caption dim" Classes.gold="{Binding IsRare}" Margin="8,0,0,0"
+                             IsVisible="{Binding HasRarity}" Text="{Binding RarityText}"
+                             ToolTip.Tip="How rare this planet class is (Elite Dangerous wiki)" />
+                  <TextBlock Grid.Column="2" Classes="cell caption faint" Margin="8,0,0,0" Text="{Binding CountText}" />
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>

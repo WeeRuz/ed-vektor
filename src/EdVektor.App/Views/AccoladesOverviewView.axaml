@@ -240,7 +240,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Classes="caption faint" TextWrapping="Wrap"
-                         Text="Points: a rare find 50, a milestone tier 10 to 160, a record beaten 2, a Vektor Mission 10 to 500. Level n needs 25 × (n − 1)² points." />
+                         Text="Points: a rare find 50 (extremely rare 100), a milestone tier 10 to 160, a record beaten 2, a Vektor Mission 10 to 500. Level n needs 25 × (n − 1)² points." />
             </StackPanel>
           </Border>
         </ui:CardColumns>
