@@ -25,7 +25,7 @@ public sealed record PlanetSurface(SurfaceStyle Style, Color Base, Color? Air, d
     bool Craters, Color? Tint, int Seed);
 
 /// <summary>
-/// Makes the picture of a planet's surface: a lit sphere with terrain, craters, polar ice, oceans and clouds, bands for
+/// Makes the picture of a planet's surface: a softly lit sphere with broad fields of colour, polar ice, oceans and clouds, bands for
 /// gas giants and the glow of its air at the limb, from 3D noise so it wraps the sphere without seams. Pictures are made
 /// on a background thread, kept per surface and size, and drawn as an image, so a view full of planets costs nothing
 /// once they are made. Until a picture is ready the disc draws its plain look.
@@ -109,8 +109,8 @@ public static class PlanetTexture
         var tilt = (rnd.NextDouble() - 0.5) * 0.5;
         var spin = rnd.NextDouble() * Math.PI * 2;
         var (ox, oy, oz) = (rnd.NextDouble() * 100, rnd.NextDouble() * 100, rnd.NextDouble() * 100);
-        var craters = s.Craters ? Craters(rnd, s.Style is SurfaceStyle.Icy ? 22 : 34) : [];
-        var detail = size >= 96 ? 6 : size >= 48 ? 5 : 4;
+        var craters = Array.Empty<(double, double, double, double, double)>();
+        var detail = 3;
 
         var half = size / 2.0;
         for (var py = 0; py < size; py++)
@@ -137,8 +137,8 @@ public static class PlanetTexture
         var bump = s.Style switch
         {
             SurfaceStyle.GasGiant or SurfaceStyle.Water => 0.0,
-            SurfaceStyle.Earthlike or SurfaceStyle.Ammonia => 0.6,
-            _ => 1.6,
+            SurfaceStyle.Earthlike or SurfaceStyle.Ammonia => 0.0,
+            _ => 0.35,
         } * size / 160.0;
         var air = s.Air is { } a ? (a.R / 255.0, a.G / 255.0, a.B / 255.0) : (0.0, 0.0, 0.0);
         for (var py = 0; py < size; py++)
@@ -185,7 +185,7 @@ public static class PlanetTexture
                 // Lava glows by itself, day or night.
                 if (s.Lava > 0 && heights[i] < -0.3)
                 {
-                    var glow = Math.Clamp((-heights[i] - 0.3) * 3, 0, 1) * s.Lava * 0.8;
+                    var glow = Math.Clamp((-heights[i] - 0.3) * 2, 0, 1) * s.Lava * 0.5;
                     r += 0.85 * glow;
                     g += 0.26 * glow;
                     b += 0.04 * glow;
@@ -194,7 +194,7 @@ public static class PlanetTexture
                 if (s.Style is SurfaceStyle.Water or SurfaceStyle.Earthlike && heights[i] <= 0 && c < 0.3)
                 {
                     var hl = Normalize(Light.X, Light.Y, Light.Z + 1);
-                    var spec = Math.Pow(Math.Max(0, nx * hl.X + ny * hl.Y + nz * hl.Z), 40) * 0.5;
+                    var spec = Math.Pow(Math.Max(0, nx * hl.X + ny * hl.Y + nz * hl.Z), 40) * 0.15;
                     r += spec;
                     g += spec;
                     b += spec;
@@ -241,7 +241,7 @@ public static class PlanetTexture
         {
             // Bands across the latitudes, pulled about by the weather.
             var warp = Fbm(x * 2 + ox, y * 2 + oy, z * 2 + oz, 4) * 0.35;
-            var swirl = Fbm(x * 6 + ox, y * 10 + oy, z * 6 + oz, 3) * 0.12;
+            var swirl = Fbm(x * 3 + ox, y * 5 + oy, z * 3 + oz, 2) * 0.06;
             var band = Math.Sin((lat + warp * 0.25 + swirl) * (9 + s.Seed % 5)) * 0.5 + Fbm(lat * 14 + ox, oy, oz, 2) * 0.5;
             var light = Lerp(baseC, (1.0, 1.0, 1.0), 0.25);
             var dark = Mul(baseC, 0.68);
@@ -251,7 +251,7 @@ public static class PlanetTexture
         var f = s.Style is SurfaceStyle.Earthlike or SurfaceStyle.Water ? 1.6 : 2.2;
         var h = Fbm(x * f + ox, y * f + oy, z * f + oz, detail);
         // Fine mottling: the light and dark patches of the ground.
-        var mottle = Fbm(x * 9 + oy, y * 9 + oz, z * 9 + ox, Math.Max(2, detail - 2));
+        var mottle = Fbm(x * 3 + oy, y * 3 + oz, z * 3 + ox, 2);
         foreach (var c in craters)
         {
             var dx = x - c.X;
@@ -295,10 +295,7 @@ public static class PlanetTexture
             case SurfaceStyle.Icy:
             {
                 // Bright ice cut by dark cracks.
-                var crack = 1 - Math.Abs(Fbm(x * 4 + oz, y * 4 + ox, z * 4 + oy, 3));
-                var lines = Math.Pow(Math.Clamp(crack, 0, 1), 22);
-                var ice = Lerp(Lerp(baseC, (0.72, 0.8, 0.9), 0.35), (1.0, 1.0, 1.0), Math.Clamp(mottle * 0.5 + 0.4, 0, 1));
-                col = Lerp(ice, Lerp(baseC, (0.45, 0.55, 0.7), 0.6), lines * 0.55);
+                col = Lerp(Lerp(baseC, (0.72, 0.8, 0.9), 0.35), (1.0, 1.0, 1.0), Math.Clamp(h * 0.4 + 0.4, 0, 1));
                 break;
             }
             case SurfaceStyle.RockyIce:
@@ -313,13 +310,8 @@ public static class PlanetTexture
                 // Rock and metal: low ground darker, high ground and dusty patches lighter, pale specks here and there.
                 var dark = Mul(baseC, s.Style == SurfaceStyle.MetalRich ? 0.55 : 0.62);
                 var light = Lerp(baseC, (1.0, 0.96, 0.9), s.Style == SurfaceStyle.MetalRich ? 0.12 : 0.22);
-                col = Lerp(dark, light, Math.Clamp(h * 0.9 + mottle * 0.7 + 0.5, 0, 1));
+                col = Lerp(Lerp(dark, baseC, 0.35), light, Math.Clamp(h * 0.7 + 0.5, 0, 1));
                 // Broad dark plains, and pale dusty specks gathered in a few places.
-                var plains = Fbm(x * 3.5 + oz, y * 3.5 + ox, z * 3.5 + oy, 3);
-                col = Mul(col, 1 - SmoothStep(0.05, 0.45, plains) * 0.25);
-                var speck = Fbm(x * 22 + ox, y * 22 + oy, z * 22 + oz, 2);
-                var where = SmoothStep(0.1, 0.5, Fbm(x * 4 + oy, y * 4 + oz, z * 4 + ox, 2));
-                if (speck > 0.5) col = Lerp(col, Lerp(baseC, (1.0, 0.88, 0.75), 0.5), Math.Clamp((speck - 0.5) * 4, 0, 0.7) * where);
                 if (s.Lava > 0) col = Mul(col, 1 - s.Lava * 0.55);
                 break;
             }
@@ -328,11 +320,11 @@ public static class PlanetTexture
         // Polar ice, with a ragged edge.
         if (s.Cap > 0)
         {
-            var edge = 1 - s.Cap + Fbm(x * 5 + oy, y * 5 + ox, z * 5 + oz, 3) * 0.12 + h * 0.06;
-            var ice = SmoothStep(edge - 0.015, edge + 0.015, Math.Abs(lat));
+            var edge = 1 - s.Cap + Fbm(x * 3 + oy, y * 3 + ox, z * 3 + oz, 2) * 0.05;
+            var ice = SmoothStep(edge - 0.03, edge + 0.03, Math.Abs(lat));
             if (ice > 0)
             {
-                col = Lerp(col, Lerp((0.74, 0.8, 0.86), (0.92, 0.94, 0.96), Math.Clamp(mottle * 0.6 + 0.5, 0, 1)), ice);
+                col = Lerp(col, (0.86, 0.9, 0.94), ice);
                 h = h * (1 - ice) + ice * 0.1;
                 if (s.Style == SurfaceStyle.Earthlike) cloud *= 1 - ice;
             }
@@ -342,21 +334,8 @@ public static class PlanetTexture
 
     private static double Clouds(double x, double y, double z, double ox, double oy, double oz, double more)
     {
-        var c = Fbm(x * 2.5 + oz, y * 4 + ox, z * 2.5 + oy, 5);
+        var c = Fbm(x * 2 + oz, y * 3 + ox, z * 2 + oy, 3);
         return Math.Clamp((c + more - 0.05) * 2.2, 0, 0.92);
-    }
-
-    /// <summary>Craters scattered over the sphere: many small ones, a few large.</summary>
-    private static (double X, double Y, double Z, double R, double Depth)[] Craters(Random rnd, int count)
-    {
-        var list = new (double, double, double, double, double)[count];
-        for (var i = 0; i < count; i++)
-        {
-            var (x, y, z) = Normalize(rnd.NextDouble() * 2 - 1, rnd.NextDouble() * 2 - 1, rnd.NextDouble() * 2 - 1);
-            var r = 0.04 + Math.Pow(rnd.NextDouble(), 3) * 0.22;
-            list[i] = (x, y, z, r, 0.12 + rnd.NextDouble() * 0.1);
-        }
-        return list;
     }
 
     // ---- Noise --------------------------------------------------------------------------------
