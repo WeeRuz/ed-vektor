@@ -16,7 +16,11 @@ public enum RareFind
 {
     ElwAtNeutronStar, RingedElw, ElwMoon, BinaryElw, ThreeElws, FirstDiscoveredElw, RingedWaterWorld, RingedLandable,
     MoonOfMoon, HuggingItsStar, WolfRayet, CarbonStar, SupermassiveBlackHole, FirstFootfall,
+    HeliumRichGasGiant, HeliumGasGiant, LandableOxygenAtmosphere, LandableWaterAtmosphere, LandableAmmoniaRichAtmosphere,
 }
+
+/// <summary>How rare a planet class is (the Elite Dangerous wiki's grades).</summary>
+public enum Rarity { VeryCommon, Common, Uncommon, Rare, VeryRare, ExtremelyRare }
 
 /// <summary>Where a feat belongs on the page.</summary>
 public enum FeatGroup { Travel, Landings, Exobiology }
@@ -138,6 +142,11 @@ public static class RecordKinds
         RareFind.WolfRayet => "A Wolf-Rayet star",
         RareFind.CarbonStar => "A carbon star",
         RareFind.SupermassiveBlackHole => "A supermassive black hole",
+        RareFind.HeliumRichGasGiant => "A helium-rich gas giant",
+        RareFind.HeliumGasGiant => "A helium gas giant",
+        RareFind.LandableOxygenAtmosphere => "Landable planet with thin oxygen",
+        RareFind.LandableWaterAtmosphere => "Landable planet with thin water",
+        RareFind.LandableAmmoniaRichAtmosphere => "Landable planet with thin ammonia-rich air",
         _ => "First footfall",
     };
 
@@ -156,6 +165,11 @@ public static class RecordKinds
         RareFind.WolfRayet => "Scan a Wolf-Rayet star, one of the hottest stars there are.",
         RareFind.CarbonStar => "Scan a carbon star, a giant rich in carbon.",
         RareFind.SupermassiveBlackHole => "Scan the supermassive black hole at the heart of the galaxy.",
+        RareFind.HeliumRichGasGiant => "A gas giant with far more helium than hydrogen. Very rare.",
+        RareFind.HeliumGasGiant => "A gas giant that has lost its hydrogen. Extremely rare: worth reporting to explorer groups.",
+        RareFind.LandableOxygenAtmosphere => "A planet you can land on with a thin oxygen atmosphere, one of the rarest.",
+        RareFind.LandableWaterAtmosphere => "A planet you can land on with a thin water atmosphere, one of the rarest.",
+        RareFind.LandableAmmoniaRichAtmosphere => "A planet you can land on with a thin ammonia-rich atmosphere. Only a handful are known.",
         _ => "Step out on a planet where nobody had set foot before you.",
     };
 
@@ -187,6 +201,15 @@ public static class RecordKinds
             if (b.FirstDiscovery) out_.Add(RareFind.FirstDiscoveredElw);
         }
         if (b.PlanetClass == "Water world" && b.Rings.Count > 0) out_.Add(RareFind.RingedWaterWorld);
+        if (b.PlanetClass == "Helium rich gas giant") out_.Add(RareFind.HeliumRichGasGiant);
+        if (b.PlanetClass == "Helium gas giant") out_.Add(RareFind.HeliumGasGiant);
+        if (b.Landable)
+            switch (b.Raw.AtmosphereType)
+            {
+                case "Oxygen": out_.Add(RareFind.LandableOxygenAtmosphere); break;
+                case "Water": out_.Add(RareFind.LandableWaterAtmosphere); break;
+                case "AmmoniaRich": out_.Add(RareFind.LandableAmmoniaRichAtmosphere); break;
+            }
         if (b.Landable && b.Rings.Count > 0) out_.Add(RareFind.RingedLandable);
         if (b.IsMoon && sys.Bodies.TryGetValue(b.Parents[0].Id, out var parent) && parent.IsMoon) out_.Add(RareFind.MoonOfMoon);
         if (b.Parents.Count > 0 && b.Parents[0].Kind == "Star" && b.SemiMajorAxisLs is > 0 and < 1) out_.Add(RareFind.HuggingItsStar);
@@ -194,6 +217,36 @@ public static class RecordKinds
     }
 
     public static bool IsElw(ScannedBody b) => b.PlanetClass == "Earthlike body";
+
+    /// <summary>Finds so rare that explorer groups want to hear about them (a toast says so, the page links to GEC).</summary>
+    public static bool IsExtremelyRare(RareFind f) => f is RareFind.HeliumGasGiant or RareFind.LandableAmmoniaRichAtmosphere;
+
+    /// <summary>Where players share notable finds: the Galactic Exploration Catalog on EDAstro.</summary>
+    public const string ReportUrl = "https://edastro.com/gec/";
+
+    /// <summary>How rare a planet class is, from the Elite Dangerous wiki's Planets page; null for stars and unknown classes.</summary>
+    public static Rarity? RarityOf(string planetClass) => planetClass switch
+    {
+        "Icy body" or "Rocky body" => Rarity.VeryCommon,
+        "Rocky ice body" or "High metal content body" or "Sudarsky class I gas giant" or "Sudarsky class III gas giant" => Rarity.Common,
+        "Metal rich body" or "Water world" or "Sudarsky class II gas giant" or "Gas giant with ammonia based life"
+            or "Gas giant with water based life" => Rarity.Uncommon,
+        "Ammonia world" or "Earthlike body" or "Sudarsky class IV gas giant" or "Sudarsky class V gas giant" or "Water giant"
+            or "Water giant with life" => Rarity.Rare,
+        "Helium rich gas giant" => Rarity.VeryRare,
+        "Helium gas giant" => Rarity.ExtremelyRare,
+        _ => null,
+    };
+
+    public static string Label(Rarity r) => r switch
+    {
+        Rarity.VeryCommon => "Very common",
+        Rarity.Common => "Common",
+        Rarity.Uncommon => "Uncommon",
+        Rarity.Rare => "Rare",
+        Rarity.VeryRare => "Very rare",
+        _ => "Extremely rare",
+    };
 
     public static FeatGroup GroupOf(Feat f) => f switch
     {

@@ -201,7 +201,10 @@ public sealed class PersonalRecords
     {
         if (Found.ContainsKey(f)) return;
         Found[f] = new FindRecord(b.Name, sys.Name, ts);
-        Earn(new Accolade(AccoladeKind.Find, "find:" + f, RecordKinds.Label(f), b.Name, null, null, 0, AccoladePoints.Find, ts));
+        var extreme = RecordKinds.IsExtremelyRare(f);
+        Earn(new Accolade(AccoladeKind.Find, "find:" + f, RecordKinds.Label(f), b.Name, null,
+            extreme ? "worth reporting to explorer groups" : null, extreme ? 1 : 0,
+            extreme ? AccoladePoints.ExtremelyRareFind : AccoladePoints.Find, ts));
     }
 
     // ---- Travel ---------------------------------------------------------------------------------

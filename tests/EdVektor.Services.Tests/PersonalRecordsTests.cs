@@ -154,6 +154,36 @@ public class PersonalRecordsTests
     }
 
     [Fact]
+    public void Extremely_rare_finds_say_to_report_them()
+    {
+        var r = new PersonalRecords();
+        Jump(r, "A", 1, 10);
+        Planet(r, "A", 1, 1, "A 1", "Helium gas giant", 60000);
+        Planet(r, "A", 1, 2, "A 2", "Helium rich gas giant", 60000);
+        var news = r.TakeNews();
+        var he = Assert.Single(news, a => a.Key == "find:HeliumGasGiant");
+        Assert.Equal("EXTREMELY RARE FIND", he.Caption);
+        Assert.Equal(AccoladePoints.ExtremelyRareFind, he.Points);
+        Assert.Contains("explorer groups", he.Was);
+        var rich = Assert.Single(news, a => a.Key == "find:HeliumRichGasGiant");
+        Assert.Equal("RARE FIND", rich.Caption);
+        Assert.Equal(Rarity.ExtremelyRare, RecordKinds.RarityOf("Helium gas giant"));
+        Assert.Equal(Rarity.VeryCommon, RecordKinds.RarityOf("Icy body"));
+    }
+
+    [Fact]
+    public void Landable_planets_with_rare_thin_atmospheres_are_finds()
+    {
+        var r = new PersonalRecords();
+        Jump(r, "A", 1, 10);
+        Planet(r, "A", 1, 1, "A 1", "Rocky body", 1500, extra: """, "Landable":true, "Atmosphere":"thin ammonia rich atmosphere", "AtmosphereType":"AmmoniaRich" """);
+        Planet(r, "A", 1, 2, "A 2", "Rocky body", 1500, extra: """, "Landable":false, "Atmosphere":"thin oxygen atmosphere", "AtmosphereType":"Oxygen" """);
+        var news = r.TakeNews();
+        Assert.Contains(news, a => a.Key == "find:LandableAmmoniaRichAtmosphere" && a.Tier == 1);
+        Assert.DoesNotContain(news, a => a.Key == "find:LandableOxygenAtmosphere");
+    }
+
+    [Fact]
     public void Nav_beacon_scans_do_not_count()
     {
         var r = new PersonalRecords();
