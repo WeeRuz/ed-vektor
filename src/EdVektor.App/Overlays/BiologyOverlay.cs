@@ -28,13 +28,16 @@ public sealed class BiologyOverlay : ObservableObject
 
     private readonly CurrentSystemService _system;
     private readonly JournalService _journal;
+    private readonly ExobiologyService? _exobiology;
 
-    public BiologyOverlay(CurrentSystemService system, JournalService journal)
+    public BiologyOverlay(CurrentSystemService system, JournalService journal, ExobiologyService? exobiology = null)
     {
         _system = system;
         _journal = journal;
+        _exobiology = exobiology;
         system.Changed += Rebuild;
         journal.TargetChanged += Rebuild;
+        if (exobiology is not null) exobiology.Changed += Rebuild;
         Rebuild();
     }
 
@@ -90,7 +93,7 @@ public sealed class BiologyOverlay : ObservableObject
         {
             StatusText = $"{why} · {body.BioSignals} SIGNAL{(body.BioSignals == 1 ? "" : "S")}";
             Name = ShortName(sys.Name, body.Name);
-            Genera = body.IsScanned ? Lines(body) : [];
+            Genera = body.IsScanned ? Lines(body, sys.Position, Codex(sys.Position)) : [];
             var total = body.BioValue + body.BioEstimate;
             ValueText = total > 0 ? "≈ " + Format.CreditsShort(total) : "";
             NoteText = !body.IsScanned ? "Scan the planet (FSS) to predict what grows there."
@@ -124,6 +127,17 @@ public sealed class BiologyOverlay : ObservableObject
         return (best, "BEST HERE");
     }
 
+    /// <summary>
+    /// Whether a species is in your codex for the region you are in; null until the journal is read or the region is
+    /// unknown.
+    /// </summary>
+    private Func<string, bool>? Codex((double X, double Y, double Z)? position)
+    {
+        if (_exobiology is not { IsReady: true } exo || ExoRarity.Region(position) is not { } region) return null;
+        var tracker = exo.Tracker;
+        return species => tracker.InCodex(species, region);
+    }
+
     /// <summary>Every signal on it has been analysed.</summary>
     private static bool Done(ScannedBody b) => b.Organics.Values.Count(o => o.Stage >= 3) >= b.BioSignals;
 
@@ -131,7 +145,8 @@ public sealed class BiologyOverlay : ObservableObject
         body.StartsWith(system, StringComparison.OrdinalIgnoreCase) && body.Length > system.Length ? body[system.Length..].Trim() : body;
 
     /// <summary>One line per genus: sampled ones as they are, the rest from the prediction, the most valuable first.</summary>
-    internal static IReadOnlyList<BioGenusLine> Lines(ScannedBody b)
+    internal static IReadOnlyList<BioGenusLine> Lines(ScannedBody b, (double X, double Y, double Z)? position = null,
+        Func<string, bool>? inCodex = null)
     {
         var ff = b.WasFootfalled == false ? 5 : 1;
         var prediction = b.Prediction;
@@ -149,7 +164,12 @@ public sealed class BiologyOverlay : ObservableObject
             if (!done.Add(Key(genus))) continue;
             var value = (EdVektor.Journal.ExobiologyValue.Of(o.Species) ?? 0) * ff;
             lines.Add(new BioGenusLine(genus, SpeciesPart(genus, o.Species) + (o.Stage >= 3 ? " · analysed" : $" · {o.Stage}/3"),
-                ChanceText: "", value, Format.CreditsShort(value), IsSampled: true, IsAnalysed: o.Stage >= 3, IsCertain: true, UpToText: ""));
+                ChanceText: "", value, Format.CreditsShort(value), IsSampled: true, IsAnalysed: o.Stage >= 3, IsCertain: true, UpToText: "")
+            {
+                Rarity = ExoRarity.Of(o.Species, position),
+                Species = o.Species,
+                InCodex = inCodex?.Invoke(o.Species),
+            });
         }
 
         // The rest: the genera the DSS named, or else the prediction's.
@@ -181,7 +201,12 @@ public sealed class BiologyOverlay : ObservableObject
                 certain ? best.Value * ff : expected,
                 (certain ? "" : "≈ ") + Format.CreditsShort(certain ? best.Value * ff : expected),
                 IsSampled: false, IsAnalysed: false, IsCertain: certain,
-                UpToText: certain || top <= expected ? "" : "up to " + Format.CreditsShort(top)));
+                UpToText: certain || top <= expected ? "" : "up to " + Format.CreditsShort(top))
+            {
+                Rarity = ExoRarity.Of(best.Id, position),
+                Species = best.Species,
+                InCodex = inCodex?.Invoke(best.Species),
+            });
         }
         return [.. lines.OrderByDescending(l => l.Value).ThenBy(l => l.Genus, StringComparer.Ordinal)];
     }
@@ -204,6 +229,34 @@ public sealed class BiologyOverlay : ObservableObject
 public sealed record BioGenusLine(string Genus, string SpeciesText, string ChanceText, long Value, string ValueText,
     bool IsSampled, bool IsAnalysed, bool IsCertain, string UpToText)
 {
+    /// <summary>The species the line is about: the one sampled, or the likeliest of the genus.</summary>
+    public string Species { get; init; } = "";
+
+    /// <summary>How rare the species is where you are (EDEXO's data); null when unknown.</summary>
+    public RarityTier? Rarity { get; init; }
+
+    /// <summary>In your codex for this region (true), new to it (false), or not known (null).</summary>
+    public bool? InCodex { get; init; }
+
+    public bool HasRarity => Rarity is not null;
+    public string RarityLetter => Rarity is { } r ? ExoRarity.Letter(r) : "";
+    public string RarityTip => Rarity is { } r ? $"{Species}: {r}" : "";
+    public bool IsCommon => Rarity == RarityTier.Common;
+    public bool IsUncommon => Rarity == RarityTier.Uncommon;
+    public bool IsRare => Rarity == RarityTier.Rare;
+    public bool IsEpic => Rarity == RarityTier.Epic;
+    public bool IsLegendary => Rarity == RarityTier.Legendary;
+
+    /// <summary>New to your codex in this region: logging it pays a codex voucher.</summary>
+    public bool IsNewToCodex => InCodex == false;
+    public bool IsInCodex => InCodex == true;
+    public string CodexTip => InCodex switch
+    {
+        false => $"{Species} is not in your codex for this region yet",
+        true => $"{Species} is already in your codex for this region",
+        _ => "",
+    };
+
     public bool HasChance => ChanceText.Length > 0;
     public bool HasUpTo => UpToText.Length > 0;
     public bool IsOpen => !IsSampled;
