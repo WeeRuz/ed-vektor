@@ -162,6 +162,15 @@ public sealed class ExobiologyTracker
         return true;
     }
 
+    // Species in your codex, by region: letters-only species name per letters-only region name.
+    private readonly Dictionary<string, HashSet<string>> _codexSpecies = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether the species (any colour) is in your codex for the region; the game counts codex entries per region.
+    /// </summary>
+    public bool InCodex(string species, string region) =>
+        _codexSpecies.TryGetValue(Exo.ExoText.Letters(region), out var set) && set.Contains(Exo.ExoText.Letters(species));
+
     private bool OnCodex(DateTimeOffset timestamp, JsonElement e)
     {
         var name = Str(e, "Name_Localised") ?? Symbol(Str(e, "Name"));
@@ -170,6 +179,15 @@ public sealed class ExobiologyTracker
         string? body = null;
         // Only surface finds (with a position) name their body: for stars and planets the game writes BodyID 0.
         if (e.TryGetProperty("Latitude", out _) && sa is { } a && Long(e, "BodyID") is { } bid) _bodyNames.TryGetValue((a, bid), out body);
+        var region = Str(e, "Region_Localised") ?? "";
+        if (region.Length > 0)
+        {
+            // "Stratum Tectonicas - Lime": the species is before the colour.
+            var dash = name.IndexOf(" - ", StringComparison.Ordinal);
+            var key = Exo.ExoText.Letters(region);
+            if (!_codexSpecies.TryGetValue(key, out var set)) _codexSpecies[key] = set = new(StringComparer.Ordinal);
+            set.Add(Exo.ExoText.Letters(dash > 0 ? name[..dash] : name));
+        }
         Codex.Add(new CodexRecord(
             timestamp,
             Long(e, "EntryID") ?? 0,
