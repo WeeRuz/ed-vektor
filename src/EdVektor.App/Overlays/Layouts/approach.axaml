@@ -17,7 +17,7 @@
     AngleText, SafeAngleText                your path's angle below the horizon "32°", the safe one "15–45°" / "≤ 21°"
     SinkText, SafeSinkText                  in flight: how fast you go down now, and the most that is safe here
     VerdictText, IsOk, IsWarn, IsBad        "IN THE WINDOW", "STEEP", "TOO STEEP", "SINKING TOO FAST", "OK"...
-    LiftText, LiftLearned                   how hard this ship can brake on this planet ("Brakes ≈ 1.2 g here · from 3 brakings")
+    LiftText, LiftLearned                   how hard this ship can brake on this planet ("Stops a 100 m/s fall in ≈ 9 s here · from 3 brakings")
     Picture                                 what the graph draws
 -->
 <Border xmlns="https://github.com/avaloniaui"
