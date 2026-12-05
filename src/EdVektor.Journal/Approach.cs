@@ -187,7 +187,13 @@ public sealed class ApproachTracker
         }
         var fromAverage = (p.Flags & StatusBits.AltitudeFromAverageRadius) != 0;
         // The altitude jumps when the game switches between "above the ground" and "above the average radius".
-        if (_samples.Count > 0 && (_samples[^1].FromAverage != fromAverage || seconds < _samples[^1].T)) Reset();
+        // The motion shown stays until the new samples give one, so the overlay does not start "measuring" again.
+        if (_samples.Count > 0 && (_samples[^1].FromAverage != fromAverage || seconds < _samples[^1].T))
+        {
+            _samples.Clear();
+            _lastTurn = 0;
+            Altitude = null;
+        }
         if (_samples.Count > 0)
         {
             var last = _samples[^1];
@@ -214,11 +220,7 @@ public sealed class ApproachTracker
             _lastTurn = 0;
             raw = now;
         }
-        if (raw is not { } r)
-        {
-            Motion = null;
-            return null;
-        }
+        if (raw is not { } r) return Motion;
         var gs = Math.Max(0, r.Gs);
         Motion = Motion is { } m && !turned
             ? new ApproachMotion(Follow(m.VerticalSpeed, r.Vz, FullStep), Follow(m.GroundSpeed, gs, FullStep))

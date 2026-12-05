@@ -95,8 +95,9 @@ public class ApproachTests
         var t = new ApproachTracker();
         t.Add(0, At(0, 30000, Ship | StatusBits.AltitudeFromAverageRadius));
         t.Add(1, At(100, 29000, Ship | StatusBits.AltitudeFromAverageRadius));
-        t.Add(2, At(200, 28000, Ship | StatusBits.AltitudeFromAverageRadius));
-        Assert.Null(t.Add(3, At(300, 2000)));
+        var before = t.Add(2, At(200, 28000, Ship | StatusBits.AltitudeFromAverageRadius));
+        // The 26 km "drop" is the reference changing, not a dive: the motion stays as it was.
+        Assert.Equal(before, t.Add(3, At(300, 2000)));
     }
 
     [Fact]

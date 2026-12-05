@@ -55,14 +55,20 @@ public sealed class ApproachOverlay : ObservableObject
         OnSurface();
     }
 
+    /// <summary>
+    /// A gap this long (s) in Status.json's position or approach flags is bridged with the last good reading: the game
+    /// rewrites the file all the time and a read can catch it half written (WeeRuz 2026-12-05: the overlay vanished
+    /// and started measuring again three times in orbital cruise).
+    /// </summary>
+    public const double Grace = 3;
+
+    private SurfacePosition? _lastGood;
+    private double _lastGoodAt;
+
     private void OnSurface()
     {
-        if (_journal.Surface is null)
-        {
-            _timer.Stop();
-            Tick();
-        }
-        else if (!_timer.IsEnabled)
+        // A lost surface does not stop the clock at once: Tick bridges short gaps and stops it after the grace.
+        if (_journal.Surface is not null && !_timer.IsEnabled)
         {
             _timer.Start();
             Tick();
@@ -109,16 +115,40 @@ public sealed class ApproachOverlay : ObservableObject
 
     private void Tick()
     {
-        var s = _journal.Surface is null ? null : StatusFile.ReadSurface(_journal.Folder) ?? _journal.Surface;
-        var phase = s is null ? ApproachPhase.None : ApproachRules.Phase(s.Flags, s.Flags2);
+        var now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+        var read = StatusFile.ReadSurface(_journal.Folder) ?? _journal.Surface;
+        var readPhase = read is null ? ApproachPhase.None : ApproachRules.Phase(read.Flags, read.Flags2);
+        SurfacePosition? s;
+        ApproachPhase phase;
+        if (readPhase is ApproachPhase.OrbitalCruise or ApproachPhase.Glide or ApproachPhase.Flight or ApproachPhase.Landed)
+        {
+            s = read;
+            phase = readPhase;
+            _lastGood = read;
+            _lastGoodAt = now;
+        }
+        else if (_lastGood is { } last && now - _lastGoodAt < Grace)
+        {
+            // A gap: keep showing what was there; no new sample, so the measuring goes on undisturbed.
+            s = null;
+            phase = _phase;
+            read = last;
+        }
+        else
+        {
+            s = read;
+            phase = readPhase;
+            _lastGood = null;
+            if (_journal.Surface is null) _timer.Stop();
+        }
         if (phase != _phase)
         {
             _learner.Reset();
             if (phase is ApproachPhase.None or ApproachPhase.Landed) _tracker.Reset();
         }
         _phase = phase;
-        var now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-        var motion = s is not null && InApproach ? _tracker.Add(now, s) : null;
+        var motion = s is not null && InApproach ? _tracker.Add(now, s) : _tracker.Motion;
+        s ??= read;
         if (motion is { DescentAngle: < 0 }) _climbingSince ??= now;
         else if (motion is not null || !InApproach) _climbingSince = null;
         Climbing = _climbingSince is { } since && now - since >= HideAfterClimb;
