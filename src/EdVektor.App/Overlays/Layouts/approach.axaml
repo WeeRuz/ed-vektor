@@ -1,0 +1,114 @@
+<!--
+  ED Vektor overlay: Approach.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on Systems › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, EliteOrangeBrush,
+  TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  The graph (ui:ApproachGraph) is a side view: your ship on the left, the ground at the bottom, the path you are on in
+  orange and the safe path in green (in orbital cruise and the glide also a faint green band of safe angles). Both
+  axes have the same scale, so the angles are the real ones.
+
+  What you can bind to ({Binding Name}):
+    HasApproach / HasNoApproach, EmptyText  near a planet in the ship (orbital cruise, glide or flight), or not
+    PhaseText, IsGlideWindow, IsFlight      "ORBITAL CRUISE" / "GLIDE" / "DESCENT"
+    BodyText, AltitudeText, GravityText     "A 2 a", "4.2 km", "0.42 g"
+    AngleText, SafeAngleText                your path's angle below the horizon "32°", the safe one "15–45°" / "≤ 21°"
+    SinkText, SafeSinkText                  in flight: how fast you go down now, and the most that is safe here
+    VerdictText, IsOk, IsWarn, IsBad        "IN THE WINDOW", "STEEP", "TOO STEEP", "SINKING TOO FAST", "OK"...
+    LiftText, LiftLearned                   what the app has learned about this ship's thrust
+    Picture                                 what the graph draws
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:EdVektor.App.Controls"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,10"
+        Background="{StaticResource OverlayPanelBrush}"
+        BorderBrush="{StaticResource OverlayEdgeBrush}"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+
+    <Style Selector="TextBlock.apLabel">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="9" />
+      <Setter Property="LetterSpacing" Value="1.1" />
+      <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.apValue">
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="TextBlock.apYou"><Setter Property="Foreground" Value="{DynamicResource EliteOrangeBrush}" /></Style>
+    <Style Selector="TextBlock.apSafe"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+
+    <!-- The verdict: green, yellow or red; dim while there is nothing to judge yet. -->
+    <Style Selector="TextBlock.apVerdict">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.apVerdict.ok"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="TextBlock.apVerdict.warn"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.apVerdict.bad"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <!-- Heading: the phase and the planet -->
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="APPROACH" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding PhaseText}" IsVisible="{Binding HasApproach}" />
+    </Grid>
+
+    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoApproach}" />
+
+    <StackPanel Spacing="7" IsVisible="{Binding HasApproach}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding BodyText}" />
+        <TextBlock Grid.Column="1" Classes="mono" FontSize="13" VerticalAlignment="Center" Text="{Binding AltitudeText}" />
+      </Grid>
+
+      <!-- The side view -->
+      <Border Height="110" BorderBrush="{DynamicResource FaintBrush}" BorderThickness="1">
+        <ui:ApproachGraph Picture="{Binding Picture}" />
+      </Border>
+
+      <TextBlock Classes="apVerdict" Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}" Text="{Binding VerdictText}" />
+
+      <!-- Angle you fly / safe angle, and in flight the sink rate you have / the most that is safe -->
+      <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto">
+        <TextBlock Classes="apLabel" Text="ANGLE · SAFE" />
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="5">
+          <TextBlock Classes="apValue apYou" Text="{Binding AngleText}" />
+          <TextBlock Classes="apValue apSafe" Text="{Binding SafeAngleText}" />
+        </StackPanel>
+        <TextBlock Grid.Column="1" Classes="apLabel" Text="SINK · SAFE" IsVisible="{Binding IsFlight}" />
+        <StackPanel Grid.Column="1" Grid.Row="1" Orientation="Horizontal" Spacing="5" IsVisible="{Binding IsFlight}">
+          <TextBlock Classes="apValue apYou" Text="{Binding SinkText}" />
+          <TextBlock Classes="apValue apSafe" Text="{Binding SafeSinkText}" />
+        </StackPanel>
+        <TextBlock Grid.Column="2" Classes="apLabel" HorizontalAlignment="Right" Text="GRAVITY" />
+        <TextBlock Grid.Column="2" Grid.Row="1" Classes="apValue" HorizontalAlignment="Right" Text="{Binding GravityText}" />
+      </Grid>
+
+      <TextBlock Classes="dim" FontSize="11" Text="{Binding LiftText}" IsVisible="{Binding IsFlight}" />
+    </StackPanel>
+  </StackPanel>
+</Border>

@@ -15,9 +15,26 @@ public sealed record GameTarget(long? TargetSystem, int? TargetBodyId, string? T
 
 /// <summary>
 /// Where you are on a planet's surface, from Status.json: latitude and longitude in degrees, heading in degrees
-/// (0 north, 90 east), the planet's radius in metres and the body's name.
+/// (0 north, 90 east), the planet's radius in metres and the body's name. <see cref="Altitude"/> is in metres: above
+/// the ground below you, or above the planet's average radius high up (<see cref="StatusBits.AltitudeFromAverageRadius"/>
+/// in <see cref="Flags"/>). The flags are Status.json's own, for the approach overlay.
 /// </summary>
-public sealed record SurfacePosition(double Latitude, double Longitude, double? Heading, double? PlanetRadius, string? BodyName);
+public sealed record SurfacePosition(double Latitude, double Longitude, double? Heading, double? PlanetRadius, string? BodyName,
+    double? Altitude = null, uint Flags = 0, uint Flags2 = 0);
+
+/// <summary>The bits of Status.json's Flags and Flags2 that the approach overlay reads.</summary>
+public static class StatusBits
+{
+    public const uint Landed = 1u << 1;
+    public const uint Supercruise = 1u << 4;
+    public const uint HasLatLong = 1u << 21;
+    public const uint InMainShip = 1u << 24;
+    public const uint InSrv = 1u << 26;
+    public const uint AltitudeFromAverageRadius = 1u << 29;
+
+    /// <summary>Flags2: the ship is gliding from orbital cruise down to the surface.</summary>
+    public const uint GlideMode = 1u << 12;
+}
 
 /// <summary>The ship as Status.json tells it while the game runs: fuel in the main tank and reservoir (t), cargo (t) and legal state.</summary>
 public sealed record ShipStatus(double? FuelMain, double? FuelReservoir, double? Cargo, string? LegalState);
@@ -81,7 +98,10 @@ public static class StatusFile
             r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : null;
         if (Num(root, "Latitude") is not { } lat || Num(root, "Longitude") is not { } lon) return null;
         var body = root.TryGetProperty("BodyName", out var bn) && bn.ValueKind == JsonValueKind.String ? bn.GetString() : null;
-        return new SurfacePosition(lat, lon, Num(root, "Heading"), Num(root, "PlanetRadius"), string.IsNullOrEmpty(body) ? null : body);
+        static uint Bits(JsonElement r, string name) =>
+            r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? (uint)n : 0;
+        return new SurfacePosition(lat, lon, Num(root, "Heading"), Num(root, "PlanetRadius"), string.IsNullOrEmpty(body) ? null : body,
+            Num(root, "Altitude"), Bits(root, "Flags"), Bits(root, "Flags2"));
     }
 
     /// <summary>The target and the body you are near, from Status.json; null if it is missing or unreadable.</summary>
