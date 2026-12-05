@@ -11,7 +11,7 @@ namespace EdVektor.Voice;
 /// dash 0" (KittenTTS said "spa" and "b20-oh", WeeRuz 2026-11-24).
 /// <para>The spellings are checked against espeak-ng's phonemes: "ay" is read as "eye", "eff" is spelled out.</para>
 /// <para>
-/// Numbers are written out as words, with their units ("998 k" -> "nine hundred and ninety-eight k", "2.4M CR" -> "two
+/// Numbers are written out as words, with their units ("998 k" -> "nine hundred ninety-eight k", "2.4M CR" -> "two
 /// point four million credits", "12.5 Ls" -> "twelve point five light seconds"): KittenTTS got numbers wrong
 /// (WeeRuz 2026-12-04), and the model was trained on text with numbers written out. "k" stays "k" (WeeRuz).
 /// </para>
@@ -159,7 +159,7 @@ public static partial class SpeechText
     private static readonly (long Size, string Name)[] Scales =
         [(1_000_000_000_000, "trillion"), (1_000_000_000, "billion"), (1_000_000, "million"), (1_000, "thousand")];
 
-    /// <summary>"one thousand and six", "nine hundred and ninety-eight thousand", British style with "and" (WeeRuz 2026-12-04).</summary>
+    /// <summary>"one thousand and six", "six thousand three hundred fifty-three": "and" only after a thousand (WeeRuz 2026-12-04/05).</summary>
     public static string Words(long n)
     {
         if (n < 0) return "minus " + Words(-n);
@@ -171,8 +171,10 @@ public static partial class SpeechText
             parts.Add(Words(n / size) + " " + name);
             n %= size;
         }
-        if (n >= 100) { parts.Add(Small[n / 100] + " hundred"); n %= 100; }
-        if (n > 0) parts.Add((parts.Count > 0 ? "and " : "") + (n < 20 ? Small[n] : Tens[n / 10] + (n % 10 > 0 ? "-" + Small[n % 10] : "")));
+        var hundred = n >= 100;
+        if (hundred) { parts.Add(Small[n / 100] + " hundred"); n %= 100; }
+        // "and" only straight after a thousand/million: "one thousand and six", but "three hundred fifty-three".
+        if (n > 0) parts.Add((parts.Count > 0 && !hundred ? "and " : "") + (n < 20 ? Small[n] : Tens[n / 10] + (n % 10 > 0 ? "-" + Small[n % 10] : "")));
         return string.Join(' ', parts);
     }
 
