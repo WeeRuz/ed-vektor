@@ -132,7 +132,7 @@ public sealed class ApproachOverlay : ObservableObject
             _ => "",
         };
         BodyText = s?.BodyName is { } bn && _system.Current is { } sys ? BiologyOverlay.ShortName(sys.Name, bn) : s?.BodyName ?? "";
-        var alt = s?.Altitude ?? 0;
+        var alt = HasApproach ? _tracker.Altitude ?? s?.Altitude ?? 0 : 0;
         AltitudeText = alt >= 10_000 ? (alt / 1000).ToString("0", Inv) + " km"
             : alt >= 1000 ? (alt / 1000).ToString("0.0", Inv) + " km"
             : alt.ToString("0", Inv) + " m";

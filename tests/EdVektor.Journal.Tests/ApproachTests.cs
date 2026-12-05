@@ -46,6 +46,29 @@ public class ApproachTests
     }
 
     [Fact]
+    public void Tracker_rides_over_bumpy_ground()
+    {
+        // Sinking 50 m/s at 100 m/s over hills ±40 m: the altitude above the ground jumps, the fit does not.
+        var t = new ApproachTracker();
+        ApproachMotion? m = null;
+        for (var i = 0; i <= 20; i++)
+            m = t.Add(i, At(100 * i, 3000 - 50 * i + (i % 2 == 0 ? 40 : -40)));
+        Assert.InRange(m!.VerticalSpeed, -56, -44);
+        Assert.InRange(m.GroundSpeed, 95, 105);
+    }
+
+    [Fact]
+    public void Tracker_does_not_take_an_unchanged_file_as_a_new_moment()
+    {
+        var t = new ApproachTracker();
+        t.Add(0, At(0, 3000));
+        t.Add(1, At(100, 2900));
+        t.Add(1.9, At(100, 2900));
+        var m = t.Add(2, At(200, 2800))!;
+        Assert.Equal(-100, m.VerticalSpeed, 1);
+    }
+
+    [Fact]
     public void Tracker_starts_over_when_the_altitude_reference_changes()
     {
         var t = new ApproachTracker();

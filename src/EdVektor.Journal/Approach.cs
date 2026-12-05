@@ -105,6 +105,10 @@ public static class ApproachRules
 /// Measures how the ship moves from successive Status.json positions: altitude change for the vertical speed,
 /// latitude/longitude change over the planet's radius for the ground speed. Status.json has neither speed nor pitch,
 /// so this is the honest way to know your path. Feed it a position about once a second.
+/// Below the glide the game gives the altitude above the ground under you, which jumps with every hill and crater
+/// (WeeRuz 2026-12-05: the landing line jumped). So the speeds are the slope of a straight line fitted through
+/// every sample of the last <see cref="Window"/> seconds, then eased with <see cref="Ease"/>; the altitude shown is
+/// eased the same way (<see cref="Altitude"/>).
 /// </summary>
 public sealed class ApproachTracker
 {
@@ -112,18 +116,28 @@ public sealed class ApproachTracker
 
     private readonly List<Sample> _samples = [];
 
-    /// <summary>Seconds of history the speeds are measured over.</summary>
-    public const double Window = 4;
+    /// <summary>Seconds of history the speeds are fitted over.</summary>
+    public const double Window = 6;
 
     /// <summary>The shortest span that gives a speed.</summary>
-    public const double MinSpan = 1.5;
+    public const double MinSpan = 2;
+
+    /// <summary>How far each new measurement moves the shown one (0–1): lower is calmer but slower.</summary>
+    public const double Ease = 0.35;
+
+    /// <summary>An unchanged position is taken again only after this many seconds (the game may not have rewritten it).</summary>
+    public const double SameAgain = 2;
 
     public ApproachMotion? Motion { get; private set; }
+
+    /// <summary>The altitude, eased; null while unknown.</summary>
+    public double? Altitude { get; private set; }
 
     public void Reset()
     {
         _samples.Clear();
         Motion = null;
+        Altitude = null;
     }
 
     /// <summary>A position at <paramref name="seconds"/> (any steady clock); returns the motion, null while unknown.</summary>
@@ -136,22 +150,47 @@ public sealed class ApproachTracker
         }
         var fromAverage = (p.Flags & StatusBits.AltitudeFromAverageRadius) != 0;
         // The altitude jumps when the game switches between "above the ground" and "above the average radius".
-        if (_samples.Count > 0 && (_samples[^1].FromAverage != fromAverage || seconds < _samples[^1].T)) _samples.Clear();
-        if (_samples.Count > 0 && seconds - _samples[^1].T < 0.2) _samples.RemoveAt(_samples.Count - 1);
+        if (_samples.Count > 0 && (_samples[^1].FromAverage != fromAverage || seconds < _samples[^1].T)) Reset();
+        if (_samples.Count > 0)
+        {
+            var last = _samples[^1];
+            // The same numbers again: most likely the file was not rewritten since, so the time would be wrong.
+            if (last.Lat == p.Latitude && last.Lon == p.Longitude && last.Alt == alt && seconds - last.T < SameAgain) return Motion;
+            if (seconds - last.T < 0.2) _samples.RemoveAt(_samples.Count - 1);
+        }
         _samples.Add(new Sample(seconds, p.Latitude, p.Longitude, alt, radius, fromAverage));
-        _samples.RemoveAll(s => s.T < seconds - Window - 2);
+        _samples.RemoveAll(s => s.T < seconds - Window);
+        Altitude = Altitude is { } a ? a + Ease * (alt - a) : alt;
 
-        var now = _samples[^1];
-        var old = _samples.FirstOrDefault(s => s.T >= seconds - Window);
-        var dt = now.T - old.T;
-        if (dt < MinSpan)
+        if (_samples.Count < 3 || _samples[^1].T - _samples[0].T < MinSpan)
         {
             Motion = null;
             return null;
         }
-        var ground = GroundDistance(old.Lat, old.Lon, now.Lat, now.Lon, now.Radius);
-        Motion = new ApproachMotion((now.Alt - old.Alt) / dt, ground / dt);
+        // Distance flown over the ground since the first sample, for the ground speed's fit.
+        var along = new double[_samples.Count];
+        for (var i = 1; i < _samples.Count; i++)
+            along[i] = along[i - 1] + GroundDistance(_samples[i - 1].Lat, _samples[i - 1].Lon, _samples[i].Lat, _samples[i].Lon, radius);
+        var vz = Slope(_samples.Select(s => s.T).ToArray(), _samples.Select(s => s.Alt).ToArray());
+        var gs = Math.Max(0, Slope(_samples.Select(s => s.T).ToArray(), along));
+        Motion = Motion is { } m
+            ? new ApproachMotion(m.VerticalSpeed + Ease * (vz - m.VerticalSpeed), m.GroundSpeed + Ease * (gs - m.GroundSpeed))
+            : new ApproachMotion(vz, gs);
         return Motion;
+    }
+
+    /// <summary>The slope of the least-squares line through (x, y).</summary>
+    public static double Slope(double[] x, double[] y)
+    {
+        var mx = x.Average();
+        var my = y.Average();
+        double num = 0, den = 0;
+        for (var i = 0; i < x.Length; i++)
+        {
+            num += (x[i] - mx) * (y[i] - my);
+            den += (x[i] - mx) * (x[i] - mx);
+        }
+        return den > 0 ? num / den : 0;
     }
 
     /// <summary>Metres along the surface between two points (haversine).</summary>
