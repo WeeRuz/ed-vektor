@@ -159,23 +159,30 @@ public static partial class SpeechText
     private static readonly (long Size, string Name)[] Scales =
         [(1_000_000_000_000, "trillion"), (1_000_000_000, "billion"), (1_000_000, "million"), (1_000, "thousand")];
 
-    /// <summary>"one thousand and six", "six thousand three hundred fifty-three": "and" only after a thousand (WeeRuz 2026-12-04/05).</summary>
+    /// <summary>"one thousand and six", "six thousand, three hundred fifty-three": "and" only after a thousand, a comma before more (WeeRuz 2026-12-04/05).</summary>
     public static string Words(long n)
     {
         if (n < 0) return "minus " + Words(-n);
         if (n < 20) return Small[n];
         var parts = new List<string>();
+        var scales = 0;
         foreach (var (size, name) in Scales)
         {
             if (n < size) continue;
             parts.Add(Words(n / size) + " " + name);
+            scales++;
             n %= size;
         }
         var hundred = n >= 100;
         if (hundred) { parts.Add(Small[n / 100] + " hundred"); n %= 100; }
         // "and" only straight after a thousand/million: "one thousand and six", but "three hundred fifty-three".
         if (n > 0) parts.Add((parts.Count > 0 && !hundred ? "and " : "") + (n < 20 ? Small[n] : Tens[n / 10] + (n % 10 > 0 ? "-" + Small[n % 10] : "")));
-        return string.Join(' ', parts);
+        // A comma after "thousand"/"million": without it KittenTTS swallowed "thousand" and said "six thousand three
+        // hundred" as "sixty-three hundred" (WeeRuz 2026-12-05, heard again with speech recognition).
+        var sb = new StringBuilder(parts[0]);
+        for (var i = 1; i < parts.Count; i++)
+            sb.Append(i <= scales && !parts[i].StartsWith("and ", StringComparison.Ordinal) ? ", " : " ").Append(parts[i]);
+        return sb.ToString();
     }
 
     /// <summary>"first", "twenty-second", "one hundredth".</summary>
