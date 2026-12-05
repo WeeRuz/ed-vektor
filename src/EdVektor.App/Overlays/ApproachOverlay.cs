@@ -163,10 +163,13 @@ public sealed class ApproachOverlay : ObservableObject
 
         var model = _book.For(shipId, motion?.DescentAngle);
         LiftLearned = model.IsLearned;
-        LiftText = LiftLearned
-            ? $"Thrust from {model.Count} braking{(model.Count == 1 ? "" : "s")}: " + model.LiftG.ToString("0.0", Inv) + " g"
-              + (model.AirG > 0 && atm > 0 ? " · air helps" : "")
-            : "Thrust not learned yet: counting on " + ApproachRules.DefaultLiftG.ToString("0.0", Inv) + " g";
+        // Said as what the ship can brake on THIS planet (thrust minus its gravity, plus air): a thrust figure next to
+        // the planet's gravity read like a second gravity (WeeRuz 2026-12-05).
+        var brakings = $"{model.Count} braking{(model.Count == 1 ? "" : "s")}";
+        var here = gravity is { } gh ? Math.Max(0, model.Capacity(gh, atm) / ApproachRules.G0).ToString("0.0", Inv) + " g" : "?";
+        LiftText = !LiftLearned ? $"Brakes ≈ {here} here · a cautious guess until you brake"
+            : model.ShownLiftG < ApproachRules.DefaultLiftG ? $"Brakes ≈ {here} here · {brakings}, gentle so far"
+            : $"Brakes ≈ {here} here · from {brakings}" + (model.AirG > 0 && atm > 0 ? ", air helps" : "");
 
         PhaseText = phase switch
         {

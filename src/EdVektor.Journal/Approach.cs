@@ -336,6 +336,9 @@ public sealed record BrakeSeen(double G, double Atm, double Decel, double Angle 
 /// </summary>
 public sealed record ShipBrakeModel(double LiftG, double AirG, int Count)
 {
+    /// <summary>What the brakings themselves showed, before the cautious floor (<see cref="LiftG"/> is never below the default).</summary>
+    public double ShownLiftG { get; init; } = ApproachRules.DefaultLiftG;
+
     public static readonly ShipBrakeModel Default = new(ApproachRules.DefaultLiftG, 0, 0);
 
     /// <summary>Only this share of the drag is counted on: drag depends on speed and shape we cannot see.</summary>
@@ -412,6 +415,9 @@ public sealed class ShipBrakeBook
         }
         else
             lift = Mean(r => r.Atm > 0 ? r.G + ThinAirShare * r.Decel / ApproachRules.G0 : Y(r));
-        return new ShipBrakeModel(Math.Clamp(lift, ApproachRules.DefaultLiftG, 6), Math.Min(air, 20), rows.Count);
+        return new ShipBrakeModel(Math.Clamp(lift, ApproachRules.DefaultLiftG, 6), Math.Min(air, 20), rows.Count)
+        {
+            ShownLiftG = Math.Clamp(lift, 0, 6),
+        };
     }
 }
