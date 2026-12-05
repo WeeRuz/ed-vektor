@@ -111,6 +111,7 @@ public sealed class JournalService : ObservableObject, IDisposable
                 SetTarget(target);
                 UpdateState(reader.FileCount);
                 SetMode(flags);
+                SetFlags(flags);
                 Perf.Raise(HistoryLoaded, history, "Journal history");
             });
 
@@ -141,6 +142,7 @@ public sealed class JournalService : ObservableObject, IDisposable
                     }
                     UpdateState(files);
                     SetMode(modeFlags);
+                    SetFlags(modeFlags);
                 });
             }
         }
@@ -187,6 +189,19 @@ public sealed class JournalService : ObservableObject, IDisposable
         if (mode == Mode) return;
         Mode = mode;
         Perf.Raise(ModeChanged, "Journal ModeChanged");
+    }
+
+    /// <summary>Status.json's flags as last read (once a second); null when it could not be read.</summary>
+    public StatusFlags? Flags { get; private set; }
+
+    /// <summary><see cref="Flags"/> changed (e.g. the frame shift drive started charging). On the UI thread.</summary>
+    public event Action? FlagsChanged;
+
+    private void SetFlags(StatusFlags? flags)
+    {
+        if (flags == Flags) return;
+        Flags = flags;
+        Perf.Raise(FlagsChanged, "Journal FlagsChanged");
     }
 
     /// <summary>Fuel, cargo and legal state from Status.json while the game runs; null when it has not said.</summary>

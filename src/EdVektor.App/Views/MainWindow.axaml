@@ -332,6 +332,21 @@
             </ItemsControl>
           </Border>
           <ui:PageHost x:Name="Pages" Grid.Column="1" Page="{Binding CurrentPage}" />
+          <!-- Jump screen (App Contextuals): an empty screen with a bar over the page while you jump to another system -->
+          <Border Grid.Column="1" Background="{StaticResource WindowBrush}" IsVisible="{Binding JumpScreen.IsShowing}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Width="480">
+              <TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource LabelFont}" FontSize="12" LetterSpacing="2.4"
+                         Foreground="{StaticResource DimBrush}" Text="{Binding JumpScreen.PhaseText}" />
+              <TextBlock Classes="title" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                         Text="{Binding JumpScreen.SystemText}" IsVisible="{Binding JumpScreen.HasSystem}" />
+              <TextBlock Classes="caption dim" HorizontalAlignment="Center" Text="{Binding JumpScreen.StarText}" IsVisible="{Binding JumpScreen.HasStar}" />
+              <Border Height="6" Margin="0,8,0,0" Background="{StaticResource SeparatorBrush}">
+                <Border HorizontalAlignment="Left" Background="{StaticResource AccentBrush}" Width="{Binding JumpScreen.FillWidth}" />
+              </Border>
+              <TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                         Foreground="{StaticResource AccentBrush}" Text="{Binding JumpScreen.PercentText}" />
+            </StackPanel>
+          </Border>
         </Grid>
       </Grid>
 

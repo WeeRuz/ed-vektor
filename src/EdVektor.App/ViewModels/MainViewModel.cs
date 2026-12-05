@@ -113,6 +113,8 @@ public sealed class MainViewModel : ObservableObject
         // The game's view opens the page you chose for it (System › App Contextuals).
         Contextuals = new AppContextualsService(settings, journal, CurrentPageRef, OpenPage, IsUsingApp);
         Contextuals.Changed += () => OnPropertyChanged(nameof(ViewLocked));
+        // A jump to another system hides the system pages behind a bar that follows the jump (App Contextuals › Jump screen).
+        JumpScreen = new JumpScreenService(settings, journal, CurrentPageRef);
         ToggleLockCommand = new RelayCommand(() => ViewLocked = !ViewLocked);
         _statusPlacement = Enum.TryParse<StatusBarPlacement>(settings.Current.StatusBarPlacement, out var placement)
             ? placement : StatusBarPlacement.Bottom;
@@ -191,6 +193,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Pages opened by the game's view (System › App Contextuals).</summary>
     public AppContextualsService Contextuals { get; }
+
+    /// <summary>The empty screen with a bar shown over the system pages during a jump (System › App Contextuals).</summary>
+    public JumpScreenService JumpScreen { get; }
 
     /// <summary>Lock view: the game's view opens no page by itself until unlocked (the lock at the right of the section menu).</summary>
     public bool ViewLocked
@@ -651,7 +656,7 @@ public sealed class MainViewModel : ObservableObject
                 SectionId.Storage => new StorageViewModel(Connections, Journal, Voice, () => Navigate(SectionId.MarketData), OpenVoiceSettings),
                 SectionId.Alerts => new AlertsViewModel(Voice, _settings, Alerts, Overlays, AlertWatcher, Accolades),
                 SectionId.Overlays => new OverlaysViewModel(Overlays, _settings),
-                SectionId.Contextuals => new AppContextualsViewModel(Contextuals, TabsOf, id => _byId[id].Group),
+                SectionId.Contextuals => new AppContextualsViewModel(Contextuals, TabsOf, id => _byId[id].Group, JumpScreen),
                 SectionId.Settings => new SettingsViewModel(_settings, Journal, this),
                 SectionId.MenuEditor => new MenuEditorViewModel(this),
                 _ => new PlaceholderViewModel(item),
