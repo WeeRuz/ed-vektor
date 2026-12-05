@@ -26,7 +26,8 @@ public sealed record CommanderStatus(
     long ExobiologyValue,
     int ExobiologySamples,
     int ExobiologyFirstFootfall,
-    bool InMainMenu = false)
+    bool InMainMenu = false,
+    long? ShipId = null)
 {
     public static readonly CommanderStatus Empty = new(null, null, null, null, 0, 0, 0, 0, 0, 0, 0, 0);
 }
@@ -63,6 +64,7 @@ public sealed class CommanderTracker : IJournalObserver
     private long? _credits;
     private string? _system;
     private string? _ship;
+    private long? _shipId;
     private bool _mainMenu;
     private CommanderStatus? _snapshot = CommanderStatus.Empty;
 
@@ -113,9 +115,11 @@ public sealed class CommanderTracker : IJournalObserver
                 _commander = Str(e, "Commander") ?? _commander;
                 _credits = Long(e, "Credits") ?? _credits;
                 _ship = Str(e, "ShipName") is { Length: > 0 } name ? name : Str(e, "Ship_Localised") ?? Str(e, "Ship") ?? _ship;
+                _shipId = Long(e, "ShipID") ?? _shipId;
                 break;
             case "Loadout":
                 _ship = Str(e, "ShipName") is { Length: > 0 } n ? n : Str(e, "Ship") ?? _ship;
+                _shipId = Long(e, "ShipID") ?? _shipId;
                 break;
             case "Location" or "FSDJump" or "CarrierJump":
                 _system = Str(e, "StarSystem") ?? _system;
@@ -272,7 +276,7 @@ public sealed class CommanderTracker : IJournalObserver
 
         return new CommanderStatus(_commander, _credits, _system, _ship,
             carto, count, _bodies.Count, firstDiscovered, firstMapped,
-            _samples.Sum(s => s.Value), _samples.Count, _samples.Count(s => s.FirstFootfall), _mainMenu);
+            _samples.Sum(s => s.Value), _samples.Count, _samples.Count(s => s.FirstFootfall), _mainMenu, _shipId);
     }
 
     private void Add(long? amount)
