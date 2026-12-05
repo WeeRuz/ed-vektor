@@ -1,0 +1,126 @@
+<!--
+  ED Vektor overlay: Body info.
+
+  This file is read while the app runs. Save it and the overlay (and the preview on Systems › HUD overlays) changes at
+  once; if something is broken the last layout that worked stays and the error is shown on that page.
+  Colours and fonts are the app's own: {DynamicResource AccentBrush}, GoodBrush, WarnBrush, BadBrush, EliteOrangeBrush,
+  TextBrush, DimBrush, FaintBrush, MonoFont, DisplayFont, LabelFont...
+
+  What you can bind to ({Binding Name}):
+    HasBody / HasNoBody, EmptyText          a planet you target or are near, or why there is none
+    StatusText                              "TARGET" or "HERE"
+    Name, ClassText                         "A 2 a", "Icy body"
+    IsScanned, NeedsScan                    scanned (FSS or a scan), or only its name is known
+    Landable                                you can land on it
+    GravityText, IsHighG, IsHeavyG          "0.42 g"; from 2 g yellow, from 3 g red
+    TemperatureText                         "182 K"
+    AtmosphereText, HasAtmosphere           "Thin sulphur dioxide" / "None"
+    Signals (list), HasSignals, HasNoSignals one per signal type:
+      Label, Count, Text, IsBio             "BIO", 3, "BIO 3"
+-->
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:CompileBindings="False"
+        Width="330"
+        Padding="12,9,12,11"
+        Background="{StaticResource OverlayPanelBrush}"
+        BorderBrush="{StaticResource OverlayEdgeBrush}"
+        BorderThickness="1">
+
+  <Border.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource DimBrush}" /></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /></Style>
+
+    <!-- A fact: a small dim label over its value. -->
+    <Style Selector="TextBlock.factLabel">
+      <Setter Property="FontFamily" Value="{DynamicResource LabelFont}" />
+      <Setter Property="FontSize" Value="9" />
+      <Setter Property="LetterSpacing" Value="1.1" />
+      <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
+    </Style>
+    <Style Selector="TextBlock.factValue">
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <!-- Gravity: yellow from 2 g, red from 3 g. -->
+    <Style Selector="TextBlock.factValue.highG"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.factValue.heavyG"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
+    <Style Selector="TextBlock.landable"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+
+    <!-- A signal type: a thin framed tag, green for biology. -->
+    <Style Selector="Border.bodySignal">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FaintBrush}" />
+      <Setter Property="Padding" Value="5,1" />
+    </Style>
+    <Style Selector="Border.bodySignal TextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="Border.bodySignal.bio"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="Border.bodySignal.bio TextBlock"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+  </Border.Styles>
+
+  <StackPanel Spacing="7">
+    <!-- Heading: targeted, or the one you are at -->
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="caption" Text="BODY INFO" />
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource DimBrush}" Text="{Binding StatusText}" IsVisible="{Binding HasBody}" />
+    </Grid>
+
+    <TextBlock Classes="dim" Text="{Binding EmptyText}" IsVisible="{Binding HasNoBody}" />
+
+    <StackPanel Spacing="7" IsVisible="{Binding HasBody}">
+      <!-- The planet, its class and whether you can land -->
+      <StackPanel Spacing="1">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+          <TextBlock Grid.Column="1" Classes="caption landable" VerticalAlignment="Center" Text="LANDABLE" IsVisible="{Binding Landable}" />
+        </Grid>
+        <TextBlock Classes="dim" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding ClassText}" IsVisible="{Binding IsScanned}" />
+      </StackPanel>
+
+      <TextBlock Classes="dim" TextWrapping="Wrap" Text="Scan the planet (FSS) to see its gravity, temperature and air." IsVisible="{Binding NeedsScan}" />
+
+      <!-- Gravity, temperature, atmosphere -->
+      <Grid ColumnDefinitions="Auto,18,Auto,18,*" RowDefinitions="Auto,Auto" IsVisible="{Binding IsScanned}">
+        <TextBlock Classes="factLabel" Text="GRAVITY" />
+        <TextBlock Grid.Row="1" Classes="factValue" Classes.highG="{Binding IsHighG}" Classes.heavyG="{Binding IsHeavyG}" Text="{Binding GravityText}" />
+        <TextBlock Grid.Column="2" Classes="factLabel" Text="TEMP" />
+        <TextBlock Grid.Column="2" Grid.Row="1" Classes="factValue" Text="{Binding TemperatureText}" />
+        <TextBlock Grid.Column="4" Classes="factLabel" Text="ATMOSPHERE" />
+        <TextBlock Grid.Column="4" Grid.Row="1" Classes="factValue" FontSize="12" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"
+                   Text="{Binding AtmosphereText}" Classes.dim="{Binding !HasAtmosphere}" />
+      </Grid>
+
+      <!-- Signals on it -->
+      <StackPanel Spacing="3">
+        <TextBlock Classes="factLabel" Text="SIGNALS" />
+        <TextBlock Classes="dim" Text="None found" IsVisible="{Binding HasNoSignals}" />
+        <ItemsControl ItemsSource="{Binding Signals}" IsVisible="{Binding HasSignals}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="5" LineSpacing="4" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="bodySignal" Classes.bio="{Binding IsBio}">
+                <TextBlock Text="{Binding Text}" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+  </StackPanel>
+</Border>
