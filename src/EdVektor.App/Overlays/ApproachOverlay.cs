@@ -37,6 +37,10 @@ public sealed class ApproachOverlay : ObservableObject
     private readonly ShipLiftBook _book;
     private readonly DispatcherTimer _timer;
     private ApproachPhase _phase;
+    private double? _climbingSince;
+
+    /// <summary>Climbing (path above the horizon) this many seconds hides the overlay; going down shows it at once (WeeRuz 2026-12-05).</summary>
+    public const double HideAfterClimb = 5;
 
     public ApproachOverlay(JournalService journal, CurrentSystemService system)
     {
@@ -65,7 +69,11 @@ public sealed class ApproachOverlay : ObservableObject
         }
     }
 
-    public bool HasApproach => _phase is ApproachPhase.OrbitalCruise or ApproachPhase.Glide or ApproachPhase.Flight;
+    private bool InApproach => _phase is ApproachPhase.OrbitalCruise or ApproachPhase.Glide or ApproachPhase.Flight;
+    public bool HasApproach => InApproach && !Climbing;
+
+    /// <summary>The ship has been climbing for <see cref="HideAfterClimb"/> seconds: it is not approaching.</summary>
+    public bool Climbing { get; private set; }
     public bool HasNoApproach => !HasApproach;
     public string EmptyText => "Not near a planet";
 
@@ -110,7 +118,10 @@ public sealed class ApproachOverlay : ObservableObject
         }
         _phase = phase;
         var now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-        var motion = s is not null && HasApproach ? _tracker.Add(now, s) : null;
+        var motion = s is not null && InApproach ? _tracker.Add(now, s) : null;
+        if (motion is { DescentAngle: < 0 }) _climbingSince ??= now;
+        else if (motion is not null || !InApproach) _climbingSince = null;
+        Climbing = _climbingSince is { } since && now - since >= HideAfterClimb;
 
         var body = Body(s?.BodyName);
         var gravity = body?.Gravity;
