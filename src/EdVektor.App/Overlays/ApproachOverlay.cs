@@ -92,6 +92,10 @@ public sealed class ApproachOverlay : ObservableObject
     public string AltitudeText { get; private set; } = "";
     public string GravityText { get; private set; } = "";
 
+    /// <summary>From 2 g orange, from 3 g red (the same lines as the high-gravity alert).</summary>
+    public bool IsHighG { get; private set; }
+    public bool IsHeavyG { get; private set; }
+
     /// <summary>Your path's angle below the horizon, "32°" ("…" while measuring).</summary>
     public string AngleText { get; private set; } = "";
     /// <summary>The safe angle or band: "15–45°" in the glide window, "≤ 21°" in flight.</summary>
@@ -191,6 +195,8 @@ public sealed class ApproachOverlay : ObservableObject
             : alt >= 1000 ? (alt / 1000).ToString("0.0", Inv) + " km"
             : alt.ToString("0", Inv) + " m";
         GravityText = gravity is { } g ? g.ToString("0.00", Inv) + " g" : "? g";
+        IsHeavyG = gravity >= EdVektor.Services.Alerts.GravityAlerts.Extreme;
+        IsHighG = gravity >= EdVektor.Services.Alerts.GravityAlerts.Careful && !IsHeavyG;
         AngleText = motion is { } m ? m.DescentAngle.ToString("0", Inv) + "°" : "…";
         SinkText = motion is { } mv ? mv.SinkRate.ToString("0", Inv) + " m/s" : "…";
 
@@ -247,7 +253,7 @@ public sealed class ApproachOverlay : ObservableObject
         foreach (var n in new[]
                  {
                      nameof(HasApproach), nameof(HasNoApproach), nameof(PhaseText), nameof(IsFlight), nameof(IsGlideWindow),
-                     nameof(BodyText), nameof(AltitudeText), nameof(GravityText), nameof(AngleText), nameof(SafeAngleText),
+                     nameof(BodyText), nameof(AltitudeText), nameof(GravityText), nameof(IsHighG), nameof(IsHeavyG), nameof(AngleText), nameof(SafeAngleText),
                      nameof(SinkText), nameof(SafeSinkText), nameof(VerdictText), nameof(IsOk), nameof(IsWarn), nameof(IsBad),
                      nameof(LiftText), nameof(LiftLearned), nameof(Picture),
                  })

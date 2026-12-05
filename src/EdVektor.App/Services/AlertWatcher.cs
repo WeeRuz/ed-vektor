@@ -17,6 +17,7 @@ public sealed class AlertWatcher
     private readonly JournalService _journal;
     private readonly ExplorationAlerts _exploration = new();
     private readonly RouteAlerts _route = new();
+    private readonly GravityAlerts _gravity = new();
     private bool _systemSeeded;
     private bool _routeSeeded;
 
@@ -35,6 +36,8 @@ public sealed class AlertWatcher
             _routeSeeded = false;
         };
         system.Changed += SystemChanged;
+        // A planet's gravity, as orbital cruise begins (Status.json gives its name with latitude/longitude).
+        journal.SurfaceChanged += SurfaceChanged;
         routes.Changed += RouteChanged;
         routes.LookupsChanged += LookupsChanged;
         if (system.IsReady) SystemChanged();
@@ -42,6 +45,18 @@ public sealed class AlertWatcher
     }
 
     private bool Wants(AlertKind kind) => _alerts.Settings.Wants(kind);
+
+    private void SurfaceChanged()
+    {
+        var s = _journal.Surface;
+        var inShip = s is not null && ApproachRules.Phase(s.Flags, s.Flags2) is ApproachPhase.OrbitalCruise or ApproachPhase.Glide or ApproachPhase.Flight;
+        var name = inShip ? s!.BodyName : null;
+        var sys = _system.IsReady ? _system.Current : null;
+        var body = name is null || sys is null ? null
+            : sys.Bodies.Values.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));
+        var shortName = name is null ? "" : sys is null ? name : AlertWords.BodyShort(name, sys.Name);
+        if (_gravity.Near(name, shortName, body?.Gravity, Wants, DateTimeOffset.Now) is { } a) _alerts.Fire(a);
+    }
 
     private void SystemChanged()
     {

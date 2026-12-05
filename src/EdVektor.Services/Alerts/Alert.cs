@@ -48,6 +48,9 @@ public sealed record AlertKind(string Key, string Group, string Title, string Ex
     public static readonly AlertKind RouteUnknown = new("route_unknown", "Navigation", "Next system not on EDSM or Spansh",
         "\"Next system is unknown to EDSM and Spansh.\"", false, false);
 
+    public static readonly AlertKind HighGravity = new("high_gravity", "Navigation", "High-gravity planet ahead (2 g and up)",
+        "\"Careful. A 2 a has 2.4 g.\"", true, true);
+
     public static readonly AlertKind MissionDone = new("mission_done", "Missions", "Mission ready to hand in",
         "\"Mission complete. Hand it in at Jameson Memorial.\"", true, true);
 
@@ -80,7 +83,7 @@ public sealed record AlertKind(string Key, string Group, string Title, string Ex
 
     /// <summary>Every kind, in the order System › Alerts lists them.</summary>
     public static readonly IReadOnlyList<AlertKind> All =
-        [ValuableBody, BioSignals, SpeciesAnalysed, AllBodiesFound, NotScoopable, SpecialStar, RouteUnknown,
+        [ValuableBody, BioSignals, SpeciesAnalysed, AllBodiesFound, NotScoopable, SpecialStar, RouteUnknown, HighGravity,
          MissionDone, MassacreDone, MissionExpiring, MiningMotherlode, MiningProspect, MiningHoldFull,
          CarrierJumpSoon, CarrierArrived, CarrierReady, AppMissionOffered];
 

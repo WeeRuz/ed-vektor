@@ -14,6 +14,7 @@
     HasApproach / HasNoApproach, EmptyText  near a planet in the ship (orbital cruise, glide or flight), or not
     PhaseText, IsGlideWindow, IsFlight      "ORBITAL CRUISE" / "GLIDE" / "DESCENT"
     BodyText, AltitudeText, GravityText     "A 2 a", "4.2 km", "0.42 g"
+    IsHighG, IsHeavyG                       gravity from 2 g (orange) and from 3 g (red)
     AngleText, SafeAngleText                your path's angle below the horizon "32°", the safe one "15–45°" / "≤ 21°"
     SinkText, SafeSinkText                  in flight: how fast you go down now, and the most that is safe here
     VerdictText, IsOk, IsWarn, IsBad        "IN THE WINDOW", "STEEP", "TOO STEEP", "SINKING TOO FAST", "OK"...
@@ -57,6 +58,9 @@
     </Style>
     <Style Selector="TextBlock.apYou"><Setter Property="Foreground" Value="{DynamicResource EliteOrangeBrush}" /></Style>
     <Style Selector="TextBlock.apSafe"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <!-- Gravity: orange from 2 g, red from 3 g. -->
+    <Style Selector="TextBlock.apValue.highG"><Setter Property="Foreground" Value="{DynamicResource EliteOrangeBrush}" /></Style>
+    <Style Selector="TextBlock.apValue.heavyG"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
 
     <!-- The verdict: green, yellow or red; dim while there is nothing to judge yet. -->
     <Style Selector="TextBlock.apVerdict">
@@ -105,7 +109,8 @@
           <TextBlock Classes="apValue apSafe" Text="{Binding SafeSinkText}" />
         </StackPanel>
         <TextBlock Grid.Column="2" Classes="apLabel" HorizontalAlignment="Right" Text="GRAVITY" />
-        <TextBlock Grid.Column="2" Grid.Row="1" Classes="apValue" HorizontalAlignment="Right" Text="{Binding GravityText}" />
+        <TextBlock Grid.Column="2" Grid.Row="1" Classes="apValue" HorizontalAlignment="Right" Text="{Binding GravityText}"
+                   Classes.highG="{Binding IsHighG}" Classes.heavyG="{Binding IsHeavyG}" />
       </Grid>
 
       <TextBlock Classes="dim" FontSize="11" Text="{Binding LiftText}" IsVisible="{Binding IsFlight}" />
