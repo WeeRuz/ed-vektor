@@ -15,11 +15,11 @@ public sealed class ExplorationViewModel : ObservableObject, IPageTabs
 
     public ExplorationViewModel(CurrentSystemService system, JournalService journal, SettingsStore? settings = null,
         Action<int>? openBody = null, Action? openAccounts = null, SystemViewOption? view = null,
-        ExplorationHistoryService? history = null)
+        ExplorationHistoryService? history = null, TodoOption? todo = null)
     {
         _settings = settings;
         Current = new CurrentSystemViewModel(system, journal, openBody, openAccounts, view);
-        Todo = new TodoViewModel(system, ShowBody, openBody);
+        Todo = new TodoViewModel(system, ShowBody, openBody, rules: todo);
         History = history is null ? null : new HistoryViewModel(history, view);
         Tabs =
         [

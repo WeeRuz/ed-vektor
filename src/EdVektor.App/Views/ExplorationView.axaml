@@ -58,6 +58,13 @@
     <Style Selector="Border.chip.map TextBlock">
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
     </Style>
+    <Style Selector="Border.chip.other">
+      <Setter Property="BorderBrush" Value="{StaticResource SignalBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.chip.other TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource SignalBrush}" />
+    </Style>
     <Style Selector="Border.chip.bio">
       <Setter Property="Background" Value="#1A5BE39A" />
     </Style>
@@ -403,6 +410,7 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                   <Border Classes="chip map" IsVisible="{Binding IsMap}" ToolTip.Tip="Map it with probes"><TextBlock Text="MAP" /></Border>
                   <Border Classes="chip bio" IsVisible="{Binding HasBio}" ToolTip.Tip="{Binding Row.BioTip}"><TextBlock Text="{Binding BioText}" /></Border>
+                  <Border Classes="chip other" IsVisible="{Binding HasOther}" ToolTip.Tip="Signals to go and see; they count as seen once you have landed on the body"><TextBlock Text="{Binding OtherText}" /></Border>
                   <Border Classes="chip high" IsVisible="{Binding Row.IsHighValue}" ToolTip.Tip="{Binding Row.TotalTip}"><TextBlock Text="HIGH-VALUE" /></Border>
                 </StackPanel>
                 <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding DistanceText}" />

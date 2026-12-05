@@ -12,6 +12,7 @@
     Shown (list), HasNoShown, EmptyText     the first 8 tasks, or "Nothing left to do here"
       Row.ShortName, Row.IsHighValue, DistanceText           "A 3", "1,204 ls"
       IsMap, HasBio, BioText                MAP, "BIO 1/3"
+      HasOther, OtherText                   "GEO 2 · GUARDIAN 1" (other signals chosen in Settings › To-do)
       WorthText, TravelText                 "12.4M CR", "~2 min"
     MoreText, HasMore                       "+3 more"
 -->
@@ -57,6 +58,8 @@
     <Style Selector="Border.map TextBlock"><Setter Property="Foreground" Value="{DynamicResource UnmappedBrush}" /></Style>
     <Style Selector="Border.bio"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /></Style>
     <Style Selector="Border.bio TextBlock"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="Border.other"><Setter Property="BorderBrush" Value="{DynamicResource SignalBrush}" /></Style>
+    <Style Selector="Border.other TextBlock"><Setter Property="Foreground" Value="{DynamicResource SignalBrush}" /></Style>
   </Border.Styles>
 
   <StackPanel Spacing="7">
@@ -80,6 +83,7 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
               <Border Classes="todoTag map" IsVisible="{Binding IsMap}"><TextBlock Text="MAP" /></Border>
               <Border Classes="todoTag bio" IsVisible="{Binding HasBio}"><TextBlock Text="{Binding BioText}" /></Border>
+              <Border Classes="todoTag other" IsVisible="{Binding HasOther}"><TextBlock Text="{Binding OtherText}" /></Border>
             </StackPanel>
             <TextBlock Grid.Column="3" Classes="mono todoName" Classes.high="{Binding Row.IsHighValue}" Margin="8,0,0,0" Text="{Binding WorthText}" />
             <TextBlock Grid.Column="4" Classes="mono dim" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding TravelText}" />

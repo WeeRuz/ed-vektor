@@ -107,6 +107,9 @@ public sealed class ScannedBody
 
     /// <summary>You mapped it with probes (SAAScanComplete).</summary>
     public bool Mapped { get; internal set; }
+
+    /// <summary>You have landed on it (touchdown), so the signals on it you wanted to see count as seen.</summary>
+    public bool Landed { get; internal set; }
     public int? ProbesUsed { get; internal set; }
     public int? EfficiencyTarget { get; internal set; }
     public bool MappedEfficiently => Mapped && ProbesUsed <= EfficiencyTarget;
@@ -449,7 +452,15 @@ public sealed class SystemScanTracker : IJournalObserver
                 return true;
             }
 
-            case "SupercruiseExit" or "ApproachBody" or "ApproachSettlement" or "Touchdown" or "Liftoff":
+            case "Touchdown":
+            {
+                var moved = ShipAt(e);
+                if (Int(e, "BodyID") is not { } id || !sys.Bodies.TryGetValue(id, out var landed) || landed.Landed) return moved;
+                landed.Landed = true;
+                return true;
+            }
+
+            case "SupercruiseExit" or "ApproachBody" or "ApproachSettlement" or "Liftoff":
                 return ShipAt(e);
 
             case "ScanOrganic":

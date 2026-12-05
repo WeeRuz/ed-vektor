@@ -33,6 +33,7 @@ public sealed class NotableOption : ObservableObject
     public bool NeutronStar { get => Rules.NeutronStar; set => Flip(Rules.NeutronStar, value, v => Rules.NeutronStar = v); }
     public bool WhiteDwarf { get => Rules.WhiteDwarf; set => Flip(Rules.WhiteDwarf, value, v => Rules.WhiteDwarf = v); }
     public bool WolfRayet { get => Rules.WolfRayet; set => Flip(Rules.WolfRayet, value, v => Rules.WolfRayet = v); }
+    public bool HideWhenDone { get => Rules.HideWhenDone; set => Flip(Rules.HideWhenDone, value, v => Rules.HideWhenDone = v); }
 
     private void Flip(bool old, bool value, Action<bool> set, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {

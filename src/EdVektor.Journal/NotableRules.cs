@@ -39,6 +39,11 @@ public sealed class NotableRules
     public bool WolfRayet { get; set; }
 
     /// <summary>
+    /// Leave a planet off the list once nothing is left to do on it (Settings › To-do says what counts). Stars stay.
+    /// </summary>
+    public bool HideWhenDone { get; set; }
+
+    /// <summary>
     /// The reasons <paramref name="b"/> is notable, in a fixed order; empty when it is not (or is not scanned yet).
     /// <paramref name="highValueAt"/> is the high value limit: a planet worth at least that in all (scan, mapping and
     /// exobiology, <see cref="ScannedBody.TotalValue"/>) counts.

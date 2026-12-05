@@ -214,6 +214,28 @@
             <CheckBox IsChecked="{Binding Notable.WhiteDwarf}" Content="White dwarfs" />
             <CheckBox IsChecked="{Binding Notable.WolfRayet}" Content="Wolf-Rayet stars" />
           </UniformGrid>
+          <CheckBox IsChecked="{Binding Notable.HideWhenDone}" Content="Hide planets when their to-do is done"
+                    ToolTip.Tip="A planet leaves the list once nothing is left to do on it (what counts is chosen under To-do). Stars stay." />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" ui:CardColumns.Column="1">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:Glyph Data="{StaticResource Icon.Exploration}" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Classes="headline" VerticalAlignment="Center" Text="To-do" />
+          </StackPanel>
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="What the To-do list and its overlay count as left to do. Other signals on a body count as seen once you have landed on it." />
+          <UniformGrid Columns="2" Margin="0,2,0,0">
+            <CheckBox IsChecked="{Binding Todo.Map}" Content="Planets to map" />
+            <CheckBox IsChecked="{Binding Todo.Biology}" Content="Biology to sample" />
+            <CheckBox IsChecked="{Binding Todo.Geology}" Content="Geological signals" />
+            <CheckBox IsChecked="{Binding Todo.Human}" Content="Human signals" />
+            <CheckBox IsChecked="{Binding Todo.Guardian}" Content="Guardian signals" />
+            <CheckBox IsChecked="{Binding Todo.Thargoid}" Content="Thargoid signals" />
+            <CheckBox IsChecked="{Binding Todo.Other}" Content="Other signals" />
+          </UniformGrid>
         </StackPanel>
       </Border>
 

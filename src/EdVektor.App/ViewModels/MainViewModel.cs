@@ -51,6 +51,7 @@ public sealed class MainViewModel : ObservableObject
         Factions = new FactionsService(journal);
         SystemView = new SystemViewOption(settings);
         Notable = new NotableOption(settings);
+        Todo = new TodoOption(settings);
         // The voice engine. Nothing is loaded until something is spoken (or the Voice page warms it up).
         Voice = new EdVektor.Voice.VoiceService(settings.Current.Voice, new EdVektor.Voice.ModelInstaller());
         // With the voice on, KittenTTS is loaded in the background soon after start and kept ready to speak at once.
@@ -88,8 +89,8 @@ public sealed class MainViewModel : ObservableObject
             (EdVektor.App.Overlays.SystemScanOverlay.Definition, new EdVektor.App.Overlays.SystemScanOverlay(CurrentSystem)),
             (EdVektor.App.Overlays.BiologyOverlay.Definition, new EdVektor.App.Overlays.BiologyOverlay(CurrentSystem, Journal, Exobiology)),
             (EdVektor.App.Overlays.SamplingOverlay.Definition, new SamplingViewModel(Sampling, CurrentSystem)),
-            (EdVektor.App.Overlays.TodoOverlay.Definition, new TodoViewModel(CurrentSystem, _ => { }, overlay: true)),
-            (EdVektor.App.Overlays.NotableBodiesOverlay.Definition, new EdVektor.App.Overlays.NotableBodiesOverlay(CurrentSystem, Notable, SystemView)),
+            (EdVektor.App.Overlays.TodoOverlay.Definition, new TodoViewModel(CurrentSystem, _ => { }, overlay: true, rules: Todo)),
+            (EdVektor.App.Overlays.NotableBodiesOverlay.Definition, new EdVektor.App.Overlays.NotableBodiesOverlay(CurrentSystem, Notable, SystemView, Todo)),
             (EdVektor.App.Overlays.UnsoldOverlay.Definition, new EdVektor.App.Overlays.UnsoldOverlay(Journal)),
             (EdVektor.App.Overlays.AppMissionsOverlay.Definition, new EdVektor.App.Overlays.AppMissionsOverlay(AppMissions)),
             (EdVektor.App.Overlays.ToastOverlay.Definition, Alerts.Toasts),
@@ -179,6 +180,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>What makes a body notable (Settings › Notable bodies).</summary>
     public NotableOption Notable { get; }
+
+    /// <summary>What counts as left to do (Settings › To-do).</summary>
+    public TodoOption Todo { get; }
     public ApiActivity Api { get; }
     public Connections Connections { get; }
     public StatusBarViewModel StatusBar { get; }
@@ -616,7 +620,7 @@ public sealed class MainViewModel : ObservableObject
             page = item.Section.Id switch
             {
                 SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings),
-                SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory),
+                SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory, Todo),
                 SectionId.Exobiology => new ExobiologyViewModel(Exobiology, CurrentSystem, _settings, OpenBody,
                     new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory),
                     new SamplingViewModel(Sampling, CurrentSystem)),
