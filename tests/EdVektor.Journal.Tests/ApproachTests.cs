@@ -126,35 +126,79 @@ public class ApproachTests
     public void Learner_needs_two_braking_measurements_and_keeps_the_smaller()
     {
         var l = new LiftLearner();
-        Assert.Null(l.Observe(0, new ApproachMotion(-100, 50), 1));
-        // Braked 30 m/s in 3 s: 10 m/s² → 1 + 1.02 g.
-        Assert.Null(l.Observe(3, new ApproachMotion(-70, 50), 1));
-        // Then 15 m/s in 3 s: 5 m/s² → 1.51 g; the smaller of the two counts.
-        var lift = l.Observe(6, new ApproachMotion(-55, 50), 1);
-        Assert.Equal(1 + 5 / ApproachRules.G0, lift!.Value, 3);
+        Assert.Null(l.Observe(0, new ApproachMotion(-100, 100)));
+        // Braked 30 m/s in 3 s: 10 m/s².
+        Assert.Null(l.Observe(3, new ApproachMotion(-70, 50)));
+        // Then 15 m/s in 3 s: 5 m/s²; the smaller counts, with the angle the first braking began at (45°).
+        var b = l.Observe(6, new ApproachMotion(-55, 50))!.Value;
+        Assert.Equal(5, b.Decel, 3);
+        Assert.Equal(45, b.Angle, 1);
     }
 
     [Fact]
     public void Learner_ignores_climbing_and_speeding_up()
     {
         var l = new LiftLearner();
-        l.Observe(0, new ApproachMotion(-50, 50), 1);
-        Assert.Null(l.Observe(3, new ApproachMotion(-80, 50), 1));
-        Assert.Null(l.Observe(6, new ApproachMotion(10, 50), 1));
+        l.Observe(0, new ApproachMotion(-50, 50));
+        Assert.Null(l.Observe(3, new ApproachMotion(-80, 50)));
+        Assert.Null(l.Observe(6, new ApproachMotion(10, 50)));
     }
 
     [Fact]
-    public void Book_keeps_the_best_and_never_counts_on_less_than_the_default()
+    public void Book_starts_cautious_and_keeps_the_hardest_braking_per_sort_of_planet()
     {
-        var book = new ShipLiftBook();
-        Assert.Equal(ApproachRules.DefaultLiftG, book.For(7));
-        Assert.False(book.Knows(7));
-        Assert.True(book.Learn(7, 2.4));
-        Assert.False(book.Learn(7, 2.0));
-        Assert.Equal(2.4, book.For(7));
-        Assert.True(book.Knows(7));
-        Assert.True(book.Learn(8, 1.2));
-        Assert.Equal(ApproachRules.DefaultLiftG, book.For(8));
-        Assert.Equal(ApproachRules.DefaultLiftG, book.For(null));
+        var book = new ShipBrakeBook();
+        Assert.Equal(ShipBrakeModel.Default, book.For(7));
+        Assert.Equal(ShipBrakeModel.Default, book.For(null));
+        Assert.True(book.Add(7, new BrakeSeen(0.5, 0, 15)));
+        Assert.False(book.Add(7, new BrakeSeen(0.52, 0, 10)));
+        Assert.True(book.Add(7, new BrakeSeen(0.52, 0, 20)));
+        Assert.False(book.Add(7, new BrakeSeen(0.5, 2, 30))); // thick air teaches nothing
+        Assert.Single(book.Ships[7]);
+        Assert.True(book.For(7).IsLearned);
+    }
+
+    [Fact]
+    public void Book_works_out_thrust_from_brakings_on_airless_planets()
+    {
+        // A ship with 2.5 g of thrust brakes (2.5 - g) g.
+        var rows = new[] { new BrakeSeen(0.5, 0, 2 * ApproachRules.G0), new BrakeSeen(2, 0, 0.5 * ApproachRules.G0) };
+        var m = ShipBrakeBook.Fit(rows);
+        Assert.Equal(2.5, m.LiftG, 3);
+        Assert.Equal(0, m.AirG);
+        Assert.Equal(0.5 * ApproachRules.G0, m.Capacity(2, 0), 3);
+    }
+
+    [Fact]
+    public void Book_tells_air_from_thrust_with_brakings_at_different_pressures()
+    {
+        // 2.5 g of thrust, and each atm of air adds 1 g of braking.
+        double D(double g, double atm) => (2.5 - g + atm) * ApproachRules.G0;
+        var rows = new[]
+        {
+            new BrakeSeen(0.5, 0, D(0.5, 0)), new BrakeSeen(0.5, 0.1, D(0.5, 0.1)), new BrakeSeen(0.4, 0.2, D(0.4, 0.2)),
+            new BrakeSeen(2, 0, D(2, 0)),
+        };
+        var m = ShipBrakeBook.Fit(rows);
+        Assert.Equal(2.5, m.LiftG, 2);
+        Assert.Equal(1, m.AirG, 2);
+        // Only half the air's help is counted on.
+        Assert.Equal((2.5 - 1 + 0.5 * 0.3) * ApproachRules.G0, m.Capacity(1, 0.3), 2);
+    }
+
+    [Fact]
+    public void Book_counts_thin_air_brakings_short_when_air_cannot_be_told_apart()
+    {
+        var m = ShipBrakeBook.Fit([new BrakeSeen(0.5, 0.1, 2 * ApproachRules.G0)]);
+        Assert.Equal(0.5 + 0.75 * 2, m.LiftG, 3);
+        Assert.Equal(0, m.AirG);
+    }
+
+    [Fact]
+    public void Book_leans_on_brakings_at_the_angle_you_fly()
+    {
+        var rows = new[] { new BrakeSeen(1, 0, 1 * ApproachRules.G0, 10), new BrakeSeen(1, 0, 3 * ApproachRules.G0, 70) };
+        Assert.True(ShipBrakeBook.Fit(rows, 70).LiftG > 3.8);
+        Assert.True(ShipBrakeBook.Fit(rows, 10).LiftG < 2.2);
     }
 }

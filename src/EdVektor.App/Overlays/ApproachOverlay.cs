@@ -14,13 +14,13 @@ namespace EdVektor.App.Overlays;
 /// a planet. Orange is the path you are on, measured from Status.json (altitude and latitude/longitude over a few
 /// seconds; the game gives no speed or pitch). Green is the safe path: in orbital cruise and the glide the middle of
 /// the glide window, in flight the steepest sink your thrusters can still stop with a margin, from the planet's
-/// gravity and what this ship has shown it can brake (<see cref="ShipLiftBook"/>, saved in
+/// gravity, its air and what this ship has shown it can brake (<see cref="ShipBrakeBook"/>, saved in
 /// <see cref="StateFile"/>). See <see cref="ApproachRules"/>. Layout: Overlays/Layouts/approach.axaml.
 /// </summary>
 public sealed class ApproachOverlay : ObservableObject
 {
     public const string Key = "approach";
-    public const string StateFile = "approach-lift.json";
+    public const string StateFile = "approach-brakes.json";
 
     public static readonly OverlayDefinition Definition = new(Key, "Approach",
         "Your way down to a planet: the path you are on (orange) against a safe one (green) from its gravity and what your ship has shown it can brake.",
@@ -34,7 +34,7 @@ public sealed class ApproachOverlay : ObservableObject
     private readonly CurrentSystemService _system;
     private readonly ApproachTracker _tracker = new();
     private readonly LiftLearner _learner = new();
-    private readonly ShipLiftBook _book;
+    private readonly ShipBrakeBook _book;
     private readonly DispatcherTimer _timer;
     private ApproachPhase _phase;
     private double? _climbingSince;
@@ -46,7 +46,7 @@ public sealed class ApproachOverlay : ObservableObject
     {
         _journal = journal;
         _system = system;
-        _book = SavedState.Load<ShipLiftBook>(StateFile) ?? new ShipLiftBook();
+        _book = SavedState.Load<ShipBrakeBook>(StateFile) ?? new ShipBrakeBook();
         // While you are near a surface this reads Status.json itself, four times a second (the journal reader only
         // once a second): a quicker measure of your path (WeeRuz 2026-12-05). The file is tiny.
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -126,14 +126,16 @@ public sealed class ApproachOverlay : ObservableObject
         var body = Body(s?.BodyName);
         var gravity = body?.Gravity;
         var shipId = _journal.Commander.ShipId;
-        if (phase == ApproachPhase.Flight && motion is not null && gravity is { } gl && body is { Atmosphere.Length: 0 } && shipId is { } id
-            && _learner.Observe(now, motion, gl) is { } lift && _book.Learn(id, lift))
+        var atm = body is null ? null : body.Atmosphere.Length == 0 ? 0 : body.PressureAtm;
+        if (phase == ApproachPhase.Flight && motion is not null && gravity is { } gl && atm is { } air && shipId is { } id
+            && _learner.Observe(now, motion) is { } brake && _book.Add(id, new BrakeSeen(gl, air, brake.Decel, brake.Angle)))
             SavedState.Save(StateFile, _book);
 
-        var liftG = _book.For(shipId);
-        LiftLearned = _book.Knows(shipId);
+        var model = _book.For(shipId, motion?.DescentAngle);
+        LiftLearned = model.IsLearned;
         LiftText = LiftLearned
-            ? "Thrust learned: " + liftG.ToString("0.0", Inv) + " g"
+            ? $"Thrust from {model.Count} braking{(model.Count == 1 ? "" : "s")}: " + model.LiftG.ToString("0.0", Inv) + " g"
+              + (model.AirG > 0 && atm > 0 ? " · air helps" : "")
             : "Thrust not learned yet: counting on " + ApproachRules.DefaultLiftG.ToString("0.0", Inv) + " g";
 
         PhaseText = phase switch
@@ -176,10 +178,11 @@ public sealed class ApproachOverlay : ObservableObject
         }
         else if (gravity is { } gf && alt > 0)
         {
-            var safeSink = ApproachRules.SafeSink(alt, gf, liftG);
+            var capacity = model.Capacity(gf, atm);
+            var safeSink = ApproachRules.SafeSink(alt, capacity);
             SafeSinkText = safeSink.ToString("0", Inv) + " m/s";
             var gs = motion?.GroundSpeed ?? 0;
-            safe = ApproachRules.SafePath(alt, gs, gf, liftG);
+            safe = ApproachRules.SafePath(alt, gs, capacity);
             var safeAngle = Math.Atan2(safeSink, Math.Max(ApproachRules.MinGroundSpeed, gs)) * 180 / Math.PI;
             SafeAngleText = "≤ " + safeAngle.ToString("0", Inv) + "°";
             (verdict, level) = motion?.SinkRate switch
