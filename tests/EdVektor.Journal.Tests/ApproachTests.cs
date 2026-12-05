@@ -69,6 +69,27 @@ public class ApproachTests
     }
 
     [Fact]
+    public void Tracker_turns_quickly_when_the_dive_changes()
+    {
+        // Level at 100 m/s for 4 s, then a 30° dive: within a second the shown angle is nearly there.
+        var t = new ApproachTracker();
+        double alt = 3000, x = 0;
+        ApproachMotion? m = null;
+        for (var i = 0; i <= 16; i++)
+            m = t.Add(i / 4.0, At(x += 25, alt));
+        for (var i = 17; i <= 20; i++)
+            m = t.Add(i / 4.0, At(x += 25, alt -= 25 * Math.Tan(Math.PI / 6)));
+        Assert.True(m!.DescentAngle > 27, $"angle {m.DescentAngle}");
+    }
+
+    [Fact]
+    public void Follow_takes_big_steps_whole_and_small_ones_softly()
+    {
+        Assert.Equal(-60, ApproachTracker.Follow(-20, -60, 20));
+        Assert.Equal(-20 + 0.3 * -1 + 0.7 * -1 / 20.0, ApproachTracker.Follow(-20, -21, 20), 6);
+    }
+
+    [Fact]
     public void Tracker_starts_over_when_the_altitude_reference_changes()
     {
         var t = new ApproachTracker();
