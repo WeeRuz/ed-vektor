@@ -43,8 +43,9 @@ public sealed class ApproachOverlay : ObservableObject
         _journal = journal;
         _system = system;
         _book = SavedState.Load<ShipLiftBook>(StateFile) ?? new ShipLiftBook();
-        // Status.json is read once a second; so is this, and only while you are near a surface.
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        // While you are near a surface this reads Status.json itself, four times a second (the journal reader only
+        // once a second): a quicker measure of your path (WeeRuz 2026-12-05). The file is tiny.
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _timer.Tick += (_, _) => Tick();
         journal.SurfaceChanged += OnSurface;
         OnSurface();
@@ -100,7 +101,7 @@ public sealed class ApproachOverlay : ObservableObject
 
     private void Tick()
     {
-        var s = _journal.Surface;
+        var s = _journal.Surface is null ? null : StatusFile.ReadSurface(_journal.Folder) ?? _journal.Surface;
         var phase = s is null ? ApproachPhase.None : ApproachRules.Phase(s.Flags, s.Flags2);
         if (phase != _phase)
         {

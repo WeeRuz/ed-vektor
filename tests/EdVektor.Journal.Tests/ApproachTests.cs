@@ -48,11 +48,11 @@ public class ApproachTests
     [Fact]
     public void Tracker_rides_over_bumpy_ground()
     {
-        // Sinking 50 m/s at 100 m/s over hills ±40 m: the altitude above the ground jumps, the fit does not.
+        // Sinking 50 m/s at 100 m/s over hills ±40 m, read four times a second: the altitude above the ground jumps, the fit does not.
         var t = new ApproachTracker();
         ApproachMotion? m = null;
-        for (var i = 0; i <= 20; i++)
-            m = t.Add(i, At(100 * i, 3000 - 50 * i + (i % 2 == 0 ? 40 : -40)));
+        for (var i = 0; i <= 40; i++)
+            m = t.Add(i / 4.0, At(25 * i, 3000 - 12.5 * i + (i % 2 == 0 ? 40 : -40)));
         Assert.InRange(m!.VerticalSpeed, -56, -44);
         Assert.InRange(m.GroundSpeed, 95, 105);
     }

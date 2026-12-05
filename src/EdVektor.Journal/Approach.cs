@@ -104,7 +104,7 @@ public static class ApproachRules
 /// <summary>
 /// Measures how the ship moves from successive Status.json positions: altitude change for the vertical speed,
 /// latitude/longitude change over the planet's radius for the ground speed. Status.json has neither speed nor pitch,
-/// so this is the honest way to know your path. Feed it a position about once a second.
+/// so this is the honest way to know your path. Feed it a position a few times a second.
 /// Below the glide the game gives the altitude above the ground under you, which jumps with every hill and crater
 /// (WeeRuz 2026-12-05: the landing line jumped). So the speeds are the slope of a straight line fitted through
 /// every sample of the last <see cref="Window"/> seconds, then eased with <see cref="Ease"/>; the altitude shown is
@@ -117,10 +117,10 @@ public sealed class ApproachTracker
     private readonly List<Sample> _samples = [];
 
     /// <summary>Seconds of history the speeds are fitted over.</summary>
-    public const double Window = 6;
+    public const double Window = 4;
 
     /// <summary>The shortest span that gives a speed.</summary>
-    public const double MinSpan = 2;
+    public const double MinSpan = 1.5;
 
     /// <summary>How far each new measurement moves the shown one (0–1): lower is calmer but slower.</summary>
     public const double Ease = 0.75;
