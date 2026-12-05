@@ -11,7 +11,7 @@ namespace EdVektor.Voice;
 /// dash 0" (KittenTTS said "spa" and "b20-oh", WeeRuz 2026-11-24).
 /// <para>The spellings are checked against espeak-ng's phonemes: "ay" is read as "eye", "eff" is spelled out.</para>
 /// <para>
-/// Numbers are written out as words, with their units ("998 k" -> "nine hundred ninety-eight k", "2.4M CR" -> "two
+/// Numbers are written out as words, with their units ("998 k" -> "nine hundred and ninety-eight k", "2.4M CR" -> "two
 /// point four million credits", "12.5 Ls" -> "twelve point five light seconds"): KittenTTS got numbers wrong
 /// (WeeRuz 2026-12-04), and the model was trained on text with numbers written out. "k" stays "k" (WeeRuz).
 /// </para>
@@ -159,7 +159,7 @@ public static partial class SpeechText
     private static readonly (long Size, string Name)[] Scales =
         [(1_000_000_000_000, "trillion"), (1_000_000_000, "billion"), (1_000_000, "million"), (1_000, "thousand")];
 
-    /// <summary>"one thousand and six", "six thousand, three hundred fifty-three": "and" only after a thousand, a comma before more (WeeRuz 2026-12-04/05).</summary>
+    /// <summary>"one thousand and six", "six thousand, three hundred and fifty-three": British "and", a comma after a thousand (WeeRuz 2026-12-04/05).</summary>
     public static string Words(long n)
     {
         if (n < 0) return "minus " + Words(-n);
@@ -173,10 +173,9 @@ public static partial class SpeechText
             scales++;
             n %= size;
         }
-        var hundred = n >= 100;
-        if (hundred) { parts.Add(Small[n / 100] + " hundred"); n %= 100; }
-        // "and" only straight after a thousand/million: "one thousand and six", but "three hundred fifty-three".
-        if (n > 0) parts.Add((parts.Count > 0 && !hundred ? "and " : "") + (n < 20 ? Small[n] : Tens[n / 10] + (n % 10 > 0 ? "-" + Small[n % 10] : "")));
+        if (n >= 100) { parts.Add(Small[n / 100] + " hundred"); n %= 100; }
+        // British "and": without it KittenTTS swallowed "hundred" (WeeRuz 2026-12-05; all 8 voices checked).
+        if (n > 0) parts.Add((parts.Count > 0 ? "and " : "") + (n < 20 ? Small[n] : Tens[n / 10] + (n % 10 > 0 ? "-" + Small[n % 10] : "")));
         // A comma after "thousand"/"million": without it KittenTTS swallowed "thousand" and said "six thousand three
         // hundred" as "sixty-three hundred" (WeeRuz 2026-12-05, heard again with speech recognition).
         var sb = new StringBuilder(parts[0]);
