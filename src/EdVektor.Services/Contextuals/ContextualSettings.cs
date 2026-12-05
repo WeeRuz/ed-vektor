@@ -44,6 +44,15 @@ public sealed class ContextualSettings
     /// <summary>When the view ends and the next one has no page, go back to the page you had before the switch.</summary>
     public bool GoBack { get; set; }
 
+    /// <summary>
+    /// Jump screen: while the frame shift drive charges for and makes a jump to another system, the system pages
+    /// (Exploration › Current system, Body) give way to an empty screen with a bar that follows the charge and the jump.
+    /// </summary>
+    public bool JumpScreen { get; set; } = true;
+
+    /// <summary>The jump screen covers every page, not only the system pages.</summary>
+    public bool JumpScreenEverywhere { get; set; }
+
     /// <summary>A rule per game view, in <see cref="GameModes.All"/> order.</summary>
     public List<PageRule> Pages { get; set; } = [];
 

@@ -139,6 +139,28 @@
         <ContentControl ui:CardColumns.Column="0" Content="{Binding Groups[0]}" ContentTemplate="{StaticResource Group}" />
         <ContentControl ui:CardColumns.Column="0" Content="{Binding Groups[2]}" ContentTemplate="{StaticResource Group}" />
         <ContentControl ui:CardColumns.Column="1" Content="{Binding Groups[1]}" ContentTemplate="{StaticResource Group}" />
+        <!-- Jump screen: what shows while you jump to another system -->
+        <Border Classes="card" ui:CardColumns.Column="1">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="headline" Text="Jump screen" />
+            <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                       Text="While you jump to another system, the system you are leaving gives way to an empty screen with a bar that follows the charge and the jump. Supercruise does not count." />
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="Show the jump screen" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="Over Exploration › Current system and Body, from the charge until you arrive." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding JumpScreen}" />
+            </Grid>
+            <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsEnabled="{Binding JumpScreen}">
+              <StackPanel>
+                <TextBlock Text="Over every page" />
+                <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="Whatever page is open, not only the system pages." />
+              </StackPanel>
+              <ToggleButton Grid.Column="1" Classes="switch" VerticalAlignment="Center" IsChecked="{Binding JumpScreenEverywhere}" />
+            </Grid>
+          </StackPanel>
+        </Border>
       </ui:CardColumns>
     </StackPanel>
   </ScrollViewer>

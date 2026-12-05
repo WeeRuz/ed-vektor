@@ -13,10 +13,13 @@ namespace EdVektor.App.ViewModels;
 public sealed class AppContextualsViewModel : ObservableObject
 {
     private readonly AppContextualsService _service;
+    private readonly JumpScreenService? _jump;
 
-    public AppContextualsViewModel(AppContextualsService service, Func<SectionId, IReadOnlyList<PageTabViewModel>> tabsOf, Func<SectionId, string> groupOf)
+    public AppContextualsViewModel(AppContextualsService service, Func<SectionId, IReadOnlyList<PageTabViewModel>> tabsOf, Func<SectionId, string> groupOf,
+        JumpScreenService? jump = null)
     {
         _service = service;
+        _jump = jump;
         var sections = Sections.All.Where(s => s.Id != SectionId.Contextuals)
             .Select(s => (s, Group: groupOf(s.Id))).Select(x => new SectionOption(x.s.Id, x.Group == x.s.Title ? x.s.Title : $"{x.Group} › {x.s.Title}")).ToList();
         var tabs = new Dictionary<SectionId, IReadOnlyList<TabOption>>();
@@ -57,6 +60,26 @@ public sealed class AppContextualsViewModel : ObservableObject
     {
         get => Settings.SwitchPages;
         set { if (Settings.SwitchPages == value) return; Settings.SwitchPages = value; OnPropertyChanged(); Changed(); }
+    }
+
+    /// <summary>Jump screen: an empty screen with a bar over the system pages while you jump to another system.</summary>
+    public bool JumpScreen
+    {
+        get => Settings.JumpScreen;
+        set { if (Settings.JumpScreen == value) return; Settings.JumpScreen = value; OnPropertyChanged(); JumpChanged(); }
+    }
+
+    /// <summary>The jump screen covers every page, not only Exploration › Current system and Body.</summary>
+    public bool JumpScreenEverywhere
+    {
+        get => Settings.JumpScreenEverywhere;
+        set { if (Settings.JumpScreenEverywhere == value) return; Settings.JumpScreenEverywhere = value; OnPropertyChanged(); JumpChanged(); }
+    }
+
+    private void JumpChanged()
+    {
+        _service.Save();
+        _jump?.SettingsChanged();
     }
 
     public bool HoldWhileUsing
