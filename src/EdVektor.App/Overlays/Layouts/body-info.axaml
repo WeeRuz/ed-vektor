@@ -12,7 +12,7 @@
     Name, ClassText                         "A 2 a", "Icy body"
     IsScanned, NeedsScan                    scanned (FSS or a scan), or only its name is known
     Landable                                you can land on it
-    GravityText, IsHighG, IsHeavyG          "0.42 g"; from 2 g yellow, from 3 g red
+    GravityText, IsHighG, IsHeavyG          "0.42 g"; from 2 g orange, from 3 g red
     TemperatureText                         "182 K"
     AtmosphereText, HasAtmosphere           "Thin sulphur dioxide" / "None"
     Signals (list), HasSignals, HasNoSignals one per signal type:
@@ -53,8 +53,8 @@
       <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
       <Setter Property="FontSize" Value="13" />
     </Style>
-    <!-- Gravity: yellow from 2 g, red from 3 g. -->
-    <Style Selector="TextBlock.factValue.highG"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+    <!-- Gravity: orange from 2 g, red from 3 g. -->
+    <Style Selector="TextBlock.factValue.highG"><Setter Property="Foreground" Value="{DynamicResource EliteOrangeBrush}" /></Style>
     <Style Selector="TextBlock.factValue.heavyG"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
     <Style Selector="TextBlock.landable"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
 

@@ -36,7 +36,7 @@ public sealed record ApproachMotion(double VerticalSpeed, double GroundSpeed)
 /// <c>lift</c> g on a planet of <c>gravity</c> g they brake a fall at <c>(lift − gravity) × 9.81</c> m/s²; we count on
 /// only <see cref="Margin"/> of that. From the altitude <c>h</c> the fastest safe sink is then <c>√(2·a·h)</c>.
 /// The lift is not in the journal: until the ship has shown more it is <see cref="DefaultLiftG"/> (a cautious
-/// guess), then what <see cref="LiftLearner"/> has seen the ship do.</para>
+/// guess), then what the ship's own brakings say (<see cref="ShipBrakeBook"/>).</para>
 /// </summary>
 public static class ApproachRules
 {
@@ -72,22 +72,33 @@ public static class ApproachRules
     /// <summary>The braking the safe line counts on, m/s².</summary>
     public static double Brake(double gravityG, double liftG) => Math.Max(MinBrake, (liftG - gravityG) * G0 * Margin);
 
+    /// <summary>The braking the safe line counts on (m/s²) for a ship that can brake <paramref name="capacity"/> m/s² here.</summary>
+    public static double Brake(double capacity) => Math.Max(MinBrake, capacity * Margin);
+
     /// <summary>The fastest sink (m/s) from which the ship still stops, with the margin, before the ground.</summary>
     public static double SafeSink(double altitude, double gravityG, double liftG) =>
-        Math.Min(MaxSafeSink, Math.Sqrt(2 * Brake(gravityG, liftG) * Math.Max(0, altitude)));
+        SafeSink(altitude, (liftG - gravityG) * G0);
+
+    /// <summary>The fastest safe sink (m/s) for a ship that can brake <paramref name="capacity"/> m/s² here.</summary>
+    public static double SafeSink(double altitude, double capacity) =>
+        Math.Min(MaxSafeSink, Math.Sqrt(2 * Brake(capacity) * Math.Max(0, altitude)));
 
     /// <summary>
     /// The safe path down from <paramref name="altitude"/> in flight, keeping <paramref name="groundSpeed"/>: points
     /// (metres ahead, metres up), from where you are to the ground. It steepens nowhere and flattens out at the end.
     /// </summary>
-    public static IReadOnlyList<(double X, double H)> SafePath(double altitude, double groundSpeed, double gravityG, double liftG)
+    public static IReadOnlyList<(double X, double H)> SafePath(double altitude, double groundSpeed, double gravityG, double liftG) =>
+        SafePath(altitude, groundSpeed, (liftG - gravityG) * G0);
+
+    /// <summary>The safe path for a ship that can brake <paramref name="capacity"/> m/s² here.</summary>
+    public static IReadOnlyList<(double X, double H)> SafePath(double altitude, double groundSpeed, double capacity)
     {
         var gs = Math.Max(MinGroundSpeed, groundSpeed);
         var pts = new List<(double, double)> { (0, altitude) };
         double x = 0, h = altitude;
         for (var i = 0; i < 400 && h > 0.5; i++)
         {
-            var sink = Math.Max(0.5, SafeSink(h, gravityG, liftG));
+            var sink = Math.Max(0.5, SafeSink(h, capacity));
             var dt = Math.Max(0.02, h / sink / 25);
             x += gs * dt;
             h = Math.Max(0, h - sink * dt);
@@ -176,7 +187,13 @@ public sealed class ApproachTracker
         }
         var fromAverage = (p.Flags & StatusBits.AltitudeFromAverageRadius) != 0;
         // The altitude jumps when the game switches between "above the ground" and "above the average radius".
-        if (_samples.Count > 0 && (_samples[^1].FromAverage != fromAverage || seconds < _samples[^1].T)) Reset();
+        // The motion shown stays until the new samples give one, so the overlay does not start "measuring" again.
+        if (_samples.Count > 0 && (_samples[^1].FromAverage != fromAverage || seconds < _samples[^1].T))
+        {
+            _samples.Clear();
+            _lastTurn = 0;
+            Altitude = null;
+        }
         if (_samples.Count > 0)
         {
             var last = _samples[^1];
@@ -203,11 +220,7 @@ public sealed class ApproachTracker
             _lastTurn = 0;
             raw = now;
         }
-        if (raw is not { } r)
-        {
-            Motion = null;
-            return null;
-        }
+        if (raw is not { } r) return Motion;
         var gs = Math.Max(0, r.Gs);
         Motion = Motion is { } m && !turned
             ? new ApproachMotion(Follow(m.VerticalSpeed, r.Vz, FullStep), Follow(m.GroundSpeed, gs, FullStep))
@@ -258,21 +271,20 @@ public sealed class ApproachTracker
 }
 
 /// <summary>
-/// Learns how much upward thrust a ship has from how hard it has braked a fall: a ship that slows its sink by
-/// <c>d</c> m/s² on a planet of <c>g</c> g pushes up with at least <c>g + d/9.81</c> g. That is a floor of what it can
-/// do, never a guess above it. A value only counts when two measurements in a row show it (the smaller is kept),
-/// so one jolt in the data teaches nothing. Learn only on planets without air: drag would look like thrust.
+/// Sees how hard the ship brakes a fall: the drop in sink rate per second (m/s²) over <see cref="Span"/> seconds.
+/// A value only counts when two measurements in a row show it (the smaller is kept), so one jolt in the data teaches
+/// nothing. What it returns goes in the ship's <see cref="ShipBrakeBook"/>.
 /// </summary>
 public sealed class LiftLearner
 {
     /// <summary>Seconds between the two vertical speeds compared.</summary>
     public const double Span = 3;
 
-    /// <summary>No ship is taken to push up harder than this (g).</summary>
-    public const double MaxLiftG = 6;
+    /// <summary>No braking above this (m/s²) is believed.</summary>
+    public const double MaxDecel = 6 * ApproachRules.G0;
 
-    private (double T, double Vz)? _prev;
-    private double? _pending;
+    private (double T, double Vz, double Angle)? _prev;
+    private (double Decel, double Angle)? _pending;
 
     public void Reset()
     {
@@ -280,52 +292,132 @@ public sealed class LiftLearner
         _pending = null;
     }
 
-    /// <summary>The motion at <paramref name="seconds"/> in flight; returns a lift (g) the ship has surely shown, or null.</summary>
-    public double? Observe(double seconds, ApproachMotion motion, double gravityG)
+    /// <summary>
+    /// The motion at <paramref name="seconds"/> in flight; returns braking (m/s²) the ship has surely shown, with the
+    /// angle of the path as that braking began, or null.
+    /// </summary>
+    public (double Decel, double Angle)? Observe(double seconds, ApproachMotion motion)
     {
         if (_prev is not { } prev || seconds < prev.T)
         {
-            _prev = (seconds, motion.VerticalSpeed);
+            _prev = (seconds, motion.VerticalSpeed, motion.DescentAngle);
             return null;
         }
         var dt = seconds - prev.T;
         if (dt < Span) return null;
-        _prev = (seconds, motion.VerticalSpeed);
+        _prev = (seconds, motion.VerticalSpeed, motion.DescentAngle);
         if (dt > Span * 2 || prev.Vz > -5 || motion.VerticalSpeed > 0)
         {
             _pending = null;
             return null;
         }
-        var decel = (motion.VerticalSpeed - prev.Vz) / dt;
+        var decel = Math.Min(MaxDecel, (motion.VerticalSpeed - prev.Vz) / dt);
         if (decel < 0.2)
         {
             _pending = null;
             return null;
         }
-        var lift = Math.Min(MaxLiftG, gravityG + decel / ApproachRules.G0);
-        var sure = _pending is { } p ? Math.Min(p, lift) : (double?)null;
-        _pending = lift;
+        (double, double)? sure = _pending is { } p ? (Math.Min(p.Decel, decel), p.Angle) : null;
+        _pending = (decel, prev.Angle);
         return sure;
     }
 }
 
-/// <summary>What has been learned about each ship's lift, saved between runs.</summary>
-public sealed class ShipLiftBook
+/// <summary>
+/// One braking the ship has shown: on a planet of <paramref name="G"/> g with <paramref name="Atm"/> atm of air,
+/// <paramref name="Decel"/> m/s², with the path <paramref name="Angle"/>° below the horizon as the braking began
+/// (a steep dive brakes differently from a flat one: other thrusters push, other drag).
+/// </summary>
+public sealed record BrakeSeen(double G, double Atm, double Decel, double Angle = 45);
+
+/// <summary>
+/// What a ship can brake, worked out from its <see cref="ShipBrakeBook"/>: <see cref="LiftG"/> is its upward thrust
+/// in g, <see cref="AirG"/> the extra braking a whole atmosphere of air gives (drag), in g per atm.
+/// </summary>
+public sealed record ShipBrakeModel(double LiftG, double AirG, int Count)
 {
-    /// <summary>ShipID → the highest lift (g) the ship has surely shown.</summary>
-    public Dictionary<long, double> Lift { get; set; } = [];
+    /// <summary>What the brakings themselves showed, before the cautious floor (<see cref="LiftG"/> is never below the default).</summary>
+    public double ShownLiftG { get; init; } = ApproachRules.DefaultLiftG;
 
-    /// <summary>The lift to count on for a ship: what it has shown, or the cautious default.</summary>
-    public double For(long? shipId) =>
-        shipId is { } id && Lift.TryGetValue(id, out var l) ? Math.Max(l, ApproachRules.DefaultLiftG) : ApproachRules.DefaultLiftG;
+    public static readonly ShipBrakeModel Default = new(ApproachRules.DefaultLiftG, 0, 0);
 
-    public bool Knows(long? shipId) => shipId is { } id && Lift.TryGetValue(id, out var l) && l > ApproachRules.DefaultLiftG;
+    /// <summary>Only this share of the drag is counted on: drag depends on speed and shape we cannot see.</summary>
+    public const double AirShare = 0.5;
 
-    /// <summary>Keeps <paramref name="lift"/> if it is more than known; true when it changed.</summary>
-    public bool Learn(long shipId, double lift)
+    /// <summary>The braking (m/s²) the ship can do on a planet of <paramref name="gravityG"/> with <paramref name="atm"/> of air.</summary>
+    public double Capacity(double gravityG, double? atm) =>
+        (LiftG - gravityG + AirShare * AirG * Math.Max(0, atm ?? 0)) * ApproachRules.G0;
+
+    public bool IsLearned => Count > 0;
+}
+
+/// <summary>
+/// Every braking each ship has shown, a table per ShipID (WeeRuz 2026-12-05: "it should make tables of what fits"),
+/// saved between runs. From the table a straight line works out the ship's thrust and how much air helps:
+/// braking + gravity = lift + air·pressure (all in g). With brakings at only one air pressure the air cannot be told
+/// from the thrust: then air is taken to give nothing and brakings in air count only <see cref="ThinAirShare"/>
+/// (some of them was drag). Brakings in thick air (over <see cref="MaxAtm"/>) are not kept. For each sort of planet
+/// (gravity to 0.1 g, air to 0.05 atm, angle to 15°) only the hardest braking is kept: a gentle one says little
+/// about what the ship can do. Brakings at an angle like the one you fly now count most (<see cref="AngleWidth"/>).
+/// </summary>
+public sealed class ShipBrakeBook
+{
+    public const double MaxAtm = 1.0;
+    public const double ThinAirShare = 0.75;
+    public const int MaxRows = 80;
+
+    /// <summary>A braking this many degrees off the angle you fly now counts about a third as much.</summary>
+    public const double AngleWidth = 20;
+
+    /// <summary>ShipID → its brakings.</summary>
+    public Dictionary<long, List<BrakeSeen>> Ships { get; set; } = [];
+
+    /// <summary>Adds a braking; true when the table changed.</summary>
+    public bool Add(long shipId, BrakeSeen seen)
     {
-        if (Lift.TryGetValue(shipId, out var known) && known >= lift - 0.01) return false;
-        Lift[shipId] = Math.Round(lift, 2);
+        if (seen.Atm > MaxAtm || seen.Decel <= 0) return false;
+        if (!Ships.TryGetValue(shipId, out var rows)) Ships[shipId] = rows = [];
+        var same = rows.FindIndex(r => Math.Abs(r.G - seen.G) < 0.05 && Math.Abs(r.Atm - seen.Atm) < 0.025 && Math.Abs(r.Angle - seen.Angle) < 7.5);
+        var row = seen with
+        {
+            G = Math.Round(seen.G, 2), Atm = Math.Round(seen.Atm, 3), Decel = Math.Round(seen.Decel, 2), Angle = Math.Round(seen.Angle),
+        };
+        if (same >= 0)
+        {
+            if (rows[same].Decel >= row.Decel) return false;
+            rows[same] = row;
+            return true;
+        }
+        rows.Add(row);
+        if (rows.Count > MaxRows) rows.RemoveAt(0);
         return true;
+    }
+
+    /// <summary>What the ship can brake, the brakings at an angle near <paramref name="angle"/> counting most.</summary>
+    public ShipBrakeModel For(long? shipId, double? angle = null) =>
+        shipId is { } id && Ships.TryGetValue(id, out var rows) && rows.Count > 0 ? Fit(rows, angle) : ShipBrakeModel.Default;
+
+    /// <summary>The ship's thrust and the air's help from its brakings; never less thrust than the cautious default.</summary>
+    public static ShipBrakeModel Fit(IReadOnlyList<BrakeSeen> rows, double? angle = null)
+    {
+        double Y(BrakeSeen r) => r.Decel / ApproachRules.G0 + r.G;
+        var w = rows.Select(r => angle is { } a ? Math.Exp(-Math.Pow((r.Angle - a) / AngleWidth, 2)) + 0.05 : 1.0).ToArray();
+        double Mean(Func<BrakeSeen, double> f) => rows.Select((r, i) => f(r) * w[i]).Sum() / w.Sum();
+        double lift, air = 0;
+        var atms = rows.Select(r => r.Atm).ToList();
+        if (atms.Max() - atms.Min() >= 0.05 && rows.Count >= 2)
+        {
+            var x = atms.ToArray();
+            var y = rows.Select(Y).ToArray();
+            air = ApproachTracker.Slope(x, y, w);
+            if (air < 0) air = 0;
+            lift = Mean(Y) - air * Mean(r => r.Atm);
+        }
+        else
+            lift = Mean(r => r.Atm > 0 ? r.G + ThinAirShare * r.Decel / ApproachRules.G0 : Y(r));
+        return new ShipBrakeModel(Math.Clamp(lift, ApproachRules.DefaultLiftG, 6), Math.Min(air, 20), rows.Count)
+        {
+            ShownLiftG = Math.Clamp(lift, 0, 6),
+        };
     }
 }
