@@ -26,11 +26,14 @@ public sealed class NotableBodiesOverlay : ObservableObject
 
     private readonly CurrentSystemService _system;
     private readonly NotableOption _rules;
+    private readonly TodoOption? _todo;
 
-    public NotableBodiesOverlay(CurrentSystemService system, NotableOption rules, SystemViewOption view)
+    public NotableBodiesOverlay(CurrentSystemService system, NotableOption rules, SystemViewOption view, TodoOption? todo = null)
     {
         _system = system;
         _rules = rules;
+        _todo = todo;
+        if (todo is not null) todo.Changed += Rebuild;
         system.Changed += Rebuild;
         rules.Changed += Rebuild;
         view.PropertyChanged += (_, e) =>
@@ -54,7 +57,7 @@ public sealed class NotableBodiesOverlay : ObservableObject
     private void Rebuild()
     {
         var sys = _system.IsReady ? _system.Current : null;
-        var all = sys is null ? [] : Lines(sys, _rules.Rules, SystemViewOption.HighValueAt);
+        var all = sys is null ? [] : Lines(sys, _rules.Rules, SystemViewOption.HighValueAt, _todo?.Rules);
         Bodies = [.. all.Take(MaxRows)];
         CountText = all.Count == 0 ? "" : all.Count > MaxRows ? $"{MaxRows} OF {all.Count}" : $"{all.Count}";
         foreach (var n in new[] { nameof(Bodies), nameof(HasBodies), nameof(HasNoBodies), nameof(EmptyText), nameof(CountText) })
@@ -62,9 +65,11 @@ public sealed class NotableBodiesOverlay : ObservableObject
     }
 
     /// <summary>Every notable body in <paramref name="sys"/>, the last scanned first.</summary>
-    internal static IReadOnlyList<NotableBodyLine> Lines(SystemScan sys, NotableRules rules, long highValueAt) =>
+    internal static IReadOnlyList<NotableBodyLine> Lines(SystemScan sys, NotableRules rules, long highValueAt, TodoRules? todo = null) =>
     [
         .. sys.Bodies.Values
+            // Planets with nothing left to do drop off, when that is chosen.
+            .Where(b => !rules.HideWhenDone || todo is null || !b.IsPlanet || !b.IsScanned || todo.HasWork(b))
             .Select(b => (Body: b, Reasons: rules.Reasons(b, highValueAt)))
             .Where(x => x.Reasons.Count > 0)
             // Bodies not scanned yet (known from their signals) count as seen when you last arrived.

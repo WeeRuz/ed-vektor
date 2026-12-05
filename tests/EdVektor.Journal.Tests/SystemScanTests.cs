@@ -232,6 +232,24 @@ public class SystemScanTests
     }
 
     [Fact]
+    public void Todo_rules_count_other_signals_until_you_land()
+    {
+        var t = new SystemScanTracker();
+        Feed(t, Jump());
+        Feed(t, Planet(9, Sys + " 3", "Rocky body", """[{"Star":0}]"""));
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:24:00Z", "event":"FSSBodySignals", "BodyName":"{{Sys}} 3", "BodyID":9, "SystemAddress":{{Address}}, "Signals":[ { "Type":"$SAA_SignalType_Geological;", "Type_Localised":"Geological", "Count":2 } ] }""");
+        Feed(t, $$"""{ "timestamp":"2026-10-27T21:25:00Z", "event":"SAAScanComplete", "BodyName":"{{Sys}} 3", "BodyID":9, "SystemAddress":{{Address}}, "ProbesUsed":5, "EfficiencyTarget":6 }""");
+        var body = t.Current!.Bodies[9];
+        var rules = new TodoRules();
+        Assert.False(rules.HasWork(body));
+        rules.Geology = true;
+        Assert.True(rules.HasWork(body));
+        Assert.Equal(2, Assert.Single(rules.SignalsLeft(body)).Count);
+        Assert.True(Feed(t, $$"""{ "timestamp":"2026-10-27T21:30:00Z", "event":"Touchdown", "PlayerControlled":true, "StarSystem":"{{Sys}}", "SystemAddress":{{Address}}, "Body":"{{Sys}} 3", "BodyID":9, "OnStation":false, "OnPlanet":true }"""));
+        Assert.False(rules.HasWork(body));
+    }
+
+    [Fact]
     public void Sums_the_value_with_the_all_bodies_bonus()
     {
         var t = new SystemScanTracker();

@@ -39,13 +39,16 @@ public sealed class TodoViewModel : ObservableObject
     private readonly Action<int> _show;
     private readonly Action<BodyRowViewModel>? _openBody;
     private readonly bool _overlay;
+    private readonly TodoOption _rules;
     private TodoSort _sort;
     private bool _descending;
 
     /// <param name="overlay">For the To-do overlay: always the most valuable first, and the page's order is left alone.</param>
-    public TodoViewModel(CurrentSystemService system, Action<int> show, Action<int>? openBody = null, bool overlay = false)
+    public TodoViewModel(CurrentSystemService system, Action<int> show, Action<int>? openBody = null, bool overlay = false,
+        TodoOption? rules = null)
     {
         _system = system;
+        _rules = rules ?? new TodoOption();
         _show = show;
         _overlay = overlay;
         _openBody = openBody is null ? null : row => openBody(row.Body.BodyId);
@@ -66,6 +69,7 @@ public sealed class TodoViewModel : ObservableObject
         SortBodyCommand = new RelayCommand(() => SortBy(TodoSort.Body));
         SortTaskCommand = new RelayCommand(() => SortBy(TodoSort.Task));
         system.Changed += Rebuild;
+        _rules.Changed += Rebuild;
         Rebuild();
     }
 
@@ -161,12 +165,12 @@ public sealed class TodoViewModel : ObservableObject
             };
             var here = sys.ShipBodyId is { } at && sys.Bodies.TryGetValue(at, out var ship) ? ship.DistanceLs : 0;
             var rows = SystemBodies.Rows(sys, row => _show(row.Body.BodyId), _openBody);
-            var tasks = rows.Select((r, i) => TodoTask.For(r, i, here, _show)).OfType<TodoTask>().ToList();
+            var tasks = rows.Select((r, i) => TodoTask.For(r, i, here, _show, _rules.Rules)).OfType<TodoTask>().ToList();
             foreach (var t in Order(tasks, _sort, _descending)) Tasks.Add(t);
             var left = Tasks.Sum(t => t.LeftWorth);
             SummaryText = Tasks.Count == 0 ? ""
                 : $"{Tasks.Count} {(Tasks.Count == 1 ? "body" : "bodies")} · about {Format.CreditsShort(left)} left to earn";
-            NothingTitle = unfound == 0 ? "Nothing left to do here" : "Nothing to map or sample yet";
+            NothingTitle = unfound == 0 ? "Nothing left to do here" : "Nothing to do yet";
             FssShort = unfound switch { null => "HONK FIRST", 0 => "FSS DONE", var k => $"{k} LEFT IN FSS" };
         }
         Shown = [.. Tasks.Take(OverlayRows)];
@@ -181,7 +185,7 @@ public sealed class TodoViewModel : ObservableObject
             TodoSort.Distance => t => t.Row.Body.DistanceLs,
             TodoSort.Value => t => t.Worth,
             TodoSort.Body => t => t.Index,
-            TodoSort.Task => t => (t.BioSignals - t.BioDone) * 2 + (t.IsMap ? 1 : 0),
+            TodoSort.Task => t => (t.BioSignals - t.BioDone) * 2 + (t.IsMap ? 1 : 0) + t.OtherSignals.Sum(s => s.Count) * 0.5,
             _ => t => t.TravelSeconds,
         };
         var ordered = descending ? tasks.OrderByDescending(key) : tasks.OrderBy(key);
@@ -209,8 +213,10 @@ public sealed class TodoViewModel : ObservableObject
 /// <summary>One body with something left to do.</summary>
 public sealed class TodoTask
 {
-    private TodoTask(BodyRowViewModel row, int index, bool map, long mapValue, int bioSignals, int bioDone, long bioValue, double travel, Action<int> show)
+    private TodoTask(BodyRowViewModel row, int index, bool map, long mapValue, int bioSignals, int bioDone, long bioValue, double travel, Action<int> show,
+        IReadOnlyList<BodySignal> other)
     {
+        OtherSignals = other;
         Row = row;
         Index = index;
         IsMap = map;
@@ -223,14 +229,14 @@ public sealed class TodoTask
     }
 
     /// <summary>The task for a body, or null when nothing is left to do there.</summary>
-    internal static TodoTask? For(BodyRowViewModel row, int index, double here, Action<int> show)
+    internal static TodoTask? For(BodyRowViewModel row, int index, double here, Action<int> show, TodoRules rules)
     {
         var b = row.Body;
-        if (!b.IsScanned) return null;
-        var map = b.IsPlanet && !b.Mapped;
+        if (!rules.HasWork(b)) return null;
+        var map = rules.MapLeft(b);
         var done = b.Organics.Values.Count(o => o.Stage >= 3);
-        var bio = b.BioSignals > 0 && done < b.BioSignals;
-        if (!map && !bio) return null;
+        var bio = rules.BiologyLeft(b);
+        var other = rules.SignalsLeft(b);
         var mapValue = map ? Math.Max(0, (b.MappedValue ?? 0) - b.Value) : 0;
         // The species analysed are paid for already: what is left is the species not sampled yet (the prediction)
         // and the ones half sampled.
@@ -238,7 +244,7 @@ public sealed class TodoTask
             * (b.WasFootfalled == false ? 5 : 1);
         var bioValue = bio ? b.BioEstimate + started : 0;
         return new TodoTask(row, index, map, mapValue, bio ? b.BioSignals : 0, done, bioValue,
-            TodoViewModel.TravelSeconds(Math.Abs(b.DistanceLs - here)), show);
+            TodoViewModel.TravelSeconds(Math.Abs(b.DistanceLs - here)), show, other);
     }
 
     public BodyRowViewModel Row { get; }
@@ -255,6 +261,19 @@ public sealed class TodoTask
     public RelayCommand ShowCommand { get; }
 
     public bool HasBio => BioSignals > 0;
+
+    /// <summary>The other signals on the body still to go and see (Settings › To-do): geology, human, Guardian…</summary>
+    public IReadOnlyList<BodySignal> OtherSignals { get; }
+    public bool HasOther => OtherSignals.Count > 0;
+
+    /// <summary>"GEO 2 · GUARDIAN 1".</summary>
+    public string OtherText => string.Join(" · ", OtherSignals.Select(s => $"{Short(s.Type)} {s.Count}"));
+
+    private static string Short(string type) => type switch
+    {
+        "Geological" => "GEO",
+        _ => type.ToUpperInvariant(),
+    };
     public string BioText => $"BIO {BioDone}/{BioSignals}";
     /// <summary>
     /// What the body is worth in all once mapped and sampled (the same worth as high value bodies, the list and the
