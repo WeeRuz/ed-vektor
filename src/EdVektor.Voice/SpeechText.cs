@@ -126,12 +126,13 @@ public static partial class SpeechText
         sb.Append(ordinal ? Ordinal(n) : Words(n));
         var one = n == 1 && !m.Groups["frac"].Success;
         if (m.Groups["frac"].Success)
-            sb.Append(" point ").Append(string.Join(' ', m.Groups["frac"].Value.Select(c => Small[c - '0'])));
+            // Commas between the digits: KittenTTS ran "zero four six" together (WeeRuz 2026-12-05, "0.046 g").
+            sb.Append(" point ").Append(string.Join(", ", m.Groups["frac"].Value.Select(c => Small[c - '0'])));
         if (m.Groups["big"].Success) sb.Append(m.Groups["big"].Value == "M" ? " million" : " billion");
         if (m.Groups["unit"].Success)
         {
             var unit = m.Groups["unit"].Value;
-            sb.Append(' ').Append(unit switch
+            sb.Append(unit is "g" ? ", " : " ").Append(unit switch
             {
                 "%" => "percent",
                 "Ls" or "ls" or "LS" => one ? "light second" : "light seconds",
@@ -141,7 +142,7 @@ public static partial class SpeechText
                 "km" => one ? "kilometre" : "kilometres",
                 "kg" => one ? "kilogram" : "kilograms",
                 "t" or "ton" or "tons" => one ? "ton" : "tons",
-                "g" => "gee",
+                "g" => "gee", // after a comma: "six gee" came out as "sixty"
                 _ => unit,
             });
         }
