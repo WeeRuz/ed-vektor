@@ -123,7 +123,7 @@ public sealed class ApproachTracker
     public const double MinSpan = 2;
 
     /// <summary>How far each new measurement moves the shown one (0–1): lower is calmer but slower.</summary>
-    public const double Ease = 0.35;
+    public const double Ease = 0.75;
 
     /// <summary>An unchanged position is taken again only after this many seconds (the game may not have rewritten it).</summary>
     public const double SameAgain = 2;
