@@ -142,13 +142,14 @@ public class SpeechTextTests
         Assert.Equal(said, SpeechText.Letters_(line));
 
     [Theory]
-    [InlineData("Worth 998 k.", "Worth nine hundred and ninety-eight kay.")]
+    [InlineData("Worth 998 k.", "Worth nine hundred ninety-eight kay.")]
     [InlineData("Hottest metal rich body: 1,006 K", "Hottest metal rich body: one thousand and six kelvin")]
     [InlineData("Payout 2.4M CR.", "Payout two point four million credits.")]
-    [InlineData("1,234,567 credits", "one million two hundred and thirty-four thousand five hundred and sixty-seven credits")]
+    [InlineData("1,234,567 credits", "one million two hundred thirty-four thousand five hundred sixty-seven credits")]
     [InlineData("12.5 Ls away", "twelve point five light seconds away")]
+    [InlineData("New record. Hottest high metal content world, 6,353 K.", "New record. Hottest high metal content world, six thousand three hundred fifty-three kelvin.")]
     [InlineData("1 Ls away", "one light second away")]
-    [InlineData("350 ly from Sol", "three hundred and fifty light years from Sol")]
+    [InlineData("350 ly from Sol", "three hundred fifty light years from Sol")]
     [InlineData("Bounty ×5", "Bounty times five")]
     [InlineData("1st place", "first place")]
     [InlineData("22nd jump", "twenty-second jump")]
@@ -164,7 +165,7 @@ public class SpeechTextTests
 
     [Theory]
     [InlineData(0, "zero")]
-    [InlineData(105, "one hundred and five")]
+    [InlineData(105, "one hundred five")]
     [InlineData(1_000_000, "one million")]
     [InlineData(2_000_013, "two million and thirteen")]
     public void Words_say_whole_numbers(long n, string said) => Assert.Equal(said, SpeechText.Words(n));
