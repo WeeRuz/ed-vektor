@@ -46,4 +46,8 @@ public static class BodyKnowledge
     /// <summary>Spansh counts more bodies than EDSM lists (both have answered, Spansh knows the system).</summary>
     public static bool SpanshKnowsMore(EdsmSystem? edsm, SpanshSystem? spansh) =>
         edsm is not null && spansh is { Known: true, BodyCount: > 0 } && spansh.BodyCount > (edsm.Known ? edsm.Bodies : 0);
+
+    /// <summary>EDSM lists bodies that Spansh does not have (Spansh knows the system but counts fewer, or none): your scans would reach Spansh through EDDN.</summary>
+    public static bool EdsmKnowsMore(EdsmSystem? edsm, SpanshSystem? spansh) =>
+        edsm is { Known: true, Bodies: > 0 } && spansh is { Known: true } && edsm.Bodies > (spansh.BodyCount ?? 0);
 }

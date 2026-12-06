@@ -78,7 +78,10 @@ public sealed class AlertWatcher
     private void HereLookups()
     {
         if (!_systemSeeded || !_system.IsReady || _system.Current is not { } current || _system.Here is not { } here || _system.Lookup is not { } lookup) return;
-        if (_lookup.Check(current.Name, current.Address, lookup.Edsm(here), lookup.Spansh(here), Wants, DateTimeOffset.Now) is { } a) _alerts.Fire(a);
+        var edsm = lookup.Edsm(here);
+        var spansh = lookup.Spansh(here);
+        if (_lookup.Check(current.Name, current.Address, edsm, spansh, Wants, DateTimeOffset.Now) is { } a) _alerts.Fire(a);
+        if (_lookup.CheckSpanshLacks(current.Name, current.Address, edsm, spansh, Wants, DateTimeOffset.Now) is { } b) _alerts.Fire(b);
     }
 
     private RouteStop? Next => _routes.IsLoop ? (_routes.Ahead.Count > 0 ? _routes.Ahead[0].Stop : null) : _routes.Remaining.FirstOrDefault();
@@ -98,8 +101,15 @@ public sealed class AlertWatcher
 
     private void LookupsChanged()
     {
-        if (!_routeSeeded || !_routes.IsReady || Next is not { } next || !Wants(AlertKind.RouteUnknown)) return;
+        if (!_routeSeeded || !_routes.IsReady || Next is not { } next) return;
         var row = new RouteStopRow(next, 1, null, false, true, true, true, _routes);
+        // The next stop: one database knows bodies the other lacks (your scans would fill it in).
+        if (row.Edsm is not null && row.Spansh is not null)
+        {
+            if (_lookup.Check(next.Name, next.SystemAddress, row.Edsm, row.Spansh, Wants, DateTimeOffset.Now) is { } m) _alerts.Fire(m);
+            if (_lookup.CheckSpanshLacks(next.Name, next.SystemAddress, row.Edsm, row.Spansh, Wants, DateTimeOffset.Now) is { } l) _alerts.Fire(l);
+        }
+        if (!Wants(AlertKind.RouteUnknown)) return;
         if (row.Edsm is null || row.IsSpanshPending) return; // wait for both answers
         if (_route.Lookup(next.Name, row.IsUnknownToBoth, row.IsEdsmMissingBodies, DateTimeOffset.Now) is { } a) _alerts.Fire(a);
     }

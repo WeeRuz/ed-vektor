@@ -224,4 +224,24 @@ public sealed class LookupAlerts
         return new Alert(AlertKind.SpanshKnowsMore, "Spansh knows more bodies than EDSM", text, speech, AlertTone.Warn,
             "+" + more.ToString(CultureInfo.InvariantCulture), now);
     }
+
+    /// <summary>The alert for <paramref name="system"/> when EDSM lists bodies Spansh does not have; told once per numbers.</summary>
+    public Alert? CheckSpanshLacks(string system, long? address, EdsmSystem? edsm, SpanshSystem? spansh, Func<AlertKind, bool> wants, DateTimeOffset now)
+    {
+        if (!BodyKnowledge.EdsmKnowsMore(edsm, spansh) || !wants(AlertKind.SpanshLacksBodies)) return null;
+        var theirs = edsm!.Bodies;
+        var ours = spansh!.BodyCount ?? 0;
+        var key = $"lacks|{address?.ToString(CultureInfo.InvariantCulture) ?? system}|{theirs}|{ours}";
+        if (!_told.Add(key)) return null;
+        if (_told.Count > 500) _told.Clear();
+        var noun = theirs == 1 ? "body" : "bodies";
+        var text = ours == 0
+            ? $"{system} · EDSM {theirs} {noun}, Spansh none yet · scan them and EDDN tells Spansh"
+            : $"{system} · EDSM {theirs} {noun}, Spansh {ours} · scan them and EDDN tells Spansh";
+        var speech = ours == 0
+            ? $"EDSM knows {theirs} {noun} here, Spansh none. Scan them and EDDN will tell Spansh."
+            : $"EDSM knows {theirs} {noun} here, Spansh only {ours}. Scan them and EDDN will tell Spansh.";
+        return new Alert(AlertKind.SpanshLacksBodies, "EDSM knows more bodies than Spansh", text, speech, AlertTone.Warn,
+            "+" + (theirs - ours).ToString(CultureInfo.InvariantCulture), now);
+    }
 }

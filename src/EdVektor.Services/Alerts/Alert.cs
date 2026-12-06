@@ -51,6 +51,9 @@ public sealed record AlertKind(string Key, string Group, string Title, string Ex
     public static readonly AlertKind SpanshKnowsMore = new("spansh_more_bodies", "Exploration", "Spansh knows more bodies than EDSM",
         "\"Spansh knows 3 bodies here, EDSM only 1. Your scans would fill EDSM in.\"", true, false);
 
+    public static readonly AlertKind SpanshLacksBodies = new("spansh_lacks_bodies", "Exploration", "EDSM knows more bodies than Spansh",
+        "\"EDSM knows 4 bodies here, Spansh none. Scan them and EDDN will tell Spansh.\"", true, false);
+
     public static readonly AlertKind HighGravity = new("high_gravity", "Navigation", "High-gravity planet ahead (2 g and up)",
         "\"Careful. A 2 a has 2.4 g.\"", true, true);
 
@@ -86,7 +89,7 @@ public sealed record AlertKind(string Key, string Group, string Title, string Ex
 
     /// <summary>Every kind, in the order System › Alerts lists them.</summary>
     public static readonly IReadOnlyList<AlertKind> All =
-        [ValuableBody, BioSignals, SpeciesAnalysed, AllBodiesFound, NotScoopable, SpecialStar, RouteUnknown, SpanshKnowsMore, HighGravity,
+        [ValuableBody, BioSignals, SpeciesAnalysed, AllBodiesFound, NotScoopable, SpecialStar, RouteUnknown, SpanshKnowsMore, SpanshLacksBodies, HighGravity,
          MissionDone, MassacreDone, MissionExpiring, MiningMotherlode, MiningProspect, MiningHoldFull,
          CarrierJumpSoon, CarrierArrived, CarrierReady, AppMissionOffered];
 

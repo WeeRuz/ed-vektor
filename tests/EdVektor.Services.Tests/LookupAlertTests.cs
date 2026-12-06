@@ -47,6 +47,21 @@ public class LookupAlertTests
         Assert.Null(w.Check("Sol", 2, Edsm(3), Spansh(3), _ => true, Now));
     }
 
+    [Fact]
+    public void Edsm_with_bodies_and_spansh_only_knowing_the_system_is_told_once()
+    {
+        Assert.True(BodyKnowledge.EdsmKnowsMore(Edsm(4), Spansh(null)));
+        Assert.True(BodyKnowledge.EdsmKnowsMore(Edsm(4), Spansh(2)));
+        Assert.False(BodyKnowledge.EdsmKnowsMore(Edsm(4), Spansh(4)));
+        Assert.False(BodyKnowledge.EdsmKnowsMore(Edsm(4), Spansh(null, known: false)));
+        var w = new LookupAlerts();
+        Assert.Null(w.CheckSpanshLacks("Sol", 1, Edsm(4), Spansh(null), _ => false, Now));
+        var a = w.CheckSpanshLacks("Sol", 1, Edsm(4), Spansh(null), _ => true, Now);
+        Assert.Equal(AlertKind.SpanshLacksBodies, a!.Kind);
+        Assert.Equal("+4", a.Value);
+        Assert.Null(w.CheckSpanshLacks("Sol", 1, Edsm(4), Spansh(null), _ => true, Now));
+    }
+
     private static AlertContext Ctx(EdsmSystem? e, SpanshSystem? s)
     {
         var el = JsonDocument.Parse("""{ "event":"FSDJump", "timestamp":"2026-12-06T12:00:00Z" }""").RootElement.Clone();
