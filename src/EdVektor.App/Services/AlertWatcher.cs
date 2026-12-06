@@ -18,6 +18,7 @@ public sealed class AlertWatcher
     private readonly ExplorationAlerts _exploration = new();
     private readonly RouteAlerts _route = new();
     private readonly GravityAlerts _gravity = new();
+    private readonly LookupAlerts _lookup = new();
     private bool _systemSeeded;
     private bool _routeSeeded;
 
@@ -36,6 +37,7 @@ public sealed class AlertWatcher
             _routeSeeded = false;
         };
         system.Changed += SystemChanged;
+        system.LookupsChanged += HereLookups;
         // A planet's gravity, as orbital cruise begins (Status.json gives its name with latitude/longitude).
         journal.SurfaceChanged += SurfaceChanged;
         routes.Changed += RouteChanged;
@@ -69,6 +71,14 @@ public sealed class AlertWatcher
             return;
         }
         foreach (var a in _exploration.Check(current, high, Wants, DateTimeOffset.Now)) _alerts.Fire(a);
+        HereLookups();
+    }
+
+    /// <summary>EDSM or Spansh answered (or the system changed): tell when Spansh knows more bodies than EDSM. Cache reads only.</summary>
+    private void HereLookups()
+    {
+        if (!_systemSeeded || !_system.IsReady || _system.Current is not { } current || _system.Here is not { } here || _system.Lookup is not { } lookup) return;
+        if (_lookup.Check(current.Name, current.Address, lookup.Edsm(here), lookup.Spansh(here), Wants, DateTimeOffset.Now) is { } a) _alerts.Fire(a);
     }
 
     private RouteStop? Next => _routes.IsLoop ? (_routes.Ahead.Count > 0 ? _routes.Ahead[0].Stop : null) : _routes.Remaining.FirstOrDefault();
@@ -178,6 +188,8 @@ public sealed class AlertWatcher
             Destination = _routes.IsReady && !_routes.Active.IsEmpty && !_routes.IsLoop ? _routes.Active.Stops[^1].Name : null,
             LightYearsLeft = ly,
             HighValue = SystemViewOption.HighValueAt,
+            Edsm = _system.Here is { } here ? _system.Lookup?.Edsm(here) : null,
+            Spansh = _system.Here is { } here2 ? _system.Lookup?.Spansh(here2) : null,
         };
     }
 }

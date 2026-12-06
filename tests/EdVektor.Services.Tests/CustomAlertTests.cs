@@ -62,18 +62,18 @@ public class CustomAlertTests
         Assert.Null(CustomTemplate.Evaluate(def, Context(t, Mapped)));
 
         var probes = Def("SAAScanComplete, Scan", "{1} probes", "event.field:ProbesUsed");
-        probes.Condition = new CustomCondition { Var = new CustomVar { Key = "event.field", Field = "ProbesUsed" }, Op = CompareOp.Above, Value = "6" };
+        probes.Conditions = [new CustomCondition { Var = new CustomVar { Key = "event.field", Field = "ProbesUsed" }, Op = CompareOp.Above, Value = "6" }];
         Assert.Null(CustomTemplate.Evaluate(probes, Context(t, Mapped)));
-        probes.Condition.Op = CompareOp.Below;
-        probes.Condition.Value = "7";
+        probes.Conditions[0].Op = CompareOp.Below;
+        probes.Conditions[0].Value = "7";
         Assert.Equal("6 probes", CustomTemplate.Evaluate(probes, Context(t, Mapped))!.Text);
 
         var valuable = Def("SAAScanComplete", "{1}", "body.short");
-        valuable.Condition = new CustomCondition { Var = new CustomVar { Key = "body.mappedvalue" }, Op = CompareOp.Above, Value = "1M" };
+        valuable.Conditions = [new CustomCondition { Var = new CustomVar { Key = "body.mappedvalue" }, Op = CompareOp.Above, Value = "1M" }];
         Assert.NotNull(CustomTemplate.Evaluate(valuable, Context(t, Mapped)));
-        valuable.Condition = new CustomCondition { Var = new CustomVar { Key = "body.firstdiscovery" }, Op = CompareOp.IsYes };
+        valuable.Conditions = [new CustomCondition { Var = new CustomVar { Key = "body.firstdiscovery" }, Op = CompareOp.IsYes }];
         Assert.NotNull(CustomTemplate.Evaluate(valuable, Context(t, Mapped)));
-        valuable.Condition.Op = CompareOp.IsNo;
+        valuable.Conditions[0].Op = CompareOp.IsNo;
         Assert.Null(CustomTemplate.Evaluate(valuable, Context(t, Mapped)));
     }
 

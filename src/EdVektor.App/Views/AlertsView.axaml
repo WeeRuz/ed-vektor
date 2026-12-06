@@ -211,32 +211,54 @@
                 <TextBlock Classes="caption faint" VerticalAlignment="Center" Text="ONLY IF" />
                 <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding HasCondition}" ToolTip.Tip="Only tell it when a value holds" />
               </Grid>
-              <Grid ColumnDefinitions="*,8,120,8,120" IsVisible="{Binding HasCondition}">
-                <StackPanel Spacing="4" DataContext="{Binding Condition}" x:DataType="vm:SlotViewModel">
-                  <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable}">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate x:DataType="al:AlertVariable">
-                        <TextBlock Text="{Binding Label}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <TextBox Classes="mono" IsVisible="{Binding TypeField}" Text="{Binding Field}" PlaceholderText="Field name" />
-                  <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" IsVisible="{Binding PickField}"
-                            ItemsSource="{Binding Fields}" SelectedItem="{Binding SelectedField}" PlaceholderText="Pick a field">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate x:DataType="vm:FieldOption">
-                        <StackPanel Spacing="0">
-                          <TextBlock Classes="mono" Text="{Binding Path}" />
-                          <TextBlock Classes="caption dim" TextTrimming="CharacterEllipsis" Text="{Binding Example}" />
+              <StackPanel Spacing="6" IsVisible="{Binding HasCondition}">
+                <TextBlock Classes="caption dim" TextWrapping="Wrap"
+                           Text="Every line joined by and has to hold. An or starts a new group: any one group that holds is enough." />
+                <ItemsControl ItemsSource="{Binding ConditionRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ConditionRowViewModel">
+                      <Grid ColumnDefinitions="48,*,Auto" Margin="0,0,0,8">
+                        <TextBlock Classes="caption faint" VerticalAlignment="Top" Margin="0,8,0,0" IsVisible="{Binding IsFirst}" Text="if" />
+                        <ComboBox ItemsSource="{Binding Joins}" SelectedItem="{Binding Join}" Width="48" VerticalAlignment="Top" IsVisible="{Binding ShowJoin}" />
+                        <StackPanel Grid.Column="1" Spacing="4">
+                          <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" DataContext="{Binding Slot}" x:DataType="vm:SlotViewModel"
+                                    ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable}">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="al:AlertVariable">
+                                <TextBlock Text="{Binding Label}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                          <TextBox Classes="mono" DataContext="{Binding Slot}" x:DataType="vm:SlotViewModel" IsVisible="{Binding TypeField}"
+                                   Text="{Binding Field}" PlaceholderText="Field name" />
+                          <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" DataContext="{Binding Slot}" x:DataType="vm:SlotViewModel"
+                                    IsVisible="{Binding PickField}" ItemsSource="{Binding Fields}" SelectedItem="{Binding SelectedField}" PlaceholderText="Pick a field">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="vm:FieldOption">
+                                <StackPanel Spacing="0">
+                                  <TextBlock Classes="mono" Text="{Binding Path}" />
+                                  <TextBlock Classes="caption dim" TextTrimming="CharacterEllipsis" Text="{Binding Example}" />
+                                </StackPanel>
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                          <Grid ColumnDefinitions="120,8,*">
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Ops}" SelectedItem="{Binding Op}" />
+                            <TextBox Grid.Column="2" IsVisible="{Binding NeedsValue}" Text="{Binding Value}" PlaceholderText="1M"
+                                     ToolTip.Tip="A number (1M, 800k, 2,500) or a word" />
+                          </Grid>
                         </StackPanel>
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
+                        <Button Grid.Column="2" Classes="flat" VerticalAlignment="Top" Margin="8,0,0,0" Content="✕" Command="{Binding RemoveCommand}"
+                                ToolTip.Tip="Remove this line" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="+ and" Command="{Binding AddAndCommand}" ToolTip.Tip="Another line that has to hold too" />
+                  <Button Content="+ or" Command="{Binding AddOrCommand}" ToolTip.Tip="Another way for it to be told: a new group" />
                 </StackPanel>
-                <ComboBox Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Stretch" ItemsSource="{Binding Ops}" SelectedItem="{Binding Op}" />
-                <TextBox Grid.Column="4" VerticalAlignment="Top" IsVisible="{Binding NeedsConditionValue}" Text="{Binding ConditionValue}" PlaceholderText="1M"
-                         ToolTip.Tip="A number (1M, 800k, 2,500) or a word" />
-              </Grid>
+              </StackPanel>
 
               <TextBlock Classes="caption faint" Margin="0,4,0,0" Text="PREVIEW" />
               <Border Background="{StaticResource FieldBrush}" Padding="0,10,12,10">

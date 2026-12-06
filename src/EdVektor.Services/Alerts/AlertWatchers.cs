@@ -1,4 +1,6 @@
+using System.Globalization;
 using EdVektor.Journal;
+using EdVektor.Services.Systems;
 
 namespace EdVektor.Services.Alerts;
 
@@ -191,5 +193,35 @@ public sealed class RouteAlerts
                 "Next system is unknown to EDSM and Spansh.", AlertTone.Info, null, now)
             : new Alert(AlertKind.RouteUnknown, "EDSM lacks bodies next", system + " · scan it to fill EDSM in",
                 "EDSM is missing bodies in the next system.", AlertTone.Info, null, now);
+    }
+}
+
+/// <summary>
+/// Tells, once per system, when Spansh counts more bodies in the system you are in than EDSM lists: your scans there
+/// would fill EDSM in. Both databases must have answered (cached answers only; nothing is asked for this alert).
+/// </summary>
+public sealed class LookupAlerts
+{
+    private readonly HashSet<string> _told = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The alert for <paramref name="system"/> given what EDSM and Spansh said; null when there is none to give.</summary>
+    public Alert? Check(string system, long? address, EdsmSystem? edsm, SpanshSystem? spansh, Func<AlertKind, bool> wants, DateTimeOffset now)
+    {
+        if (!BodyKnowledge.SpanshKnowsMore(edsm, spansh) || !wants(AlertKind.SpanshKnowsMore)) return null;
+        var theirs = spansh!.BodyCount!.Value;
+        var ours = edsm!.Known ? edsm.Bodies : 0;
+        // Told once for these numbers; told again if Spansh learns of still more.
+        var key = $"{address?.ToString(CultureInfo.InvariantCulture) ?? system}|{theirs}|{ours}";
+        if (!_told.Add(key)) return null;
+        if (_told.Count > 500) _told.Clear();
+        var more = theirs - ours;
+        var text = edsm.Known
+            ? $"{system} · Spansh {theirs} bodies, EDSM {ours} · scan them to fill EDSM in"
+            : $"{system} · Spansh {theirs} bodies, EDSM has none · scan them to fill EDSM in";
+        var speech = edsm.Known
+            ? $"Spansh knows {theirs} {(theirs == 1 ? "body" : "bodies")} here, EDSM only {ours}. Your scans would fill EDSM in."
+            : $"Spansh knows {theirs} {(theirs == 1 ? "body" : "bodies")} here, EDSM has none. Your scans would fill EDSM in.";
+        return new Alert(AlertKind.SpanshKnowsMore, "Spansh knows more bodies than EDSM", text, speech, AlertTone.Warn,
+            "+" + more.ToString(CultureInfo.InvariantCulture), now);
     }
 }
