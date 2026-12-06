@@ -46,7 +46,7 @@ public sealed class CarrierPlotterViewModel : ObservableObject
         _connections = connections;
         _showRoute = showRoute;
         PlotCommand = new RelayCommand(() => _ = PlotAsync());
-        Origin = new PlotOrigin(routes, connections.Plotter, () => From, () => _ = PlotAsync());
+        Origin = new PlotOrigin(routes, connections.Plotter, () => From, () => To, () => _ = PlotAsync());
         CancelCommand = new RelayCommand(() => _plotting?.Cancel());
         UseHereCommand = new RelayCommand(() => From = _routes.SystemName ?? From);
         SwapCommand = new RelayCommand(() => (From, To) = (To, From));
@@ -73,7 +73,7 @@ public sealed class CarrierPlotterViewModel : ObservableObject
         Via.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(HasVia)); Save(); };
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(From)) Origin.Refresh();
+            if (e.PropertyName is nameof(From) or nameof(To)) Origin.Refresh();
             if (e.PropertyName is nameof(From) or nameof(To) or nameof(Squadron) or nameof(CapacityUsed) or nameof(FuelAboard)
                 or nameof(FuelLoaded) or nameof(TritiumStored) or nameof(ShowForm))
                 Save();
@@ -256,7 +256,8 @@ public sealed class CarrierPlotterViewModel : ObservableObject
         ProgressText = "Sending the route to Spansh…";
         try
         {
-            request = request with { From = await Origin.StartAsync(request.From, t => ProgressText = t, _plotting.Token) };
+            var (from, to) = await Origin.EndsAsync(request.From, To, t => ProgressText = t, _plotting.Token);
+            request = request with { From = from, Destinations = [.. request.Destinations.SkipLast(1), to] };
             Show(await Task.Run(() => _connections.Plotter.PlotAsync(request, progress, _plotting.Token)));
         }
         catch (OperationCanceledException)
