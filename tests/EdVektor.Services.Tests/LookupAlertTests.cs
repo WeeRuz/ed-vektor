@@ -111,4 +111,17 @@ public class LookupAlertTests
         Assert.Single(def.Conditions);
         Assert.Null(def.Condition);
     }
+
+    [Fact]
+    public void A_condition_can_compare_with_another_variable()
+    {
+        var more = new CustomCondition { Var = new CustomVar { Key = "edsm.bodies" }, Op = CompareOp.Above, Other = new CustomVar { Key = "spansh.bodies" } };
+        Assert.True(CustomTemplate.ConditionsHold(Def(more), Ctx(Edsm(4), Spansh(2))));
+        Assert.False(CustomTemplate.ConditionsHold(Def(more), Ctx(Edsm(2), Spansh(4))));
+        Assert.False(CustomTemplate.ConditionsHold(Def(more), Ctx(Edsm(4), null)));
+        var same = new CustomCondition { Var = new CustomVar { Key = "edsm.bodies" }, Op = CompareOp.Is, Other = new CustomVar { Key = "spansh.bodies" } };
+        Assert.True(CustomTemplate.ConditionsHold(Def(same), Ctx(Edsm(3), Spansh(3))));
+        var copy = more.Copy();
+        Assert.Equal("spansh.bodies", copy.Other!.Key);
+    }
 }

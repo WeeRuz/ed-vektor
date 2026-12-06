@@ -148,7 +148,7 @@
           <TextBlock Classes="dim" TextWrapping="Wrap"
                      Text="When a journal event comes, show and say your own line. Put {1}, {2}, {3} in the line where values go: each number gets a box below to pick what goes there. Click an event name in Logbook to copy it with its braces." />
 
-          <Grid ColumnDefinitions="*,24,*">
+          <Grid ColumnDefinitions="0.8*,24,1.2*">
             <!-- Left: what and when -->
             <StackPanel Spacing="10">
               <StackPanel Spacing="4">
@@ -231,9 +231,9 @@
                 <ItemsControl ItemsSource="{Binding ConditionRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ConditionRowViewModel">
-                      <Grid ColumnDefinitions="48,*,Auto" Margin="0,0,0,8">
+                      <Grid ColumnDefinitions="78,*,Auto" Margin="0,0,0,8">
                         <TextBlock Classes="caption faint" VerticalAlignment="Top" Margin="0,8,0,0" IsVisible="{Binding IsFirst}" Text="if" />
-                        <ComboBox ItemsSource="{Binding Joins}" SelectedItem="{Binding Join}" Width="48" VerticalAlignment="Top" IsVisible="{Binding ShowJoin}" />
+                        <ComboBox ItemsSource="{Binding Joins}" SelectedItem="{Binding Join}" Width="68" MinWidth="68" Margin="0,0,6,0" VerticalAlignment="Top" IsVisible="{Binding ShowJoin}" />
                         <StackPanel Grid.Column="1" Spacing="4">
                           <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" DataContext="{Binding Slot}" x:DataType="vm:SlotViewModel"
                                     ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable}">
@@ -256,11 +256,37 @@
                               </DataTemplate>
                             </ComboBox.ItemTemplate>
                           </ComboBox>
-                          <Grid ColumnDefinitions="120,8,*">
+                          <Grid ColumnDefinitions="120,8,*,8,Auto">
                             <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Ops}" SelectedItem="{Binding Op}" />
-                            <TextBox Grid.Column="2" IsVisible="{Binding NeedsValue}" Text="{Binding Value}" PlaceholderText="1M"
+                            <TextBox Grid.Column="2" IsVisible="{Binding ShowValue}" Text="{Binding Value}" PlaceholderText="1M"
                                      ToolTip.Tip="A number (1M, 800k, 2,500) or a word" />
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" IsVisible="{Binding NeedsValue}" VerticalAlignment="Center">
+                              <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="a variable" />
+                              <ToggleButton Classes="switch" IsChecked="{Binding UseVariable}"
+                                            ToolTip.Tip="Compare with another variable instead of a typed value, e.g. bodies on EDSM is above bodies on Spansh" />
+                            </StackPanel>
                           </Grid>
+                          <Border IsVisible="{Binding ShowOther}"><StackPanel Spacing="4" DataContext="{Binding OtherSlot}" x:DataType="vm:SlotViewModel">
+                            <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable}">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="al:AlertVariable">
+                                  <TextBlock Text="{Binding Label}" />
+                                </DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBox Classes="mono" IsVisible="{Binding TypeField}" Text="{Binding Field}" PlaceholderText="Field name" />
+                            <ComboBox HorizontalAlignment="Stretch" MaxDropDownHeight="420" IsVisible="{Binding PickField}"
+                                      ItemsSource="{Binding Fields}" SelectedItem="{Binding SelectedField}" PlaceholderText="Pick a field">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FieldOption">
+                                  <StackPanel Spacing="0">
+                                    <TextBlock Classes="mono" Text="{Binding Path}" />
+                                    <TextBlock Classes="caption dim" TextTrimming="CharacterEllipsis" Text="{Binding Example}" />
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
+                          </StackPanel></Border>
                         </StackPanel>
                         <Button Grid.Column="2" Classes="flat" VerticalAlignment="Top" Margin="8,0,0,0" Content="✕" Command="{Binding RemoveCommand}"
                                 ToolTip.Tip="Remove this line" />

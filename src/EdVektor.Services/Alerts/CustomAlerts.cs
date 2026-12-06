@@ -156,39 +156,60 @@ public sealed class CustomCondition
     public CompareOp Op { get; set; } = CompareOp.Above;
     public string Value { get; set; } = "";
 
+    /// <summary>Compare with this variable instead of <see cref="Value"/> (e.g. bodies on EDSM is above bodies on Spansh); null: the typed value.</summary>
+    public CustomVar? Other { get; set; }
+
     /// <summary>How it joins the condition before it (not used by the first).</summary>
     public ConditionJoin Join { get; set; } = ConditionJoin.And;
 
-    public CustomCondition Copy() => new() { Var = Var.Copy(), Op = Op, Value = Value, Join = Join };
+    public CustomCondition Copy() => new() { Var = Var.Copy(), Op = Op, Value = Value, Other = Other?.Copy(), Join = Join };
 
     public void Normalize()
     {
         Var ??= new CustomVar();
         Var.Normalize();
         Value ??= "";
+        Other?.Normalize();
         if (!Enum.IsDefined(Op)) Op = CompareOp.Above;
         if (!Enum.IsDefined(Join)) Join = ConditionJoin.And;
     }
 
-    /// <summary>Whether it holds for <paramref name="value"/> (a missing value never holds).</summary>
-    public bool Holds(VarValue? value)
+    /// <summary>
+    /// Whether it holds for <paramref name="value"/> (a missing value never holds). <paramref name="other"/> is what
+    /// the compared-with variable reads, used when <see cref="Other"/> is set (a missing one never holds either).
+    /// </summary>
+    public bool Holds(VarValue? value, VarValue? other = null)
     {
         if (value is not { } v) return false;
+        if (Op is CompareOp.IsYes) return v.Yes == true;
+        if (Op is CompareOp.IsNo) return v.Yes == false;
+        double? num;
+        string raw, text;
+        if (Other is not null)
+        {
+            if (other is not { } o) return false;
+            num = o.Number;
+            raw = o.Raw.Trim();
+            text = o.Text.Trim();
+        }
+        else
+        {
+            num = CustomTemplate.ParseNumber(Value);
+            raw = text = Value.Trim();
+        }
         switch (Op)
         {
-            case CompareOp.IsYes: return v.Yes == true;
-            case CompareOp.IsNo: return v.Yes == false;
-            case CompareOp.Above: return v.Number is { } a && CustomTemplate.ParseNumber(Value) is { } b && a > b;
-            case CompareOp.Below: return v.Number is { } c && CustomTemplate.ParseNumber(Value) is { } d && c < d;
+            case CompareOp.Above: return v.Number is { } a && num is { } b && a > b;
+            case CompareOp.Below: return v.Number is { } c && num is { } d && c < d;
             case CompareOp.Is:
-                if (v.Number is { } n && CustomTemplate.ParseNumber(Value) is { } m) return Math.Abs(n - m) < 1e-9;
-                return string.Equals(v.Raw.Trim(), Value.Trim(), StringComparison.OrdinalIgnoreCase)
-                       || string.Equals(v.Text.Trim(), Value.Trim(), StringComparison.OrdinalIgnoreCase);
+                if (v.Number is { } n && num is { } m) return Math.Abs(n - m) < 1e-9;
+                return string.Equals(v.Raw.Trim(), raw, StringComparison.OrdinalIgnoreCase)
+                       || string.Equals(v.Text.Trim(), text, StringComparison.OrdinalIgnoreCase);
             case CompareOp.IsNot:
-                return !new CustomCondition { Var = Var, Op = CompareOp.Is, Value = Value }.Holds(v);
+                return !new CustomCondition { Var = Var, Op = CompareOp.Is, Value = Value, Other = Other }.Holds(v, other);
             case CompareOp.Contains:
-                return Value.Length > 0 && (v.Raw.Contains(Value.Trim(), StringComparison.OrdinalIgnoreCase)
-                                            || v.Text.Contains(Value.Trim(), StringComparison.OrdinalIgnoreCase));
+                return raw.Length > 0 && (v.Raw.Contains(raw, StringComparison.OrdinalIgnoreCase)
+                                          || v.Text.Contains(text, StringComparison.OrdinalIgnoreCase));
         }
         return false;
     }
@@ -674,7 +695,7 @@ public static partial class CustomTemplate
                 if (group) return true;
                 group = true;
             }
-            group &= cond.Holds(AlertVariables.Read(cond.Var, c));
+            group &= cond.Holds(AlertVariables.Read(cond.Var, c), cond.Other is { } o ? AlertVariables.Read(o, c) : null);
         }
         return group;
     }
