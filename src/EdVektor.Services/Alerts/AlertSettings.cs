@@ -72,6 +72,7 @@ public sealed class AlertSettings
             FromLeft = false;
         }
         if (!Enum.IsDefined(Edge)) Edge = EdVektor.Services.Ui.ScreenEdge.Right;
+        Kinds.Remove("route_unknown"); // the alert was dropped
         foreach (var key in Kinds.Where(k => k.Value is null).Select(k => k.Key).ToList()) Kinds.Remove(key);
         Seconds = double.IsFinite(Seconds) ? Math.Clamp(Seconds, MinSeconds, MaxSeconds) : 7;
         MaxShown = Math.Clamp(MaxShown, MinShown, MaxShownLimit);
