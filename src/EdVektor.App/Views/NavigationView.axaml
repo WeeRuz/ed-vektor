@@ -1060,6 +1060,16 @@
                 <TextBlock Classes="th" Text="Route distance" />
                 <TextBlock Classes="stat" Text="{Binding DistanceLeftText}" />
               </StackPanel>
+              <StackPanel Classes="statBlock" ToolTip.Tip="The planner's next refuel stop, or the next scoopable star when the route has none marked">
+                <TextBlock Classes="th" Text="Next refuel" />
+                <TextBlock Classes="stat" Text="{Binding NextRefuelText}" />
+                <TextBlock Classes="caption dim" Text="{Binding NextRefuelSystem}" IsVisible="{Binding NextRefuelSystem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Classes="statBlock" ToolTip.Tip="At your own pace: the usual time between your recent jumps. Breaks of more than 15 minutes are left out">
+                <TextBlock Classes="th" Text="ETA" />
+                <TextBlock Classes="stat" Text="{Binding EtaText}" />
+                <TextBlock Classes="caption dim" Text="{Binding EtaDetail}" IsVisible="{Binding EtaDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
             </WrapPanel>
 
             <StackPanel Spacing="2" IsVisible="{Binding HasRoute}">

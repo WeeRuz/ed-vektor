@@ -66,6 +66,10 @@ public sealed class RouteService : IDisposable
     public PlannedRoute GameRoute => _tracker.GameRoute;
     public string? SystemName => _tracker.SystemName;
     public long? SystemAddress => _tracker.SystemAddress;
+
+    /// <summary>Your own time per jump, from the journal (see <see cref="RouteTracker.JumpPace"/>).</summary>
+    public TimeSpan? JumpPace => _tracker.JumpPace;
+    public DateTimeOffset? LastJump => _tracker.LastJump;
     public int CurrentIndex => _tracker.CurrentIndex;
     public IReadOnlyList<RouteStop> Remaining => _tracker.Remaining;
     public SystemVisit? Visit(RouteStop stop) => _tracker.Visit(stop);

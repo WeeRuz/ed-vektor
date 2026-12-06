@@ -171,4 +171,21 @@ public class RouteTrackerTests
         Feed(t, Jump("Cyoide IJ-N c8-0", 3, "2026-10-15T20:03:00Z"));
         Assert.Null(t.FsdTarget);
     }
+
+    [Fact]
+    public void Works_out_the_jump_pace_and_leaves_out_breaks()
+    {
+        var t = new RouteTracker();
+        var time = DateTimeOffset.Parse("2026-12-06T18:00:00Z");
+        Feed(t, Jump("A", 1, time.ToString("O")));
+        Feed(t, Jump("B", 2, time.AddSeconds(50).ToString("O")));
+        Assert.Null(t.JumpPace); // not enough jumps yet
+        Feed(t, Jump("C", 3, time.AddSeconds(110).ToString("O")));      // 60 s
+        Feed(t, Jump("D", 4, time.AddSeconds(165).ToString("O")));      // 55 s
+        Feed(t, Jump("E", 5, time.AddMinutes(60).ToString("O")));       // an hour's break: left out
+        Feed(t, Jump("F", 6, time.AddMinutes(60).AddSeconds(52).ToString("O"))); // 52 s
+        Feed(t, Jump("G", 7, time.AddMinutes(60).AddSeconds(352).ToString("O"))); // a 5 min stop: in, but the median shrugs it off
+        Assert.Equal(TimeSpan.FromSeconds(55), t.JumpPace);
+        Assert.Equal(time.AddMinutes(60).AddSeconds(352), t.LastJump);
+    }
 }

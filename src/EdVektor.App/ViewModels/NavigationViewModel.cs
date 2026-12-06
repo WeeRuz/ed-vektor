@@ -52,6 +52,10 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         BackToGameRouteCommand = new RelayCommand(routes.BackToGameRoute);
         OpenAccountsCommand = new RelayCommand(() => _openAccounts());
         routes.Changed += Rebuild;
+        // The ETA counts from now: keep it moving between jumps.
+        _etaTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _etaTimer.Tick += (_, _) => { OnPropertyChanged(nameof(EtaText)); OnPropertyChanged(nameof(EtaDetail)); };
+        _etaTimer.Start();
         routes.CopyRequested += ShowCopied;
         routes.CopySettingsChanged += () => { OnPropertyChanged(nameof(CopyAfterJump)); OnPropertyChanged(nameof(CopyOnGalaxyMap)); };
         routes.LookupsChanged += RefreshLookups;
@@ -61,6 +65,8 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         };
         Rebuild();
     }
+
+    private readonly Avalonia.Threading.DispatcherTimer _etaTimer;
 
     public IReadOnlyList<PageTabViewModel> Tabs { get; }
 
@@ -181,6 +187,77 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
         }
     }
 
+    // ---- Fuel and time ----
+
+    /// <summary>
+    /// Where to fill up next: the planner's refuel stop when it marked them (galaxy plotter), else the next scoopable
+    /// star. "Here" when you are at it.
+    /// </summary>
+    public string NextRefuelText
+    {
+        get
+        {
+            if (_routes.IsLoop || _routes.Remaining.Count == 0) return "–";
+            var stops = _routes.Active.Stops;
+            var planned = stops.Any(s => s.Hints?.Refuel == true);
+            bool Refuel(RouteStop s) => planned ? s.Hints?.Refuel == true : s.IsScoopable;
+            if (_routes.CurrentIndex >= 0 && planned && Refuel(stops[_routes.CurrentIndex])) return "Here";
+            var ahead = _routes.Remaining;
+            for (var i = 0; i < ahead.Count; i++)
+                if (Refuel(ahead[i])) return i == 0 ? "Next jump" : $"In {i + 1} jumps";
+            return "None ahead";
+        }
+    }
+
+    /// <summary>The system to fill up in, under <see cref="NextRefuelText"/>.</summary>
+    public string NextRefuelSystem
+    {
+        get
+        {
+            if (_routes.IsLoop) return "";
+            var planned = _routes.Active.Stops.Any(s => s.Hints?.Refuel == true);
+            return _routes.Remaining.FirstOrDefault(s => planned ? s.Hints?.Refuel == true : s.IsScoopable)?.Name ?? "";
+        }
+    }
+
+    /// <summary>
+    /// Time to the destination at your own pace (the median time between your recent jumps). Counted from now: a
+    /// stop longer than your usual jump pushes it back.
+    /// </summary>
+    public string EtaText
+    {
+        get
+        {
+            var left = _routes.Remaining.Count;
+            if (_routes.IsLoop || left == 0) return "–";
+            if (_routes.JumpPace is not { } pace) return "After a few jumps";
+            return "≈ " + Duration(Eta(pace));
+        }
+    }
+
+    /// <summary>The pace behind the ETA, and the clock time.</summary>
+    public string EtaDetail
+    {
+        get
+        {
+            if (_routes.IsLoop || _routes.Remaining.Count == 0 || _routes.JumpPace is not { } pace) return "";
+            return $"{pace.TotalSeconds:0} s per jump · arrive about {DateTimeOffset.Now.Add(Eta(pace)).ToString("HH:mm", Inv)}";
+        }
+    }
+
+    private TimeSpan Eta(TimeSpan pace)
+    {
+        var left = _routes.Remaining.Count;
+        var now = DateTimeOffset.UtcNow;
+        var next = _routes.LastJump is { } last && last + pace > now ? last + pace - now : pace;
+        return next + pace * (left - 1);
+    }
+
+    internal static string Duration(TimeSpan t) =>
+        t.TotalMinutes < 1 ? "under a minute"
+        : t.TotalHours < 1 ? $"{t.TotalMinutes:0} min"
+        : $"{(int)t.TotalHours} h {t.Minutes} min";
+
     public string PlottedText => _routes.Active.Plotted is { } t
         ? "Plotted " + t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv)
         : "";
@@ -285,7 +362,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
                  {
                      nameof(IsLoading), nameof(IsNotFound), nameof(HasRoute), nameof(HasNoRoute), nameof(SourceText), nameof(IsFedRoute),
                      nameof(BackText), nameof(DestinationText), nameof(DestinationLabel), nameof(Loop), nameof(HereText), nameof(JumpsLeftText), nameof(DistanceLeftText),
-                     nameof(PlottedText), nameof(ScoopableText), nameof(LookupText), nameof(LookupsOff),
+                     nameof(PlottedText), nameof(ScoopableText), nameof(NextRefuelText), nameof(NextRefuelSystem), nameof(EtaText), nameof(EtaDetail), nameof(LookupText), nameof(LookupsOff),
                  })
             OnPropertyChanged(name);
     }
