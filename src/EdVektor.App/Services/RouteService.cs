@@ -63,6 +63,7 @@ public sealed class RouteService : IDisposable
     /// <summary>The route the game plotted (NavRoute.json), even while a fed route is shown.</summary>
     public PlannedRoute GameRoute => _tracker.GameRoute;
     public string? SystemName => _tracker.SystemName;
+    public long? SystemAddress => _tracker.SystemAddress;
     public int CurrentIndex => _tracker.CurrentIndex;
     public IReadOnlyList<RouteStop> Remaining => _tracker.Remaining;
     public SystemVisit? Visit(RouteStop stop) => _tracker.Visit(stop);

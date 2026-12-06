@@ -59,6 +59,8 @@ public static class ServiceEndpoints
         /// <summary>Colonisation plotter (a chain of systems in colonisation range to a target): POST a form, get a job, like the others.</summary>
         public const string ColonisationRoute = "https://spansh.co.uk/api/colonisation/route";
         public const string Results = "https://spansh.co.uk/api/results";
+        /// <summary>The nearest system Spansh knows to a point: GET ?x=&amp;y=&amp;z=; answers {"system": {name, id64, x, y, z, distance}}.</summary>
+        public const string Nearest = "https://spansh.co.uk/api/nearest";
         /// <summary>System name suggestions: GET ?q=prefix.</summary>
         public const string SystemNames = "https://spansh.co.uk/api/systems/field_values/system_names";
         public const string Site = "https://spansh.co.uk/";

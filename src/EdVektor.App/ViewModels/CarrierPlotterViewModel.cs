@@ -46,6 +46,7 @@ public sealed class CarrierPlotterViewModel : ObservableObject
         _connections = connections;
         _showRoute = showRoute;
         PlotCommand = new RelayCommand(() => _ = PlotAsync());
+        Origin = new PlotOrigin(routes, connections.Plotter, () => From, () => _ = PlotAsync());
         CancelCommand = new RelayCommand(() => _plotting?.Cancel());
         UseHereCommand = new RelayCommand(() => From = _routes.SystemName ?? From);
         SwapCommand = new RelayCommand(() => (From, To) = (To, From));
@@ -72,6 +73,7 @@ public sealed class CarrierPlotterViewModel : ObservableObject
         Via.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(HasVia)); Save(); };
         PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(From)) Origin.Refresh();
             if (e.PropertyName is nameof(From) or nameof(To) or nameof(Squadron) or nameof(CapacityUsed) or nameof(FuelAboard)
                 or nameof(FuelLoaded) or nameof(TritiumStored) or nameof(ShowForm))
                 Save();
@@ -80,6 +82,9 @@ public sealed class CarrierPlotterViewModel : ObservableObject
     }
 
     public RelayCommand PlotCommand { get; }
+
+    /// <summary>Plotting from where you are when Spansh does not know it: from the nearest system it knows.</summary>
+    public PlotOrigin Origin { get; }
     public RelayCommand CancelCommand { get; }
     public RelayCommand UseHereCommand { get; }
     public RelayCommand SwapCommand { get; }
@@ -251,6 +256,7 @@ public sealed class CarrierPlotterViewModel : ObservableObject
         ProgressText = "Sending the route to Spansh…";
         try
         {
+            request = request with { From = await Origin.StartAsync(request.From, t => ProgressText = t, _plotting.Token) };
             Show(await Task.Run(() => _connections.Plotter.PlotAsync(request, progress, _plotting.Token)));
         }
         catch (OperationCanceledException)
@@ -260,6 +266,7 @@ public sealed class CarrierPlotterViewModel : ObservableObject
         catch (PlotException ex)
         {
             Error = ex.Message;
+            Origin.Failed();
         }
         finally
         {

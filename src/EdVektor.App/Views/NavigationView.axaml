@@ -232,6 +232,15 @@
          <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
          <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
        </StackPanel>
+       <!-- Where you are is unknown to Spansh: plot from the nearest system it knows -->
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Origin.HasWarning}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Origin.Warning}" />
+       </StackPanel>
+       <Button Classes="link" IsVisible="{Binding Origin.CanRetry}" Command="{Binding Origin.RetryCommand}"
+               Content="Plot from the nearest system Spansh knows"
+               ToolTip.Tip="Spansh may not know the system you are in: look up the nearest one it knows and plot from there" />
+       <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding Origin.HasNotice}" Text="{Binding Origin.Notice}" />
        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
          <StackPanel Spacing="2">
            <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding RouteTitle}" />
@@ -413,6 +422,15 @@
          <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
          <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
        </StackPanel>
+       <!-- Where you are is unknown to Spansh: plot from the nearest system it knows -->
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Origin.HasWarning}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Origin.Warning}" />
+       </StackPanel>
+       <Button Classes="link" IsVisible="{Binding Origin.CanRetry}" Command="{Binding Origin.RetryCommand}"
+               Content="Plot from the nearest system Spansh knows"
+               ToolTip.Tip="Spansh may not know the system you are in: look up the nearest one it knows and plot from there" />
+       <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding Origin.HasNotice}" Text="{Binding Origin.Notice}" />
        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
          <StackPanel Spacing="2">
            <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding RouteTitle}" />
@@ -584,6 +602,15 @@
          <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
          <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
        </StackPanel>
+       <!-- Where you are is unknown to Spansh: plot from the nearest system it knows -->
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Origin.HasWarning}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Origin.Warning}" />
+       </StackPanel>
+       <Button Classes="link" IsVisible="{Binding Origin.CanRetry}" Command="{Binding Origin.RetryCommand}"
+               Content="Plot from the nearest system Spansh knows"
+               ToolTip.Tip="Spansh may not know the system you are in: look up the nearest one it knows and plot from there" />
+       <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding Origin.HasNotice}" Text="{Binding Origin.Notice}" />
        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
          <StackPanel Spacing="2">
            <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding RouteTitle}" />
@@ -857,6 +884,15 @@
          <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
          <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Error}" />
        </StackPanel>
+       <!-- Where you are is unknown to Spansh: plot from the nearest system it knows -->
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Origin.HasWarning}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Origin.Warning}" />
+       </StackPanel>
+       <Button Classes="link" IsVisible="{Binding Origin.CanRetry}" Command="{Binding Origin.RetryCommand}"
+               Content="Plot from the nearest system Spansh knows"
+               ToolTip.Tip="Spansh may not know the system you are in: look up the nearest one it knows and plot from there" />
+       <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding Origin.HasNotice}" Text="{Binding Origin.Notice}" />
        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
          <StackPanel Spacing="2">
            <TextBlock Classes="headline" TextTrimming="CharacterEllipsis" Text="{Binding RouteTitle}" />
