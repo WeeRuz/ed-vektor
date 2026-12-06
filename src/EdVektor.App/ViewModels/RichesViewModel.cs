@@ -50,7 +50,7 @@ public sealed class RichesViewModel : ObservableObject
         _showRoute = showRoute;
         _kind = Kinds[0];
         PlotCommand = new RelayCommand(() => _ = PlotAsync());
-        Origin = new PlotOrigin(routes, connections.Plotter, () => From, () => _ = PlotAsync());
+        Origin = new PlotOrigin(routes, connections.Plotter, () => From, () => To, () => _ = PlotAsync());
         CancelCommand = new RelayCommand(() => _plotting?.Cancel());
         UseHereCommand = new RelayCommand(() => From = _routes.SystemName ?? From);
         FlyCommand = new RelayCommand(Fly);
@@ -79,7 +79,7 @@ public sealed class RichesViewModel : ObservableObject
         Restore();
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(From)) Origin.Refresh();
+            if (e.PropertyName is nameof(From) or nameof(To)) Origin.Refresh();
             if (e.PropertyName is nameof(From) or nameof(To) or nameof(Range) or nameof(Kind) or nameof(Radius) or nameof(MaxSystems)
                 or nameof(MaxDistance) or nameof(MinValue) or nameof(UseMappingValue) or nameof(AvoidThargoids) or nameof(ShowForm))
                 Save();
@@ -196,7 +196,8 @@ public sealed class RichesViewModel : ObservableObject
         ProgressText = "Sending the question to Spansh…";
         try
         {
-            request = request with { From = await Origin.StartAsync(request.From, t => ProgressText = t, _plotting.Token) };
+            var (from, to) = await Origin.EndsAsync(request.From, request.To ?? "", t => ProgressText = t, _plotting.Token);
+            request = request with { From = from, To = string.IsNullOrWhiteSpace(to) ? null : to };
             Show(await Task.Run(() => _connections.Plotter.PlotAsync(request, progress, _plotting.Token)));
         }
         catch (OperationCanceledException)

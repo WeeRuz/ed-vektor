@@ -25,6 +25,7 @@ public sealed class RouteService : IDisposable
     private readonly JournalService _journal;
     private RouteTracker _tracker = new();
     private CopySettings _copy = new(false, false);
+    private PlotPreferences _plot = new(false);
     private GameMode? _lastMode;
     private int _generation;
     private DispatcherTimer? _retry;
@@ -40,6 +41,7 @@ public sealed class RouteService : IDisposable
         journal.ModeChanged += OnModeChanged;
         _lastMode = journal.Mode;
         _copy = SavedState.Load<CopySettings>(CopyStateFile) ?? _copy;
+        _plot = SavedState.Load<PlotPreferences>(PlotStateFile) ?? _plot;
         lookup.Changed += () => Dispatcher.UIThread.Post(() => Perf.Raise(LookupsChanged, "Route LookupsChanged"));
         if (SavedState.Load<PlannedRoute>(StateFile) is { Stops.Count: > 0 } saved) _tracker.Feed(saved);
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -153,6 +155,38 @@ public sealed class RouteService : IDisposable
         _copy = copy;
         SavedState.Save(CopyStateFile, _copy);
         CopySettingsChanged?.Invoke();
+    }
+
+    /// <summary>The plotters' shared choices, kept between runs.</summary>
+    public const string PlotStateFile = "plot-preferences.json";
+
+    /// <summary>Plotters aim for the nearest system Spansh knows when it does not know the destination.</summary>
+    public bool AimNearDestination
+    {
+        get => _plot.AimNearDestination;
+        set
+        {
+            if (_plot.AimNearDestination == value) return;
+            _plot = _plot with { AimNearDestination = value };
+            SavedState.Save(PlotStateFile, _plot);
+            PlotPreferencesChanged?.Invoke();
+        }
+    }
+
+    public event Action? PlotPreferencesChanged;
+
+    /// <summary>
+    /// A system the game has told about by <paramref name="name"/>: the one targeted in the galaxy map, or a stop on the
+    /// game's route; with its address and, from the route, where it is. Null when the game has not mentioned it.
+    /// </summary>
+    public RouteStop? Known(string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0) return null;
+        bool Is(RouteStop? s) => s is not null && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase);
+        if (GameRoute.Stops.LastOrDefault(Is) is { } onRoute) return onRoute;
+        if (Is(Target)) return Target;
+        return Is(_tracker.FsdTarget) ? _tracker.FsdTarget : null;
     }
 
     /// <summary>A copy switch was changed.</summary>
@@ -282,3 +316,6 @@ public sealed class RouteService : IDisposable
 
 /// <summary>Which events put the next system on the clipboard (Navigation › Current route).</summary>
 public sealed record CopySettings(bool AfterJump, bool OnGalaxyMap);
+
+/// <summary>Choices shared by the Spansh plotters.</summary>
+public sealed record PlotPreferences(bool AimNearDestination);

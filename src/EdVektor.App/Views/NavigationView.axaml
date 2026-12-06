@@ -156,6 +156,13 @@
            <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Destination system" />
          </Grid>
 
+         <StackPanel Spacing="2">
+           <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
+                     ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+           <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="28,0,0,0"
+                      Text="Target the system in the game's galaxy map first, so the app knows where it is." />
+         </StackPanel>
+
          <!-- Settings -->
          <WrapPanel>
            <StackPanel Classes="statBlock" Margin="0,0,20,10">
@@ -240,6 +247,13 @@
        <Button Classes="link" IsVisible="{Binding Origin.CanRetry}" Command="{Binding Origin.RetryCommand}"
                Content="Plot from the nearest system Spansh knows"
                ToolTip.Tip="Spansh may not know the system you are in: look up the nearest one it knows and plot from there" />
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Origin.HasDestinationWarning}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Origin.DestinationWarning}" />
+       </StackPanel>
+       <Button Classes="link" IsVisible="{Binding Origin.CanRetryTo}" Command="{Binding Origin.RetryToCommand}"
+               Content="{Binding Origin.RetryToText}"
+               ToolTip.Tip="Spansh may not know the destination: look up the nearest system it knows and aim for that" />
        <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding Origin.HasNotice}" Text="{Binding Origin.Notice}" />
        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
          <StackPanel Spacing="2">
@@ -330,6 +344,13 @@
                      Command="{Binding SwapCommand}" ToolTip.Tip="Swap start and destination" />
              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Destination system" />
            </Grid>
+
+           <StackPanel Spacing="2">
+             <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
+                       ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="28,0,0,0"
+                        Text="Target the system in the game's galaxy map first, so the app knows where it is." />
+           </StackPanel>
 
            <!-- Via -->
            <StackPanel Spacing="6">
@@ -430,6 +451,13 @@
        <Button Classes="link" IsVisible="{Binding Origin.CanRetry}" Command="{Binding Origin.RetryCommand}"
                Content="Plot from the nearest system Spansh knows"
                ToolTip.Tip="Spansh may not know the system you are in: look up the nearest one it knows and plot from there" />
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Origin.HasDestinationWarning}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Origin.DestinationWarning}" />
+       </StackPanel>
+       <Button Classes="link" IsVisible="{Binding Origin.CanRetryTo}" Command="{Binding Origin.RetryToCommand}"
+               Content="{Binding Origin.RetryToText}"
+               ToolTip.Tip="Spansh may not know the destination: look up the nearest system it knows and aim for that" />
        <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding Origin.HasNotice}" Text="{Binding Origin.Notice}" />
        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
          <StackPanel Spacing="2">
@@ -507,6 +535,13 @@
                      Command="{Binding SwapCommand}" ToolTip.Tip="Swap start and destination" />
              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Final destination" />
            </Grid>
+
+           <StackPanel Spacing="2">
+             <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
+                       ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="28,0,0,0"
+                        Text="Target the system in the game's galaxy map first, so the app knows where it is." />
+           </StackPanel>
 
            <StackPanel Spacing="6">
              <TextBlock Classes="th" Text="Stops on the way" ToolTip.Tip="Destinations to stop at before the last, in order" />
@@ -610,6 +645,13 @@
        <Button Classes="link" IsVisible="{Binding Origin.CanRetry}" Command="{Binding Origin.RetryCommand}"
                Content="Plot from the nearest system Spansh knows"
                ToolTip.Tip="Spansh may not know the system you are in: look up the nearest one it knows and plot from there" />
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Origin.HasDestinationWarning}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Origin.DestinationWarning}" />
+       </StackPanel>
+       <Button Classes="link" IsVisible="{Binding Origin.CanRetryTo}" Command="{Binding Origin.RetryToCommand}"
+               Content="{Binding Origin.RetryToText}"
+               ToolTip.Tip="Spansh may not know the destination: look up the nearest system it knows and aim for that" />
        <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding Origin.HasNotice}" Text="{Binding Origin.Notice}" />
        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
          <StackPanel Spacing="2">
@@ -815,6 +857,13 @@
              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Empty: back to the start" />
            </Grid>
 
+           <StackPanel Spacing="2">
+             <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
+                       ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="28,0,0,0"
+                        Text="Target the system in the game's galaxy map first, so the app knows where it is." />
+           </StackPanel>
+
            <WrapPanel>
              <StackPanel Classes="statBlock" Margin="0,0,20,10">
                <TextBlock Classes="th" Text="Look for" />
@@ -892,6 +941,13 @@
        <Button Classes="link" IsVisible="{Binding Origin.CanRetry}" Command="{Binding Origin.RetryCommand}"
                Content="Plot from the nearest system Spansh knows"
                ToolTip.Tip="Spansh may not know the system you are in: look up the nearest one it knows and plot from there" />
+       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Origin.HasDestinationWarning}">
+         <ui:Glyph Data="{StaticResource Icon.Warning}" Width="14" Height="14" Foreground="{StaticResource WarnBrush}" />
+         <TextBlock Classes="caption" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Origin.DestinationWarning}" />
+       </StackPanel>
+       <Button Classes="link" IsVisible="{Binding Origin.CanRetryTo}" Command="{Binding Origin.RetryToCommand}"
+               Content="{Binding Origin.RetryToText}"
+               ToolTip.Tip="Spansh may not know the destination: look up the nearest system it knows and aim for that" />
        <TextBlock Classes="caption dim" TextWrapping="Wrap" IsVisible="{Binding Origin.HasNotice}" Text="{Binding Origin.Notice}" />
        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRoute}" Margin="12,6,12,0">
          <StackPanel Spacing="2">
