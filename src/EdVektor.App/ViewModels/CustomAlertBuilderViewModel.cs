@@ -144,6 +144,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
     {
         var row = new ConditionRowViewModel(Changed, Remove) { Join = Joins.First(j => j.Join == join) };
         row.Slot.SetFields(_fields);
+        row.OtherSlot.SetFields(_fields);
         ConditionRows.Add(row);
         RefreshRows();
         Changed();
@@ -205,6 +206,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
             var row = new ConditionRowViewModel(Changed, Remove);
             row.Load(c);
             row.Slot.SetFields(_fields);
+            row.OtherSlot.SetFields(_fields);
             ConditionRows.Add(row);
         }
         RefreshRows();
@@ -270,7 +272,8 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
         var fieldless = Slots.FirstOrDefault(s => s.NeedsField && s.Field.Trim().Length == 0);
         if (fieldless is not null) return $"Type the field name for {{{fieldless.Number}}}.";
         if (ConditionRows.FirstOrDefault(r => r.Slot.NeedsField && r.Slot.Field.Trim().Length == 0) is not null) return "Type the field name for Only if.";
-        if (ConditionRows.FirstOrDefault(r => r.NeedsValue && r.Value.Trim().Length == 0) is not null) return "Type the value for Only if.";
+        if (ConditionRows.FirstOrDefault(r => r.ShowValue && r.Value.Trim().Length == 0) is not null) return "Type the value for Only if.";
+        if (ConditionRows.FirstOrDefault(r => r.ShowOther && r.OtherSlot.NeedsField && r.OtherSlot.Field.Trim().Length == 0) is not null) return "Type the field name for the variable Only if compares with.";
         return null;
     }
 
@@ -337,7 +340,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         _fields = [.. _watcher.LatestEach(events).SelectMany(c => c.Fields()).Where(f => seen.Add(f.Path))];
         foreach (var slot in Slots) slot.SetFields(_fields);
-        foreach (var row in ConditionRows) row.Slot.SetFields(_fields);
+        foreach (var row in ConditionRows) { row.Slot.SetFields(_fields); row.OtherSlot.SetFields(_fields); }
     }
 
     /// <summary>
@@ -525,11 +528,35 @@ public sealed class ConditionRowViewModel : ObservableObject
         _changed = changed;
         _op = Ops[0];
         Slot = new SlotViewModel(0, changed);
+        OtherSlot = new SlotViewModel(0, changed);
         RemoveCommand = new RelayCommand(() => remove(this));
     }
 
     public SlotViewModel Slot { get; }
+
+    /// <summary>The variable compared with, when <see cref="UseVariable"/> is on.</summary>
+    public SlotViewModel OtherSlot { get; }
     public RelayCommand RemoveCommand { get; }
+
+    private bool _useVariable;
+
+    /// <summary>Compare with another variable (e.g. bodies on EDSM is above bodies on Spansh) instead of a typed value.</summary>
+    public bool UseVariable
+    {
+        get => _useVariable;
+        set
+        {
+            if (_useVariable == value) return;
+            _useVariable = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowValue));
+            OnPropertyChanged(nameof(ShowOther));
+            _changed();
+        }
+    }
+
+    public bool ShowValue => NeedsValue && !_useVariable;
+    public bool ShowOther => NeedsValue && _useVariable;
 
     public IReadOnlyList<OpOption> Ops { get; } =
     [
@@ -575,6 +602,8 @@ public sealed class ConditionRowViewModel : ObservableObject
             _op = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(NeedsValue));
+            OnPropertyChanged(nameof(ShowValue));
+            OnPropertyChanged(nameof(ShowOther));
             _changed();
         }
     }
@@ -599,7 +628,9 @@ public sealed class ConditionRowViewModel : ObservableObject
         _op = Ops.FirstOrDefault(o => o.Op == c.Op) ?? Ops[0];
         _join = CustomAlertBuilderViewModel.Joins.First(j => j.Join == c.Join);
         _value = c.Value;
-        foreach (var n in new[] { nameof(Op), nameof(Join), nameof(Value), nameof(NeedsValue) }) OnPropertyChanged(n);
+        _useVariable = c.Other is not null;
+        if (c.Other is { } other) OtherSlot.Set(other);
+        foreach (var n in new[] { nameof(Op), nameof(Join), nameof(Value), nameof(NeedsValue), nameof(UseVariable), nameof(ShowValue), nameof(ShowOther) }) OnPropertyChanged(n);
     }
 
     internal CustomCondition ToCondition() => new()
@@ -607,6 +638,7 @@ public sealed class ConditionRowViewModel : ObservableObject
         Var = new CustomVar { Key = Slot.Variable.Key, Field = Slot.Field.Trim() },
         Op = _op.Op,
         Value = _value,
+        Other = _useVariable && NeedsValue ? new CustomVar { Key = OtherSlot.Variable.Key, Field = OtherSlot.Field.Trim() } : null,
         Join = _join.Join,
     };
 }
