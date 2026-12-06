@@ -449,13 +449,7 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
     public bool IsEdsmPending => IsLookedUp && routes.Lookup.EdsmOn && Edsm is null;
 
     /// <summary>EDSM lacks bodies: not on EDSM, no bodies, or fewer than the system has. Worth scanning.</summary>
-    public bool IsEdsmMissingBodies => Edsm switch
-    {
-        { Known: false } => true,
-        { Bodies: 0 } => true,
-        { Bodies: var n, BodyCount: { } total } => n < total,
-        _ => false,
-    };
+    public bool IsEdsmMissingBodies => EdVektor.Services.Systems.BodyKnowledge.EdsmLacks(Edsm, EdVektor.Services.Systems.BodyKnowledge.MostBodies(null, 0, Edsm, Spansh));
 
     public string DiscovererText => Edsm switch
     {
@@ -493,13 +487,7 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
     /// <summary>
     /// Spansh lacks bodies: not on Spansh, no bodies, or fewer than EDSM says the system has. Worth scanning.
     /// </summary>
-    public bool IsSpanshMissingBodies => Spansh switch
-    {
-        { Known: false } => true,
-        { BodyCount: null or 0 } => true,
-        { BodyCount: var n } => Edsm?.BodyCount is { } total && n < total,
-        _ => false,
-    };
+    public bool IsSpanshMissingBodies => EdVektor.Services.Systems.BodyKnowledge.SpanshLacks(Spansh, EdVektor.Services.Systems.BodyKnowledge.MostBodies(null, 0, Edsm, Spansh));
 
     /// <summary>Neither database has the system: nobody has uploaded it, maybe nobody has been there.</summary>
     public bool IsUnknownToBoth => IsUnknownToEdsm && IsUnknownToSpansh;

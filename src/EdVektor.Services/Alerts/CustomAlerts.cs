@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using EdVektor.Journal;
+using EdVektor.Services.Systems;
 
 namespace EdVektor.Services.Alerts;
 
@@ -34,7 +35,15 @@ public sealed class CustomAlertDef
     /// <summary>The toast's colour.</summary>
     public AlertTone Tone { get; set; } = AlertTone.Info;
 
-    /// <summary>Only told when this holds; null: always.</summary>
+    /// <summary>
+    /// Only told when these hold; empty: always. Each after the first says <see cref="ConditionJoin.And"/> or
+    /// <see cref="ConditionJoin.Or"/> to the one before; "or" starts a new group, every condition in one group has to
+    /// hold, and the alert comes when any group holds ("A and B, or C" = A with B, or C alone).
+    /// </summary>
+    public List<CustomCondition> Conditions { get; set; } = [];
+
+    /// <summary>The single "only if" of alerts saved before there were several; moved into <see cref="Conditions"/> on load.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public CustomCondition? Condition { get; set; }
 
     /// <summary>The kind it fires as (its switches, its group in the log).</summary>
@@ -49,7 +58,7 @@ public sealed class CustomAlertDef
     {
         Id = Id, Name = Name, When = When, Text = Text, Speech = Speech, Tone = Tone,
         Vars = [.. Vars.Select(v => v.Copy())],
-        Condition = Condition is { } c ? new CustomCondition { Var = c.Var.Copy(), Op = c.Op, Value = c.Value } : null,
+        Conditions = [.. Conditions.Select(c => c.Copy())],
     };
 
     public CustomAlertDef Normalize()
@@ -63,13 +72,14 @@ public sealed class CustomAlertDef
         Vars.RemoveAll(v => v is null);
         foreach (var v in Vars) v.Normalize();
         if (!Enum.IsDefined(Tone)) Tone = AlertTone.Info;
-        if (Condition is { } c)
+        Conditions ??= [];
+        if (Condition is { } old)
         {
-            c.Var ??= new CustomVar();
-            c.Var.Normalize();
-            c.Value ??= "";
-            if (!Enum.IsDefined(c.Op)) c.Op = CompareOp.Above;
+            if (Conditions.Count == 0) Conditions.Add(old);
+            Condition = null;
         }
+        Conditions.RemoveAll(c => c is null);
+        foreach (var c in Conditions) c.Normalize();
         return this;
     }
 
@@ -130,12 +140,35 @@ public enum CompareOp
     IsNo,
 }
 
+/// <summary>How a condition joins the one before it.</summary>
+public enum ConditionJoin
+{
+    /// <summary>Both have to hold.</summary>
+    And,
+    /// <summary>Either: starts a new group (every condition in a group has to hold, any one group is enough).</summary>
+    Or,
+}
+
 /// <summary>"Only if {variable} is above 1M".</summary>
 public sealed class CustomCondition
 {
     public CustomVar Var { get; set; } = new();
     public CompareOp Op { get; set; } = CompareOp.Above;
     public string Value { get; set; } = "";
+
+    /// <summary>How it joins the condition before it (not used by the first).</summary>
+    public ConditionJoin Join { get; set; } = ConditionJoin.And;
+
+    public CustomCondition Copy() => new() { Var = Var.Copy(), Op = Op, Value = Value, Join = Join };
+
+    public void Normalize()
+    {
+        Var ??= new CustomVar();
+        Var.Normalize();
+        Value ??= "";
+        if (!Enum.IsDefined(Op)) Op = CompareOp.Above;
+        if (!Enum.IsDefined(Join)) Join = ConditionJoin.And;
+    }
 
     /// <summary>Whether it holds for <paramref name="value"/> (a missing value never holds).</summary>
     public bool Holds(VarValue? value)
@@ -194,6 +227,12 @@ public sealed record AlertFacts
     public string? Destination { get; init; }
     public double? LightYearsLeft { get; init; }
     public long HighValue { get; init; } = 1_000_000;
+
+    /// <summary>What EDSM said about the system you are in (cached; null when it has not answered).</summary>
+    public EdVektor.Services.Systems.EdsmSystem? Edsm { get; init; }
+
+    /// <summary>What Spansh said about the system you are in (cached; null when it has not answered).</summary>
+    public EdVektor.Services.Systems.SpanshSystem? Spansh { get; init; }
 }
 
 /// <summary>Everything a variable can read when an event comes: the event, the system you are in and the app's facts.</summary>
@@ -412,6 +451,29 @@ public static class AlertVariables
         V("route.destination", "Route", "Destination", "Colonia", c => Str(c.Facts.Destination)),
         V("route.ly", "Route", "Light years left", "486 ly", c => c.Facts.LightYearsLeft is { } ly ? VarValue.Unit(ly, "#,0", "ly", "light years") : null),
 
+        // ---- What EDSM and Spansh said about the system you are in (answers already cached; no request is made for an alert) ----
+        V("edsm.known", "EDSM & Spansh", "EDSM has the system", "yes", c => c.Facts.Edsm is { } e ? VarValue.YesNo(e.Known) : null),
+        V("edsm.bodies", "EDSM & Spansh", "Bodies on EDSM", "3", c => c.Facts.Edsm is { } e ? VarValue.Count(e.Known ? e.Bodies : 0) : null),
+        V("edsm.discoverer", "EDSM & Spansh", "Discoverer on EDSM", "Jameson",
+            c => c.Facts.Edsm is { Discoverer: { Length: > 0 } who } ? VarValue.Of(who) : null),
+        V("edsm.byyou", "EDSM & Spansh", "EDSM says you discovered it", "no",
+            c => c.Facts.Edsm is { Discoverer: { Length: > 0 } who } && c.Facts.Commander is { Length: > 0 } me
+                ? VarValue.YesNo(string.Equals(who, me, StringComparison.OrdinalIgnoreCase)) : null),
+        V("edsm.discovered", "EDSM & Spansh", "Discovered on (EDSM)", "2026-03-14",
+            c => c.Facts.Edsm is { Discovered: { } d } ? new VarValue(d.UtcDateTime.ToString("yyyy-MM-dd", Inv), d.UtcDateTime.ToString("d MMMM yyyy", Inv)) : null),
+        V("spansh.known", "EDSM & Spansh", "Spansh has the system", "yes", c => c.Facts.Spansh is { } s ? VarValue.YesNo(s.Known) : null),
+        V("spansh.bodies", "EDSM & Spansh", "Bodies on Spansh", "5", c => c.Facts.Spansh is { } s ? VarValue.Count(s.Known ? s.BodyCount ?? 0 : 0) : null),
+        V("spansh.updated", "EDSM & Spansh", "Spansh last got data (date)", "2026-11-02",
+            c => c.Facts.Spansh is { Updated: { } d } ? new VarValue(d.UtcDateTime.ToString("yyyy-MM-dd", Inv), d.UtcDateTime.ToString("d MMMM yyyy", Inv)) : null),
+        V("lookup.most", "EDSM & Spansh", "Most bodies anyone knows (honk, EDSM, Spansh)", "14",
+            c => Most(c) is { } n ? VarValue.Count(n) : null),
+        V("lookup.edsmmissing", "EDSM & Spansh", "Bodies EDSM is missing", "2",
+            c => BodyKnowledge.EdsmMissing(c.Facts.Edsm, Most(c)) is { } n ? VarValue.Count(n) : null),
+        V("lookup.spanshmissing", "EDSM & Spansh", "Bodies Spansh is missing", "0",
+            c => BodyKnowledge.SpanshMissing(c.Facts.Spansh, Most(c)) is { } n ? VarValue.Count(n) : null),
+        V("lookup.spanshmore", "EDSM & Spansh", "Spansh knows more bodies than EDSM", "yes",
+            c => c.Facts.Edsm is not null && c.Facts.Spansh is not null ? VarValue.YesNo(BodyKnowledge.SpanshKnowsMore(c.Facts.Edsm, c.Facts.Spansh)) : null),
+
         // ---- The clock ----
         V("time.local", "Time", "Your time", "21:14", c => VarValue.Of(DateTimeOffset.Now.ToString("HH:mm", Inv))),
         V("time.game", "Time", "Game time (UTC)", "20:14", c => VarValue.Of(c.Time.UtcDateTime.ToString("HH:mm", Inv))),
@@ -419,6 +481,9 @@ public static class AlertVariables
     ];
 
     private static double Sq(double v) => v * v;
+
+    private static int? Most(AlertContext c) =>
+        BodyKnowledge.MostBodies(c.System?.BodyCount, c.System?.ScannedCount ?? 0, c.Facts.Edsm, c.Facts.Spansh);
 
     public static AlertVariable? Find(string key) => All.FirstOrDefault(v => v.Key == key);
 
@@ -589,8 +654,29 @@ public static partial class CustomTemplate
     public static Alert? Evaluate(CustomAlertDef def, AlertContext c)
     {
         if (!def.Events.Contains(c.Event, StringComparer.OrdinalIgnoreCase)) return null;
-        if (def.Condition is { } cond && !cond.Holds(AlertVariables.Read(cond.Var, c))) return null;
+        if (!ConditionsHold(def, c)) return null;
         return Make(def, c);
+    }
+
+    /// <summary>
+    /// Whether the conditions of <paramref name="def"/> hold for <paramref name="c"/>: no conditions always hold;
+    /// otherwise any group (conditions joined by "and", groups split at "or") whose conditions all hold is enough.
+    /// </summary>
+    public static bool ConditionsHold(CustomAlertDef def, AlertContext c)
+    {
+        if (def.Conditions.Count == 0) return true;
+        var group = true;
+        for (var i = 0; i < def.Conditions.Count; i++)
+        {
+            var cond = def.Conditions[i];
+            if (i > 0 && cond.Join == ConditionJoin.Or)
+            {
+                if (group) return true;
+                group = true;
+            }
+            group &= cond.Holds(AlertVariables.Read(cond.Var, c));
+        }
+        return group;
     }
 
     /// <summary>The alert with its values filled in from <paramref name="c"/>, whatever the event (the preview).</summary>

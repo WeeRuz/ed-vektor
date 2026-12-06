@@ -71,7 +71,7 @@ public sealed class SystemScanOverlay : ObservableObject
     private bool Asking => Here is { } h && Lookup?.IsAsking(h) == true;
 
     /// <summary>Bodies as far as you know: the honk's count, or what you scanned.</summary>
-    private int? KnownBodies => Sys is { } s ? s.BodyCount ?? (s.ScannedCount > 0 ? s.ScannedCount : null) : null;
+    private int? KnownBodies => EdVektor.Services.Systems.BodyKnowledge.MostBodies(Sys?.BodyCount, Sys?.ScannedCount ?? 0, Edsm, Spansh);
 
     /// <summary>"EDSM 7 of 12 bodies", "EDSM Not on EDSM", "EDSM checking…"; empty when EDSM lookups are off. As Next jump.</summary>
     public string EdsmText => Lookup is not { } l || Here is not { } h || !l.EdsmOn ? ""
@@ -81,7 +81,7 @@ public sealed class SystemScanOverlay : ObservableObject
             null => Asking ? "checking…" : "waiting",
             { Known: false } => "Not on EDSM",
             { Bodies: 0 } => "No bodies",
-            { Bodies: var n } when (KnownBodies ?? Edsm.BodyCount) is { } total && total > n => $"{n} of {total} bodies",
+            { Bodies: var n } when KnownBodies is { } total && total > n => $"{n} of {total} bodies",
             { Bodies: 1 } => "1 body",
             { Bodies: var n } => $"{n} bodies",
         };
@@ -89,12 +89,7 @@ public sealed class SystemScanOverlay : ObservableObject
     public bool HasEdsm => HasSystem && EdsmText.Length > 0;
 
     /// <summary>EDSM lacks the system or some of its bodies (against the honk's count): yellow.</summary>
-    public bool IsEdsmMissing => Edsm switch
-    {
-        { Known: false } or { Bodies: 0 } => true,
-        { Bodies: var n } => (KnownBodies ?? Edsm.BodyCount) is { } total && n < total,
-        _ => false,
-    };
+    public bool IsEdsmMissing => EdVektor.Services.Systems.BodyKnowledge.EdsmLacks(Edsm, KnownBodies);
 
     /// <summary>"Spansh known", "Spansh Not on Spansh", "Spansh checking…"; empty when Spansh lookups are off.</summary>
     public string SpanshText => Lookup is not { } l || Here is not { } h || !l.SpanshOn ? ""

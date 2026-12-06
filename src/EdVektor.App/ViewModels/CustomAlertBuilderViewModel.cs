@@ -32,7 +32,8 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
             new ToneOption(AlertTone.Info, "Cyan"), new ToneOption(AlertTone.Gold, "Gold"), new ToneOption(AlertTone.Good, "Green"),
             new ToneOption(AlertTone.Warn, "Yellow"), new ToneOption(AlertTone.Bad, "Red"),
         ];
-        Condition = new SlotViewModel(0, Changed);
+        AddAndCommand = new RelayCommand(() => AddCondition(ConditionJoin.And));
+        AddOrCommand = new RelayCommand(() => AddCondition(ConditionJoin.Or));
         SaveCommand = new RelayCommand(Save);
         NewCommand = new RelayCommand(() => Load(new CustomAlertDef(), null));
         TestCommand = new RelayCommand(() =>
@@ -45,12 +46,6 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
 
     public static IReadOnlyList<AlertVariable> Variables => AlertVariables.All;
     public IReadOnlyList<ToneOption> Tones { get; }
-    public IReadOnlyList<OpOption> Ops { get; } =
-    [
-        new(CompareOp.Above, "is above"), new(CompareOp.Below, "is below"), new(CompareOp.Is, "is"), new(CompareOp.IsNot, "is not"),
-        new(CompareOp.Contains, "contains"), new(CompareOp.IsYes, "is yes"), new(CompareOp.IsNo, "is no"),
-    ];
-
     /// <summary>The own alert being changed; null when a new one is being made.</summary>
     public string? EditingId { get; private set; }
     public bool IsEditing => EditingId is not null;
@@ -120,49 +115,52 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
 
     // ---- Only if ----
 
+    /// <summary>The conditions, in order; each after the first is joined to the one before by and / or.</summary>
+    public ObservableCollection<ConditionRowViewModel> ConditionRows { get; } = [];
+
+    public static IReadOnlyList<JoinOption> Joins { get; } = [new(ConditionJoin.And, "and"), new(ConditionJoin.Or, "or")];
+
+    public RelayCommand AddAndCommand { get; }
+    public RelayCommand AddOrCommand { get; }
+
+    /// <summary>The switch: on adds the first condition, off removes them all.</summary>
     public bool HasCondition
     {
-        get => _def.Condition is not null;
+        get => ConditionRows.Count > 0;
         set
         {
             if (HasCondition == value) return;
-            _def.Condition = value ? new CustomCondition { Var = new CustomVar { Key = Condition.Variable.Key, Field = Condition.Field } } : null;
-            Changed();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(Op));
-            OnPropertyChanged(nameof(ConditionValue));
-            OnPropertyChanged(nameof(NeedsConditionValue));
+            if (value) AddCondition(ConditionJoin.And);
+            else
+            {
+                ConditionRows.Clear();
+                Changed();
+                OnPropertyChanged();
+            }
         }
     }
 
-    /// <summary>The variable "only if" looks at (shown as a slot without a number).</summary>
-    public SlotViewModel Condition { get; }
-
-    public OpOption Op
+    private void AddCondition(ConditionJoin join)
     {
-        get => Ops.FirstOrDefault(o => o.Op == (_def.Condition?.Op ?? CompareOp.Above)) ?? Ops[0];
-        set
-        {
-            if (value is null || _def.Condition is not { } c || c.Op == value.Op) return;
-            c.Op = value.Op;
-            Changed();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(NeedsConditionValue));
-        }
+        var row = new ConditionRowViewModel(Changed, Remove) { Join = Joins.First(j => j.Join == join) };
+        row.Slot.SetFields(_fields);
+        ConditionRows.Add(row);
+        RefreshRows();
+        Changed();
+        OnPropertyChanged(nameof(HasCondition));
     }
 
-    public bool NeedsConditionValue => Op.Op is not (CompareOp.IsYes or CompareOp.IsNo);
-
-    public string ConditionValue
+    private void Remove(ConditionRowViewModel row)
     {
-        get => _def.Condition?.Value ?? "";
-        set
-        {
-            if (_def.Condition is not { } c || c.Value == value) return;
-            c.Value = value ?? "";
-            Changed();
-            OnPropertyChanged();
-        }
+        ConditionRows.Remove(row);
+        RefreshRows();
+        Changed();
+        OnPropertyChanged(nameof(HasCondition));
+    }
+
+    private void RefreshRows()
+    {
+        for (var i = 0; i < ConditionRows.Count; i++) ConditionRows[i].IsFirst = i == 0;
     }
 
     // ---- Preview ----
@@ -201,12 +199,20 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
         EditingId = editing;
         Slots.Clear();
         SyncSlots();
-        if (def.Condition is { } c) Condition.Set(c.Var);
+        ConditionRows.Clear();
+        foreach (var c in def.Conditions)
+        {
+            var row = new ConditionRowViewModel(Changed, Remove);
+            row.Load(c);
+            row.Slot.SetFields(_fields);
+            ConditionRows.Add(row);
+        }
+        RefreshRows();
         _loading = false;
         foreach (var n in new[]
                  {
-                     nameof(Name), nameof(When), nameof(EventsText), nameof(Text), nameof(Speech), nameof(Tone), nameof(HasCondition), nameof(Op),
-                     nameof(ConditionValue), nameof(NeedsConditionValue), nameof(EditingId), nameof(IsEditing), nameof(Heading), nameof(SaveText),
+                     nameof(Name), nameof(When), nameof(EventsText), nameof(Text), nameof(Speech), nameof(Tone), nameof(HasCondition),
+                     nameof(EditingId), nameof(IsEditing), nameof(Heading), nameof(SaveText),
                  })
             OnPropertyChanged(n);
         Changed();
@@ -247,11 +253,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
             _def.Vars[i].Field = Slots[i].Field.Trim();
             _def.Vars[i].Decimals = Slots[i].ShowDecimals ? Slots[i].Decimals.Value : null;
         }
-        if (_def.Condition is { } c)
-        {
-            c.Var.Key = Condition.Variable.Key;
-            c.Var.Field = Condition.Field.Trim();
-        }
+        _def.Conditions = [.. ConditionRows.Select(r => r.ToCondition())];
         Problem = Validate();
         OnPropertyChanged(nameof(Problem));
         OnPropertyChanged(nameof(HasProblem));
@@ -267,8 +269,8 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
         if (CustomTemplate.Sanitize(_def.Text).Length == 0) return "Type the line it shows and says (words and numbers).";
         var fieldless = Slots.FirstOrDefault(s => s.NeedsField && s.Field.Trim().Length == 0);
         if (fieldless is not null) return $"Type the field name for {{{fieldless.Number}}}.";
-        if (_def.Condition is { } c && Condition.NeedsField && Condition.Field.Trim().Length == 0) return "Type the field name for Only if.";
-        if (_def.Condition is { Op: not (CompareOp.IsYes or CompareOp.IsNo) } c2 && c2.Value.Trim().Length == 0) return "Type the value for Only if.";
+        if (ConditionRows.FirstOrDefault(r => r.Slot.NeedsField && r.Slot.Field.Trim().Length == 0) is not null) return "Type the field name for Only if.";
+        if (ConditionRows.FirstOrDefault(r => r.NeedsValue && r.Value.Trim().Length == 0) is not null) return "Type the value for Only if.";
         return null;
     }
 
@@ -335,7 +337,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         _fields = [.. _watcher.LatestEach(events).SelectMany(c => c.Fields()).Where(f => seen.Add(f.Path))];
         foreach (var slot in Slots) slot.SetFields(_fields);
-        Condition.SetFields(_fields);
+        foreach (var row in ConditionRows) row.Slot.SetFields(_fields);
     }
 
     /// <summary>
@@ -348,7 +350,7 @@ public sealed class CustomAlertBuilderViewModel : ObservableObject
         if (latest is not null)
         {
             note = $"Filled in from your last {latest.Event}, {Format.Ago(latest.Time)}." +
-                   (def.Condition is { } c && !c.Holds(AlertVariables.Read(c.Var, latest)) ? " Only if does not hold for it, so that one would not be told." : "");
+                   (!CustomTemplate.ConditionsHold(def, latest) ? " Only if does not hold for it, so that one would not be told." : "");
             return CustomTemplate.Make(def, latest);
         }
         var examples = def.Vars.Select(v => (VarValue?)VarValue.Of(AlertVariables.Find(v.Key)?.Example ?? "?")).ToList();
@@ -502,6 +504,111 @@ public sealed class SlotViewModel(int number, Action changed) : ObservableObject
         OnPropertyChanged(nameof(TypeField));
         OnPropertyChanged(nameof(Example));
     }
+}
+
+public sealed record JoinOption(ConditionJoin Join, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>One "only if" line: and/or, the variable (with its field), how it compares, and the value compared with.</summary>
+public sealed class ConditionRowViewModel : ObservableObject
+{
+    private readonly Action _changed;
+    private OpOption _op;
+    private JoinOption _join = CustomAlertBuilderViewModel.Joins[0];
+    private string _value = "";
+    private bool _first = true;
+
+    public ConditionRowViewModel(Action changed, Action<ConditionRowViewModel> remove)
+    {
+        _changed = changed;
+        _op = Ops[0];
+        Slot = new SlotViewModel(0, changed);
+        RemoveCommand = new RelayCommand(() => remove(this));
+    }
+
+    public SlotViewModel Slot { get; }
+    public RelayCommand RemoveCommand { get; }
+
+    public IReadOnlyList<OpOption> Ops { get; } =
+    [
+        new(CompareOp.Above, "is above"), new(CompareOp.Below, "is below"), new(CompareOp.Is, "is"), new(CompareOp.IsNot, "is not"),
+        new(CompareOp.Contains, "contains"), new(CompareOp.IsYes, "is yes"), new(CompareOp.IsNo, "is no"),
+    ];
+
+    public IReadOnlyList<JoinOption> Joins => CustomAlertBuilderViewModel.Joins;
+
+    /// <summary>The first line has no and/or; it shows "if".</summary>
+    public bool IsFirst
+    {
+        get => _first;
+        set
+        {
+            if (_first == value) return;
+            _first = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowJoin));
+        }
+    }
+
+    public bool ShowJoin => !_first;
+
+    public JoinOption Join
+    {
+        get => _join;
+        set
+        {
+            if (value is null || value == _join) return;
+            _join = value;
+            OnPropertyChanged();
+            _changed();
+        }
+    }
+
+    public OpOption Op
+    {
+        get => _op;
+        set
+        {
+            if (value is null || value == _op) return;
+            _op = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(NeedsValue));
+            _changed();
+        }
+    }
+
+    public bool NeedsValue => _op.Op is not (CompareOp.IsYes or CompareOp.IsNo);
+
+    public string Value
+    {
+        get => _value;
+        set
+        {
+            if (_value == value) return;
+            _value = value ?? "";
+            OnPropertyChanged();
+            _changed();
+        }
+    }
+
+    internal void Load(CustomCondition c)
+    {
+        Slot.Set(c.Var);
+        _op = Ops.FirstOrDefault(o => o.Op == c.Op) ?? Ops[0];
+        _join = CustomAlertBuilderViewModel.Joins.First(j => j.Join == c.Join);
+        _value = c.Value;
+        foreach (var n in new[] { nameof(Op), nameof(Join), nameof(Value), nameof(NeedsValue) }) OnPropertyChanged(n);
+    }
+
+    internal CustomCondition ToCondition() => new()
+    {
+        Var = new CustomVar { Key = Slot.Variable.Key, Field = Slot.Field.Trim() },
+        Op = _op.Op,
+        Value = _value,
+        Join = _join.Join,
+    };
 }
 
 /// <summary>A field in Event field's list: its path, and what it held in your last journal line of the event.</summary>

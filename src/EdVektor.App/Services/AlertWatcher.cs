@@ -18,6 +18,7 @@ public sealed class AlertWatcher
     private readonly ExplorationAlerts _exploration = new();
     private readonly RouteAlerts _route = new();
     private readonly GravityAlerts _gravity = new();
+    private readonly LookupAlerts _lookup = new();
     private bool _systemSeeded;
     private bool _routeSeeded;
 
@@ -36,6 +37,7 @@ public sealed class AlertWatcher
             _routeSeeded = false;
         };
         system.Changed += SystemChanged;
+        system.LookupsChanged += HereLookups;
         // A planet's gravity, as orbital cruise begins (Status.json gives its name with latitude/longitude).
         journal.SurfaceChanged += SurfaceChanged;
         routes.Changed += RouteChanged;
@@ -69,6 +71,17 @@ public sealed class AlertWatcher
             return;
         }
         foreach (var a in _exploration.Check(current, high, Wants, DateTimeOffset.Now)) _alerts.Fire(a);
+        HereLookups();
+    }
+
+    /// <summary>EDSM or Spansh answered (or the system changed): tell when Spansh knows more bodies than EDSM. Cache reads only.</summary>
+    private void HereLookups()
+    {
+        if (!_systemSeeded || !_system.IsReady || _system.Current is not { } current || _system.Here is not { } here || _system.Lookup is not { } lookup) return;
+        var edsm = lookup.Edsm(here);
+        var spansh = lookup.Spansh(here);
+        if (_lookup.Check(current.Name, current.Address, edsm, spansh, Wants, DateTimeOffset.Now) is { } a) _alerts.Fire(a);
+        if (_lookup.CheckSpanshLacks(current.Name, current.Address, edsm, spansh, Wants, DateTimeOffset.Now) is { } b) _alerts.Fire(b);
     }
 
     private RouteStop? Next => _routes.IsLoop ? (_routes.Ahead.Count > 0 ? _routes.Ahead[0].Stop : null) : _routes.Remaining.FirstOrDefault();
@@ -88,8 +101,15 @@ public sealed class AlertWatcher
 
     private void LookupsChanged()
     {
-        if (!_routeSeeded || !_routes.IsReady || Next is not { } next || !Wants(AlertKind.RouteUnknown)) return;
+        if (!_routeSeeded || !_routes.IsReady || Next is not { } next) return;
         var row = new RouteStopRow(next, 1, null, false, true, true, true, _routes);
+        // The next stop: one database knows bodies the other lacks (your scans would fill it in).
+        if (row.Edsm is not null && row.Spansh is not null)
+        {
+            if (_lookup.Check(next.Name, next.SystemAddress, row.Edsm, row.Spansh, Wants, DateTimeOffset.Now) is { } m) _alerts.Fire(m);
+            if (_lookup.CheckSpanshLacks(next.Name, next.SystemAddress, row.Edsm, row.Spansh, Wants, DateTimeOffset.Now) is { } l) _alerts.Fire(l);
+        }
+        if (!Wants(AlertKind.RouteUnknown)) return;
         if (row.Edsm is null || row.IsSpanshPending) return; // wait for both answers
         if (_route.Lookup(next.Name, row.IsUnknownToBoth, row.IsEdsmMissingBodies, DateTimeOffset.Now) is { } a) _alerts.Fire(a);
     }
@@ -178,6 +198,8 @@ public sealed class AlertWatcher
             Destination = _routes.IsReady && !_routes.Active.IsEmpty && !_routes.IsLoop ? _routes.Active.Stops[^1].Name : null,
             LightYearsLeft = ly,
             HighValue = SystemViewOption.HighValueAt,
+            Edsm = _system.Here is { } here ? _system.Lookup?.Edsm(here) : null,
+            Spansh = _system.Here is { } here2 ? _system.Lookup?.Spansh(here2) : null,
         };
     }
 }

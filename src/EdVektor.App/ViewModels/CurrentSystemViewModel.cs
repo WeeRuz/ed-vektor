@@ -185,7 +185,8 @@ public sealed class CurrentSystemViewModel : ObservableObject, ISystemStrip
     public bool LookupsOn => !LookupsOff;
 
     /// <summary>Bodies in the system as far as you know: the discovery scan's count, or what you scanned.</summary>
-    private int? KnownBodies => Sys is { } s ? s.BodyCount ?? (s.ScannedCount > 0 ? s.ScannedCount : null) : null;
+    /// <summary>The most bodies the honk, your scans, EDSM or Spansh say the system has.</summary>
+    private int? KnownBodies => EdVektor.Services.Systems.BodyKnowledge.MostBodies(Sys?.BodyCount, Sys?.ScannedCount ?? 0, Edsm, Spansh);
 
     private EdVektor.Services.Systems.EdsmSystem? Edsm => Here is { } h ? Lookup?.Edsm(h) : null;
     private EdVektor.Services.Systems.SpanshSystem? Spansh => Here is { SystemAddress: not null } h ? Lookup?.Spansh(h) : null;
@@ -204,14 +205,7 @@ public sealed class CurrentSystemViewModel : ObservableObject, ISystemStrip
         };
 
     /// <summary>EDSM lacks the system or some of its bodies: your scans are worth uploading.</summary>
-    public bool EdsmMissing => Edsm switch
-    {
-        { Known: false } => true,
-        { Bodies: var n } when KnownBodies is { } total => n < total,
-        { Bodies: var n, BodyCount: { } total } => n < total,
-        { Bodies: 0 } => true,
-        _ => false,
-    };
+    public bool EdsmMissing => EdVektor.Services.Systems.BodyKnowledge.EdsmLacks(Edsm, KnownBodies);
 
     public bool EdsmComplete => Edsm is { Known: true } && !EdsmMissing;
 
@@ -229,13 +223,7 @@ public sealed class CurrentSystemViewModel : ObservableObject, ISystemStrip
             _ => "Known, no bodies",
         };
 
-    public bool SpanshMissing => Spansh switch
-    {
-        { Known: false } => true,
-        { BodyCount: null or 0 } => true,
-        { BodyCount: var n } when KnownBodies is { } total => n < total,
-        _ => false,
-    };
+    public bool SpanshMissing => EdVektor.Services.Systems.BodyKnowledge.SpanshLacks(Spansh, KnownBodies);
 
     public bool SpanshComplete => Spansh is { Known: true } && !SpanshMissing;
 
