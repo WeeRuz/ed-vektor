@@ -56,6 +56,7 @@ public sealed class GalaxyPlotterViewModel : ObservableObject
         _algorithm = Algorithms[0];
         _maxTime = MaxTimes[1];
         PlotCommand = new RelayCommand(() => _ = PlotAsync());
+        Origin = new PlotOrigin(routes, connections.Plotter, () => From, () => _ = PlotAsync());
         CancelCommand = new RelayCommand(() => _plotting?.Cancel());
         UseHereCommand = new RelayCommand(() => From = _routes.SystemName ?? From);
         SwapCommand = new RelayCommand(() => (From, To) = (To, From));
@@ -75,6 +76,7 @@ public sealed class GalaxyPlotterViewModel : ObservableObject
         Restore();
         PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(From)) Origin.Refresh();
             if (e.PropertyName is nameof(From) or nameof(To) or nameof(Cargo) or nameof(Reserve) or nameof(UseSupercharge)
                 or nameof(AlreadySupercharged) or nameof(ExcludeSecondary) or nameof(RefuelEveryScoopable) or nameof(Injection)
                 or nameof(Algorithm) or nameof(MaxTime) or nameof(ShowForm))
@@ -116,6 +118,9 @@ public sealed class GalaxyPlotterViewModel : ObservableObject
     }
 
     public RelayCommand PlotCommand { get; }
+
+    /// <summary>Plotting from where you are when Spansh does not know it: from the nearest system it knows.</summary>
+    public PlotOrigin Origin { get; }
     public RelayCommand CancelCommand { get; }
     public RelayCommand UseHereCommand { get; }
     public RelayCommand SwapCommand { get; }
@@ -250,6 +255,7 @@ public sealed class GalaxyPlotterViewModel : ObservableObject
         Progress = 0;
         try
         {
+            request = request with { From = await Origin.StartAsync(request.From, t => ProgressText = t, _plotting.Token) };
             var route = await Task.Run(() => _connections.Plotter.PlotAsync(request, progress, _plotting.Token));
             Show(route);
         }
@@ -260,6 +266,7 @@ public sealed class GalaxyPlotterViewModel : ObservableObject
         catch (PlotException ex)
         {
             Error = ex.Message;
+            Origin.Failed();
         }
         finally
         {
