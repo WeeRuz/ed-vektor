@@ -199,11 +199,11 @@ public sealed class LookupAlerts
         if (_told.Count > 500) _told.Clear();
         var more = theirs - ours;
         var text = edsm.Known
-            ? $"{system} · Spansh {theirs} bodies, EDSM {ours} · scan them to fill EDSM in"
-            : $"{system} · Spansh {theirs} bodies, EDSM has none · scan them to fill EDSM in";
+            ? $"{system} · Spansh {theirs} bodies, EDSM {ours} · consider scanning the system"
+            : $"{system} · Spansh {theirs} bodies, EDSM has none · consider scanning the system";
         var speech = edsm.Known
-            ? $"Spansh knows {theirs} {(theirs == 1 ? "body" : "bodies")} here, EDSM only {ours}. Your scans would fill EDSM in."
-            : $"Spansh knows {theirs} {(theirs == 1 ? "body" : "bodies")} here, EDSM has none. Your scans would fill EDSM in.";
+            ? $"Spansh knows {theirs} {(theirs == 1 ? "body" : "bodies")} here, EDSM only {ours}. Consider scanning the system."
+            : $"Spansh knows {theirs} {(theirs == 1 ? "body" : "bodies")} here, EDSM has none. Consider scanning the system.";
         return new Alert(AlertKind.SpanshKnowsMore, "Spansh knows more bodies than EDSM", text, speech, AlertTone.Warn,
             "+" + more.ToString(CultureInfo.InvariantCulture), now);
     }
@@ -219,11 +219,11 @@ public sealed class LookupAlerts
         if (_told.Count > 500) _told.Clear();
         var noun = theirs == 1 ? "body" : "bodies";
         var text = ours == 0
-            ? $"{system} · EDSM {theirs} {noun}, Spansh none yet · scan them and EDDN tells Spansh"
-            : $"{system} · EDSM {theirs} {noun}, Spansh {ours} · scan them and EDDN tells Spansh";
+            ? $"{system} · EDSM {theirs} {noun}, Spansh none yet · consider scanning the system"
+            : $"{system} · EDSM {theirs} {noun}, Spansh {ours} · consider scanning the system";
         var speech = ours == 0
-            ? $"EDSM knows {theirs} {noun} here, Spansh none. Scan them and EDDN will tell Spansh."
-            : $"EDSM knows {theirs} {noun} here, Spansh only {ours}. Scan them and EDDN will tell Spansh.";
+            ? $"EDSM knows {theirs} {noun} here, Spansh none. Consider scanning the system."
+            : $"EDSM knows {theirs} {noun} here, Spansh only {ours}. Consider scanning the system.";
         return new Alert(AlertKind.SpanshLacksBodies, "EDSM knows more bodies than Spansh", text, speech, AlertTone.Warn,
             "+" + (theirs - ours).ToString(CultureInfo.InvariantCulture), now);
     }

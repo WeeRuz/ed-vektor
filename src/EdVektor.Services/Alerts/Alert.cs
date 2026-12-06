@@ -46,10 +46,10 @@ public sealed record AlertKind(string Key, string Group, string Title, string Ex
         "\"Neutron star next. Not scoopable.\"", false, false);
 
     public static readonly AlertKind SpanshKnowsMore = new("spansh_more_bodies", "Exploration", "Spansh knows more bodies than EDSM",
-        "\"Spansh knows 3 bodies here, EDSM only 1. Your scans would fill EDSM in.\"", true, false);
+        "\"Spansh knows 3 bodies here, EDSM only 1. Consider scanning the system.\"", true, false);
 
     public static readonly AlertKind SpanshLacksBodies = new("spansh_lacks_bodies", "Exploration", "EDSM knows more bodies than Spansh",
-        "\"EDSM knows 4 bodies here, Spansh none. Scan them and EDDN will tell Spansh.\"", true, false);
+        "\"EDSM knows 4 bodies here, Spansh none. Consider scanning the system.\"", true, false);
 
     public static readonly AlertKind HighGravity = new("high_gravity", "Navigation", "High-gravity planet ahead (2 g and up)",
         "\"Careful. A 2 a has 2.4 g.\"", true, true);
