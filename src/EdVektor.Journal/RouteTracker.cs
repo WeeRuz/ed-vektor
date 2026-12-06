@@ -65,6 +65,39 @@ public sealed class RouteTracker
     /// </summary>
     public RouteStop? FsdTarget { get; private set; }
 
+    /// <summary>How many recent jumps the pace is worked out from.</summary>
+    public const int PaceJumps = 20;
+
+    /// <summary>A gap between two jumps longer than this is a break (a stop, a scan, logging off), not the pace.</summary>
+    public static readonly TimeSpan PaceBreak = TimeSpan.FromMinutes(15);
+
+    private readonly List<DateTimeOffset> _jumpTimes = [];
+
+    /// <summary>When the last hyperspace jump arrived; null before any.</summary>
+    public DateTimeOffset? LastJump => _jumpTimes.Count > 0 ? _jumpTimes[^1] : null;
+
+    /// <summary>
+    /// The commander's own pace: the median time between the last <see cref="PaceJumps"/> jumps, breaks longer than
+    /// <see cref="PaceBreak"/> left out, so a short stop barely moves it and a long one not at all. Null until three
+    /// gaps are known.
+    /// </summary>
+    public TimeSpan? JumpPace
+    {
+        get
+        {
+            var gaps = new List<TimeSpan>();
+            for (var i = 1; i < _jumpTimes.Count; i++)
+            {
+                var gap = _jumpTimes[i] - _jumpTimes[i - 1];
+                if (gap > TimeSpan.Zero && gap <= PaceBreak) gaps.Add(gap);
+            }
+            if (gaps.Count < 3) return null;
+            gaps.Sort();
+            var mid = gaps.Count / 2;
+            return gaps.Count % 2 == 1 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2;
+        }
+    }
+
     /// <summary>Takes in one journal event.</summary>
     /// <returns>True if what the page shows may have changed.</returns>
     public bool Observe(string eventName, DateTimeOffset timestamp, JsonElement data)
@@ -82,6 +115,11 @@ public sealed class RouteTracker
                     ? (p[0].GetDouble(), p[1].GetDouble(), p[2].GetDouble()) : null;
                 // A Location after loading the game is not a visit of its own.
                 if (eventName != "Location" || !Visited(address, name)) AddVisit(address, name, timestamp);
+                if (eventName == "FSDJump")
+                {
+                    _jumpTimes.Add(timestamp);
+                    if (_jumpTimes.Count > PaceJumps + 1) _jumpTimes.RemoveAt(0);
+                }
                 return true;
 
             case "NavRoute":
