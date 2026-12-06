@@ -148,7 +148,7 @@
           <TextBlock Classes="dim" TextWrapping="Wrap"
                      Text="When a journal event comes, show and say your own line. Put {1}, {2}, {3} in the line where values go: each number gets a box below to pick what goes there. Click an event name in Logbook to copy it with its braces." />
 
-          <Grid ColumnDefinitions="0.8*,24,1.2*">
+          <Grid ColumnDefinitions="*,24,*">
             <!-- Left: what and when -->
             <StackPanel Spacing="10">
               <StackPanel Spacing="4">
@@ -231,7 +231,9 @@
                 <ItemsControl ItemsSource="{Binding ConditionRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ConditionRowViewModel">
-                      <Grid ColumnDefinitions="78,*,Auto" Margin="0,0,0,8">
+                      <StackPanel>
+                      <Border Height="1" Margin="0,8,0,14" Background="{StaticResource SeparatorBrush}" IsVisible="{Binding ShowJoin}" />
+                      <Grid ColumnDefinitions="78,*,Auto" Margin="0,0,0,4">
                         <TextBlock Classes="caption faint" VerticalAlignment="Top" Margin="0,8,0,0" IsVisible="{Binding IsFirst}" Text="if" />
                         <ComboBox ItemsSource="{Binding Joins}" SelectedItem="{Binding Join}" Width="68" MinWidth="68" Margin="0,0,6,0" VerticalAlignment="Top" IsVisible="{Binding ShowJoin}" />
                         <StackPanel Grid.Column="1" Spacing="4">
@@ -291,6 +293,7 @@
                         <Button Grid.Column="2" Classes="flat" VerticalAlignment="Top" Margin="8,0,0,0" Content="✕" Command="{Binding RemoveCommand}"
                                 ToolTip.Tip="Remove this line" />
                       </Grid>
+                      </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
