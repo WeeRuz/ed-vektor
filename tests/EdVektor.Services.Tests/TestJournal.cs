@@ -68,6 +68,8 @@ internal sealed class TestReporter : IServiceReporter
     public void Failed(string message) => Failures.Add(message);
     public (string Request, int Status, string Answer)? LastExchange;
     public void Exchange(string request, int status, string answer) => LastExchange = (request, status, answer);
+    public List<string> Notes { get; } = [];
+    public void Note(string text) => Notes.Add(text);
 }
 
 /// <summary>An HTTP handler that answers from a script and records the requests.</summary>

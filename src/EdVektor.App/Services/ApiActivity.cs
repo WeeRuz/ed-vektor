@@ -294,6 +294,8 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
         Pulse(send: false);
     });
 
+    public void Note(string text) => Ui(() => Add(ActivityKind.Info, text));
+
     public void Failed(string message) => Ui(() =>
     {
         Errors++;
@@ -386,7 +388,8 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
 
     public void Exchange(string request, int status, string answer)
     {
-        var shown = answer.Length > MaxExchange ? answer[..MaxExchange] + $"\n… ({answer.Length - MaxExchange:#,0} more characters)" : answer;
+        var shown = Cut(answer);
+        request = Cut(request);
         var title = $"{DateTimeOffset.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)} · HTTP {status} · {answer.Length:#,0} characters";
         Ui(() =>
         {
@@ -398,6 +401,9 @@ public sealed class ApiChannel : ObservableObject, IServiceReporter
             OnPropertyChanged(nameof(HasActivity));
         });
     }
+
+    private static string Cut(string text) =>
+        text.Length > MaxExchange ? text[..MaxExchange] + $"\n… ({text.Length - MaxExchange:#,0} more characters)" : text;
 
     private static void Ui(Action action)
     {

@@ -8,7 +8,8 @@ namespace EdVektor.Services.Edsm;
 /// the events on EDSM's discard list.
 /// </summary>
 /// <remarks>
-/// Batches go out after a jump, docking or session change, after 10 s without new events, or at 100 events.
+/// Batches go out after a jump, docking or session change, after 10 s without new events, 60 s after the oldest
+/// waiting event, or at 100 events. Every request and answer is logged in Connections (key masked).
 /// Only the Live galaxy (game 4.x), never beta, never as crew in someone else's ship. EDSM ignores events it has
 /// already stored (msgnum 101/103), so another tool sending the same journal does no harm.
 /// The last event EDSM accepted is saved (edsm-sync.json). When the app starts, everything after it in the journal
@@ -20,6 +21,8 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
     private const int BatchSize = 100;
     private const int MaxPending = 5000;
     private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(10);
+    /// <summary>A steady trickle of events (scanning, docking chatter) never leaves 10 s of quiet: send anyway after this.</summary>
+    private static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan DiscardRefresh = TimeSpan.FromHours(6);
 
     private sealed record Pending(string GameVersion, string GameBuild, JsonObject Event, JournalMark? Mark);
@@ -38,6 +41,7 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
     private IReadOnlySet<string> _discard = EdsmRules.DefaultDiscard;
     private DateTimeOffset _discardFetched = DateTimeOffset.MinValue;
     private DateTimeOffset _lastAdded;
+    private DateTimeOffset _firstWaiting;
     private bool _urgent;
     private bool _blocked;
     private DateTimeOffset _retryAt;
@@ -117,6 +121,7 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
                 var data = ev.Data;
                 if (EdsmRules.CompanionFile(ev.Name, data) is { } file && EdsmRules.ReadCompanion(ev.Folder, file, data) is { } full)
                     data = full;
+                if (_pending.Count == 0) _firstWaiting = _time.GetUtcNow();
                 if (_pending.Count >= MaxPending) _pending.RemoveAt(0);
                 _pending.Add(new Pending(ctx.GameVersion, ctx.GameBuild, EdsmRules.WithTransientFields(data, ctx), ev.Mark));
                 urgent |= EdsmRules.Urgent.Contains(ev.Name);
@@ -165,7 +170,7 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
             {
                 var now = _time.GetUtcNow();
                 if (_pending.Count == 0 || now < _retryAt) return;
-                var due = force || _urgent || _pending.Count >= BatchSize || now - _lastAdded >= Quiet;
+                var due = force || _urgent || _pending.Count >= BatchSize || now - _lastAdded >= Quiet || now - _firstWaiting >= MaxWait;
                 if (!due) return;
                 // One game version and build per request.
                 var first = _pending[0];
@@ -181,6 +186,7 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
                 {
                     _pending.RemoveRange(0, Math.Min(batch.Count, _pending.Count));
                     if (_pending.Count == 0) _urgent = false;
+                    else _firstWaiting = _time.GetUtcNow();
                 }
             }
             if (ok) _reporter.Queued(PendingCount);
@@ -191,7 +197,7 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
     private async Task<bool> SendAsync(EdsmCredentials c, List<Pending> batch, CancellationToken cancel)
     {
         var message = new JsonArray(batch.Select(p => (JsonNode)p.Event.DeepClone()).ToArray()).ToJsonString();
-        var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var fields = new Dictionary<string, string>
         {
             ["commanderName"] = c.CommanderName,
             ["apiKey"] = c.ApiKey,
@@ -200,7 +206,8 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
             ["fromGameVersion"] = batch[0].GameVersion,
             ["fromGameBuild"] = batch[0].GameBuild,
             ["message"] = message,
-        });
+        };
+        using var form = new FormUrlEncodedContent(fields);
         _reporter.RequestSent();
         int status;
         string body;
@@ -218,9 +225,14 @@ public sealed class EdsmClient : IServiceClient, ICatchUpClient
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
         {
+            _reporter.Note($"POST api-journal-v1 · {batch.Count} events · no answer: {ex.Message}");
             Backoff($"EDSM could not be reached: {ex.Message}");
             return false;
         }
+
+        // What went out and what EDSM said, for Connections (the key is masked).
+        _reporter.Exchange(EdsmRules.RequestText(fields), status, body);
+        _reporter.Note(EdsmRules.Summary(batch.Select(p => p.Event["event"]?.GetValue<string>() ?? "?").ToList(), status, body));
 
         var (outcome, text) = EdsmRules.Classify(status, body);
         var now = _time.GetUtcNow();
