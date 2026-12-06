@@ -109,9 +109,6 @@ public sealed class AlertWatcher
             if (_lookup.Check(next.Name, next.SystemAddress, row.Edsm, row.Spansh, Wants, DateTimeOffset.Now) is { } m) _alerts.Fire(m);
             if (_lookup.CheckSpanshLacks(next.Name, next.SystemAddress, row.Edsm, row.Spansh, Wants, DateTimeOffset.Now) is { } l) _alerts.Fire(l);
         }
-        if (!Wants(AlertKind.RouteUnknown)) return;
-        if (row.Edsm is null || row.IsSpanshPending) return; // wait for both answers
-        if (_route.Lookup(next.Name, row.IsUnknownToBoth, row.IsEdsmMissingBodies, DateTimeOffset.Now) is { } a) _alerts.Fire(a);
     }
 
     // ---- Own alerts (System › Alerts › Make your own alert) ----

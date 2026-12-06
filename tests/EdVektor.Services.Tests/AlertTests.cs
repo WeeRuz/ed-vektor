@@ -164,17 +164,6 @@ public class AlertTests
         Assert.Equal("Next star is a white dwarf. Not scoopable.", wd.Speech);
     }
 
-    [Fact]
-    public void The_route_tells_an_unknown_next_system_once()
-    {
-        var route = new RouteAlerts();
-        Assert.Null(route.Lookup("Known", false, false, Now));
-        var a = route.Lookup("Nowhere", true, true, Now);
-        Assert.Equal("Next system is unknown to EDSM and Spansh.", a!.Speech);
-        Assert.Null(route.Lookup("Nowhere", true, true, Now));
-        Assert.Equal(AlertKind.RouteUnknown, route.Lookup("Sparse", false, true, Now)!.Kind);
-    }
-
     [Theory]
     [InlineData(2_412_000, "2.4 million", "2.4M CR")]
     [InlineData(850_400, "850 thousand", "850k CR")]
@@ -200,7 +189,7 @@ public class AlertTests
     {
         var s = new AlertSettings();
         Assert.True(s.Wants(AlertKind.ValuableBody));
-        Assert.False(s.Wants(AlertKind.RouteUnknown));
+        Assert.False(s.Wants(AlertKind.SpecialStar));
         s.For(AlertKind.ValuableBody).Toast = false;
         Assert.True(s.Wants(AlertKind.ValuableBody)); // the voice is still on
         s.For(AlertKind.ValuableBody).Voice = false;

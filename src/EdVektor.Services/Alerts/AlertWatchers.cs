@@ -145,7 +145,6 @@ public sealed class ExplorationAlerts
 public sealed class RouteAlerts
 {
     private string? _next;
-    private readonly HashSet<string> _looked = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Takes in the next stop without telling it (at start).</summary>
     public void Seed(RouteStop? next) => _next = next?.Name;
@@ -177,22 +176,6 @@ public sealed class RouteAlerts
             }
         }
         return alerts;
-    }
-
-    /// <summary>
-    /// EDSM and Spansh answered about the next stop: tells, once per system, when neither knows it or EDSM lacks
-    /// bodies there.
-    /// </summary>
-    public Alert? Lookup(string system, bool unknownToBoth, bool edsmMissingBodies, DateTimeOffset now)
-    {
-        if (!unknownToBoth && !edsmMissingBodies) return null;
-        if (!_looked.Add(system)) return null;
-        if (_looked.Count > 500) _looked.Clear();
-        return unknownToBoth
-            ? new Alert(AlertKind.RouteUnknown, "Next system is unknown", system + " · not on EDSM or Spansh",
-                "Next system is unknown to EDSM and Spansh.", AlertTone.Info, null, now)
-            : new Alert(AlertKind.RouteUnknown, "EDSM lacks bodies next", system + " · scan it to fill EDSM in",
-                "EDSM is missing bodies in the next system.", AlertTone.Info, null, now);
     }
 }
 

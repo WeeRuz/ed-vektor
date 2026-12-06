@@ -225,8 +225,6 @@ public sealed class AlertService : ObservableObject
         "not_scoopable" => new(kind, "Next star can't be scooped", "T Tauri star · Synuefe AB-C d1-3",
             "Next star is not scoopable. T Tauri star.", AlertTone.Warn, null, now),
         "special_star" => new(kind, "Neutron star next", "Synuefe AB-C d1-4", "Neutron star next. Not scoopable.", AlertTone.Warn, null, now),
-        "route_unknown" => new(kind, "Next system is unknown", "Synuefe AB-C d1-5 · not on EDSM or Spansh",
-            "Next system is unknown to EDSM and Spansh.", AlertTone.Info, null, now),
         "spansh_more_bodies" => new(kind, "Spansh knows more bodies · Synuefe AB-C d1-5", "Spansh 3 bodies, EDSM 1 · scan them to fill EDSM in",
             "Spansh knows 3 bodies here, EDSM only 1. Your scans would fill EDSM in.", AlertTone.Warn, "+2", now),
         "spansh_lacks_bodies" => new(kind, "EDSM knows more bodies than Spansh · Synuefe AB-C d1-5", "EDSM 4 bodies, Spansh none yet · scan them and EDDN tells Spansh",
