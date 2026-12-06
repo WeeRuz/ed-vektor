@@ -58,26 +58,40 @@
               <TextBlock Grid.Column="1" Classes="caption faint" HorizontalAlignment="Center" Text="TOAST" />
               <TextBlock Grid.Column="2" Classes="caption faint" HorizontalAlignment="Center" Text="VOICE" />
             </Grid>
-            <ItemsControl ItemsSource="{Binding Kinds}">
+            <ItemsControl ItemsSource="{Binding Groups}">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:AlertKindRowViewModel">
-                  <Grid Classes="settingRow" ColumnDefinitions="*,64,64,190" Margin="0,0,0,8">
-                    <StackPanel Spacing="1">
-                      <TextBlock Classes="caption" Foreground="{StaticResource AccentBrush}" Text="{Binding Group}" />
-                      <TextBlock Text="{Binding Title}" />
-                      <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Example}" />
-                    </StackPanel>
-                    <ToggleButton Grid.Column="1" Classes="switch" HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Toast}" ToolTip.Tip="Show a toast" />
-                    <ToggleButton Grid.Column="2" Classes="switch" HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Voice}" ToolTip.Tip="Say it out loud" />
-                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                      <Button Classes="flat" Command="{Binding TestCommand}" Content="Test"
-                              ToolTip.Tip="Shows and speaks an example, whatever the switches say" />
-                      <Button Classes="flat" IsVisible="{Binding IsCustom}" Command="{Binding EditCommand}" Content="Edit"
-                              ToolTip.Tip="Opens it in the builder below" />
-                      <Button Classes="flat" IsVisible="{Binding IsCustom}" Command="{Binding DeleteCommand}" Content="Delete"
-                              ToolTip.Tip="Removes your alert" />
-                    </StackPanel>
-                  </Grid>
+                <DataTemplate x:DataType="vm:AlertGroupViewModel">
+                  <StackPanel Spacing="6" Margin="0,0,0,8">
+                    <Button Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding ToggleCommand}">
+                      <Grid ColumnDefinitions="24,*,Auto">
+                        <TextBlock Foreground="{StaticResource AccentBrush}" Text="{Binding Chevron}" />
+                        <TextBlock Grid.Column="1" Classes="caption" Foreground="{StaticResource AccentBrush}" Text="{Binding Heading}" />
+                        <TextBlock Grid.Column="2" Classes="caption dim" Text="{Binding Count}" />
+                      </Grid>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsOpen}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AlertKindRowViewModel">
+                          <Grid Classes="settingRow" ColumnDefinitions="*,64,64,190" Margin="0,0,0,8">
+                            <StackPanel Spacing="1">
+                              <TextBlock Text="{Binding Title}" />
+                              <TextBlock Classes="caption dim" TextWrapping="Wrap" Text="{Binding Example}" />
+                            </StackPanel>
+                            <ToggleButton Grid.Column="1" Classes="switch" HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Toast}" ToolTip.Tip="Show a toast" />
+                            <ToggleButton Grid.Column="2" Classes="switch" HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Voice}" ToolTip.Tip="Say it out loud" />
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                              <Button Classes="flat" Command="{Binding TestCommand}" Content="Test"
+                                      ToolTip.Tip="Shows and speaks an example, whatever the switches say" />
+                              <Button Classes="flat" IsVisible="{Binding IsCustom}" Command="{Binding EditCommand}" Content="Edit"
+                                      ToolTip.Tip="Opens it in the builder below" />
+                              <Button Classes="flat" IsVisible="{Binding IsCustom}" Command="{Binding DeleteCommand}" Content="Delete"
+                                      ToolTip.Tip="Removes your alert" />
+                            </StackPanel>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

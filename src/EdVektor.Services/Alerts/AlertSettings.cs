@@ -39,6 +39,9 @@ public sealed class AlertSettings
     /// <summary>The id of the own alert the builder is changing; null when it makes a new one.</summary>
     public string? DraftEditing { get; set; }
 
+    /// <summary>The groups of the alert list that are opened (the rest are folded); none by default.</summary>
+    public List<string> OpenGroups { get; set; } = [];
+
     /// <summary>Each kind's toast and voice switch, by <see cref="AlertKind.Key"/>.</summary>
     public Dictionary<string, AlertKindSettings> Kinds { get; set; } = [];
 
@@ -56,6 +59,8 @@ public sealed class AlertSettings
     public AlertSettings Normalize()
     {
         Kinds ??= [];
+        OpenGroups ??= [];
+        OpenGroups.RemoveAll(g => g is null);
         Custom ??= [];
         Custom.RemoveAll(c => c is null);
         foreach (var c in Custom) c.Normalize().Clean();

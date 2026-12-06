@@ -104,12 +104,18 @@ public sealed class AlertsViewModel : ObservableObject, IPageTabs
     /// <summary>Make your own alert (under the two columns).</summary>
     public CustomAlertBuilderViewModel Builder { get; }
 
+    /// <summary>The same alerts in folding groups (Exploration, Navigation ... and your own).</summary>
+    public ObservableCollection<AlertGroupViewModel> Groups { get; } = [];
+
     private void FillKinds()
     {
         Kinds.Clear();
         foreach (var k in AlertKind.All) Kinds.Add(new AlertKindRowViewModel(k, _alerts));
         foreach (var d in _alerts.Settings.Custom)
             Kinds.Add(new AlertKindRowViewModel(d.Kind, _alerts, d, Builder.Edit, RemoveCustom, () => _alerts.Test(Builder.Example(d, out _))));
+        Groups.Clear();
+        foreach (var g in Kinds.GroupBy(k => k.IsCustom ? "Your own" : k.Kind.Group))
+            Groups.Add(new AlertGroupViewModel(g.Key, g, _alerts));
     }
 
     private void RemoveCustom(CustomAlertDef def)
@@ -317,4 +323,43 @@ public sealed class AlertKindRowViewModel : ObservableObject
     }
 
     public RelayCommand TestCommand { get; }
+}
+
+/// <summary>One folding group of the alert list. Open or folded is kept between runs.</summary>
+public sealed class AlertGroupViewModel : ObservableObject
+{
+    private readonly AlertService _alerts;
+    private bool _open;
+
+    public AlertGroupViewModel(string name, IEnumerable<AlertKindRowViewModel> items, AlertService alerts)
+    {
+        Name = name;
+        Items = [.. items];
+        _alerts = alerts;
+        _open = alerts.Settings.OpenGroups.Contains(name, StringComparer.OrdinalIgnoreCase);
+        ToggleCommand = new RelayCommand(() => IsOpen = !IsOpen);
+    }
+
+    public string Name { get; }
+    public string Heading => Name.ToUpperInvariant();
+    public IReadOnlyList<AlertKindRowViewModel> Items { get; }
+    public string Count => Items.Count == 1 ? "1 alert" : Items.Count + " alerts";
+    public RelayCommand ToggleCommand { get; }
+    public string Chevron => _open ? "▾" : "▸";
+
+    public bool IsOpen
+    {
+        get => _open;
+        set
+        {
+            if (_open == value) return;
+            _open = value;
+            var list = _alerts.Settings.OpenGroups;
+            list.RemoveAll(g => string.Equals(g, Name, StringComparison.OrdinalIgnoreCase));
+            if (value) list.Add(Name);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(Chevron));
+            _alerts.SettingsChanged();
+        }
+    }
 }
