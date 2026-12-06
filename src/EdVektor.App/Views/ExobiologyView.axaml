@@ -205,6 +205,8 @@
                             <TextBlock Classes="name" Foreground="{StaticResource GoodBrush}" IsVisible="{Binding IsAnalysed}" Text="{Binding Species}" />
                             <TextBlock Classes="name" IsVisible="{Binding !IsAnalysed}" Text="{Binding Species}" />
                             <Border Classes="chip unsold" IsVisible="{Binding IsInProgress}"><TextBlock Text="{Binding StageChip}" /></Border>
+                            <Button Classes="link" Content="Wiki ↗" Tag="{Binding WikiUrl}" Click="OnLink" VerticalAlignment="Center"
+                                    ToolTip.Tip="See what it looks like on the Elite Dangerous wiki" />
                           </StackPanel>
                           <Border Grid.Column="3" Classes="chip colour" IsVisible="{Binding HasColour}" ToolTip.Tip="The colour it shows here">
                             <TextBlock Text="{Binding Colour}" />
