@@ -135,6 +135,52 @@ public class EdsmTests
         Assert.True(result.Ok);
         Assert.Contains("apiKey=edsm-key", http.Requests.Single().Request.RequestUri!.Query);
     }
+
+    [Fact]
+    public async Task Each_upload_is_logged_with_the_key_masked()
+    {
+        var http = Edsm("""{"msgnum":100,"msg":"OK","events":[{"msgnum":100,"msg":"Message received"},{"msgnum":101,"msg":"Message already stored"}]}""");
+        var reporter = new TestReporter();
+        var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T10:05:00Z"));
+        await using var client = new EdsmClient(new HttpClient(http), reporter, clock, autoStart: false);
+        client.Configure(Syncing());
+        client.OnLiveEvents(
+        [
+            TestJournal.Live("""{"timestamp":"2026-11-20T10:04:00Z","event":"Loadout","Ship":"explorer_nx","ShipID":22}"""),
+            TestJournal.Live("""{"timestamp":"2026-11-20T10:05:00Z","event":"FSDJump","StarSystem":"Sol","SystemAddress":10477373803,"StarPos":[0,0,0]}"""),
+        ]);
+        await client.FlushAsync();
+
+        var note = Assert.Single(reporter.Notes);
+        Assert.Contains("2 events (Loadout, FSDJump)", note);
+        Assert.Contains("HTTP 200 · EDSM 100 OK", note);
+        Assert.Contains("1× 100 Message received, 1× 101 Message already stored", note);
+        var (request, status, _) = reporter.LastExchange!.Value;
+        Assert.Equal(200, status);
+        Assert.DoesNotContain("edsm-key", request);
+        Assert.Contains("apiKey=•••", request);
+        Assert.Contains("commanderName=Jameson", request);
+    }
+
+    [Fact]
+    public async Task A_steady_trickle_still_goes_out_within_a_minute()
+    {
+        var http = Edsm("""{"msgnum":100,"msg":"OK","events":[]}""");
+        var reporter = new TestReporter();
+        var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T10:05:00Z"));
+        await using var client = new EdsmClient(new HttpClient(http), reporter, clock, autoStart: false);
+        client.Configure(Syncing());
+        for (var i = 0; i < 8; i++)
+        {
+            client.OnLiveEvents([TestJournal.Live("""{"timestamp":"2026-11-20T10:05:00Z","event":"Loadout","Ship":"explorer_nx","ShipID":22}""")]);
+            await client.FlushAsync();
+            clock.Now += TimeSpan.FromSeconds(8);
+        }
+        Assert.Equal(8, client.PendingCount); // never 10 s of quiet, not a minute yet
+        client.OnLiveEvents([TestJournal.Live("""{"timestamp":"2026-11-20T10:06:04Z","event":"Loadout","Ship":"explorer_nx","ShipID":22}""")]);
+        await client.FlushAsync(); // 64 s after the first one
+        Assert.Equal(0, client.PendingCount);
+    }
 }
 
 public class GameContextTests

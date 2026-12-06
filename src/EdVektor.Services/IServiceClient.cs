@@ -40,6 +40,10 @@ public interface IServiceReporter
     /// goes wrong. Never pass a key or token. Optional: does nothing unless a reporter keeps it.
     /// </summary>
     void Exchange(string request, int status, string answer) { }
+
+    /// <summary>A line for the service's log in Connections ("POST … · 12 events · HTTP 200 · EDSM 100 OK"). No secrets.
+    /// Optional: does nothing unless a reporter keeps it.</summary>
+    void Note(string text) { }
 }
 
 /// <summary>What a key or sign-in check found, in words for the user.</summary>

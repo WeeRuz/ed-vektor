@@ -133,6 +133,37 @@ public static class EdsmRules
         };
     }
 
+    /// <summary>
+    /// One log line for a journal upload: "POST api-journal-v1 · 3 events (FSDJump, Scan ×2) · HTTP 200 · EDSM 100 OK ·
+    /// per event: 2× 100 OK, 1× 101 Message already stored".
+    /// </summary>
+    public static string Summary(IReadOnlyList<string> eventNames, int status, string body)
+    {
+        var names = string.Join(", ", eventNames.GroupBy(n => n).Select(g => g.Count() > 1 ? $"{g.Key} ×{g.Count()}" : g.Key));
+        var line = $"POST api-journal-v1 · {eventNames.Count} event{(eventNames.Count == 1 ? "" : "s")} ({names}) · HTTP {status}";
+        try
+        {
+            if (JsonNode.Parse(body) is not JsonObject o) return line;
+            line += $" · EDSM {JsonTools.Long(o, "msgnum") ?? 0} {JsonTools.Str(o, "msg") ?? ""}".TrimEnd();
+            if (o["events"] is JsonArray events && events.Count > 0)
+            {
+                var each = events.OfType<JsonObject>()
+                    .Select(e => $"{JsonTools.Long(e, "msgnum") ?? 0} {JsonTools.Str(e, "msg") ?? ""}".TrimEnd())
+                    .GroupBy(t => t).Select(g => $"{g.Count()}× {g.Key}");
+                line += " · per event: " + string.Join(", ", each);
+            }
+        }
+        catch (JsonException) { }
+        return line;
+    }
+
+    /// <summary>The upload as the log shows it, with the API key masked.</summary>
+    public static string RequestText(IEnumerable<KeyValuePair<string, string>> fields) =>
+        $"POST {ServiceEndpoints.Edsm.Journal}\n" + string.Join("\n", fields.Select(f => $"{f.Key}={(f.Key == "apiKey" ? Mask(f.Value) : f.Value)}"));
+
+    /// <summary>Never shown, not even in part: the log can be copied into a bug report.</summary>
+    public static string Mask(string key) => key.Length == 0 ? "(none)" : "•••••••• (hidden)";
+
     /// <summary>X-Rate-Limit-Remaining/Reset: how long to wait when the budget is used up (reset is an epoch or seconds).</summary>
     public static TimeSpan? RateLimitWait(int? remaining, long? reset, DateTimeOffset now, bool limited)
     {
