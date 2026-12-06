@@ -192,6 +192,9 @@ public sealed class BioSpeciesRow
 
     public string Species { get; }
     public string Genus { get; }
+
+    /// <summary>The species on the Elite Dangerous Fandom wiki (its own page, or a search if it has none), to see what it looks like.</summary>
+    public string WikiUrl => "https://elite-dangerous.fandom.com/index.php?title=Special:Search&go=Go&search=" + Uri.EscapeDataString(Species);
     public int Stage { get; private init; }
     public bool IsAnalysed => Stage >= 3;
     public bool IsInProgress => Stage is 1 or 2;
