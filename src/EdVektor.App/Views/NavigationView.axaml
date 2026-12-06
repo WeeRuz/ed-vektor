@@ -156,8 +156,12 @@
            <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Destination system" />
          </Grid>
 
-         <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
-                   ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+         <StackPanel Spacing="2">
+           <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
+                     ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+           <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="28,0,0,0"
+                      Text="Target the system in the game's galaxy map first, so the app knows where it is." />
+         </StackPanel>
 
          <!-- Settings -->
          <WrapPanel>
@@ -341,8 +345,12 @@
              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Destination system" />
            </Grid>
 
-           <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
-                     ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+           <StackPanel Spacing="2">
+             <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
+                       ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="28,0,0,0"
+                        Text="Target the system in the game's galaxy map first, so the app knows where it is." />
+           </StackPanel>
 
            <!-- Via -->
            <StackPanel Spacing="6">
@@ -528,8 +536,12 @@
              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Final destination" />
            </Grid>
 
-           <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
-                     ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+           <StackPanel Spacing="2">
+             <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
+                       ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="28,0,0,0"
+                        Text="Target the system in the game's galaxy map first, so the app knows where it is." />
+           </StackPanel>
 
            <StackPanel Spacing="6">
              <TextBlock Classes="th" Text="Stops on the way" ToolTip.Tip="Destinations to stop at before the last, in order" />
@@ -845,8 +857,12 @@
              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding To}" PlaceholderText="Empty: back to the start" />
            </Grid>
 
-           <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
-                     ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+           <StackPanel Spacing="2">
+             <CheckBox IsChecked="{Binding Origin.AimNearDestination}" Content="Aim near the destination if Spansh does not know it"
+                       ToolTip.Tip="For a system you targeted in the galaxy map (or on the game's route) that Spansh has no record of: the route goes to the nearest system Spansh knows to it" />
+             <TextBlock Classes="caption faint" TextWrapping="Wrap" Margin="28,0,0,0"
+                        Text="Target the system in the game's galaxy map first, so the app knows where it is." />
+           </StackPanel>
 
            <WrapPanel>
              <StackPanel Classes="statBlock" Margin="0,0,20,10">
