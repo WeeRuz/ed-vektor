@@ -1,0 +1,194 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:EdVektor.App.Controls"
+             xmlns:vm="using:EdVektor.App.ViewModels"
+             x:Class="EdVektor.App.Views.CrimeView"
+             x:DataType="vm:CrimeViewModel">
+  <!-- Commander › Crime. Tabs: Record, History and Statistics. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="{StaticResource HeadlineSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource TitleWeight}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="StackPanel.statBlock">
+      <Setter Property="Spacing" Value="3" />
+      <Setter Property="Margin" Value="0,0,36,8" />
+      <Setter Property="MinWidth" Value="150" />
+    </Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.good">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="TextBlock.bad">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="TextBlock.power">
+      <Setter Property="Foreground" Value="{StaticResource EliteOrangeBrush}" />
+    </Style>
+    <Style Selector="Border.zebra:nth-child(2n)">
+      <Setter Property="Background" Value="{StaticResource ZebraBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+   <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+     <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+     <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the whole journal…" />
+   </StackPanel>
+
+   <!-- ==================================== Record ==================================== -->
+   <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsRecordTab}">
+     <Border Classes="card" IsVisible="{Binding !IsLoading}">
+       <StackPanel Spacing="10">
+         <TextBlock Classes="headline" Text="Your record" />
+         <WrapPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Legal state" ToolTip.Tip="What the game says about you right now (Status.json)" />
+             <TextBlock Classes="stat" Classes.good="{Binding IsClean}" Classes.bad="{Binding !IsClean}" Text="{Binding LegalText}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="This system" />
+             <TextBlock Classes="stat" Classes.bad="{Binding IsWantedHere}" Text="{Binding WantedHereText}" />
+             <TextBlock Classes="caption faint" ui:Copy.OnClick="True" HorizontalAlignment="Left" Text="{Binding HereName}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Bounties on you" />
+             <TextBlock Classes="stat" Classes.bad="{Binding HasBounties}" Text="{Binding BountiesText}" />
+           </StackPanel>
+           <StackPanel Classes="statBlock">
+             <TextBlock Classes="th" Text="Fines owed" />
+             <TextBlock Classes="stat" Classes.bad="{Binding HasFines}" Text="{Binding FinesText}" />
+           </StackPanel>
+         </WrapPanel>
+         <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                    Text="Counted from your crimes and payments in the journal. A bounty also goes when it is claimed, cleared or served in prison; the app sees that when the game says you are not wanted on arriving in the system." />
+       </StackPanel>
+     </Border>
+
+     <Grid Grid.Row="1" Margin="0,12,0,0" RowDefinitions="Auto,*" IsVisible="{Binding !IsLoading}">
+       <TextBlock Classes="dim" TextWrapping="Wrap" Margin="12,0" IsVisible="{Binding HasNoStandings}"
+                  Text="Nothing owed. Fines and bounties you get show up here per system and faction." />
+       <Grid Margin="12,6,12,4" ColumnDefinitions="1.6*,1.8*,1.2*,1.6*,70,130,130,100" IsVisible="{Binding HasStandings}">
+         <ui:SortHeader Sort="{Binding Sort}" Key="System" Text="System" />
+         <ui:SortHeader Grid.Column="1" Sort="{Binding Sort}" Key="Faction" Text="Faction" />
+         <ui:SortHeader Grid.Column="2" Sort="{Binding Sort}" Key="Power" Text="Power" ToolTip.Tip="The power that controlled the system" />
+         <TextBlock Grid.Column="3" Classes="th" Text="Crimes" />
+         <ui:SortHeader Grid.Column="4" Sort="{Binding Sort}" Key="Crimes" Text="Count" Numeric="True" />
+         <ui:SortHeader Grid.Column="5" Sort="{Binding Sort}" Key="Bounty" Text="Bounty" Numeric="True" />
+         <ui:SortHeader Grid.Column="6" Sort="{Binding Sort}" Key="Fine" Text="Fine" Numeric="True" />
+         <ui:SortHeader Grid.Column="7" Sort="{Binding Sort}" Key="When" Text="Last" Numeric="True" />
+       </Grid>
+       <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Standings}" IsVisible="{Binding HasStandings}">
+         <ListBox.ItemTemplate>
+           <DataTemplate DataType="vm:CrimeStandingRow">
+             <Grid ColumnDefinitions="1.6*,1.8*,1.2*,1.6*,70,130,130,100" Height="34">
+               <TextBlock Classes="cell name" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding System}" />
+               <TextBlock Grid.Column="1" Classes="cell" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding Faction}" />
+               <TextBlock Grid.Column="2" Classes="cell power" Margin="0,0,10,0" Text="{Binding Power}" />
+               <TextBlock Grid.Column="3" Classes="cell dim" Margin="0,0,10,0" Text="{Binding CrimeTypes}" ToolTip.Tip="{Binding CrimeTypes}" />
+               <TextBlock Grid.Column="4" Classes="num" Text="{Binding CrimesText}" />
+               <TextBlock Grid.Column="5" Classes="num bad" Text="{Binding BountyText}" />
+               <TextBlock Grid.Column="6" Classes="num" Text="{Binding FineText}" />
+               <TextBlock Grid.Column="7" Classes="num dim" Text="{Binding LastText}" ToolTip.Tip="{Binding LastTip}" />
+             </Grid>
+           </DataTemplate>
+         </ListBox.ItemTemplate>
+       </ListBox>
+     </Grid>
+   </Grid>
+
+   <!-- ==================================== History ==================================== -->
+   <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsHistoryTab}">
+     <Border Classes="card" VerticalAlignment="Top" IsVisible="{Binding HasNoLog}">
+       <TextBlock Classes="dim" TextWrapping="Wrap" Text="No crimes or payments in the journal yet." />
+     </Border>
+     <Grid Margin="12,6,12,4" ColumnDefinitions="140,1.6*,2*,1.4*,150,1.4*" IsVisible="{Binding HasLog}">
+       <TextBlock Classes="th" Text="When" />
+       <TextBlock Grid.Column="1" Classes="th" Text="What" />
+       <TextBlock Grid.Column="2" Classes="th" Text="Against" />
+       <TextBlock Grid.Column="3" Classes="th" Text="System" />
+       <TextBlock Grid.Column="4" Classes="th num" Text="Amount" />
+       <TextBlock Grid.Column="5" Classes="th" Margin="16,0,0,0" Text="Status" />
+     </Grid>
+     <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Log}" IsVisible="{Binding HasLog}">
+       <ListBox.ItemTemplate>
+         <DataTemplate DataType="vm:CrimeLogRow">
+           <Grid ColumnDefinitions="140,1.6*,2*,1.4*,150,1.4*" Height="34">
+             <TextBlock Classes="cell dim" FontFamily="{StaticResource MonoFont}" Text="{Binding WhenText}" />
+             <TextBlock Grid.Column="1" Classes="cell name" Classes.good="{Binding IsPayment}" Margin="0,0,10,0" Text="{Binding What}" />
+             <TextBlock Grid.Column="2" Classes="cell" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
+             <TextBlock Grid.Column="3" Classes="cell" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding System}" />
+             <TextBlock Grid.Column="4" Classes="num" Text="{Binding AmountText}" />
+             <TextBlock Grid.Column="5" Classes="cell dim" Classes.bad="{Binding IsOutstanding}" Margin="16,0,0,0" Text="{Binding StatusText}" />
+           </Grid>
+         </DataTemplate>
+       </ListBox.ItemTemplate>
+     </ListBox>
+   </Grid>
+
+   <!-- ==================================== Statistics ==================================== -->
+   <ScrollViewer IsVisible="{Binding IsStatisticsTab}">
+    <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16" IsVisible="{Binding !IsLoading}">
+     <Border Classes="card" IsVisible="{Binding HasNoStats}">
+       <TextBlock Classes="dim" TextWrapping="Wrap" Text="The game writes its statistics when it starts. Start it once and they show up here." />
+     </Border>
+     <ui:CardColumns IsVisible="{Binding HasStats}">
+       <Border Classes="card" ui:CardColumns.Column="0">
+         <StackPanel Spacing="10">
+           <Grid ColumnDefinitions="*,Auto">
+             <TextBlock Classes="headline" Text="Crime" />
+             <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding StatsTimeText}" />
+           </Grid>
+           <ItemsControl ItemsSource="{Binding CrimeStats}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:CrimeStatRow">
+                 <Border Classes="zebra" Padding="8,5">
+                   <Grid ColumnDefinitions="*,Auto">
+                     <TextBlock Classes="cell" Text="{Binding Label}" ToolTip.Tip="{Binding Key}" />
+                     <TextBlock Grid.Column="1" Classes="num name" ui:Copy.OnClick="True" Text="{Binding ValueText}" />
+                   </Grid>
+                 </Border>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </StackPanel>
+       </Border>
+       <Border Classes="card" ui:CardColumns.Column="1">
+         <StackPanel Spacing="10">
+           <Grid ColumnDefinitions="*,Auto">
+             <TextBlock Classes="headline" Text="Smuggling" />
+             <TextBlock Grid.Column="1" Classes="caption faint" VerticalAlignment="Center" Text="{Binding StatsTimeText}" />
+           </Grid>
+           <ItemsControl ItemsSource="{Binding SmugglingStats}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate DataType="vm:CrimeStatRow">
+                 <Border Classes="zebra" Padding="8,5">
+                   <Grid ColumnDefinitions="*,Auto">
+                     <TextBlock Classes="cell" Text="{Binding Label}" ToolTip.Tip="{Binding Key}" />
+                     <TextBlock Grid.Column="1" Classes="num name" ui:Copy.OnClick="True" Text="{Binding ValueText}" />
+                   </Grid>
+                 </Border>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+         </StackPanel>
+       </Border>
+     </ui:CardColumns>
+    </StackPanel>
+   </ScrollViewer>
+  </Panel>
+</UserControl>

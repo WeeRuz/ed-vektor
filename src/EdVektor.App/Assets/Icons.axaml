@@ -16,6 +16,7 @@
   <StreamGeometry x:Key="Icon.Fleet">M12,2.5 L19.5,20 L12,16.5 L4.5,20 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Missions">M5,21 L5,3.5 M5,4 L18,4 L15,8 L18,12 L5,12</StreamGeometry>
   <StreamGeometry x:Key="Icon.Bgs">M3.5,12 A8.5,8.5 0 1 0 20.5,12 A8.5,8.5 0 1 0 3.5,12 Z M12,12 L12,3.5 M12,12 L19.36,16.25</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Crime">M2.5,15 A4,4 0 1 0 10.5,15 A4,4 0 1 0 2.5,15 Z M13.5,15 A4,4 0 1 0 21.5,15 A4,4 0 1 0 13.5,15 Z M6.5,11 L6.5,6 L17.5,6 L17.5,11</StreamGeometry>
   <StreamGeometry x:Key="Icon.Logbook">M5,3 H19 V21 H5 Z M8.5,3 L8.5,21 M11.5,8 L16,8 M11.5,11.5 L16,11.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.Statistics">M4,13 H7 V20 H4 Z M10.5,8.5 H13.5 V20 H10.5 Z M17,4 H20 V20 H17 Z M2.5,20 L21.5,20</StreamGeometry>
   <StreamGeometry x:Key="Icon.Overlays">M3,15 L3,4 L17,4 L17,9 M8,9 H21 V20 H8 Z</StreamGeometry>
