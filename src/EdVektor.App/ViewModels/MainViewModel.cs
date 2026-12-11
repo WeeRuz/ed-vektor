@@ -49,6 +49,7 @@ public sealed class MainViewModel : ObservableObject
         Engineering = new EngineeringService(journal);
         Fleet = new FleetService(journal);
         Factions = new FactionsService(journal);
+        Crime = new CrimeService(journal);
         SystemView = new SystemViewOption(settings);
         Notable = new NotableOption(settings);
         Todo = new TodoOption(settings);
@@ -146,6 +147,7 @@ public sealed class MainViewModel : ObservableObject
         PageFor(Item(SectionId.Fleet));
         PageFor(Item(SectionId.Carrier));
         PageFor(Item(SectionId.Bgs));
+        PageFor(Item(SectionId.Crime));
         PageFor(Item(SectionId.AccoladesOverview));
         PageFor(Item(SectionId.PersonalRecords));
         PageFor(Item(SectionId.AppMissions));
@@ -291,6 +293,9 @@ public sealed class MainViewModel : ObservableObject
     public FleetCarrierService Carrier { get; }
     /// <summary>BGS work, factions, reputation and Powerplay, from the whole journal (Commander › Factions).</summary>
     public FactionsService Factions { get; }
+
+    /// <summary>Crimes, fines, bounties and crime statistics, from the whole journal (Commander › Crime).</summary>
+    public CrimeService Crime { get; }
 
     /// <summary>Boxel systems the game has shown to exist (Scanners › Boxel).</summary>
     public BoxelService Boxels { get; }
@@ -647,6 +652,7 @@ public sealed class MainViewModel : ObservableObject
                     _settings, Navigate),
                 SectionId.Carrier => new FleetCarrierViewModel(Carrier, _settings, PlanCarrierRoute),
                 SectionId.Bgs => new FactionsViewModel(Factions, _settings),
+                SectionId.Crime => new CrimeViewModel(Crime, Journal, _settings),
                 SectionId.Discoveries => new DiscoveriesViewModel(ExplorationHistory, Exobiology, DiscoveryLog, _settings),
                 SectionId.Market => new MarketViewModel(Market, _settings, Connections, () => Navigate(SectionId.Accounts), Routes, ShowCurrentRoute),
                 SectionId.Body => new BodyViewModel(CurrentSystem, Journal, SystemView),

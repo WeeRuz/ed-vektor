@@ -18,6 +18,7 @@ public enum SectionId
     Fleet,
     Missions,
     Bgs,
+    Crime,
     Discoveries,
     Logbook,
     AccoladesOverview,
@@ -88,6 +89,9 @@ public static class Sections
         new(SectionId.Bgs, "Factions", "Commander", "Icon.Bgs",
             "The factions where you are, the BGS work you do for them, your reputation and Powerplay.",
             "bgs powerplay background simulation faction influence power merits tick reputation superpower war election conflict state"),
+        new(SectionId.Crime, "Crime", "Commander", "Icon.Crime",
+            "Your legal state, the fines and bounties on you per system and faction, every crime and payment, and your crime and smuggling statistics.",
+            "crime crimes bounty bounties fine fines wanted clean notoriety legal law disorder smuggling smuggled stolen illegal piracy pirate black market record cleaner prison omnipol pfb"),
 
         new(SectionId.AccoladesOverview, "Overview", "Accolades", "Icon.Accolades",
             "All your accolades at a glance: level and score, everything you have earned and what is next.",
