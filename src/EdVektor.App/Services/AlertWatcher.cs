@@ -6,7 +6,8 @@ namespace EdVektor.App.Services;
 
 /// <summary>
 /// Follows the current system and the route and hands what is worth telling to <see cref="AlertService"/>: valuable
-/// bodies, biological signals, species analysed, every body found, and the next star on the route. What the journal
+/// bodies, biological signals, species analysed, every body found, and the next star on the route. The EDSM/Spansh
+/// body alerts are only for the system you arrive in. What the journal
 /// history already held when the app started is taken in quietly, so only new things are told. On the UI thread.
 /// </summary>
 public sealed class AlertWatcher
@@ -41,7 +42,6 @@ public sealed class AlertWatcher
         // A planet's gravity, as orbital cruise begins (Status.json gives its name with latitude/longitude).
         journal.SurfaceChanged += SurfaceChanged;
         routes.Changed += RouteChanged;
-        routes.LookupsChanged += LookupsChanged;
         if (system.IsReady) SystemChanged();
         if (routes.IsReady) RouteChanged();
     }
@@ -96,19 +96,6 @@ public sealed class AlertWatcher
             return;
         }
         foreach (var a in _route.Check(Next, Wants, DateTimeOffset.Now)) _alerts.Fire(a);
-        LookupsChanged();
-    }
-
-    private void LookupsChanged()
-    {
-        if (!_routeSeeded || !_routes.IsReady || Next is not { } next) return;
-        var row = new RouteStopRow(next, 1, null, false, true, true, true, _routes);
-        // The next stop: one database knows bodies the other lacks (your scans would fill it in).
-        if (row.Edsm is not null && row.Spansh is not null)
-        {
-            if (_lookup.Check(next.Name, next.SystemAddress, row.Edsm, row.Spansh, Wants, DateTimeOffset.Now) is { } m) _alerts.Fire(m);
-            if (_lookup.CheckSpanshLacks(next.Name, next.SystemAddress, row.Edsm, row.Spansh, Wants, DateTimeOffset.Now) is { } l) _alerts.Fire(l);
-        }
     }
 
     // ---- Own alerts (System › Alerts › Make your own alert) ----
