@@ -123,11 +123,14 @@ public static partial class SpeechText
         var digits = m.Groups["int"].Value.Replace(",", "");
         if (!long.TryParse(digits, out var n) || digits.Length > 15) return m.Value; // far too big to say as a number
         var ordinal = m.Groups["ord"].Success;
-        sb.Append(ordinal ? Ordinal(n) : Words(n));
+        var words = ordinal ? Ordinal(n) : Words(n);
+        sb.Append(words);
         var one = n == 1 && !m.Groups["frac"].Success;
         if (m.Groups["frac"].Success)
-            // Commas between the digits: KittenTTS ran "zero four six" together (WeeRuz 2026-12-05, "0.046 g").
-            sb.Append(" point ").Append(string.Join(", ", m.Groups["frac"].Value.Select(c => Small[c - '0'])));
+            // A comma before "point" after hundred/thousand/million: KittenTTS dropped the end of the word before the
+            // "p" and said "four hunrd point five" (WeeRuz 2026-12-12, "400.5 ly"). Commas between the digits:
+            // KittenTTS ran "zero four six" together (WeeRuz 2026-12-05, "0.046 g").
+            sb.Append(EndsInScale(words) ? ", point " : " point ").Append(string.Join(", ", m.Groups["frac"].Value.Select(c => Small[c - '0'])));
         if (m.Groups["big"].Success) sb.Append(m.Groups["big"].Value == "M" ? " million" : " billion");
         if (m.Groups["unit"].Success)
         {
@@ -148,6 +151,10 @@ public static partial class SpeechText
         }
         return sb.ToString();
     });
+
+    /// <summary>Whether the spoken number ends in "hundred", "thousand", "million", "billion" or "trillion".</summary>
+    private static bool EndsInScale(string words) =>
+        words.EndsWith(" hundred", StringComparison.Ordinal) || Scales.Any(s => words.EndsWith(" " + s.Name, StringComparison.Ordinal));
 
     private static readonly string[] Small =
     [
