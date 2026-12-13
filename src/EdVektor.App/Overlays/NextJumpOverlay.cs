@@ -73,7 +73,7 @@ public sealed class NextJumpOverlay : ObservableObject
     public bool HasNoNext => Next is null;
 
     /// <summary>Why there is no next jump.</summary>
-    public string EmptyText => !_routes.IsReady ? "Reading the journal…" : "No system targeted";
+    public string EmptyText => !_routes.IsReady ? "Reading the journal…" : "No target or route";
 
     /// <summary>The route has stops ahead (the Route overlay).</summary>
     public bool HasRoute => RouteLeft.Count > 0;
