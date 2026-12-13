@@ -11,7 +11,7 @@
     Name                                    the next system
     StarClass, StarText                     "K" and "K star", "DA" and "White dwarf (DA)"...
     IsScoopable, IsBoost, IsNotScoopable    scoopable / neutron or white dwarf / neither
-    IsRefuel, ScoopText                     planner says refuel here; "SCOOPABLE", "NEUTRON · BOOST", "NOT SCOOPABLE"...
+    IsRefuel, ScoopText                     planner says refuel at this system (green frame); "SCOOPABLE", "NEUTRON · BOOST", "NOT SCOOPABLE"...
     JumpText                                length of the next jump ("42.3 ly")
     DiscovererText, IsOtherPlayer, IsYou    who found it, from EDSM
     BodiesText, IsMissingBodies             "EDSM 12 bodies", "EDSM Not on EDSM"; EDSM lacks bodies
@@ -59,6 +59,8 @@
     <Style Selector="Border.star.scoop"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /><Setter Property="Background" Value="{StaticResource OverlayScoopTintBrush}" /></Style>
     <Style Selector="Border.star.boost"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="{StaticResource OverlayBoostTintBrush}" /></Style>
     <Style Selector="Border.star.dry"><Setter Property="BorderBrush" Value="{DynamicResource BadBrush}" /><Setter Property="Background" Value="{StaticResource OverlayDryTintBrush}" /></Style>
+    <!-- A planned refuel stop: a thicker green frame, as in the Route overlay. -->
+    <Style Selector="Border.star.refuel"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /><Setter Property="BorderThickness" Value="3" /><Setter Property="Background" Value="{StaticResource OverlayScoopTintBrush}" /></Style>
     <Style Selector="Border.star TextBlock">
       <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
       <Setter Property="FontSize" Value="16" />
@@ -70,6 +72,7 @@
     <Style Selector="TextBlock.scoopText.scoop"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
     <Style Selector="TextBlock.scoopText.boost"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
     <Style Selector="TextBlock.scoopText.dry"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
+    <Style Selector="TextBlock.scoopText.refuel"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /><Setter Property="FontWeight" Value="Bold" /></Style>
 
     <!-- The stars after it: small squares. -->
     <Style Selector="Border.dot">
@@ -103,7 +106,7 @@
 
     <!-- The next system -->
     <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasNext}">
-      <Border Classes="star" Classes.scoop="{Binding IsScoopable}" Classes.boost="{Binding IsBoost}" Classes.dry="{Binding IsNotScoopable}"
+      <Border Classes="star" Classes.scoop="{Binding IsScoopable}" Classes.boost="{Binding IsBoost}" Classes.dry="{Binding IsNotScoopable}" Classes.refuel="{Binding IsRefuel}"
               VerticalAlignment="Top">
         <TextBlock Text="{Binding StarClass}" />
       </Border>
@@ -111,7 +114,7 @@
         <TextBlock FontFamily="{DynamicResource DisplayFont}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
         <StackPanel Orientation="Horizontal" Spacing="6">
           <TextBlock Classes="dim" Text="{Binding StarText}" />
-          <TextBlock Classes="scoopText caption" Classes.scoop="{Binding IsScoopable}" Classes.boost="{Binding IsBoost}" Classes.dry="{Binding IsNotScoopable}"
+          <TextBlock Classes="scoopText caption" Classes.scoop="{Binding IsScoopable}" Classes.boost="{Binding IsBoost}" Classes.dry="{Binding IsNotScoopable}" Classes.refuel="{Binding IsRefuel}"
                      VerticalAlignment="Center" Text="{Binding ScoopText}" />
         </StackPanel>
       </StackPanel>
