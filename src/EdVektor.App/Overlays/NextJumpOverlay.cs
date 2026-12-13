@@ -225,7 +225,12 @@ public sealed class NextJumpOverlay : ObservableObject
             if (Ahead.Count == 0) return "";
             var dry = Ahead.Count(a => !a.IsScoopable && !a.IsBoost && !a.IsRefuel && a.Known);
             var fuel = Ahead.Count(a => a.IsRefuel);
-            var text = dry == 0 ? $"next {Ahead.Count}: all scoopable" : $"next {Ahead.Count}: {dry} not scoopable";
+            var boost = Ahead.Count(a => a.IsBoost);
+            // Neutron stars and white dwarfs are boost stars, not scoopable: never call them "scoopable".
+            var text = dry > 0 ? $"next {Ahead.Count}: {dry} not scoopable"
+                : boost == Ahead.Count ? $"next {Ahead.Count}: all boost main stars"
+                : boost > 0 ? $"next {Ahead.Count}: all scoopable or boost"
+                : $"next {Ahead.Count}: all scoopable";
             return fuel > 0 ? text + (fuel == 1 ? " · 1 refuel" : $" · {fuel} refuel") : text;
         }
     }
