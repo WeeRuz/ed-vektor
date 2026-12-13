@@ -181,6 +181,18 @@ public class AlertTests
         Assert.Null(route.Arrived(null, _ => true, Now));
     }
 
+    [Fact]
+    public void A_refuel_stop_whose_main_star_cannot_be_scooped_says_so()
+    {
+        var route = new RouteAlerts();
+        var dry = new RouteStop("Dry", 3, "T", null, new StopHints(true, false, false, false, null));
+        route.Seed(null, null);
+        var a = route.Arrived(dry, _ => true, Now)!;
+        Assert.Contains("another star", a.Speech);
+        // On the way there the plain "not scoopable" warning is left out: the planner wants a refuel there.
+        Assert.DoesNotContain(route.Check(dry, _ => true, Now), x => x.Kind == AlertKind.NotScoopable);
+    }
+
     [Theory]
     [InlineData(2_412_000, "2.4 million", "2.4M CR")]
     [InlineData(850_400, "850 thousand", "850k CR")]
