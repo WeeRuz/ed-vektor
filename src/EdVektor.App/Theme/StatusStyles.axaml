@@ -33,8 +33,8 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="ProgressBar.sbFuel">
-    <Setter Property="Height" Value="5" />
-    <Setter Property="MinHeight" Value="5" />
+    <Setter Property="Height" Value="2" />
+    <Setter Property="MinHeight" Value="2" />
     <Setter Property="MinWidth" Value="0" />
     <Setter Property="Minimum" Value="0" />
     <Setter Property="Maximum" Value="1" />
