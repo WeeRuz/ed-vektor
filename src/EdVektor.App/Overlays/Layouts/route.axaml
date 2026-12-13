@@ -94,8 +94,11 @@
     <TextBlock Classes="dim" Text="{Binding RouteEmptyText}" IsVisible="{Binding HasNoRoute}" />
 
     <!-- The stars of the route, the next jump first -->
-    <!-- One row, as many whole squares as fit the width, spread so the distance to the edge is the same on both sides. -->
+    <!-- One row, as many whole squares as fit the width, spread so the distance to the edge is the same on both sides, a line between them; one square sits alone first. -->
     <Border Height="16" ClipToBounds="True" IsVisible="{Binding HasAhead}">
+     <Grid>
+      <!-- The line between two squares (its colour: Brush; ItemWidth must match the squares). -->
+      <ui:SpreadLines Count="{Binding Ahead.Count}" ItemWidth="20" MinSpacing="3" Brush="{DynamicResource FaintBrush}" />
       <ItemsControl ItemsSource="{Binding Ahead}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><ui:SpreadRow MinSpacing="3" /></ItemsPanelTemplate>
@@ -108,6 +111,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+     </Grid>
     </Border>
 
     <!-- Light years left and where the route ends -->
