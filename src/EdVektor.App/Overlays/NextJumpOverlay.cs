@@ -27,10 +27,36 @@ public sealed class NextJumpOverlay : ObservableObject
     public const int AheadCount = 8;
 
     private readonly RouteService _routes;
+    private readonly JournalService _journal;
+    private readonly Connections _connections;
+    private EdVektor.Services.Spansh.ShipProfile? _ship;
+    private double _boost = 1;
 
-    public NextJumpOverlay(RouteService routes)
+    public NextJumpOverlay(RouteService routes, JournalService journal, Connections connections)
     {
         _routes = routes;
+        _journal = journal;
+        _connections = connections;
+        ReadShip();
+        ReadBoost();
+        journal.HistoryLoaded += _ =>
+        {
+            ReadShip();
+            ReadBoost();
+            RaiseRange();
+        };
+        journal.LiveEntries += entries =>
+        {
+            foreach (var e in entries)
+                switch (e.Event)
+                {
+                    case "Loadout": ReadShip(); break;
+                    case "JetConeBoost": _boost = BoostOf(e); break;
+                    case "FSDJump": _boost = 1; break;
+                }
+            RaiseRange();
+        };
+        journal.ShipChanged += RaiseRange; // fuel and cargo change the range
         routes.Changed += Rebuild;
         routes.LookupsChanged += () =>
         {
@@ -126,6 +152,65 @@ public sealed class NextJumpOverlay : ObservableObject
 
     public string VisitText => Next?.VisitText ?? "";
     public bool IsNewToYou => Next is not null && !Next.IsVisited;
+
+    // ---- Jump range ----
+
+    private double? RangeLy
+    {
+        get
+        {
+            if (_ship is not { } ship) return null;
+            var now = _journal.Ship;
+            var range = ship.JumpRange(now?.FuelMain ?? ship.TankSize, now?.Cargo ?? 0) * _boost;
+            return range > 0 ? range : null;
+        }
+    }
+
+    public bool HasJumpRange => RangeLy is not null;
+
+    /// <summary>"Range 52.3 ly": with the fuel and cargo you have now; after a jet cone boost, the boosted range.</summary>
+    public string JumpRangeText => RangeLy is { } r ? "Range " + r.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ly" : "";
+
+    /// <summary>Jet cone boosted: the next jump is supercharged.</summary>
+    public bool IsJumpBoosted => _boost > 1 && HasJumpRange;
+
+    private void ReadShip() => _ship = CurrentShip.Read(_journal, _connections, out _);
+
+    /// <summary>Boosted when the last jet cone boost is newer than the last jump.</summary>
+    private void ReadBoost()
+    {
+        var entries = _journal.Entries;
+        _boost = 1;
+        for (var i = entries.Count - 1; i >= 0; i--)
+        {
+            if (entries[i].Event == "FSDJump") return;
+            if (entries[i].Event != "JetConeBoost") continue;
+            _boost = BoostOf(entries[i]);
+            return;
+        }
+    }
+
+    /// <summary>The multiplier of a JetConeBoost line (4 for a neutron star); 1 when it says nothing sensible.</summary>
+    private static double BoostOf(JournalEntry entry)
+    {
+        if (JournalFiles.ReadLine(entry) is not { } line) return 1;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(line);
+            return doc.RootElement.TryGetProperty("BoostValue", out var v) && v.TryGetDouble(out var d) && double.IsFinite(d) && d > 1 ? d : 4;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return 4;
+        }
+    }
+
+    private void RaiseRange()
+    {
+        OnPropertyChanged(nameof(HasJumpRange));
+        OnPropertyChanged(nameof(JumpRangeText));
+        OnPropertyChanged(nameof(IsJumpBoosted));
+    }
 
     // ---- The stars after it ----
 
