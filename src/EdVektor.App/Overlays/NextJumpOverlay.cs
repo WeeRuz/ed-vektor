@@ -8,7 +8,7 @@ namespace EdVektor.App.Overlays;
 /// <summary>
 /// What the Next jump overlay shows: the system the game is aimed at (its target, <see cref="RouteService.Target"/>:
 /// Status.json Destination, else the last FSDTarget), its star and whether it can be scooped, and what EDSM and
-/// Spansh know about it. Nothing from the route unless the game has that system targeted (WeeRuz 2026-11-27): jump
+/// Spansh know about it. With no target it shows the route's next stop (WeeRuz 2026-12-13); jump
 /// to another star in between and it shows that star. The Route overlay shares this object: the jumps and light
 /// years left and the stars after it, from the target on when it is on the route.
 /// Layout: Overlays/Layouts/next-jump.axaml.
@@ -234,12 +234,18 @@ public sealed class NextJumpOverlay : ObservableObject
 
     private void Rebuild()
     {
-        // The next jump: only what the game is aimed at.
+        // The next jump: what the game is aimed at, else the route's next stop.
         if (_routes.IsReady && _routes.Target is { } target)
         {
             var from = _routes.Position is { } p ? new RouteStop("", null, null, p) : null;
             // The jump from where you are (when both places are known).
             Next = new RouteStopRow(target, Math.Max(_routes.TargetIndex, 0), from?.DistanceTo(target), false, true, true, true, _routes);
+        }
+        else if (_routes.IsReady && _routes.NextStop is { } nextStop)
+        {
+            // No target: the next stop of the route stands in (WeeRuz 2026-12-13).
+            var from = _routes.Position is { } p ? new RouteStop("", null, null, p) : null;
+            Next = new RouteStopRow(nextStop, Math.Max(_routes.CurrentIndex + 1, 0), from?.DistanceTo(nextStop), false, true, true, true, _routes);
         }
         else Next = null;
 
