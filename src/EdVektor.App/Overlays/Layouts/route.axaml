@@ -11,7 +11,7 @@
     JumpsLeftText, DistanceLeftText         "12 jumps left", "486 ly"
     DestinationText, HasDestination         the route's last system
     SourceText                              "In-game route", or the planner the route came from
-    Ahead (list), HasAhead, AheadText       the stars of the route from the next jump on: Letter, IsScoopable, IsBoost, IsNotScoopable, IsRefuel (a planned refuel stop), Tip
+    Ahead (list), HasAhead                  the stars of the route from the next jump on: Letter, IsScoopable, IsBoost, IsNeutron, IsNotScoopable, IsRefuel (a planned refuel stop), Tip
 -->
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -21,6 +21,11 @@
         Background="{StaticResource OverlayPanelBrush}"
         BorderBrush="{StaticResource OverlayEdgeBrush}"
         BorderThickness="1">
+
+  <Border.Resources>
+    <!-- The frame round a neutron star (the same blue in every theme). Change the colour here. -->
+    <SolidColorBrush x:Key="NeutronFrameBrush" Color="#4DA3FF" />
+  </Border.Resources>
 
   <Border.Styles>
     <Style Selector="TextBlock">
@@ -53,6 +58,11 @@
     <Style Selector="Border.dot.scoop"><Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" /></Style>
     <Style Selector="Border.dot.boost"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
     <Style Selector="Border.dot.dry"><Setter Property="BorderBrush" Value="{DynamicResource BadBrush}" /><Setter Property="Background" Value="{StaticResource OverlayDryDotTintBrush}" /></Style>
+    <!-- A neutron star (boost): a full blue frame, kept below the refuel style so a refuel stop stays green. -->
+    <Style Selector="Border.dot.neutron">
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="BorderBrush" Value="{DynamicResource NeutronFrameBrush}" />
+    </Style>
     <!-- A planned refuel stop: a full green frame and a green letter, unlike the scoopable stars' green underline. -->
     <Style Selector="Border.dot.refuel">
       <Setter Property="BorderThickness" Value="1.5" />
@@ -83,20 +93,19 @@
     <TextBlock Classes="dim" Text="{Binding RouteEmptyText}" IsVisible="{Binding HasNoRoute}" />
 
     <!-- The stars of the route, the next jump first -->
-    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasAhead}">
+    <Grid ColumnDefinitions="Auto" IsVisible="{Binding HasAhead}">
       <ItemsControl ItemsSource="{Binding Ahead}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Border Classes="dot" Classes.scoop="{Binding IsScoopable}" Classes.boost="{Binding IsBoost}" Classes.dry="{Binding IsNotScoopable}" Classes.refuel="{Binding IsRefuel}">
+            <Border Classes="dot" Classes.scoop="{Binding IsScoopable}" Classes.boost="{Binding IsBoost}" Classes.neutron="{Binding IsNeutron}" Classes.dry="{Binding IsNotScoopable}" Classes.refuel="{Binding IsRefuel}">
               <TextBlock Text="{Binding Letter}" />
             </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <TextBlock Grid.Column="1" Classes="dim" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding AheadText}" />
     </Grid>
 
     <!-- Light years left and where the route ends -->
