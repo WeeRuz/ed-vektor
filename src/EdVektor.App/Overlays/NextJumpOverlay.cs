@@ -8,7 +8,7 @@ namespace EdVektor.App.Overlays;
 /// <summary>
 /// What the Next jump overlay shows: the system the game is aimed at (its target, <see cref="RouteService.Target"/>:
 /// Status.json Destination, else the last FSDTarget), its star and whether it can be scooped, and what EDSM and
-/// Spansh know about it. Nothing from the route unless the game has that system targeted (WeeRuz 2026-11-27): jump
+/// Spansh know about it. With no target it shows the route's next stop (WeeRuz 2026-12-13); jump
 /// to another star in between and it shows that star. The Route overlay shares this object: the jumps and light
 /// years left and the stars after it, from the target on when it is on the route.
 /// Layout: Overlays/Layouts/next-jump.axaml.
@@ -23,7 +23,7 @@ public sealed class NextJumpOverlay : ObservableObject
         DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.GalaxyMap],
         IsEmpty: d => ((NextJumpOverlay)d).HasNoNext);
 
-    /// <summary>How many stars after the next one are shown as dots.</summary>
+    /// <summary>How many stars of the route, from the next jump on, are shown as dots.</summary>
     public const int AheadCount = 8;
 
     private readonly RouteService _routes;
@@ -73,7 +73,7 @@ public sealed class NextJumpOverlay : ObservableObject
     public bool HasNoNext => Next is null;
 
     /// <summary>Why there is no next jump.</summary>
-    public string EmptyText => !_routes.IsReady ? "Reading the journal…" : "No system targeted";
+    public string EmptyText => !_routes.IsReady ? "Reading the journal…" : "No target or route";
 
     /// <summary>The route has stops ahead (the Route overlay).</summary>
     public bool HasRoute => RouteLeft.Count > 0;
@@ -234,12 +234,18 @@ public sealed class NextJumpOverlay : ObservableObject
 
     private void Rebuild()
     {
-        // The next jump: only what the game is aimed at.
+        // The next jump: what the game is aimed at, else the route's next stop.
         if (_routes.IsReady && _routes.Target is { } target)
         {
             var from = _routes.Position is { } p ? new RouteStop("", null, null, p) : null;
             // The jump from where you are (when both places are known).
             Next = new RouteStopRow(target, Math.Max(_routes.TargetIndex, 0), from?.DistanceTo(target), false, true, true, true, _routes);
+        }
+        else if (_routes.IsReady && _routes.NextStop is { } nextStop)
+        {
+            // No target: the next stop of the route stands in (WeeRuz 2026-12-13).
+            var from = _routes.Position is { } p ? new RouteStop("", null, null, p) : null;
+            Next = new RouteStopRow(nextStop, Math.Max(_routes.CurrentIndex + 1, 0), from?.DistanceTo(nextStop), false, true, true, true, _routes);
         }
         else Next = null;
 
@@ -263,7 +269,8 @@ public sealed class NextJumpOverlay : ObservableObject
                 previous = stop;
             }
             DistanceLeftText = total > 0 ? NavigationViewModel.Ly(total) : "";
-            Ahead = [.. left.Skip(1).Take(AheadCount).Select(s => new AheadStar(s))];
+            // From the next jump on: the Route overlay has no big next star of its own (WeeRuz 2026-12-13: it shows the next star too).
+            Ahead = [.. left.Take(AheadCount).Select(s => new AheadStar(s))];
         }
         foreach (var n in new[]
                  {
@@ -289,7 +296,7 @@ public sealed class NextJumpOverlay : ObservableObject
 }
 
 /// <summary>
-/// The Route overlay: jumps and light years left, the stars after the next one and where the route ends. It shows
+/// The Route overlay: jumps and light years left, the stars of the route from the next jump on and where it ends. It shows
 /// the same data as Next jump (a <see cref="NextJumpOverlay"/>) with its own layout, Overlays/Layouts/route.axaml.
 /// </summary>
 public static class RouteOverlay
