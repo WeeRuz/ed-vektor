@@ -23,8 +23,8 @@ public sealed class NextJumpOverlay : ObservableObject
         DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.GalaxyMap],
         IsEmpty: d => ((NextJumpOverlay)d).HasNoNext);
 
-    /// <summary>How many stars of the route, from the next jump on, are shown as dots.</summary>
-    public const int AheadCount = 8;
+    /// <summary>How many stars of the route, from the next jump on, are handed to the layout as dots; the layout shows as many as fit in one row.</summary>
+    public const int AheadCount = 40;
 
     private readonly RouteService _routes;
     private readonly JournalService _journal;

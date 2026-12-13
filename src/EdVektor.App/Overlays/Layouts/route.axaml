@@ -93,10 +93,11 @@
     <TextBlock Classes="dim" Text="{Binding RouteEmptyText}" IsVisible="{Binding HasNoRoute}" />
 
     <!-- The stars of the route, the next jump first -->
-    <Grid ColumnDefinitions="Auto" IsVisible="{Binding HasAhead}">
+    <!-- One row, as many whole squares as fit the width; the rest wrap out of sight (the box is one square high and clips). -->
+    <Border Height="16" ClipToBounds="True" IsVisible="{Binding HasAhead}">
       <ItemsControl ItemsSource="{Binding Ahead}">
         <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
@@ -106,7 +107,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-    </Grid>
+    </Border>
 
     <!-- Light years left and where the route ends -->
     <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasDestination}">
