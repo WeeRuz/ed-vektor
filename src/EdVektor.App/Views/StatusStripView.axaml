@@ -13,10 +13,15 @@
 
       <!-- Commander readouts -->
       <StackPanel Orientation="Horizontal" Spacing="0">
-        <StackPanel Classes="sbCell" ToolTip.Tip="{Binding ShipText}">
-          <TextBlock Classes="sbKey" Text="{Binding CommanderText}" />
-          <TextBlock Classes="sbValue dim" Text="{Binding SystemText}" />
-        </StackPanel>
+        <Grid Classes="sbCmdr" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding ShipText}">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <TextBlock Classes="sbKey" Text="{Binding CommanderText}" />
+            <TextBlock Classes="sbValue dim" Text="{Binding SystemText}" />
+          </StackPanel>
+          <!-- Main tank, as wide as the name and the system -->
+          <ProgressBar Grid.Row="1" Classes="sbFuel" Classes.low="{Binding FuelLow}" Classes.critical="{Binding FuelCritical}"
+                       Value="{Binding FuelFraction}" IsVisible="{Binding HasFuel}" ToolTip.Tip="{Binding FuelTip}" />
+        </Grid>
         <Rectangle Classes="sbRule" />
         <StackPanel Classes="sbCell" ToolTip.Tip="Credit balance">
           <ui:Glyph Classes="sb gold" Data="{StaticResource Icon.Credits}" />

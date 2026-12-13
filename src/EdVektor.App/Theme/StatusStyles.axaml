@@ -26,6 +26,31 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <!-- Commander and system with the fuel bar under them -->
+  <Style Selector="Grid.sbCmdr">
+    <Setter Property="Margin" Value="10,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ProgressBar.sbFuel">
+    <Setter Property="Height" Value="5" />
+    <Setter Property="MinHeight" Value="5" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Maximum" Value="1" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Background" Value="{StaticResource SeparatorBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="Grid.sbCmdr ProgressBar.sbFuel">
+    <Setter Property="Margin" Value="0,3,0,0" />
+  </Style>
+  <Style Selector="ProgressBar.sbFuel.low">
+    <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+  </Style>
+  <Style Selector="ProgressBar.sbFuel.critical">
+    <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+  </Style>
   <Style Selector="Rectangle.sbRule">
     <Setter Property="Width" Value="1" />
     <Setter Property="Height" Value="14" />

@@ -36,7 +36,6 @@ public sealed class MainViewModel : ObservableObject
         Connections = connections;
         Journal = journal;
         Api = api;
-        StatusBar = new StatusBarViewModel(journal, api);
         Routes = new RouteService(journal, connections.Lookup);
         CurrentSystem = new CurrentSystemService(journal, connections.Lookup);
         ExplorationHistory = new ExplorationHistoryService(journal);
@@ -48,6 +47,7 @@ public sealed class MainViewModel : ObservableObject
         Travel = new TravelService(journal);
         Engineering = new EngineeringService(journal);
         Fleet = new FleetService(journal);
+        StatusBar = new StatusBarViewModel(journal, api, Fleet);
         Factions = new FactionsService(journal);
         Crime = new CrimeService(journal);
         SystemView = new SystemViewOption(settings);

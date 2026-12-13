@@ -10,11 +10,50 @@ namespace EdVektor.App.ViewModels;
 /// </summary>
 public sealed class StatusBarViewModel : ObservableObject
 {
-    public StatusBarViewModel(JournalService journal, ApiActivity api)
+    private readonly FleetService _fleet;
+
+    public StatusBarViewModel(JournalService journal, ApiActivity api, FleetService fleet)
     {
         Journal = journal;
         Api = api;
+        _fleet = fleet;
         journal.PropertyChanged += OnJournalChanged;
+        journal.ShipChanged += UpdateFuel;
+        fleet.Changed += UpdateFuel;
+        UpdateFuel();
+    }
+
+    /// <summary>Main tank, 0 to 1 (Status.json FuelMain over the tank size from Loadout).</summary>
+    public double FuelFraction { get; private set; }
+
+    /// <summary>Both the level and the tank size are known.</summary>
+    public bool HasFuel { get; private set; }
+
+    /// <summary>Under a quarter of the tank.</summary>
+    public bool FuelLow { get; private set; }
+
+    /// <summary>Under a tenth of the tank.</summary>
+    public bool FuelCritical { get; private set; }
+
+    public string FuelTip { get; private set; } = "Fuel: unknown";
+
+    private void UpdateFuel()
+    {
+        var fuel = Journal.Ship?.FuelMain;
+        var tank = _fleet.IsReady ? _fleet.Tracker.Current?.FuelMain ?? 0 : 0;
+        var has = fuel is not null && tank > 0;
+        var fraction = has ? Math.Clamp(fuel!.Value / tank, 0, 1) : 0;
+        var tip = has
+            ? $"Fuel: {fuel!.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} / {tank.ToString("0", System.Globalization.CultureInfo.InvariantCulture)} t ({fraction * 100:0}%)"
+            : "Fuel: unknown";
+        if (has == HasFuel && Math.Abs(fraction - FuelFraction) < 0.0005 && tip == FuelTip) return;
+        HasFuel = has;
+        FuelFraction = fraction;
+        FuelLow = has && fraction < 0.25;
+        FuelCritical = has && fraction < 0.1;
+        FuelTip = tip;
+        foreach (var name in (string[])[nameof(HasFuel), nameof(FuelFraction), nameof(FuelLow), nameof(FuelCritical), nameof(FuelTip)])
+            OnPropertyChanged(name);
     }
 
     /// <summary>Page load time and freezes (bottom right of the bar).</summary>
