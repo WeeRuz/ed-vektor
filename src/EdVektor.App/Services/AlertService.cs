@@ -225,6 +225,8 @@ public sealed class AlertService : ObservableObject
         "not_scoopable" => new(kind, "Next star can't be scooped", "T Tauri star · Synuefe AB-C d1-3",
             "Next star is not scoopable. T Tauri star.", AlertTone.Warn, null, now),
         "special_star" => new(kind, "Neutron star next", "Synuefe AB-C d1-4", "Neutron star next. Not scoopable.", AlertTone.Warn, null, now),
+        "refuel_here" => new(kind, "Refuel stop · scoop here", "Synuefe AB-C d1-5 · K class star",
+            "Refuel stop. Scoop the star here.", AlertTone.Warn, null, now),
         "spansh_more_bodies" => new(kind, "Spansh knows more bodies · Synuefe AB-C d1-5", "Spansh 3 bodies, EDSM 1 · consider scanning the system",
             "Spansh knows 3 bodies here, EDSM only 1. Consider scanning the system.", AlertTone.Warn, "+2", now),
         "spansh_lacks_bodies" => new(kind, "EDSM knows more bodies than Spansh · Synuefe AB-C d1-5", "EDSM 4 bodies, Spansh none yet · consider scanning the system",

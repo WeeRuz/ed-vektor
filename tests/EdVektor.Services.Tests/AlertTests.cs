@@ -164,6 +164,23 @@ public class AlertTests
         Assert.Equal("Next star is a white dwarf. Not scoopable.", wd.Speech);
     }
 
+    [Fact]
+    public void A_planned_refuel_stop_is_told_once_on_arrival()
+    {
+        var route = new RouteAlerts();
+        var refuel = new RouteStop("Fuel", 1, "K", null, new StopHints(true, false, true, false, null));
+        var plain = new RouteStop("Plain", 2, "M", null, new StopHints(false, false, true, false, null));
+        route.Seed(plain, plain);
+        Assert.Null(route.Arrived(plain, _ => true, Now)); // still there: nothing new
+        Assert.Null(route.Arrived(refuel, _ => false, Now)); // switched off
+        Assert.Null(route.Arrived(plain, _ => true, Now));
+        var a = route.Arrived(refuel, _ => true, Now);
+        Assert.Equal(AlertKind.RefuelHere, a!.Kind);
+        Assert.Contains("Fuel", a.Text);
+        Assert.Null(route.Arrived(refuel, _ => true, Now)); // same stop again: once
+        Assert.Null(route.Arrived(null, _ => true, Now));
+    }
+
     [Theory]
     [InlineData(2_412_000, "2.4 million", "2.4M CR")]
     [InlineData(850_400, "850 thousand", "850k CR")]

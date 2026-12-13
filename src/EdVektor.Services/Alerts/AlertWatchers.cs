@@ -145,9 +145,28 @@ public sealed class ExplorationAlerts
 public sealed class RouteAlerts
 {
     private string? _next;
+    private string? _here;
 
-    /// <summary>Takes in the next stop without telling it (at start).</summary>
-    public void Seed(RouteStop? next) => _next = next?.Name;
+    /// <summary>Takes in the next stop and the stop you are at without telling them (at start).</summary>
+    public void Seed(RouteStop? next, RouteStop? here = null)
+    {
+        _next = next?.Name;
+        _here = here?.Name;
+    }
+
+    /// <summary>
+    /// You arrived at <paramref name="here"/>, a stop of the route (null when you are not at one): tells once per
+    /// arrival when the planner marked it as a refuel stop.
+    /// </summary>
+    public Alert? Arrived(RouteStop? here, Func<AlertKind, bool> wants, DateTimeOffset now)
+    {
+        if (string.Equals(here?.Name, _here, StringComparison.OrdinalIgnoreCase)) return null;
+        _here = here?.Name;
+        if (here is not { Hints.Refuel: true } || !wants(AlertKind.RefuelHere)) return null;
+        var star = here.StarClass is { Length: > 0 } c ? AlertWords.StarName(c) : null;
+        return new Alert(AlertKind.RefuelHere, "Refuel stop · scoop here", star is null ? here.Name : $"{here.Name} · {star}",
+            "Refuel stop. Scoop the star here.", AlertTone.Warn, null, now);
+    }
 
     public List<Alert> Check(RouteStop? next, Func<AlertKind, bool> wants, DateTimeOffset now)
     {
