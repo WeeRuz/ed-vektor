@@ -84,6 +84,9 @@ public sealed class AlertWatcher
         if (_lookup.CheckSpanshLacks(current.Name, current.Address, edsm, spansh, Wants, DateTimeOffset.Now) is { } b) _alerts.Fire(b);
     }
 
+    /// <summary>The route stop you are at (the game's current system), or null.</summary>
+    private RouteStop? Here => _routes.CurrentIndex >= 0 && _routes.CurrentIndex < _routes.Active.Stops.Count ? _routes.Active.Stops[_routes.CurrentIndex] : null;
+
     private RouteStop? Next => _routes.IsLoop ? (_routes.Ahead.Count > 0 ? _routes.Ahead[0].Stop : null) : _routes.Remaining.FirstOrDefault();
 
     private void RouteChanged()
@@ -92,10 +95,11 @@ public sealed class AlertWatcher
         if (!_routeSeeded)
         {
             _routeSeeded = true;
-            _route.Seed(Next);
+            _route.Seed(Next, Here);
             return;
         }
         foreach (var a in _route.Check(Next, Wants, DateTimeOffset.Now)) _alerts.Fire(a);
+        if (_route.Arrived(Here, Wants, DateTimeOffset.Now) is { } arrived) _alerts.Fire(arrived);
     }
 
     // ---- Own alerts (System › Alerts › Make your own alert) ----
