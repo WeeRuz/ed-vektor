@@ -15,6 +15,7 @@
 -->
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:EdVektor.App.Controls"
         x:CompileBindings="False"
         Width="330"
         Padding="12,9,12,10"
@@ -50,7 +51,7 @@
     <Style Selector="Border.dot">
       <Setter Property="Width" Value="20" />
       <Setter Property="Height" Value="16" />
-      <Setter Property="Margin" Value="0,0,3,0" />
+      <Setter Property="Margin" Value="0" />
       <Setter Property="BorderThickness" Value="0,0,0,2" />
       <Setter Property="BorderBrush" Value="{DynamicResource FaintBrush}" />
       <Setter Property="Background" Value="#10FFFFFF" />
@@ -93,10 +94,11 @@
     <TextBlock Classes="dim" Text="{Binding RouteEmptyText}" IsVisible="{Binding HasNoRoute}" />
 
     <!-- The stars of the route, the next jump first -->
-    <Grid ColumnDefinitions="Auto" IsVisible="{Binding HasAhead}">
+    <!-- One row, as many whole squares as fit the width, spread so the distance to the edge is the same on both sides. -->
+    <Border Height="16" ClipToBounds="True" IsVisible="{Binding HasAhead}">
       <ItemsControl ItemsSource="{Binding Ahead}">
         <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          <ItemsPanelTemplate><ui:SpreadRow MinSpacing="3" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
@@ -106,7 +108,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-    </Grid>
+    </Border>
 
     <!-- Light years left and where the route ends -->
     <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasDestination}">
