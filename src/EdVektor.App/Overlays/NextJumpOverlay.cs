@@ -216,6 +216,8 @@ public sealed class NextJumpOverlay : ObservableObject
 
     public IReadOnlyList<AheadStar> Ahead { get; private set; } = [];
     public bool HasAhead => Ahead.Count > 0;
+    /// <summary>How many stars <see cref="Ahead"/> holds (a plain number the layout can bind to).</summary>
+    public int AheadTotal => Ahead.Count;
 
     private IReadOnlyList<RouteStop> Remaining => _routes.IsLoop ? [.. _routes.Ahead.Select(a => a.Stop)] : _routes.Remaining;
 
@@ -264,7 +266,7 @@ public sealed class NextJumpOverlay : ObservableObject
                      nameof(Next), nameof(HasNext), nameof(HasNoNext), nameof(EmptyText), nameof(Name), nameof(StarClass), nameof(StarText),
                      nameof(IsScoopable), nameof(IsBoost), nameof(IsNotScoopable), nameof(IsRefuel), nameof(ScoopText), nameof(JumpText),
                      nameof(JumpsLeftText), nameof(DistanceLeftText), nameof(HasDistanceLeft), nameof(DestinationText), nameof(HasDestination),
-                     nameof(SourceText), nameof(VisitText), nameof(IsNewToYou), nameof(Ahead), nameof(HasAhead),
+                     nameof(SourceText), nameof(VisitText), nameof(IsNewToYou), nameof(Ahead), nameof(HasAhead), nameof(AheadTotal),
                      nameof(HasRoute), nameof(HasNoRoute), nameof(RouteEmptyText),
                  })
             OnPropertyChanged(n);
