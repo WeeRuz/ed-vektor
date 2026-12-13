@@ -104,11 +104,11 @@ public sealed class NextJumpOverlay : ObservableObject
     public bool IsBoost => Next?.IsBoost == true;
     public bool IsNotScoopable => Next is not null && !IsScoopable && !IsBoost && !IsRefuel && Next.Stop.StarClass is { Length: > 0 };
 
-    /// <summary>The planner says: refuel here.</summary>
+    /// <summary>The planner says: refuel at this (the next) system.</summary>
     public bool IsRefuel => Next?.IsRefuel == true;
 
     public string ScoopText => Next is null ? ""
-        : IsRefuel ? (Next.Stop.IsScoopable || Next.Stop.StarClass is not { Length: > 0 } ? "REFUEL HERE" : "REFUEL · OTHER STAR")
+        : IsRefuel ? (Next.Stop.IsScoopable || Next.Stop.StarClass is not { Length: > 0 } ? "REFUEL STOP" : "REFUEL STOP · OTHER STAR")
         : Next.Stop.IsNeutron ? "NEUTRON · BOOST"
         : Next.Stop.IsWhiteDwarf ? "WHITE DWARF · BOOST"
         : IsScoopable ? "SCOOPABLE"
