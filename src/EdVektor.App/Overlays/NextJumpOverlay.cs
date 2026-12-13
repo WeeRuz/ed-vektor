@@ -23,7 +23,7 @@ public sealed class NextJumpOverlay : ObservableObject
         DefaultModes: [EdVektor.Journal.GameMode.Space, EdVektor.Journal.GameMode.Supercruise, EdVektor.Journal.GameMode.GalaxyMap],
         IsEmpty: d => ((NextJumpOverlay)d).HasNoNext);
 
-    /// <summary>How many stars after the next one are shown as dots.</summary>
+    /// <summary>How many stars of the route, from the next jump on, are shown as dots.</summary>
     public const int AheadCount = 8;
 
     private readonly RouteService _routes;
@@ -263,7 +263,8 @@ public sealed class NextJumpOverlay : ObservableObject
                 previous = stop;
             }
             DistanceLeftText = total > 0 ? NavigationViewModel.Ly(total) : "";
-            Ahead = [.. left.Skip(1).Take(AheadCount).Select(s => new AheadStar(s))];
+            // From the next jump on: the Route overlay has no big next star of its own (WeeRuz 2026-12-13: it shows the next star too).
+            Ahead = [.. left.Take(AheadCount).Select(s => new AheadStar(s))];
         }
         foreach (var n in new[]
                  {
@@ -289,7 +290,7 @@ public sealed class NextJumpOverlay : ObservableObject
 }
 
 /// <summary>
-/// The Route overlay: jumps and light years left, the stars after the next one and where the route ends. It shows
+/// The Route overlay: jumps and light years left, the stars of the route from the next jump on and where it ends. It shows
 /// the same data as Next jump (a <see cref="NextJumpOverlay"/>) with its own layout, Overlays/Layouts/route.axaml.
 /// </summary>
 public static class RouteOverlay

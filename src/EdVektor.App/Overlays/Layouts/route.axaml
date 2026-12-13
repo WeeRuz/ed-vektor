@@ -11,7 +11,7 @@
     JumpsLeftText, DistanceLeftText         "12 jumps left", "486 ly"
     DestinationText, HasDestination         the route's last system
     SourceText                              "In-game route", or the planner the route came from
-    Ahead (list), HasAhead, AheadText       the stars after the next one: Letter, IsScoopable, IsBoost, IsNotScoopable, IsRefuel (a planned refuel stop), Tip
+    Ahead (list), HasAhead, AheadText       the stars of the route from the next jump on: Letter, IsScoopable, IsBoost, IsNotScoopable, IsRefuel (a planned refuel stop), Tip
 -->
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -41,7 +41,7 @@
       <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
     </Style>
 
-    <!-- The stars after it: small squares. -->
+    <!-- The stars of the route, the next jump first: small squares. -->
     <Style Selector="Border.dot">
       <Setter Property="Width" Value="20" />
       <Setter Property="Height" Value="16" />
@@ -82,7 +82,7 @@
     <!-- No route -->
     <TextBlock Classes="dim" Text="{Binding RouteEmptyText}" IsVisible="{Binding HasNoRoute}" />
 
-    <!-- The stars after it -->
+    <!-- The stars of the route, the next jump first -->
     <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasAhead}">
       <ItemsControl ItemsSource="{Binding Ahead}">
         <ItemsControl.ItemsPanel>
