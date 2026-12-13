@@ -17,6 +17,7 @@
     BodiesText, IsMissingBodies             "EDSM 12 bodies", "EDSM Not on EDSM"; EDSM lacks bodies
     IsUnknownToBoth                         neither EDSM nor Spansh knows the system
     VisitText, IsNewToYou                   "New to you", "3× · last 2026-11-02"
+    HasJumpRange, JumpRangeText, IsJumpBoosted   "Range 52.3 ly" with your fuel and cargo now; boosted after a jet cone boost
   The route itself (jumps left, the stars after it, the destination) is the Route overlay: route.axaml.
 -->
 <Border xmlns="https://github.com/avaloniaui"
@@ -137,6 +138,17 @@
         </TextBlock.Styles>
       </TextBlock>
     </WrapPanel>
+
+    <!-- Your jump range: always small at the bottom right; bold and blue after a jet cone boost -->
+    <TextBlock Classes="dim" FontSize="10" HorizontalAlignment="Right" IsVisible="{Binding HasJumpRange}" Text="{Binding JumpRangeText}"
+               Classes.boosted="{Binding IsJumpBoosted}">
+      <TextBlock.Styles>
+        <Style Selector="TextBlock.boosted">
+          <Setter Property="FontWeight" Value="Bold" />
+          <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        </Style>
+      </TextBlock.Styles>
+    </TextBlock>
 
   </StackPanel>
 </Border>

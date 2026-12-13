@@ -82,7 +82,7 @@ public sealed class MainViewModel : ObservableObject
         });
         // The in-game overlays. Their windows open once the main window is up (App), not here.
         // Next jump and Route show the same data, each with its own layout.
-        var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes);
+        var nextJump = new EdVektor.App.Overlays.NextJumpOverlay(Routes, Journal, Connections);
         Overlays = new EdVektor.App.Overlays.OverlayManager(settings,
         [
             (EdVektor.App.Overlays.NextJumpOverlay.Definition, nextJump),
