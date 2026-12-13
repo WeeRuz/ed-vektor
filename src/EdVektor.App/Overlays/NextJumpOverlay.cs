@@ -217,24 +217,6 @@ public sealed class NextJumpOverlay : ObservableObject
     public IReadOnlyList<AheadStar> Ahead { get; private set; } = [];
     public bool HasAhead => Ahead.Count > 0;
 
-    /// <summary>"3 of the next 8 can't be scooped" when it matters.</summary>
-    public string AheadText
-    {
-        get
-        {
-            if (Ahead.Count == 0) return "";
-            var dry = Ahead.Count(a => !a.IsScoopable && !a.IsBoost && !a.IsRefuel && a.Known);
-            var fuel = Ahead.Count(a => a.IsRefuel);
-            var boost = Ahead.Count(a => a.IsBoost);
-            // Neutron stars and white dwarfs are boost stars, not scoopable: never call them "scoopable".
-            var text = dry > 0 ? $"next {Ahead.Count}: {dry} not scoopable"
-                : boost == Ahead.Count ? $"next {Ahead.Count}: all boost main stars"
-                : boost > 0 ? $"next {Ahead.Count}: all scoopable or boost"
-                : $"next {Ahead.Count}: all scoopable";
-            return fuel > 0 ? text + (fuel == 1 ? " · 1 refuel" : $" · {fuel} refuel") : text;
-        }
-    }
-
     private IReadOnlyList<RouteStop> Remaining => _routes.IsLoop ? [.. _routes.Ahead.Select(a => a.Stop)] : _routes.Remaining;
 
     private void Rebuild()
@@ -282,7 +264,7 @@ public sealed class NextJumpOverlay : ObservableObject
                      nameof(Next), nameof(HasNext), nameof(HasNoNext), nameof(EmptyText), nameof(Name), nameof(StarClass), nameof(StarText),
                      nameof(IsScoopable), nameof(IsBoost), nameof(IsNotScoopable), nameof(IsRefuel), nameof(ScoopText), nameof(JumpText),
                      nameof(JumpsLeftText), nameof(DistanceLeftText), nameof(HasDistanceLeft), nameof(DestinationText), nameof(HasDestination),
-                     nameof(SourceText), nameof(VisitText), nameof(IsNewToYou), nameof(Ahead), nameof(HasAhead), nameof(AheadText),
+                     nameof(SourceText), nameof(VisitText), nameof(IsNewToYou), nameof(Ahead), nameof(HasAhead),
                      nameof(HasRoute), nameof(HasNoRoute), nameof(RouteEmptyText),
                  })
             OnPropertyChanged(n);
@@ -322,6 +304,7 @@ public sealed class AheadStar(RouteStop stop)
     public bool Known => stop.StarClass is { Length: > 0 } || stop.Hints is not null;
     public bool IsScoopable => stop.IsScoopable;
     public bool IsBoost => stop.IsNeutron || stop.IsWhiteDwarf;
+    public bool IsNeutron => stop.IsNeutron;
     public bool IsNotScoopable => Known && !IsScoopable && !IsBoost && !IsRefuel;
     public bool IsRefuel => stop.Hints?.Refuel == true;
     public string Letter => stop.StarClass switch
