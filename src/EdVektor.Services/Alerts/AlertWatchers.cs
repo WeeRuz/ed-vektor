@@ -164,6 +164,10 @@ public sealed class RouteAlerts
         _here = here?.Name;
         if (here is not { Hints.Refuel: true } || !wants(AlertKind.RefuelHere)) return null;
         var star = here.StarClass is { Length: > 0 } c ? AlertWords.StarName(c) : null;
+        // The refuel can be at another star of the system: the main star need not be scoopable.
+        if (star is not null && !here.IsScoopable && !here.IsNeutron && !here.IsWhiteDwarf)
+            return new Alert(AlertKind.RefuelHere, "Refuel stop · find a star to scoop", $"{here.Name} · main star is {star}, not scoopable",
+                "Refuel stop. The main star can't be scooped. Find another star to scoop.", AlertTone.Warn, null, now);
         return new Alert(AlertKind.RefuelHere, "Refuel stop · scoop here", star is null ? here.Name : $"{here.Name} · {star}",
             "Refuel stop. Scoop the star here.", AlertTone.Warn, null, now);
     }
@@ -184,7 +188,8 @@ public sealed class RouteAlerts
         }
         else if (next.StarClass is { Length: > 0 } || next.Hints is not null)
         {
-            if (!next.IsScoopable && wants(AlertKind.NotScoopable))
+            // A planned refuel stop has a star to scoop somewhere in the system: Arrived tells about it.
+            if (!next.IsScoopable && next.Hints?.Refuel != true && wants(AlertKind.NotScoopable))
             {
                 var star = special is not null ? AlertWords.StarName(special) : next.StarClass is { Length: > 0 } c ? AlertWords.StarName(c) : null;
                 var speech = star is null ? "Next star is not scoopable."

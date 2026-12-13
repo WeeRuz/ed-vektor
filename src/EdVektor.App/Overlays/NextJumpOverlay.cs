@@ -76,13 +76,13 @@ public sealed class NextJumpOverlay : ObservableObject
 
     public bool IsScoopable => Next?.Stop.IsScoopable == true;
     public bool IsBoost => Next?.IsBoost == true;
-    public bool IsNotScoopable => Next is not null && !IsScoopable && !IsBoost && Next.Stop.StarClass is { Length: > 0 };
+    public bool IsNotScoopable => Next is not null && !IsScoopable && !IsBoost && !IsRefuel && Next.Stop.StarClass is { Length: > 0 };
 
     /// <summary>The planner says: refuel here.</summary>
     public bool IsRefuel => Next?.IsRefuel == true;
 
     public string ScoopText => Next is null ? ""
-        : IsRefuel ? "REFUEL HERE"
+        : IsRefuel ? (Next.Stop.IsScoopable || Next.Stop.StarClass is not { Length: > 0 } ? "REFUEL HERE" : "REFUEL · OTHER STAR")
         : Next.Stop.IsNeutron ? "NEUTRON · BOOST"
         : Next.Stop.IsWhiteDwarf ? "WHITE DWARF · BOOST"
         : IsScoopable ? "SCOOPABLE"
@@ -138,8 +138,10 @@ public sealed class NextJumpOverlay : ObservableObject
         get
         {
             if (Ahead.Count == 0) return "";
-            var dry = Ahead.Count(a => !a.IsScoopable && !a.IsBoost && a.Known);
-            return dry == 0 ? $"next {Ahead.Count}: all scoopable" : $"next {Ahead.Count}: {dry} not scoopable";
+            var dry = Ahead.Count(a => !a.IsScoopable && !a.IsBoost && !a.IsRefuel && a.Known);
+            var fuel = Ahead.Count(a => a.IsRefuel);
+            var text = dry == 0 ? $"next {Ahead.Count}: all scoopable" : $"next {Ahead.Count}: {dry} not scoopable";
+            return fuel > 0 ? text + (fuel == 1 ? " · 1 refuel" : $" · {fuel} refuel") : text;
         }
     }
 
@@ -223,7 +225,7 @@ public sealed class AheadStar(RouteStop stop)
     public bool Known => stop.StarClass is { Length: > 0 } || stop.Hints is not null;
     public bool IsScoopable => stop.IsScoopable;
     public bool IsBoost => stop.IsNeutron || stop.IsWhiteDwarf;
-    public bool IsNotScoopable => Known && !IsScoopable && !IsBoost;
+    public bool IsNotScoopable => Known && !IsScoopable && !IsBoost && !IsRefuel;
     public bool IsRefuel => stop.Hints?.Refuel == true;
     public string Letter => stop.StarClass switch
     {
@@ -233,5 +235,5 @@ public sealed class AheadStar(RouteStop stop)
         var c when c.Length > 2 => c[..2],
         var c => c,
     };
-    public string Tip => stop.Name + (stop.StarClass is { Length: > 0 } c ? " · " + RouteStopRow.StarName(c) : "");
+    public string Tip => stop.Name + (stop.StarClass is { Length: > 0 } c ? " · " + RouteStopRow.StarName(c) : "") + (IsRefuel ? " · refuel stop" : "");
 }
