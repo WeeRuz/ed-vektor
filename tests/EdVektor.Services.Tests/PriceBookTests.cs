@@ -503,6 +503,8 @@ public class PriceBookTests
         Assert.Equal(("gold", "Neighbour", 3.0), (near.Hop.Symbol, near.Hop.To.Station, near.HomeLy!.Value));
         var via = Assert.Single(f.Home, h => h.Way == HomeWay.Via);
         Assert.Equal(("silver", "Shop", "Home"), (via.Hop.Symbol, via.Hop.From.Station, via.Hop.To.Station));
+        // How far the stop is from where the load is bought.
+        Assert.Equal(2.0, via.Hop.FromLy!.Value, 3);
 
         // Put in the run: Via adds the shop and then home.
         var plan = new RunPlan([

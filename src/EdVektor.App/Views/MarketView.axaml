@@ -811,27 +811,28 @@
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <StackPanel IsVisible="{Binding HasFollowUps}" Spacing="2" Margin="0,4,0,0">
-                          <TextBlock Classes="caption faint" Text="Follow-up deals here (add to the run if you like)" />
+                          <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="Your hold is empty after this stop. Loads you could take from here:" />
                           <ItemsControl ItemsSource="{Binding FollowUps}">
                             <ItemsControl.ItemTemplate>
                               <DataTemplate DataType="vm:FollowUpRow">
-                                <Grid ColumnDefinitions="82,64,1.2*,2*,64,128,Auto" Margin="0,1" ToolTip.Tip="{Binding Tip}">
-                                  <Border Classes="chip home" IsVisible="{Binding IsHome}" HorizontalAlignment="Left"><TextBlock Text="{Binding WayText}" /></Border>
-                                  <TextBlock Grid.Column="1" Classes="cell num dim" Margin="0,0,10,0" Text="{Binding TonnesText}" />
-                                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2" Margin="0,0,10,0">
-                                    <TextBlock ui:Copy.OnClick="True" Classes="cell" Text="{Binding Commodity}" />
-                                    <Border Classes="illegal" IsVisible="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}"><ui:Glyph /></Border>
+                                <Grid ColumnDefinitions="92,*,130,Auto" RowDefinitions="Auto,Auto" Margin="0,3" ToolTip.Tip="{Binding Tip}">
+                                  <Border Classes="chip" Classes.home="{Binding IsHome}" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding WayTip}"><TextBlock Text="{Binding WayText}" /></Border>
+                                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                                    <TextBlock Classes="cell num dim" Text="{Binding LoadText}" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Commodity}" />
+                                      <Border Classes="illegal" IsVisible="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}"><ui:Glyph /></Border>
+                                    </StackPanel>
                                   </StackPanel>
-                                  <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" ClipToBounds="True">
-                                    <TextBlock Classes="caption faint" Text="{Binding Lead}" />
-                                    <TextBlock ui:Copy.OnClick="True" Classes="caption" Text="{Binding To}" />
-                                    <TextBlock Classes="caption faint" Text=" · " />
-                                    <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding ToSystem}" />
-                                  </StackPanel>
-                                  <TextBlock Grid.Column="4" Classes="cell num dim" Text="{Binding HopText}" />
-                                  <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding ProfitText}" />
-                                  <Button Grid.Column="6" Classes="flat small" Margin="10,0,0,0" Padding="6,0" Command="{Binding AddCommand}" Content="Add to run"
-                                          ToolTip.Tip="Adds buying it here and selling it there to the run" />
+                                  <TextBlock Grid.Column="2" Classes="cell num good" VerticalAlignment="Center" Text="{Binding ProfitText}" />
+                                  <Button Grid.Column="3" Grid.RowSpan="2" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" Command="{Binding AddCommand}" Content="Add to run"
+                                          ToolTip.Tip="Adds this load to the run" />
+                                  <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,1,0,0">
+                                    <TextBlock Classes="caption faint" Margin="0,0,4,0" Text="{Binding Lead}" />
+                                    <TextBlock ui:Copy.OnClick="True" Classes="caption" Margin="0,0,6,0" Text="{Binding Station}" />
+                                    <TextBlock ui:Copy.OnClick="True" Classes="caption faint" FontFamily="{StaticResource MonoFont}" Text="{Binding System}" />
+                                    <TextBlock Classes="caption faint" TextWrapping="Wrap" Text="{Binding Tail}" />
+                                  </WrapPanel>
                                 </Grid>
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>

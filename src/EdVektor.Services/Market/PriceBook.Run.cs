@@ -322,18 +322,19 @@ public sealed partial class PriceBook
                 if (symbol.Length == 0 || from.Row(hr.Commodity) is { CanBuy: true }) continue;
                 var seller = Find(new OfferQuery(symbol, true, at, q.MaxHopLy, 1, q.LargePadOnly, q.IncludeCarriers, q.MaxAge), now)
                     .FirstOrDefault(o => o.Market.MarketId != home.MarketId && o.Row.Buy < hr.Sell);
-                if (seller is not null) back.Add(new HomeDeal(Hop(seller.Market, home, symbol, seller.Row, hr), HomeWay.Via, 0));
+                if (seller is not null) back.Add(new HomeDeal(Hop(seller.Market, home, symbol, seller.Row, hr, seller.DistanceLy), HomeWay.Via, 0));
             }
         return new FollowUps(
             [.. onward.OrderByDescending(t => t.Profit).ThenBy(t => t.HopLy).Take(q.Limit)],
             // Straight home first when it pays about as well; then the best loads.
             [.. back.OrderByDescending(d => d.Hop.Profit * (d.Way == HomeWay.Home ? 1.15 : 1.0)).Take(q.Limit)]);
 
-        TradeHop Hop(StoredMarket a, StoredMarket b, string symbol, PriceRow buy, PriceRow sell)
+        // fromLy: for a load bought one stop on (Via), from the stop to where it is bought.
+        TradeHop Hop(StoredMarket a, StoredMarket b, string symbol, PriceRow buy, PriceRow sell, double? fromLy = null)
         {
             var tonnes = Math.Min(q.Cargo, Math.Min(buy.Stock, sell.Demand));
             double hop = PositionOf(a.System) is { } x && PositionOf(b.System) is { } y ? Distance(x, y) : 0;
-            return new TradeHop(a, b, symbol, buy.Buy, sell.Sell, tonnes, hop, null);
+            return new TradeHop(a, b, symbol, buy.Buy, sell.Sell, tonnes, hop, fromLy);
         }
     }
 
