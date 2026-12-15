@@ -758,7 +758,7 @@
                                   </StackPanel>
                                   <TextBlock Grid.Column="4" Classes="cell num dim" Text="{Binding HopText}" />
                                   <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding ProfitText}" />
-                                  <Button Grid.Column="6" Classes="flat small" Margin="10,0,0,0" Padding="6,0" Command="{Binding AddCommand}" Content="Add"
+                                  <Button Grid.Column="6" Classes="flat small" Margin="10,0,0,0" Padding="6,0" Command="{Binding AddCommand}" Content="Add to run"
                                           ToolTip.Tip="Pins buying it here and selling it there" />
                                 </Grid>
                               </DataTemplate>
@@ -968,7 +968,7 @@
                     <TextBlock Grid.Column="7" Classes="cell num good" Text="{Binding ProfitText}" />
                     <TextBlock Grid.Column="8" Classes="cell num" Text="{Binding HopText}" />
                     <TextBlock Grid.Column="9" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
-                    <Button Grid.Column="10" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" Command="{Binding AddCommand}" Content="Add"
+                    <Button Grid.Column="10" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" Command="{Binding AddCommand}" Content="Add to planner"
                             ToolTip.Tip="Add to the trade route planner: pins buying it there and selling it here" />
                   </Grid>
                 </Border>
@@ -1022,7 +1022,7 @@
                     <TextBlock Grid.Column="6" Classes="cell num good" Text="{Binding ProfitText}" />
                     <TextBlock Grid.Column="7" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
                     <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Classes="flat small" Margin="10,0,0,0" Padding="6,0" Command="{Binding AddCommand}" Content="Add"
+                    <Button Classes="flat small" Margin="10,0,0,0" Padding="6,0" Command="{Binding AddCommand}" Content="Add to planner"
                             ToolTip.Tip="Add both loads to the trade route planner" />
                     <Button Classes="flat small" Margin="6,0,0,0" VerticalAlignment="Center" Command="{Binding SendCommand}"
                             IsVisible="{Binding SendCommand, Converter={x:Static ObjectConverters.IsNotNull}}" Content="Navigate"
@@ -1078,7 +1078,7 @@
                     <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding HopText}" />
                     <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding FromYouText}" />
                     <TextBlock Grid.Column="8" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
-                    <Button Grid.Column="9" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" Command="{Binding AddCommand}" Content="Add"
+                    <Button Grid.Column="9" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" Command="{Binding AddCommand}" Content="Add to planner"
                             ToolTip.Tip="Add to the trade route planner: pins buying it there and selling it here" />
                   </Grid>
                 </Border>
