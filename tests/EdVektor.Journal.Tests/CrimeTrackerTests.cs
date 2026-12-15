@@ -139,4 +139,19 @@ public class CrimeTrackerTests
         Feed(t, """{ "event":"Undocked", "StationName":"The Pillar of Fortitude" }""", 3);
         Assert.Null(t.Prison);
     }
+
+    [Fact]
+    public void Clean_legal_state_clears_confirmed_bounties_in_this_system_only()
+    {
+        var t = new CrimeTracker();
+        Feed(t, JumpShinrarta);
+        Feed(t, """{ "event":"CommitCrime", "CrimeType":"assault", "Jurisdictions":[ { "Type":"Faction", "Name":"A", "Bounty":4000, "Confirmed":true } ] }""", 1);
+        Feed(t, """{ "event":"CommitCrime", "CrimeType":"assault", "Jurisdictions":[ { "Type":"Faction", "Name":"A", "Bounty":8000, "Confirmed":false } ] }""", 2);
+
+        Assert.False(t.ConfirmLegalState("Wanted", T0.AddMinutes(10)));
+        Assert.False(t.ConfirmLegalState("Clean", T0.AddMinutes(1.5)));   // too soon after the crime
+        Assert.True(t.ConfirmLegalState("Clean", T0.AddMinutes(10)));
+        Assert.Equal(8000, t.OutstandingBounties);                       // the unconfirmed one stays
+        Assert.Equal("Clean here (game)", t.Crimes[0].SettledHow);
+    }
 }

@@ -177,6 +177,25 @@ public sealed class CrimeTracker
             .OrderByDescending(s => s.Bounty).ThenByDescending(s => s.Fine).ThenByDescending(s => s.Last),
     ];
 
+    /// <summary>
+    /// The game's legal state for the system you are in (Status.json's LegalState). "Clean" means no bounty on you
+    /// here, so confirmed bounties from crimes in this system are gone (paid, served or cleared some way the journal
+    /// did not write). Crimes from the last minute are left alone: Status.json can lag behind the journal, and an
+    /// unconfirmed crime does not make you wanted yet. True when something changed.
+    /// </summary>
+    public bool ConfirmLegalState(string? legalState, DateTimeOffset now)
+    {
+        if (!string.Equals(legalState, "Clean", StringComparison.OrdinalIgnoreCase) || _address == 0) return false;
+        var changed = false;
+        foreach (var c in _crimes.Where(c => c.IsOutstanding && c.Bounty > 0 && !c.IsUnconfirmed && c.Address == _address
+                                             && c.Time < now.AddMinutes(-1)))
+        {
+            Settle(c, CrimeStatus.Cleared, now, "Clean here (game)");
+            changed = true;
+        }
+        return changed;
+    }
+
     // ---- Events -------------------------------------------------------------------------------
 
     private void Arrive(string eventName, DateTimeOffset time, JsonElement e)
