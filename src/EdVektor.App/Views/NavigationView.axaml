@@ -1179,14 +1179,22 @@
                           Foreground="{StaticResource AccentBrush}" IsVisible="{Binding IsHere}" ToolTip.Tip="You are here" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                   <TextBlock Classes="sys" Classes.here="{Binding IsHere}" Classes.next="{Binding IsNext}" Text="{Binding Name}" />
-                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,3" IsVisible="{Binding HasTrade}" ToolTip.Tip="{Binding TradeTip}">
-                    <Border Classes="chip sell" IsVisible="{Binding HasSell}">
-                      <TextBlock Text="{Binding SellText}" />
-                    </Border>
-                    <Border Classes="chip buy" IsVisible="{Binding HasBuy}">
-                      <TextBlock Text="{Binding BuyText}" />
-                    </Border>
-                  </StackPanel>
+                  <!-- Trade routes: one line per station, in the order they are visited -->
+                  <ItemsControl ItemsSource="{Binding TradeStations}" IsVisible="{Binding HasTrade}" Margin="0,0,0,3" ToolTip.Tip="{Binding TradeTip}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:TradeStationRow">
+                        <WrapPanel Margin="0,1">
+                          <TextBlock Classes="caption" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasStation}" Text="{Binding Station}" />
+                          <Border Classes="chip sell" Margin="0,0,6,0" IsVisible="{Binding HasSell}">
+                            <TextBlock Text="{Binding SellText}" />
+                          </Border>
+                          <Border Classes="chip buy" IsVisible="{Binding HasBuy}">
+                            <TextBlock Text="{Binding BuyText}" />
+                          </Border>
+                        </WrapPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
                 </StackPanel>
               </Grid>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">

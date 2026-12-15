@@ -401,12 +401,16 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
 
     // ---- Trade ----
 
-    /// <summary>What to buy here (trade routes).</summary>
+    /// <summary>What to buy here (trade routes), over all stations of the system.</summary>
     public string BuyText => TradeText(TradeKind.Buy);
     public string SellText => TradeText(TradeKind.Sell);
     public bool HasBuy => BuyText.Length > 0;
     public bool HasSell => SellText.Length > 0;
     public bool HasTrade => HasBuy || HasSell;
+
+    /// <summary>The trade at each station, in the order they are visited: one line per station.</summary>
+    public IReadOnlyList<TradeStationRow> TradeStations => _tradeStations ??= TradeStationRow.Of(Stop.Trade);
+    private IReadOnlyList<TradeStationRow>? _tradeStations;
     public string TradeTip => Stop.Trade is not { Count: > 0 } t ? "" : string.Join("\n", t.Select(a =>
         $"{(a.Kind == TradeKind.Buy ? "Buy" : "Sell")} {(a.Amount is { } n ? n.ToString("#,0", Inv) + " t " : "")}{a.Commodity}" +
         (a.Station is { Length: > 0 } st ? $" at {st}" : "") + (a.Price is { } p ? $", {p.ToString("#,0", Inv)} cr/t" : "")));
@@ -550,4 +554,39 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
     };
 
     private static string Giant(string c) => c.Contains("SuperGiant") ? "supergiant" : "giant";
+}
+
+/// <summary>One station of a trade stop: where to dock, and what to sell and buy there.</summary>
+public sealed class TradeStationRow(string station, IReadOnlyList<TradeAction> actions)
+{
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    public string Station { get; } = station;
+    public bool HasStation => Station.Length > 0;
+    public string SellText { get; } = Text(actions, TradeKind.Sell);
+    public string BuyText { get; } = Text(actions, TradeKind.Buy);
+    public bool HasSell => SellText.Length > 0;
+    public bool HasBuy => BuyText.Length > 0;
+
+    /// <summary>Consecutive actions at the same station make one row; a station visited again later gets another.</summary>
+    public static IReadOnlyList<TradeStationRow> Of(IReadOnlyList<TradeAction>? trade)
+    {
+        var rows = new List<TradeStationRow>();
+        if (trade is not { Count: > 0 }) return rows;
+        var at = 0;
+        for (var i = 1; i <= trade.Count; i++)
+        {
+            if (i < trade.Count && string.Equals(trade[i].Station ?? "", trade[at].Station ?? "", StringComparison.OrdinalIgnoreCase)) continue;
+            rows.Add(new TradeStationRow(trade[at].Station ?? "", [.. trade.Skip(at).Take(i - at)]));
+            at = i;
+        }
+        return rows;
+    }
+
+    private static string Text(IReadOnlyList<TradeAction> actions, TradeKind kind)
+    {
+        var items = actions.Where(a => a.Kind == kind).ToList();
+        return items.Count == 0 ? "" : (kind == TradeKind.Buy ? "BUY " : "SELL ") + string.Join(", ", items.Select(a =>
+            (a.Amount is { } n ? n.ToString("#,0", Inv) + " t " : "") + a.Commodity));
+    }
 }
