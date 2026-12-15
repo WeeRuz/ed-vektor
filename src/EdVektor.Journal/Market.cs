@@ -242,6 +242,9 @@ public sealed class TradeTracker
     /// <summary>How many tonnes the ship's hold takes (from Loadout); null until the journal has said.</summary>
     public long? CargoCapacity { get; private set; }
 
+    /// <summary>The ship you fly (its symbol, lower case, from Loadout); null until the journal has said.</summary>
+    public string? Ship { get; private set; }
+
     /// <summary>When the last Market event was written (Market.json was replaced then).</summary>
     public DateTimeOffset? LastMarketEvent { get; private set; }
 
@@ -299,9 +302,14 @@ public sealed class TradeTracker
                 LastMarketEvent = timestamp;
                 return true;
             case "Loadout":
-                if (J.Long(e, "CargoCapacity") is not { } capacity || capacity == CargoCapacity) return false;
+            {
+                var ship = J.Str(e, "Ship")?.ToLowerInvariant() ?? Ship;
+                var capacity = J.Long(e, "CargoCapacity") ?? CargoCapacity;
+                if (capacity == CargoCapacity && ship == Ship) return false;
                 CargoCapacity = capacity;
+                Ship = ship;
                 return true;
+            }
             case "Cargo":
                 return ApplyHold(e, timestamp);
             case "MarketBuy":

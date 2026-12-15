@@ -32,7 +32,10 @@ public sealed record TradeLoop(TradeHop Out, TradeHop Back)
 }
 
 /// <summary>The best single trades, the best round trips and a route of trades from where you start.</summary>
-public sealed record TradePlan(IReadOnlyList<TradeHop> Best, IReadOnlyList<TradeLoop> Loops, IReadOnlyList<TradeHop> Route, int Markets);
+/// <param name="TooOld">Markets in the area left out because their prices are older than allowed.</param>
+/// <param name="Filtered">Markets in the area left out for their pad or for being carriers.</param>
+public sealed record TradePlan(IReadOnlyList<TradeHop> Best, IReadOnlyList<TradeLoop> Loops, IReadOnlyList<TradeHop> Route, int Markets,
+    int TooOld = 0, int Filtered = 0);
 
 public sealed partial class PriceBook
 {
@@ -72,13 +75,11 @@ public sealed partial class PriceBook
         }
         var oldest = q.MaxAge is { } age ? (now ?? DateTimeOffset.UtcNow) - age : DateTimeOffset.MinValue;
         var markets = new List<(StoredMarket M, (double, double, double) Pos, double? FromLy)>();
+        int tooOld = 0, filtered = 0;
         foreach (var m in all)
         {
             // The start market (where you are docked, or home) is always in, whatever the filters: the route begins there.
             var isStart = m.MarketId == q.StartMarket;
-            if (!isStart && m.Updated < oldest) continue;
-            if (!isStart && !q.IncludeCarriers && m.IsFleetCarrier) continue;
-            if (!isStart && q.LargePadOnly && m.Pad != 'L') continue;
             if (!positions.TryGetValue(m.System, out var p))
             {
                 if (isStart && q.Origin is { } here) p = here;
@@ -86,6 +87,9 @@ public sealed partial class PriceBook
             }
             double? from = q.Origin is { } o ? Distance(o, p) : null;
             if (!isStart && q.AreaLy > 0 && from > q.AreaLy) continue;
+            // In the area: say why one is left out when nothing comes of the rest.
+            if (!isStart && m.Updated < oldest) { tooOld++; continue; }
+            if (!isStart && (!q.IncludeCarriers && m.IsFleetCarrier || q.LargePadOnly && m.Pad != 'L')) { filtered++; continue; }
             markets.Add((m, p, from));
         }
 
@@ -157,6 +161,6 @@ public sealed partial class PriceBook
             route.Add(step.Hop);
             at = step.To;
         }
-        return new TradePlan(trades, loops, route, markets.Count);
+        return new TradePlan(trades, loops, route, markets.Count, tooOld, filtered);
     }
 }
