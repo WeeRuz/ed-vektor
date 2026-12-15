@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using EdVektor.Journal;
 using EdVektor.Journal.Crime;
+using EdVektor.Services.Alerts;
 
 namespace EdVektor.App.Services;
 
@@ -12,11 +13,13 @@ namespace EdVektor.App.Services;
 public sealed class CrimeService
 {
     private readonly JournalService _journal;
+    private readonly AlertService? _alerts;
     private int _generation;
 
-    public CrimeService(JournalService journal)
+    public CrimeService(JournalService journal, AlertService? alerts = null)
     {
         _journal = journal;
+        _alerts = alerts;
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
         journal.ShipChanged += CheckLegalState;
@@ -56,6 +59,10 @@ public sealed class CrimeService
     {
         if (!IsReady) return;
         if (JournalReplay.Live(entries, CrimeTracker.Events, Tracker.Observe)) Perf.Raise(Changed, "Crime");
+        // Arriving where you are wanted (System › Alerts › Crime).
+        if (_alerts is not null && entries.Any(e => e.Event is "FSDJump" or "CarrierJump" or "Location")
+            && CrimeAlerts.Arrived(Tracker, _alerts.Settings.Wants, DateTimeOffset.Now) is { } wanted)
+            _alerts.Fire(wanted);
         // Arriving in a system and leaving a station are good moments to check the game's own word on your record.
         // Status.json is rewritten a moment after the journal line, so the check waits a few seconds for it.
         if (entries.Any(e => e.Event is "Undocked" or "FSDJump" or "CarrierJump" or "Location"))

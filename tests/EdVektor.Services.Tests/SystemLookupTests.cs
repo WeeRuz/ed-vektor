@@ -57,6 +57,26 @@ public class SystemLookupTests
     }
 
     [Fact]
+    public void Reads_the_factions_and_power_from_a_spansh_hit()
+    {
+        const string hits = """
+            {"count":1,"results":[{"name":"Santy","id64":7230678110938,"body_count":21,
+              "controlling_minor_faction":"The Dark Wheel","controlling_power":"Aisling Duval",
+              "minor_faction_presences":[
+                {"name":"The Dark Wheel","influence":0.4,"government":"Democracy","allegiance":"Independent"},
+                {"name":"Santy Purple Legal Incorporated","influence":0.2},
+                {"name":"Pirates of HIP 74255","government":"Anarchy"}]}]}
+            """;
+        var info = SystemLookup.ParseSpanshSearch(hits, 7230678110938, "Santy")!;
+        Assert.Equal("The Dark Wheel", info.ControllingFaction);
+        Assert.Equal("Aisling Duval", info.ControllingPower);
+        Assert.Equal(3, info.Factions!.Count);
+        Assert.Equal(("Pirates of HIP 74255", "Anarchy"), (info.Factions[2].Name, info.Factions[2].Government));
+        // An answer without factions (or an older cached one) has none.
+        Assert.Null(SystemLookup.ParseSpanshSearch("""{"results":[{"name":"X","id64":1}]}""", 1, "X")!.Factions);
+    }
+
+    [Fact]
     public async Task Looks_up_the_wanted_stops_one_at_a_time_and_reports_each_request()
     {
         var clock = new TestClock(DateTimeOffset.Parse("2026-11-20T20:00:00Z"));

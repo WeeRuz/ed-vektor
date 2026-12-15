@@ -26,8 +26,14 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
     private readonly SettingsStore? _settings;
     private PageTabViewModel _tab;
 
-    public NavigationViewModel(RouteService routes, JournalService journal, Connections connections, Action openAccounts, SettingsStore? settings = null)
+    private readonly RouteFactions _factions;
+
+    public NavigationViewModel(RouteService routes, JournalService journal, Connections connections, Action openAccounts, SettingsStore? settings = null,
+        RouteFactions? factions = null)
     {
+        _factions = factions ?? new RouteFactions(null, null);
+        // Reputation or bounties changed: colour the route's factions again.
+        _factions.Changed += RefreshLookups;
         _settings = settings;
         Plotter = new GalaxyPlotterViewModel(routes, journal, connections, () => Select(Tabs![0]), openAccounts);
         Neutron = new NeutronRouterViewModel(routes, journal, connections, () => Select(Tabs![0]), openAccounts);
@@ -322,11 +328,11 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
             // when you jump on, it goes to the end.
             var ahead = _routes.Ahead;
             RouteStop? previous = _routes.CurrentIndex >= 0 ? _routes.Active.Stops[_routes.CurrentIndex] : null;
-            if (previous is not null) Rows.Add(new RouteStopRow(previous, 0, null, true, false, false, false, _routes));
+            if (previous is not null) Rows.Add(new RouteStopRow(previous, 0, null, true, false, false, false, _routes, _factions));
             for (var k = 0; k < ahead.Count; k++)
             {
                 var stop = ahead[k].Stop;
-                Rows.Add(new RouteStopRow(stop, k + 1, previous?.DistanceTo(stop), false, true, k == 0, k < RouteService.Lookahead, _routes));
+                Rows.Add(new RouteStopRow(stop, k + 1, previous?.DistanceTo(stop), false, true, k == 0, k < RouteService.Lookahead, _routes, _factions));
                 previous = stop;
             }
             RaiseState();
@@ -344,7 +350,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
             var jump = i > 0 ? stops[i - 1].DistanceTo(stops[i]) : null;
             var ahead = i >= aheadFrom;
             var lookedUp = ahead && i < aheadFrom + RouteService.Lookahead;
-            Rows.Add(new RouteStopRow(stops[i], i, jump, i == current, ahead, i == aheadFrom, lookedUp, _routes));
+            Rows.Add(new RouteStopRow(stops[i], i, jump, i == current, ahead, i == aheadFrom, lookedUp, _routes, _factions));
         }
         RaiseState();
     }
@@ -371,7 +377,7 @@ public sealed class NavigationViewModel : ObservableObject, IPageTabs
 }
 
 /// <summary>One system on the route, as a row of the list.</summary>
-public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool isHere, bool isAhead, bool isNext, bool isLookedUp, RouteService routes)
+public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool isHere, bool isAhead, bool isNext, bool isLookedUp, RouteService routes, RouteFactions? factions = null)
     : ObservableObject
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -493,6 +499,13 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
     public bool IsUnknownToBoth => IsUnknownToEdsm && IsUnknownToSpansh;
     public bool IsSpanshPending => IsLookedUp && routes.Lookup.SpanshOn && Spansh is null;
 
+    // ---- Factions ----
+
+    /// <summary>The system's factions coloured by how they stand with you (from Spansh's answer); empty until it answered.</summary>
+    public IReadOnlyList<FactionChip> Factions => factions?.For(Spansh) ?? [];
+    public bool HasFactions => Factions.Count > 0;
+    public string FactionsTip => string.Join("\n", Factions.Select(f => f.Tip));
+
     // ---- You ----
 
     private SystemVisit? Visit => routes.Visit(Stop);
@@ -513,6 +526,7 @@ public sealed class RouteStopRow(RouteStop stop, int index, double? jump, bool i
                      nameof(DiscovererText), nameof(DiscoveredDateText), nameof(IsYou), nameof(SpanshText), nameof(IsUnknownToSpansh),
                      nameof(IsSpanshPending), nameof(IsUnknownToBoth),
                      nameof(IsEdsmMissingBodies), nameof(IsSpanshMissingBodies), nameof(IsOtherPlayer),
+                     nameof(Factions), nameof(HasFactions), nameof(FactionsTip),
                  })
             OnPropertyChanged(name);
     }

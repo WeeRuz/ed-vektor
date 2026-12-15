@@ -117,30 +117,66 @@
      </Grid>
    </Grid>
 
+   <!-- ==================================== Factions ==================================== -->
+   <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsFactionsTab}">
+     <Border Classes="card" VerticalAlignment="Top" IsVisible="{Binding HasNoJurisdictions}">
+       <TextBlock Classes="dim" TextWrapping="Wrap" Text="No faction or power has a bounty or fine on you." />
+     </Border>
+     <Grid Margin="12,6,12,4" ColumnDefinitions="2*,70,80,60,130,120,130,2*,90" IsVisible="{Binding HasJurisdictions}">
+       <ui:SortHeader Sort="{Binding FactionSort}" Key="Name" Text="Faction or power" />
+       <ui:SortHeader Grid.Column="1" Sort="{Binding FactionSort}" Key="Kind" Text="Type" />
+       <TextBlock Grid.Column="2" Classes="th" Text="Stance" ToolTip.Tip="Hostile: its security shoots on sight" />
+       <ui:SortHeader Grid.Column="3" Sort="{Binding FactionSort}" Key="Crimes" Text="Crimes" Numeric="True" />
+       <ui:SortHeader Grid.Column="4" Sort="{Binding FactionSort}" Key="Bounty" Text="Bounty" Numeric="True" />
+       <ui:SortHeader Grid.Column="5" Sort="{Binding FactionSort}" Key="Fine" Text="Fine" Numeric="True" />
+       <ui:SortHeader Grid.Column="6" Sort="{Binding FactionSort}" Key="Unconfirmed" Text="Unconfirmed" Numeric="True" />
+       <ui:SortHeader Grid.Column="7" Sort="{Binding FactionSort}" Key="Systems" Text="Systems" Margin="16,0,0,0" />
+       <ui:SortHeader Grid.Column="8" Sort="{Binding FactionSort}" Key="When" Text="Last" Numeric="True" />
+     </Grid>
+     <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Jurisdictions}" IsVisible="{Binding HasJurisdictions}">
+       <ListBox.ItemTemplate>
+         <DataTemplate DataType="vm:JurisdictionRow">
+           <Grid ColumnDefinitions="2*,70,80,60,130,120,130,2*,90" Height="34">
+             <TextBlock Classes="cell name" Classes.power="{Binding IsPower}" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding Name}" />
+             <TextBlock Grid.Column="1" Classes="cell dim" Text="{Binding KindText}" />
+             <TextBlock Grid.Column="2" Classes="cell bad" Text="{Binding HostileText}" />
+             <TextBlock Grid.Column="3" Classes="num" Text="{Binding CrimesText}" />
+             <TextBlock Grid.Column="4" Classes="num bad" Text="{Binding BountyText}" />
+             <TextBlock Grid.Column="5" Classes="num" Text="{Binding FineText}" />
+             <TextBlock Grid.Column="6" Classes="num dim" Text="{Binding UnconfirmedText}" />
+             <TextBlock Grid.Column="7" Classes="cell" Margin="16,0,10,0" Text="{Binding SystemsText}" ToolTip.Tip="{Binding SystemsText}" />
+             <TextBlock Grid.Column="8" Classes="num dim" Text="{Binding LastText}" ToolTip.Tip="{Binding LastTip}" />
+           </Grid>
+         </DataTemplate>
+       </ListBox.ItemTemplate>
+     </ListBox>
+   </Grid>
+
    <!-- ==================================== History ==================================== -->
    <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsHistoryTab}">
      <Border Classes="card" VerticalAlignment="Top" IsVisible="{Binding HasNoLog}">
        <TextBlock Classes="dim" TextWrapping="Wrap" Text="No crimes, payments or prison stays in the journal yet." />
      </Border>
-     <Grid Margin="12,6,12,4" ColumnDefinitions="140,1.4*,2.4*,1.2*,240,1.2*" IsVisible="{Binding HasLog}">
-       <TextBlock Classes="th" Text="When" />
-       <TextBlock Grid.Column="1" Classes="th" Text="What" />
-       <TextBlock Grid.Column="2" Classes="th" Text="Victim · held by" />
-       <TextBlock Grid.Column="3" Classes="th" Text="System" />
-       <TextBlock Grid.Column="4" Classes="th num" Text="Amount" />
-       <TextBlock Grid.Column="5" Classes="th" Margin="16,0,0,0" Text="Status" />
-     </Grid>
      <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Log}" IsVisible="{Binding HasLog}">
        <ListBox.ItemTemplate>
          <DataTemplate DataType="vm:CrimeLogRow">
-           <Grid ColumnDefinitions="140,1.4*,2.4*,1.2*,240,1.2*" Height="34">
-             <TextBlock Classes="cell dim" FontFamily="{StaticResource MonoFont}" Text="{Binding WhenText}" />
-             <TextBlock Grid.Column="1" Classes="cell name" Classes.good="{Binding IsPayment}" Margin="0,0,10,0" Text="{Binding What}" />
-             <TextBlock Grid.Column="2" Classes="cell" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
-             <TextBlock Grid.Column="3" Classes="cell" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding System}" />
-             <TextBlock Grid.Column="4" Classes="num" Text="{Binding AmountText}" />
-             <TextBlock Grid.Column="5" Classes="cell dim" Classes.bad="{Binding IsOutstanding}" Margin="16,0,0,0" Text="{Binding StatusText}" />
-           </Grid>
+           <Panel>
+             <!-- A day: its date and what happened -->
+             <Grid ColumnDefinitions="Auto,*" Height="38" IsVisible="{Binding IsHeader}">
+               <TextBlock Classes="cell" FontFamily="{StaticResource DisplayFont}" FontWeight="{StaticResource TitleWeight}"
+                          Foreground="{StaticResource AccentBrush}" VerticalAlignment="Bottom" Margin="0,0,16,4" Text="{Binding What}" />
+               <TextBlock Grid.Column="1" Classes="cell dim" VerticalAlignment="Bottom" Margin="0,0,0,4" Text="{Binding Detail}" />
+             </Grid>
+             <!-- One crime, payment or prison stay -->
+             <Grid ColumnDefinitions="60,1.3*,2.6*,1.2*,230,1.1*" Height="30" IsVisible="{Binding IsEvent}">
+               <TextBlock Classes="cell dim" FontFamily="{StaticResource MonoFont}" Text="{Binding TimeText}" ToolTip.Tip="{Binding WhenText}" />
+               <TextBlock Grid.Column="1" Classes="cell name" Classes.good="{Binding IsPayment}" Classes.bad="{Binding IsIncident}" Margin="0,0,10,0" Text="{Binding What}" />
+               <TextBlock Grid.Column="2" Classes="cell dim" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
+               <TextBlock Grid.Column="3" Classes="cell" ui:Copy.OnClick="True" HorizontalAlignment="Left" Margin="0,0,10,0" Text="{Binding System}" />
+               <TextBlock Grid.Column="4" Classes="num" Text="{Binding AmountText}" />
+               <TextBlock Grid.Column="5" Classes="cell dim" Classes.bad="{Binding IsOutstanding}" Margin="16,0,0,0" Text="{Binding StatusText}" />
+             </Grid>
+           </Panel>
          </DataTemplate>
        </ListBox.ItemTemplate>
      </ListBox>
