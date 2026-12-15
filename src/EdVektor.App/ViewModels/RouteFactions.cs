@@ -16,7 +16,7 @@ public enum FactionTone
     Friendly,
     /// <summary>Red: unfriendly, hostile, or it has a bounty on you.</summary>
     Enemy,
-    /// <summary>Orange: pirates (an anarchy faction).</summary>
+    /// <summary>Orange: pirates (an anarchy faction) you are neutral with.</summary>
     Pirate,
 }
 
@@ -71,10 +71,11 @@ public sealed class RouteFactions(FactionsService? factions, CrimeService? crime
             var government = sf.Government ?? met?.Government;
             var pirate = government is { } g && g.Contains("anarchy", StringComparison.OrdinalIgnoreCase)
                          || sf.Name.Contains("pirate", StringComparison.OrdinalIgnoreCase);
+            // Pirates are orange only while you are neutral with them: befriended they are blue or green like anyone.
             var tone = bounty > 0 || rep <= -35 ? FactionTone.Enemy
-                : pirate ? FactionTone.Pirate
                 : rep >= 35 ? FactionTone.Friendly
                 : rep >= 4 ? FactionTone.Cordial
+                : pirate ? FactionTone.Pirate
                 : FactionTone.Neutral;
             var controls = string.Equals(sf.Name, system.ControllingFaction, StringComparison.OrdinalIgnoreCase);
             var tip = string.Join(" · ", new[]
