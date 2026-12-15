@@ -85,6 +85,8 @@ public sealed class CrimeTracker
     private string _system = "";
     private long _address;
     private int _nextCrimeId;
+    private List<string> _factionsHere = [];
+    private string? _powerHere;
     private bool _died;
 
     /// <summary>Every crime per jurisdiction, oldest first.</summary>
@@ -196,12 +198,40 @@ public sealed class CrimeTracker
         return changed;
     }
 
+    /// <summary>
+    /// Who in the system you are in holds a confirmed bounty on you: a faction present here, or the power that
+    /// controls it (since Law and Disorder a power holds crimes in every system it controls). Biggest first.
+    /// </summary>
+    public IReadOnlyList<JurisdictionStanding> WantedHereBy() =>
+    [
+        .. OutstandingByJurisdiction(confirmedOnly: true).Where(j => j.Bounty > 0 && (j.Kind == JurisdictionKind.Power
+            ? string.Equals(j.Name, _powerHere, StringComparison.OrdinalIgnoreCase)
+            : _factionsHere.Contains(j.Name, StringComparer.OrdinalIgnoreCase))),
+    ];
+
+    /// <summary>What is still owed to each faction and power, over every system: biggest bounty first.</summary>
+    public IReadOnlyList<JurisdictionStanding> OutstandingByJurisdiction(bool confirmedOnly = false) =>
+    [
+        .. _crimes.Where(c => c.IsOutstanding && !(confirmedOnly && c.IsUnconfirmed))
+            .GroupBy(c => (c.Name, c.Kind))
+            .Select(g => new JurisdictionStanding(
+                g.Key.Name, g.Key.Kind, g.Select(c => c.CrimeId).Distinct().Count(),
+                g.Sum(c => c.Fine), g.Sum(c => c.Bounty), g.Where(c => c.IsUnconfirmed).Sum(c => c.Bounty + c.Fine),
+                g.Any(c => c.Hostile == true), g.Max(c => c.Time),
+                [.. g.Select(c => c.System).Where(s => s.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)]))
+            .OrderByDescending(s => s.Bounty).ThenByDescending(s => s.Fine).ThenByDescending(s => s.Last),
+    ];
+
     // ---- Events -------------------------------------------------------------------------------
 
     private void Arrive(string eventName, DateTimeOffset time, JsonElement e)
     {
         _system = Str(e, "StarSystem") ?? _system;
         _address = Long(e, "SystemAddress") ?? _address;
+        _powerHere = Str(e, "ControllingPower");
+        _factionsHere = e.TryGetProperty("Factions", out var fs) && fs.ValueKind == JsonValueKind.Array
+            ? [.. fs.EnumerateArray().Select(f => f.ValueKind == JsonValueKind.Object ? Str(f, "Name") : null).OfType<string>()]
+            : [];
         Prison = null;
         if (eventName == "Location" && Bool(e, "Docked")) Dock(time, e);
         _died = false;
@@ -374,3 +404,9 @@ public sealed class CrimeTracker
 public sealed record CrimeStanding(
     string System, long Address, string Name, JurisdictionKind Kind, int Crimes, long Fine, long Bounty, long Unconfirmed,
     DateTimeOffset Last, string CrimeTypes);
+
+/// <summary>What is still owed to one faction or power, over every system it holds crimes in.</summary>
+/// <param name="Hostile">Whether any of the crimes made it hostile to you (4.5): its security shoots on sight.</param>
+public sealed record JurisdictionStanding(
+    string Name, JurisdictionKind Kind, int Crimes, long Fine, long Bounty, long Unconfirmed, bool Hostile,
+    DateTimeOffset Last, IReadOnlyList<string> Systems);

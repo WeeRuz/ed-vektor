@@ -49,7 +49,6 @@ public sealed class MainViewModel : ObservableObject
         Fleet = new FleetService(journal);
         StatusBar = new StatusBarViewModel(journal, api, Fleet);
         Factions = new FactionsService(journal);
-        Crime = new CrimeService(journal);
         SystemView = new SystemViewOption(settings);
         Notable = new NotableOption(settings);
         Todo = new TodoOption(settings);
@@ -61,6 +60,7 @@ public sealed class MainViewModel : ObservableObject
         Alerts = new AlertService(settings, Voice);
         AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
         Missions = new MissionService(journal, Alerts);
+        Crime = new CrimeService(journal, Alerts);
         // Accolades: records, rare finds and milestones, with their own gold toast (Accolades, System › Alerts › Accolades).
         Accolades = new AccoladeService(journal, settings, Alerts);
         // Vektor Missions: made-up missions for accolade points (Accolades › Active Vektor Missions and Vektor Mission Board).

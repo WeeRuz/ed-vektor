@@ -154,4 +154,20 @@ public class CrimeTrackerTests
         Assert.Equal(8000, t.OutstandingBounties);                       // the unconfirmed one stays
         Assert.Equal("Clean here (game)", t.Crimes[0].SettledHow);
     }
+
+    [Fact]
+    public void Outstanding_is_summed_per_faction_and_power_over_systems()
+    {
+        var t = new CrimeTracker();
+        Feed(t, JumpShinrarta);
+        Feed(t, """{ "event":"CommitCrime", "CrimeType":"assault", "Jurisdictions":[ { "Type":"Faction", "Name":"A", "Bounty":4000, "Confirmed":true, "Hostile":true }, { "Type":"Power", "Name":"P", "Bounty":1000, "Confirmed":true } ] }""", 1);
+        Feed(t, """{ "event":"FSDJump", "StarSystem":"Sol", "SystemAddress":10477373803, "Wanted":true }""", 2);
+        Feed(t, """{ "event":"CommitCrime", "CrimeType":"assault", "Jurisdictions":[ { "Type":"Faction", "Name":"A", "Bounty":2000, "Confirmed":false } ] }""", 3);
+
+        var all = t.OutstandingByJurisdiction();
+        Assert.Equal(2, all.Count);
+        Assert.Equal(("A", 6000L, 2000L, true, 2), (all[0].Name, all[0].Bounty, all[0].Unconfirmed, all[0].Hostile, all[0].Crimes));
+        Assert.Equal(["Shinrarta Dezhra", "Sol"], all[0].Systems);
+        Assert.Equal((JurisdictionKind.Power, 1000L), (all[1].Kind, all[1].Bounty));
+    }
 }
