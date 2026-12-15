@@ -99,6 +99,13 @@ public sealed class StationMarketViewModel : ObservableObject
     public string HelpText =>
         "This page shows the commodity market you opened last. It is not updated by docking alone: the game writes the prices only when you open the commodity market at the station, so open it to see up-to-date prices here. Markets opened earlier, and other commanders' through the EDDN feed, can be picked on the right.";
 
+    private bool _showHelp;
+
+    /// <summary>The longer help under the station name, opened with "?".</summary>
+    public bool ShowHelp { get => _showHelp; private set => Set(ref _showHelp, value); }
+    public RelayCommand HelpCommand => _helpCommand ??= new RelayCommand(() => ShowHelp = !ShowHelp);
+    private RelayCommand? _helpCommand;
+
     private void RaiseHome()
     {
         OnPropertyChanged(nameof(IsHome));
@@ -175,7 +182,7 @@ public sealed class StationMarketViewModel : ObservableObject
         _ => "",
     };
     public string SourceTip => "Another commander's look at this market. Open the commodity market in the game for your own, up to date";
-    public string AgeText => Shown is { } m ? "Prices from " + Format.Ago(m.Timestamp) : "";
+    public string AgeText => Shown is { } m ? "Updated " + Format.Ago(m.Timestamp) : "";
     public string AgeTip => Shown is { } m ? m.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "";
     public bool IsOld => Shown is { } m && DateTimeOffset.UtcNow - m.Timestamp > TimeSpan.FromHours(24);
     public string CountsText { get; private set; } = "";

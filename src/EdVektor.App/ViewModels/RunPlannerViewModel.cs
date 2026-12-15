@@ -149,7 +149,7 @@ public sealed class RunPlannerViewModel : ObservableObject
     public bool HasStops => Stops.Count > 0;
     public bool HasNotes => Notes.Count > 0;
     public bool HasNoRun => _plannedAt is not null && !_isPlanning && PinRows.Count > 0 && Stops.Count == 0;
-    public string PinsTitle => $"Pinned orders ({PinRows.Count} of {MarketService.MaxPins})";
+    public string PinsTitle => $"Orders in the planner ({PinRows.Count} of {MarketService.MaxPins})";
     public string CargoHint => _market.Trade.CargoCapacity is { } c and > 0 ? $"{c:#,0} (your ship)" : "Tonnes";
     public string TotalText { get; private set; } = "";
     public string PlannedText => _plannedAt is { } t

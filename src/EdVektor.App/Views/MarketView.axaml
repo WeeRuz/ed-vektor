@@ -6,14 +6,10 @@
              x:DataType="vm:MarketViewModel">
   <!-- Economy › Market. Tabs: Station, Cargo, Trade route planner, Trade suggestions, Find commodity, Deals &amp; alerts, Services. -->
   <UserControl.Resources>
-    <!-- The pin on a row: pins the order for the Run planner. -->
+    <!-- On a row: adds the order to the trade route planner (or takes it out again). -->
     <DataTemplate x:Key="PinTemplate" DataType="vm:PinButton">
-      <Button Classes="flat small" Padding="3" Margin="0,0,6,0" VerticalAlignment="Center" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding Tip}">
-        <Panel>
-          <ui:Glyph Data="{StaticResource Icon.Pin}" Width="13" Height="13" Foreground="{StaticResource FaintBrush}" IsVisible="{Binding !IsPinned}" />
-          <ui:Glyph Data="{StaticResource Icon.Pin}" Width="13" Height="13" StrokeThickness="2" Foreground="{StaticResource AccentBrush}" IsVisible="{Binding IsPinned}" />
-        </Panel>
-      </Button>
+      <Button Classes="flat small" Classes.active="{Binding IsPinned}" Width="80" Padding="4,0" Margin="0,0,8,0" VerticalAlignment="Center"
+              HorizontalContentAlignment="Center" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding Tip}" Content="{Binding Label}" />
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
@@ -147,6 +143,13 @@
     </Style>
   </UserControl.Styles>
 
+  <DockPanel>
+  <!-- The ship the trades are worked out for: hold and pad, so the fields need no filling in -->
+  <Border DockPanel.Dock="Top" HorizontalAlignment="Right" Margin="0,0,16,8" Padding="10,3" IsVisible="{Binding HasShip}"
+          Background="{StaticResource CardBrush}" CornerRadius="{StaticResource SmallRadius}"
+          ToolTip.Tip="From your ship's loadout. Hold fields left empty use this hold">
+    <TextBlock Classes="caption" FontFamily="{StaticResource MonoFont}" Text="{Binding ShipText}" />
+  </Border>
   <Panel>
    <!-- ==================================== Station ==================================== -->
    <Panel IsVisible="{Binding IsStationTab}">
@@ -182,7 +185,12 @@
               <TextBlock Classes="caption" Classes.warn="{Binding IsOld}" Classes.faint="{Binding !IsOld}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
               <TextBlock Classes="caption faint" Text="{Binding CountsText}" />
             </StackPanel>
-            <TextBlock Classes="caption dim" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left" Margin="0,6,0,0" Text="{Binding HelpText}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+              <TextBlock Classes="caption dim" VerticalAlignment="Center" Text="Prices update when you open the commodity market in the game." />
+              <Button Classes="flat small" Classes.active="{Binding ShowHelp}" Padding="6,0" VerticalAlignment="Center" Command="{Binding HelpCommand}" Content="?"
+                      ToolTip.Tip="More about where the prices come from" />
+            </StackPanel>
+            <TextBlock Classes="caption dim" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left" IsVisible="{Binding ShowHelp}" Text="{Binding HelpText}" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center" Margin="16,0,0,0">
             <TextBlock Classes="th" Text="Market" />
@@ -511,7 +519,7 @@
                 <TextBlock Grid.Column="5" Classes="th num" Text="Takes" ToolTip.Tip="How many of your commodities it buys, and how many tonnes its demand takes" />
                 <TextBlock Grid.Column="6" Classes="th num" Text="Pays" ToolTip.Tip="For all of it, up to the station's demand" />
                 <TextBlock Grid.Column="7" Classes="th num" Text="Profit" ToolTip.Tip="Against what you paid" />
-                <TextBlock Grid.Column="8" Classes="th num" Text="Prices from" ToolTip.Tip="How old the prices are. Older than a day in yellow, older than a week in red" />
+                <TextBlock Grid.Column="8" Classes="th num" Text="Updated" ToolTip.Tip="How old the prices are. Older than a day in yellow, older than a week in red" />
                 <TextBlock Grid.Column="9" Classes="th" Text="Source" />
               </Grid>
               <ItemsControl ItemsSource="{Binding Stops}">
@@ -618,12 +626,33 @@
 
     <ScrollViewer IsVisible="{Binding IsReady}">
      <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
-      <Border Classes="card" DataContext="{Binding Run}" x:DataType="vm:RunPlannerViewModel">
-        <StackPanel Spacing="6">
-          <TextBlock Classes="dim" TextWrapping="Wrap"
-                     Text="Pin orders on Station, Find commodity or Deals &amp; alerts, or add trades from Trade suggestions. The planner puts them in the best order, fills in what each order lacks and can send the run to Navigation." />
+      <!-- How the planner works, in three steps, and a quick start -->
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <WrapPanel VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,22,6" VerticalAlignment="Center">
+                <Border Classes="chip home"><TextBlock Text="1" /></Border>
+                <TextBlock VerticalAlignment="Center" Text="Pick a load" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,22,6" VerticalAlignment="Center">
+                <Border Classes="chip home"><TextBlock Text="2" /></Border>
+                <TextBlock VerticalAlignment="Center" Text="See where it goes and what follows" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,22,6" VerticalAlignment="Center">
+                <Border Classes="chip home"><TextBlock Text="3" /></Border>
+                <TextBlock VerticalAlignment="Center" Text="Send to Navigation" />
+              </StackPanel>
+            </WrapPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="primary" Command="{Binding FindLoadCommand}" Content="Find a load here"
+                      ToolTip.Tip="Adds the best load from where you work from (as on Trade suggestions) to the planner" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                     Text="Add loads with + Planner on Station, Find commodity or Deals &amp; alerts, Add to planner on Trade suggestions, or Find a load here. The planner puts them in the best order, fills in what each order lacks and suggests the next deal where the hold leaves empty." />
           <WrapPanel>
-            <StackPanel DataContext="{Binding Origins}" x:DataType="vm:HomeChoices" Orientation="Horizontal" Spacing="10" Margin="0,0,16,6">
+            <StackPanel DataContext="{Binding Run.Origins}" x:DataType="vm:HomeChoices" Orientation="Horizontal" Spacing="10" Margin="0,0,16,6">
               <TextBlock Classes="th" VerticalAlignment="Center" Text="Work from" />
               <Border Classes="segmented" IsVisible="{Binding HasHome}">
                 <ItemsControl ItemsSource="{Binding Choices}">
@@ -646,7 +675,7 @@
         </StackPanel>
       </Border>
       <ui:CardColumns DataContext="{Binding Run}" x:DataType="vm:RunPlannerViewModel">
-        <!-- Pinned orders -->
+        <!-- Orders in the planner -->
         <Border Classes="card" ui:CardColumns.Column="0">
           <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
@@ -654,7 +683,7 @@
               <Button Grid.Column="1" Classes="flat small" IsVisible="{Binding HasPins}" Command="{Binding ClearPinsCommand}" Content="Clear all" />
             </Grid>
             <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoPins}"
-                       Text="Nothing pinned yet. Pin a commodity with the pin on Station, Find commodity or Deals &amp; alerts: buy it where the station sells it, sell it where the station pays for it. The planner finds what each order lacks." />
+                       Text="Nothing in the planner yet. Use + Planner on Station, Find commodity or Deals &amp; alerts (buy it where the station sells it, sell it where the station pays for it), Add to planner on Trade suggestions, or Find a load here above. The planner finds what each order lacks." />
             <ItemsControl ItemsSource="{Binding PinRows}" IsVisible="{Binding HasPins}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:PinRow">
@@ -677,7 +706,7 @@
                         <TextBlock Classes="cell num price" Classes.bad="{Binding IsGone}" Text="{Binding PriceText}" />
                         <TextBlock Classes="caption faint num" HorizontalAlignment="Right" Classes.warn="{Binding IsOld}" Text="{Binding AgeText}" />
                       </StackPanel>
-                      <Button Grid.Column="5" Classes="flat small" Padding="4" Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding RemoveCommand}" ToolTip.Tip="Take the pin away">
+                      <Button Grid.Column="5" Classes="flat small" Padding="4" Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it out of the planner">
                         <ui:Glyph Data="{StaticResource Icon.Close}" Width="12" Height="12" Foreground="{StaticResource FaintBrush}" />
                       </Button>
                     </Grid>
@@ -690,8 +719,8 @@
             <WrapPanel>
               <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
                 <TextBlock Classes="dim" VerticalAlignment="Center" Text="Look within" />
-                <TextBox Width="70" Text="{Binding SearchLy}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="How far from a pinned order to look for the buyer or seller it lacks" />
-                <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly of a pin" />
+                <TextBox Width="70" Text="{Binding SearchLy}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="How far from an order to look for the buyer or seller it lacks" />
+                <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly of an order" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
                 <TextBlock Classes="dim" VerticalAlignment="Center" Text="Hold" />
@@ -712,7 +741,7 @@
             <WrapPanel>
               <CheckBox Margin="0,0,24,6" IsChecked="{Binding UseHold}" Content="Sell what is aboard first" />
               <CheckBox Margin="0,0,24,6" IsChecked="{Binding LargePad}" Content="Large pad only" />
-              <CheckBox Margin="0,0,24,6" IsChecked="{Binding Carriers}" Content="Fleet carriers" ToolTip.Tip="Carriers as found buyers and sellers (pinned carriers always count)" />
+              <CheckBox Margin="0,0,24,6" IsChecked="{Binding Carriers}" Content="Fleet carriers" ToolTip.Tip="Carriers as found buyers and sellers (carriers you added always count)" />
               <Border Classes="segmented" Margin="0,0,16,6" ToolTip.Tip="Leave out prices older than this when looking for buyers and sellers">
                 <ItemsControl ItemsSource="{Binding Ages}">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -744,7 +773,7 @@
               <Button Grid.Column="2" Classes="primary" IsVisible="{Binding CanSend}" Command="{Binding SendCommand}" Content="Send to Navigation"
                       ToolTip.Tip="Shows the run in Navigation › Current route, with what to buy and sell at each stop" />
             </Grid>
-            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoPins}" Text="Pin orders to get a run." />
+            <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoPins}" Text="Add orders to get a run." />
             <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoRun}" Text="Nothing can be flown with what the app knows. The notes below say why; a wider search or older prices may help." />
             <ItemsControl ItemsSource="{Binding Stops}" IsVisible="{Binding HasStops}">
               <ItemsControl.ItemTemplate>
@@ -802,7 +831,7 @@
                                   <TextBlock Grid.Column="4" Classes="cell num dim" Text="{Binding HopText}" />
                                   <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding ProfitText}" />
                                   <Button Grid.Column="6" Classes="flat small" Margin="10,0,0,0" Padding="6,0" Command="{Binding AddCommand}" Content="Add to run"
-                                          ToolTip.Tip="Pins buying it here and selling it there" />
+                                          ToolTip.Tip="Adds buying it here and selling it there to the run" />
                                 </Grid>
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -947,8 +976,10 @@
       </Border>
 
       <Border Classes="card" IsVisible="{Binding HasNothing}">
-        <TextBlock Classes="dim" TextWrapping="Wrap"
-                   Text="No profitable trade between the markets the app knows of here. Try a larger area, a longer hop or older prices, or let the EDDN feed run a while." />
+        <StackPanel Spacing="4">
+          <TextBlock Classes="headline" Text="Why nothing?" />
+          <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding WhyNothing}" />
+        </StackPanel>
       </Border>
 
       <!-- Route from here -->
@@ -967,7 +998,7 @@
               <Button Classes="primary" Command="{Binding StartPlanCommand}" Content="Start planning"
                       ToolTip.Tip="Puts the first load in the trade route planner and opens it: it finds the next deals from where you sell" />
               <Button Classes="flat small" Command="{Binding AddRouteCommand}" Content="Add all to the planner"
-                      ToolTip.Tip="Pins every load on the route, so you can change the run" />
+                      ToolTip.Tip="Adds every load on the route to the planner, so you can change the run" />
               <Button Classes="flat small" IsVisible="{Binding CanSend}" Command="{Binding SendRouteCommand}" Content="Send to Navigation"
                       ToolTip.Tip="Shows the route in Navigation › Current route, with what to buy and sell at each stop" />
             </StackPanel>
@@ -982,7 +1013,7 @@
             <TextBlock Grid.Column="6" Classes="th num" Text="Sell" />
             <TextBlock Grid.Column="7" Classes="th num" Text="Profit" />
             <TextBlock Grid.Column="8" Classes="th num" Text="Hop" />
-            <TextBlock Grid.Column="9" Classes="th num" Text="Prices from" ToolTip.Tip="The older of the two. Older than a day in yellow, older than a week in red" />
+            <TextBlock Grid.Column="9" Classes="th num" Text="Updated" ToolTip.Tip="The older of the two. Older than a day in yellow, older than a week in red" />
           </Grid>
           <ItemsControl ItemsSource="{Binding Route}">
             <ItemsControl.ItemTemplate>
@@ -1031,7 +1062,7 @@
             <TextBlock Classes="headline" Text="Suggested nearby round trips" />
             <TextBlock Grid.Column="1" Classes="caption warn" VerticalAlignment="Center" IsVisible="{Binding HasNoLoopHere}" Text="{Binding NoLoopHereText}" />
           </Grid>
-          <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,90,80,140,120,220" Margin="8,0,8,4">
+          <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,90,80,140,110,120,220" Margin="8,0,8,4">
             <TextBlock Classes="th" Text="Between" />
             <TextBlock Grid.Column="1" Classes="th" Text="And" />
             <TextBlock Grid.Column="2" Classes="th" Text="Out" />
@@ -1039,14 +1070,15 @@
             <TextBlock Grid.Column="4" Classes="th num" Text="{Binding FromHeader}" ToolTip.Tip="To where the round trip starts" />
             <TextBlock Grid.Column="5" Classes="th num" Text="Hop" />
             <TextBlock Grid.Column="6" Classes="th num" Text="Profit" ToolTip.Tip="For one load each way" />
-            <TextBlock Grid.Column="7" Classes="th num" Text="Prices from" />
+            <TextBlock Grid.Column="7" Classes="th num" Text="Per min" ToolTip.Tip="Credits a minute, getting there included (docking, jumps at about 15 ly). Near me ranks by this" />
+            <TextBlock Grid.Column="8" Classes="th num" Text="Updated" />
           </Grid>
           <ItemsControl ItemsSource="{Binding Loops}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:TradeLoopRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
-                  <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,90,80,140,120,220" Background="Transparent"
+                  <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,90,80,140,110,120,220" Background="Transparent"
                        >
                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                       <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Out.From}" />
@@ -1073,8 +1105,9 @@
                     <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding Out.FromYouText}" />
                     <TextBlock Grid.Column="5" Classes="cell num" Text="{Binding Out.HopText}" />
                     <TextBlock Grid.Column="6" Classes="cell num good" Text="{Binding ProfitText}" />
-                    <TextBlock Grid.Column="7" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
-                    <StackPanel Grid.Column="8" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding PerMinuteText}" />
+                    <TextBlock Grid.Column="8" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
+                    <StackPanel Grid.Column="9" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <Button Classes="flat small" Margin="10,0,0,0" Padding="6,0" Command="{Binding AddCommand}" Content="Add to planner"
                             ToolTip.Tip="Add both loads to the trade route planner" />
                     <Button Classes="flat small" Margin="6,0,0,0" VerticalAlignment="Center" Command="{Binding SendCommand}"
@@ -1093,23 +1126,24 @@
       <Border Classes="card" IsVisible="{Binding HasBest}">
         <StackPanel Spacing="8">
           <TextBlock Classes="headline" Text="Best trades" />
-          <Grid ColumnDefinitions="1.8*,1.8*,1.4*,80,110,130,80,90,120,130" Margin="8,0,8,4">
+          <Grid ColumnDefinitions="1.8*,1.8*,1.4*,80,110,130,110,80,90,120,130" Margin="8,0,8,4">
             <TextBlock Classes="th" Text="Buy at" />
             <TextBlock Grid.Column="1" Classes="th" Text="Sell at" />
             <TextBlock Grid.Column="2" Classes="th" Text="Commodity" />
             <TextBlock Grid.Column="3" Classes="th num" Text="Load" />
             <TextBlock Grid.Column="4" Classes="th num" Text="Per tonne" />
             <TextBlock Grid.Column="5" Classes="th num" Text="Profit" />
-            <TextBlock Grid.Column="6" Classes="th num" Text="Hop" />
-            <TextBlock Grid.Column="7" Classes="th num" Text="{Binding FromHeader}" />
-            <TextBlock Grid.Column="8" Classes="th num" Text="Prices from" />
+            <TextBlock Grid.Column="6" Classes="th num" Text="Per min" ToolTip.Tip="Credits a minute, getting there included (docking, jumps at about 15 ly). Near me ranks by this" />
+            <TextBlock Grid.Column="7" Classes="th num" Text="Hop" />
+            <TextBlock Grid.Column="8" Classes="th num" Text="{Binding FromHeader}" />
+            <TextBlock Grid.Column="9" Classes="th num" Text="Updated" />
           </Grid>
           <ItemsControl ItemsSource="{Binding Best}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:TradeHopRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
-                  <Grid ColumnDefinitions="1.8*,1.8*,1.4*,80,110,130,80,90,120,130" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                  <Grid ColumnDefinitions="1.8*,1.8*,1.4*,80,110,130,110,80,90,120,130" Background="Transparent" ToolTip.Tip="{Binding Tip}">
                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                       <StackPanel Orientation="Horizontal">
                         <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding From}" />
@@ -1131,11 +1165,12 @@
                     <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding TonnesText}" />
                     <TextBlock Grid.Column="4" Classes="cell num price" Text="{Binding PerTonneText}" />
                     <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding ProfitText}" />
-                    <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding HopText}" />
-                    <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding FromYouText}" />
-                    <TextBlock Grid.Column="8" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
-                    <Button Grid.Column="9" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" HorizontalAlignment="Right" Command="{Binding AddCommand}" Content="Add to planner"
-                            ToolTip.Tip="Add to the trade route planner: pins buying it there and selling it here" />
+                    <TextBlock Grid.Column="6" Classes="cell num" Text="{Binding PerMinuteText}" />
+                    <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding HopText}" />
+                    <TextBlock Grid.Column="8" Classes="cell num" Text="{Binding FromYouText}" />
+                    <TextBlock Grid.Column="9" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
+                    <Button Grid.Column="10" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" HorizontalAlignment="Right" Command="{Binding AddCommand}" Content="Add to planner"
+                            ToolTip.Tip="Add to the trade route planner: buying it there and selling it here" />
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -1246,7 +1281,7 @@
         <ui:SortHeader Grid.Column="5" Sort="{Binding Sort}" Key="Price" Text="{Binding PriceHead}" Numeric="True" />
         <ui:SortHeader Grid.Column="6" Sort="{Binding Sort}" Key="VsAverage" Text="vs avg" Numeric="True" ToolTip.Tip="Against the galactic average" />
         <ui:SortHeader Grid.Column="7" Sort="{Binding Sort}" Key="Quantity" Text="{Binding QuantityHead}" Numeric="True" />
-        <ui:SortHeader Grid.Column="8" Sort="{Binding Sort}" Key="Seen" Text="Prices from" Numeric="True" ToolTip.Tip="How old the prices are. Older than a day in yellow, older than a week in red" />
+        <ui:SortHeader Grid.Column="8" Sort="{Binding Sort}" Key="Seen" Text="Updated" Numeric="True" ToolTip.Tip="How old the prices are. Older than a day in yellow, older than a week in red" />
         <ui:SortHeader Grid.Column="9" Sort="{Binding Sort}" Key="Source" Text="Source" />
       </Grid>
       <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}">
@@ -1481,7 +1516,7 @@
               <ui:SortHeader Grid.Column="6" Sort="{Binding DealSort}" Key="Quantity" Text="{Binding QuantityHead}" Numeric="True" />
               <ui:SortHeader Grid.Column="7" Sort="{Binding DealSort}" Key="Gain" Text="Gain" Numeric="True" ToolTip.Tip="On a full hold, against the average price" />
               <ui:SortHeader Grid.Column="8" Sort="{Binding DealSort}" Key="Distance" Text="Distance" Numeric="True" />
-              <ui:SortHeader Grid.Column="9" Sort="{Binding DealSort}" Key="Prices" Text="Prices from" Numeric="True" ToolTip.Tip="Older than a day in yellow, older than a week in red" />
+              <ui:SortHeader Grid.Column="9" Sort="{Binding DealSort}" Key="Prices" Text="Updated" Numeric="True" ToolTip.Tip="Older than a day in yellow, older than a week in red" />
               <ui:SortHeader Grid.Column="10" Sort="{Binding DealSort}" Key="Source" Text="Source" />
             </Grid>
             <ItemsControl ItemsSource="{Binding Deals}">
@@ -1667,4 +1702,5 @@
    </Panel>
    </Panel>
   </Panel>
+  </DockPanel>
 </UserControl>

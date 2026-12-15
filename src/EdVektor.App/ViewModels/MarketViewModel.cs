@@ -17,11 +17,31 @@ public sealed class MarketViewModel : ObservableObject, IPageTabs
 
     private readonly SettingsStore? _settings;
     private PageTabViewModel _tab;
+    private readonly MarketService _market;
+
+    /// <summary>"Python · 96 t hold · Medium pad", top right on every tab: what the trades are worked out for.</summary>
+    public string ShipText
+    {
+        get
+        {
+            var t = _market.Trade;
+            if (t.Ship is null && t.CargoCapacity is null) return "";
+            var parts = new List<string>();
+            if (t.Ship is { } s) parts.Add(EdVektor.Journal.Fleet.ShipCatalog.NameOf(s));
+            if (t.CargoCapacity is { } c) parts.Add($"{c:#,0} t hold");
+            if (EdVektor.Journal.Fleet.ShipCatalog.PadOf(t.Ship) is { } p) parts.Add(p switch { 'L' => "Large pad", 'S' => "Small pad", _ => "Medium pad" });
+            return string.Join("  ·  ", parts);
+        }
+    }
+
+    public bool HasShip => ShipText.Length > 0;
 
     public MarketViewModel(MarketService market, SettingsStore? settings = null, Connections? connections = null, Action? openConnections = null,
         RouteService? routes = null, Action? showRoute = null)
     {
         _settings = settings;
+        _market = market;
+        market.Changed += () => { OnPropertyChanged(nameof(ShipText)); OnPropertyChanged(nameof(HasShip)); };
         Station = new StationMarketViewModel(market);
         Cargo = new CargoViewModel(market, connections);
         Routes = new TradeRoutesViewModel(market, connections, routes, showRoute);

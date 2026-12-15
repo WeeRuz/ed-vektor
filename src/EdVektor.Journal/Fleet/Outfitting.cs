@@ -333,6 +333,25 @@ public static class ShipCatalog
         ["smallcombat01_nx"] = "Kestrel Mk II", ["mediumtransport01"] = "Lynx Highliner", ["explorer_nx"] = "Caspian Explorer",
     };
 
+    private static readonly HashSet<string> LargePad = new(StringComparer.Ordinal)
+    {
+        "anaconda", "federation_corvette", "cutter", "type7", "type9", "type9_military", "belugaliner", "panthermkii", "explorer_nx",
+    };
+
+    private static readonly HashSet<string> SmallPad = new(StringComparer.Ordinal)
+    {
+        "sidewinder", "eagle", "empire_eagle", "hauler", "adder", "viper", "viper_mkiv", "cobramkiii", "cobramkiv", "cobramkv",
+        "diamondback", "diamondbackxl", "dolphin", "vulture", "empire_courier", "smallcombat01_nx",
+    };
+
+    /// <summary>The landing pad the ship needs: 'S', 'M' or 'L'; null when not a known ship.</summary>
+    public static char? PadOf(string? symbol)
+    {
+        if (string.IsNullOrWhiteSpace(symbol) || IsNotAShip(symbol)) return null;
+        var key = symbol.Trim().ToLowerInvariant();
+        return LargePad.Contains(key) ? 'L' : SmallPad.Contains(key) ? 'S' : 'M';
+    }
+
     /// <summary>The ship's name; a readable form of the symbol when unknown.</summary>
     public static string NameOf(string? symbol)
     {

@@ -143,6 +143,10 @@ public class MarketTests
     {
         var t = Feed("""{"event":"Loadout","Ship":"type9","CargoCapacity":784}""");
         Assert.Equal(784, t.CargoCapacity);
+        Assert.Equal("type9", t.Ship);
+        Assert.Equal('L', EdVektor.Journal.Fleet.ShipCatalog.PadOf(t.Ship));
+        Assert.Equal('M', EdVektor.Journal.Fleet.ShipCatalog.PadOf("python"));
+        Assert.Equal('S', EdVektor.Journal.Fleet.ShipCatalog.PadOf("cobramkiii"));
         Assert.False(t.Observe("Loadout", T0, JsonDocument.Parse("""{"event":"Loadout","CargoCapacity":784}""").RootElement));
     }
 

@@ -73,6 +73,16 @@ public sealed class TradeRoutesViewModel : ObservableObject
         PlanCommand = new RelayCommand(() => _ = PlanAsync());
         SendRouteCommand = new RelayCommand(() => Send(_route, "Market trade route", loop: false));
         AddRouteCommand = new RelayCommand(() => { foreach (var h in _route) Run.AddHop(h); Added(); });
+        FindLoadCommand = new RelayCommand(() =>
+        {
+            if (_route.Count == 0)
+            {
+                AppToast.Show(RouteNote.Length > 0 ? RouteNote : "No load found here. See Trade suggestions for why");
+                return;
+            }
+            Run.AddHop(_route[0]);
+            Added();
+        });
         StartPlanCommand = new RelayCommand(() =>
         {
             if (_route.Count == 0) return;
@@ -126,6 +136,9 @@ public sealed class TradeRoutesViewModel : ObservableObject
     /// out the follow-up deals from there.
     /// </summary>
     public RelayCommand StartPlanCommand { get; }
+
+    /// <summary>Trade route planner's quick start: the best load from where you work from goes in the planner.</summary>
+    public RelayCommand FindLoadCommand { get; }
 
     /// <summary>Opens Market › Trade route planner (set by the page).</summary>
     public Action? OpenPlanner { get; set; }
@@ -227,6 +240,30 @@ public sealed class TradeRoutesViewModel : ObservableObject
     public bool HasLoops => Loops.Count > 0;
     public bool HasBest => Best.Count > 0;
     public bool HasNothing => _plannedAt is not null && !_isPlanning && Best.Count == 0 && !HasNoCargo;
+
+    /// <summary>What stops the search when it finds nothing: too few markets, old prices, filters or the hop.</summary>
+    public string WhyNothing { get; private set; } = "";
+
+    private string Why(TradePlan plan, TradeQuery q)
+    {
+        var area = q.AreaLy > 0 ? $"within {Ly(q.AreaLy)}" : "the app knows of";
+        var parts = new List<string>
+        {
+            plan.Markets switch
+            {
+                0 => $"No market {area} has prices the app can use.",
+                1 => $"Only one market {area} has prices the app can use: a trade needs two.",
+                _ => $"{plan.Markets:#,0} markets {area} have prices, but nothing bought at one sells at a profit at another"
+                     + (q.MaxHopLy > 0 ? $" within a {Ly(q.MaxHopLy)} hop." : "."),
+            },
+        };
+        if (plan.TooOld > 0) parts.Add($"{plan.TooOld:#,0} more {(plan.TooOld == 1 ? "has" : "have")} prices older than the age you allow: try a longer age or Any age.");
+        if (plan.Filtered > 0) parts.Add($"{plan.Filtered:#,0} {(plan.Filtered == 1 ? "is" : "are")} left out by Large pad only or Fleet carriers.");
+        if (plan.Markets + plan.TooOld < 5)
+            parts.Add(FeedOn ? "The EDDN feed is on: give it a while, or open markets in the game." : "Turn on the EDDN feed (Systems › Connections) to learn far more markets, or open markets in the game.");
+        if (q.MaxHopLy > 0 && plan.Markets >= 2) parts.Add("A longer hop or a larger area may help.");
+        return string.Join(" ", parts);
+    }
     public string RouteTitle { get; private set; } = "";
     public string RouteTotalText { get; private set; } = "";
     public string RouteNote { get; private set; } = "";
@@ -289,6 +326,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
         using var busy = Perf.Activity("Market Trade suggestions: show results");
         _isPlanning = false;
         _markets = plan.Markets;
+        WhyNothing = plan.Best.Count == 0 ? Why(plan, q) : "";
         _plannedAt = DateTimeOffset.UtcNow;
         _plannedFrom = _market.UsesHome ? _market.Home!.Station : _market.Trade.System;
 
@@ -324,7 +362,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
         Best.Clear();
         foreach (var t in plan.Best) Best.Add(new TradeHopRow(t, 0) { AddCommand = new RelayCommand(() => Add(t)) });
 
-        foreach (var n in new[] { nameof(IsPlanning), nameof(PlannedText), nameof(HasRoute), nameof(HasLoops), nameof(HasBest), nameof(HasNothing),
+        foreach (var n in new[] { nameof(IsPlanning), nameof(PlannedText), nameof(HasRoute), nameof(HasLoops), nameof(HasBest), nameof(HasNothing), nameof(WhyNothing),
                      nameof(RouteTitle), nameof(RouteTotalText), nameof(RouteNote), nameof(HasRouteNote), nameof(HasNoLoopHere), nameof(NoLoopHereText) })
             OnPropertyChanged(n);
     }
@@ -359,6 +397,7 @@ public sealed class TradeHopRow
         SellText = Format.Credits(t.Sell);
         PerTonneText = "+" + Format.Credits(t.ProfitPerTonne);
         ProfitText = "+" + Format.Credits(t.Profit);
+        PerMinuteText = "+" + Format.Credits((long)PriceBook.PerMinute(t));
         HopText = TradeRoutesViewModel.Ly(t.HopLy);
         FromYouText = TradeRoutesViewModel.Ly(t.FromLy);
         var older = t.From.Updated <= t.To.Updated ? t.From : t.To;
@@ -383,6 +422,8 @@ public sealed class TradeHopRow
     public string BuyText { get; }
     public string SellText { get; }
     public string PerTonneText { get; }
+    /// <summary>Credits a minute, getting to the seller included: what "Near me" ranks by.</summary>
+    public string PerMinuteText { get; }
     public string ProfitText { get; }
     public string HopText { get; }
     public string FromYouText { get; }
@@ -402,6 +443,7 @@ public sealed class TradeLoopRow(TradeLoop l)
     public RelayCommand? AddCommand { get; init; }
     public TradeHopRow Back { get; } = new(l.Back, 0);
     public string ProfitText { get; } = "+" + Format.Credits(l.Profit);
+    public string PerMinuteText { get; } = "+" + Format.Credits((long)(l.Profit / (PriceBook.TradeMinutes(l.Out.HopLy, l.Out.FromLy) + PriceBook.TradeMinutes(l.Back.HopLy))));
     public string FromSystem => Out.FromSystem;
     public string AgeText => Out.Updated <= Back.Updated ? Out.AgeText : Back.AgeText;
     public bool IsOld => Out.IsOld || Back.IsOld;
