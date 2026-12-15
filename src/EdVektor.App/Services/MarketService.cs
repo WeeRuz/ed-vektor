@@ -18,7 +18,7 @@ public sealed class MarketService : IDisposable
     private const string HomeFile = "market-home.json";
 
     /// <summary>Pins kept at most; their order is the order of the run.</summary>
-    public const int MaxPins = 24;
+    public const int MaxPins = 100;
 
     /// <summary>Fired alerts kept (newest first).</summary>
     public const int MaxHits = 100;
