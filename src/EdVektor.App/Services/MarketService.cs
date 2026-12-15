@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using EdVektor.Journal;
+using EdVektor.Services.Alerts;
 using EdVektor.Services.Market;
 
 namespace EdVektor.App.Services;
@@ -252,9 +253,26 @@ public sealed class MarketService : IDisposable
         });
     }
 
+    private AlertService? _alerts;
+
+    /// <summary>Lets the market warn when cargo is illegal where you are (System › Alerts › Market).</summary>
+    public void UseAlerts(AlertService alerts) => _alerts = alerts;
+
+    /// <summary>Warns when something aboard is banned in the system you are in, as far as the stations' lists say.</summary>
+    private void CheckIllegalCargo()
+    {
+        if (_alerts is null || Trade.System is not { } system || Trade.Hold is not { Count: > 0 } hold) return;
+        var aboard = hold.Select(h => (h.Symbol, (long)h.Count)).ToList();
+        if (MarketAlerts.IllegalCargo(system, aboard, Prices.ProhibitedIn(system), _alerts.Settings.Wants, DateTimeOffset.Now) is { } alert)
+            _alerts.Fire(alert);
+    }
+
     private void OnLive(IReadOnlyList<JournalEntry> entries)
     {
         if (!IsReady) return;
+        // Arriving, docking or loading cargo: check the hold against what the system bans.
+        if (entries.Any(e => e.Event is "FSDJump" or "CarrierJump" or "Location" or "Docked" or "MarketBuy" or "CollectCargo" or "MissionAccepted"))
+            _checkIllegal = true;
         var changed = JournalReplay.Live(entries, TradeTracker.Events, Trade.Observe);
         if (changed && Trade.System is { } system && Trade.Position is { } pos) Prices.PutSystem(system, pos);
         if (changed) KeepOrigin();
@@ -263,7 +281,14 @@ public sealed class MarketService : IDisposable
         if (entries.Any(e => e.Event == "Market")) ReadMarketSoon(entries.Last(e => e.Event == "Market").Timestamp);
         if (entries.Any(e => e.Event == "Cargo")) ReadCargoSoon();
         if (changed) Perf.Raise(Changed, "Market");
+        if (_checkIllegal && !entries.Any(e => e.Event == "Cargo"))
+        {
+            _checkIllegal = false;
+            CheckIllegalCargo();
+        }
     }
+
+    private bool _checkIllegal;
 
     /// <summary>The game writes Market.json around the Market event: read it in the background, and again shortly if it is older.</summary>
     private void ReadMarketSoon(DateTimeOffset eventTime)
@@ -306,6 +331,11 @@ public sealed class MarketService : IDisposable
             {
                 if (generation != _generation || !IsReady) return;
                 if (Trade.ApplyCargoFile(cargo.Items, cargo.Timestamp)) Perf.Raise(Changed, "Market");
+                if (_checkIllegal)
+                {
+                    _checkIllegal = false;
+                    CheckIllegalCargo();
+                }
             });
         });
     }

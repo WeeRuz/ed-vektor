@@ -293,6 +293,8 @@ public sealed partial class PriceBook
         var rows = Rows(list.OfType<JsonObject>().Where(c => Str(c["name"]) is { Length: > 0 }).Select(c => (
             Str(c["name"])!, Long(c["buyPrice"]) ?? 0, Long(c["sellPrice"]) ?? 0, Long(c["meanPrice"]) ?? 0,
             Long(c["stock"]) ?? 0, Long(c["demand"]) ?? 0, (int)(Long(c["stockBracket"]) ?? 0), (int)(Long(c["demandBracket"]) ?? 0))));
+        if (m["prohibited"] is JsonArray banned)
+            PutProhibited(id, system, banned.Select(Str).OfType<string>(), time);
         return Put(new StoredMarket(id, station, system, Str(m["stationType"]), null, null, PriceSource.Eddn, time, rows));
     }
 
@@ -356,9 +358,11 @@ public sealed partial class PriceBook
         List<KeyValuePair<long, (string? Type, char? Pad, double? Ls)>> stations;
         List<StoredMarket> markets;
         List<StationInfo> info;
+        List<ProhibitedList> prohibited;
         lock (_lock)
         {
             info = [.. _info.Values];
+            prohibited = [.. _prohibited.Values];
             symbols = [.. _symbols];
             systems = [.. _systems];
             stations = [.. _stations];
@@ -394,6 +398,7 @@ public sealed partial class PriceBook
                     }
                 }
                 WriteStations(w, info);
+                WriteProhibited(w, prohibited);
             }
             File.Move(tmp, path, overwrite: true);
         }
@@ -447,8 +452,11 @@ public sealed partial class PriceBook
                     double.IsNaN(ls) ? null : ls, source, updated, Rows(rows.Where(x => x.Item1.Length > 0))));
             }
             var info = magic == Magic ? ReadStations(r) : [];
+            var prohibited = magic == Magic ? ReadProhibited(r) : [];
             lock (_lock)
             {
+                foreach (var p in prohibited)
+                    if (!_prohibited.TryGetValue(p.MarketId, out var had) || had.Updated < p.Updated) _prohibited[p.MarketId] = p;
                 foreach (var s in info)
                     if (!_info.TryGetValue(s.MarketId, out var old) || old.Updated < s.Updated) _info[s.MarketId] = s;
                 foreach (var (name, p) in sys) _systems.TryAdd(name, p);

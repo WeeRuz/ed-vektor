@@ -242,6 +242,8 @@ public sealed class AlertService : ObservableObject
         "mining_prospect" => new(kind, "Good asteroid · Platinum 32%", "Material content: High · 2 A Ring",
             "Good asteroid. Platinum, 32 percent.", AlertTone.Good, null, now),
         "mining_hold_full" => new(kind, "Cargo hold full", "256 of 256 t · 2 A Ring", "Cargo hold full. 256 tonnes.", AlertTone.Warn, null, now),
+        "illegal_cargo" => new(kind, "Illegal cargo · Lave", "Narcotics 12 t. Sell it on the black market or keep away from scans.",
+            "Warning. Narcotics is illegal in Lave.", AlertTone.Bad, "12 t", now),
         _ => new(kind, kind.Title, "", kind.Title + ".", AlertTone.Info, null, now),
     };
 }
