@@ -167,6 +167,14 @@ public sealed class RouteTracker
 
     public void BackToGameRoute() => FedRoute = null;
 
+    /// <summary>
+    /// The route from elsewhere in the app has been flown to its end: the journal has you in its last system after it
+    /// was made. A loop never ends, and a route with no time made is not judged.
+    /// </summary>
+    public bool FedRouteDone =>
+        FedRoute is { Loop: false, Stops.Count: > 1, Plotted: { } made } fed
+        && Visit(fed.Stops[^1]) is { } visit && visit.Last >= made;
+
     /// <summary>Where the commander is on the active route: the index of the current system, or -1 when not on it.</summary>
     public int CurrentIndex
     {

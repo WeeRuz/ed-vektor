@@ -153,6 +153,25 @@ public class RouteTrackerTests
         Assert.Empty(t.Remaining);
     }
 
+    [Fact]
+    public void A_fed_route_is_done_once_you_reach_its_last_system()
+    {
+        var t = new RouteTracker();
+        Feed(t, Jump("Gamma", 3, "2026-11-22T09:00:00Z")); // been there before the route was made
+        t.Feed(TradeLoop(false) with { Loop = false, Plotted = DateTimeOffset.Parse("2026-11-22T09:30:00Z") });
+        Assert.False(t.FedRouteDone);
+
+        Feed(t, Jump("Alpha", 1, "2026-11-22T10:00:00Z"));
+        Feed(t, Jump("Beta", 2, "2026-11-22T10:10:00Z"));
+        Assert.False(t.FedRouteDone);
+
+        Feed(t, Jump("Gamma", 3, "2026-11-22T10:20:00Z"));
+        Assert.True(t.FedRouteDone);
+
+        t.Feed(TradeLoop(false) with { Plotted = DateTimeOffset.Parse("2026-11-22T09:30:00Z") });
+        Assert.False(t.FedRouteDone); // a loop goes round for ever
+    }
+
     private static string Target(string name, long address, string star, string time) =>
         $$"""{ "timestamp":"{{time}}", "event":"FSDTarget", "Name":"{{name}}", "SystemAddress":{{address}}, "StarClass":"{{star}}", "RemainingJumpsInRoute":3 }""";
 
