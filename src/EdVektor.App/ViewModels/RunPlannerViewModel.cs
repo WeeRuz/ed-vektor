@@ -10,7 +10,7 @@ namespace EdVektor.App.ViewModels;
 /// <summary>
 /// Economy › Market › Run planner: the orders you pinned on Station, Find commodity and Deals &amp; alerts, made into a
 /// run. A pinned purchase gets the best buyer near it, a pinned sale gets a seller near it (or what is aboard), and
-/// the stops are put in the shortest order that buys before it sells. Worked out in the background from the price
+/// the stops follow the order of the pins (a station may come again). Worked out in the background from the price
 /// book (your markets, the EDDN feed, Spansh's answers), so the run follows the latest prices. Choices are saved.
 /// </summary>
 public sealed class RunPlannerViewModel : ObservableObject
@@ -149,7 +149,7 @@ public sealed class RunPlannerViewModel : ObservableObject
     public bool HasStops => Stops.Count > 0;
     public bool HasNotes => Notes.Count > 0;
     public bool HasNoRun => _plannedAt is not null && !_isPlanning && PinRows.Count > 0 && Stops.Count == 0;
-    public string PinsTitle => $"Orders in the planner ({PinRows.Count} of {MarketService.MaxPins})";
+    public string PinsTitle => $"Orders in the planner, in run order ({PinRows.Count} of {MarketService.MaxPins})";
     public string CargoHint => _market.Trade.CargoCapacity is { } c and > 0 ? $"{c:#,0} (your ship)" : "Tonnes";
     public string TotalText { get; private set; } = "";
     public string PlannedText => _plannedAt is { } t
@@ -190,10 +190,13 @@ public sealed class RunPlannerViewModel : ObservableObject
         var hold = (_market.Trade.Hold ?? [])
             .Select(h => (h.Symbol, Math.Max(0, h.Count - h.Stolen - h.MissionCount)))
             .Where(h => h.Item2 > 0 && h.Symbol != "drones").ToList();
+        // Which pin each order is, so a stop added after a stop of the run goes in the right place among the pins.
+        _orderPins = [.. _market.Pins.Select((p, i) => (p, i)).Where(x => x.p.InPlan).Select(x => x.i)];
         return new RunQuery([.. _market.Pins.Where(p => p.InPlan).Select(p => new RunOrder(p.MarketId, p.Symbol, p.SellHere))],
-            _market.PlanOrigin, CargoTonnes(), hold, ly, _cheapest, _useHold, _carriers, _largePad, age,
-            _market.UsesHome ? _market.Home!.MarketId : _market.Trade.DockedMarketId);
+            _market.PlanOrigin, CargoTonnes(), hold, ly, _cheapest, _useHold, _carriers, _largePad, age);
     }
+
+    private int[] _orderPins = [];
 
     /// <summary>Works the run out from the pins and the latest prices, in the background.</summary>
     public async Task PlanAsync()
@@ -211,12 +214,12 @@ public sealed class RunPlannerViewModel : ObservableObject
         // A loop comes back to where it starts: the home station when the run works from it, else the station you are
         // docked at, else its first stop.
         var fromHome = _market.UsesHome;
-        var home = q.StartMarket;
+        long? home = _market.UsesHome ? _market.Home!.MarketId : _market.Trade.DockedMarketId;
         var (plan, follow, ways) = await Task.Run(() =>
         {
             var p = book.PlanRun(q);
             var count = p.Stops.Count;
-                        HomeDeal? closing = null;
+            HomeDeal? closing = null;
             // A loop ends where it began with a load that pays: the best way back (a load from the last stop, or one more
             // stop to buy one) is put in the run. Ending only near the start does not count.
             var target = home ?? (count > 0 ? p.Stops[0].Market.MarketId : 0);
@@ -230,15 +233,9 @@ public sealed class RunPlannerViewModel : ObservableObject
                 if (closing is not null) p = book.CloseLoop(p, closing);
                 else p = p with { Notes = [.. p.Notes, $"No load found within {TradeRoutesViewModel.Ly(hop * 2)} that sells at {book.Get(target)?.Station ?? p.Stops[0].Market.Station}; the way back is empty."] };
             }
-            // Follow-up deals where the hold leaves empty: a load from here to a market further on. Buyers at a stop
-            // already passed are left out (a station is visited once; only the start is come back to).
-            var f = p.Stops.Select((s, i) =>
-            {
-                if (i >= count || s.Buys.Count > 0) return [];
-                var passed = p.Stops.Take(i + 1).Select(x => x.Market.MarketId).Where(id => id != home).ToHashSet();
-                return book.FollowUps(new FollowUpQuery(s.Market.MarketId, null, q.Cargo, hop, q.LargePadOnly, q.IncludeCarriers, q.MaxAge, Limit: 8))
-                    .Onward.Where(h => !passed.Contains(h.To.MarketId)).Take(4).ToList();
-            }).ToList();
+            // Follow-up deals where the hold leaves empty: a load from here to another market, added as the next stop.
+            var f = p.Stops.Select((s, i) => i >= count || s.Buys.Count > 0 ? []
+                : book.FollowUps(new FollowUpQuery(s.Market.MarketId, null, q.Cargo, hop, q.LargePadOnly, q.IncludeCarriers, q.MaxAge)).Onward).ToList();
             var w = p.Stops.Select((_, i) => closing is null || i < count ? ""
                 : closing.Way == HomeWay.Via && i == count ? "WAY BACK"
                 : "BACK AT START").ToList();
@@ -249,7 +246,10 @@ public sealed class RunPlannerViewModel : ObservableObject
         _plannedAt = DateTimeOffset.UtcNow;
         Plan = plan;
         Stops.Clear();
-        for (var i = 0; i < plan.Stops.Count; i++) Stops.Add(new RunStopRow(plan.Stops[i], i + 1, follow[i], AddHop, ways[i], fromHome));
+        for (var i = 0; i < plan.Stops.Count; i++) {
+            var next = plan.Stops[i].Next;
+            Stops.Add(new RunStopRow(plan.Stops[i], i + 1, follow[i], h => AddHop(h, next), ways[i], fromHome));
+        }
         Notes.Clear();
         foreach (var n in plan.Notes) Notes.Add(n);
         TotalText = plan.Stops.Count == 0 ? "" :
@@ -258,21 +258,34 @@ public sealed class RunPlannerViewModel : ObservableObject
             OnPropertyChanged(n);
     }
 
-    /// <summary>Pins a load: buy it at one market, sell it at the other.</summary>
-    public void AddHop(TradeHop h)
+    /// <summary>
+    /// Pins a load: buy it at one market, sell it at the other, at the end of the run or, with
+    /// <paramref name="next"/> (from <see cref="RunStop.Next"/>), right after that stop. A market may come again.
+    /// </summary>
+    public void AddHop(TradeHop h, int next = -1)
     {
         var now = DateTimeOffset.UtcNow;
         var pins = _market.Pins.ToList();
-        void Add(MarketPin p) { if (!pins.Any(x => x.Same(p.MarketId, p.Symbol, p.SellHere))) pins.Add(p); }
-        Add(new MarketPin(h.From.MarketId, h.From.Station, h.From.System, h.From.IsFleetCarrier, h.Symbol, false, h.Buy, h.Tonnes, now));
-        Add(new MarketPin(h.To.MarketId, h.To.Station, h.To.System, h.To.IsFleetCarrier, h.Symbol, true, h.Sell, h.Tonnes, now));
-        _market.SetPins(pins.TakeLast(MarketService.MaxPins));
+        var at = next >= 0 && next < _orderPins.Length ? _orderPins[next] : pins.Count;
+        var buy = new MarketPin(h.From.MarketId, h.From.Station, h.From.System, h.From.IsFleetCarrier, h.Symbol, false, h.Buy, h.Tonnes, now);
+        var sell = new MarketPin(h.To.MarketId, h.To.Station, h.To.System, h.To.IsFleetCarrier, h.Symbol, true, h.Sell, h.Tonnes, now);
+        // The same order twice in a row is one.
+        var add = new List<MarketPin>();
+        if (!(at > 0 && pins[at - 1].Same(buy.MarketId, buy.Symbol, false))) add.Add(buy);
+        add.Add(sell);
+        if (pins.Count + add.Count > MarketService.MaxPins)
+        {
+            AppToast.Show($"The planner is full ({MarketService.MaxPins} orders). Remove some first");
+            return;
+        }
+        pins.InsertRange(at, add);
+        _market.SetPins(pins);
     }
 
     private void RebuildPins()
     {
         PinRows.Clear();
-        foreach (var p in _market.Pins) PinRows.Add(new PinRow(p, _market));
+        for (var i = 0; i < _market.Pins.Count; i++) PinRows.Add(new PinRow(_market.Pins[i], _market, i));
         foreach (var n in new[] { nameof(HasPins), nameof(HasNoPins), nameof(PinsTitle) }) OnPropertyChanged(n);
     }
 }
@@ -282,7 +295,7 @@ public sealed class PinRow
 {
     private readonly MarketService _market;
 
-    public PinRow(MarketPin pin, MarketService market)
+    public PinRow(MarketPin pin, MarketService market, int index)
     {
         _market = market;
         Pin = pin;
@@ -298,7 +311,12 @@ public sealed class PinRow
         PriceTip = $"When pinned: {Format.Credits(pin.Price)}, {pin.Quantity:#,0} t" + (m is null ? "" : $"\nNow: {TradeRoutesViewModel.AgeTip(m)}");
         Updated = m?.Updated;
         AgeText = Updated is { } u && u != DateTimeOffset.MinValue ? Format.Ago(u) : "";
-        RemoveCommand = new RelayCommand(() => _market.TogglePin(Pin));
+        _index = index;
+        RemoveCommand = new RelayCommand(() => _market.RemovePinAt(_index));
+        UpCommand = new RelayCommand(() => _market.MovePin(_index, -1));
+        DownCommand = new RelayCommand(() => _market.MovePin(_index, 1));
+        CanUp = index > 0;
+        CanDown = index < market.Pins.Count - 1;
     }
 
     public MarketPin Pin { get; }
@@ -316,6 +334,12 @@ public sealed class PinRow
     public string AgeText { get; }
     public bool IsOld => Updated is { } u && DateTimeOffset.UtcNow - u > TimeSpan.FromDays(1);
     public RelayCommand RemoveCommand { get; }
+    /// <summary>Earlier or later in the run (the run follows the order of the pins).</summary>
+    public RelayCommand UpCommand { get; }
+    public RelayCommand DownCommand { get; }
+    public bool CanUp { get; }
+    public bool CanDown { get; }
+    private readonly int _index;
 
     /// <summary>In the run, or kept aside.</summary>
     public bool InPlan
@@ -324,7 +348,7 @@ public sealed class PinRow
         set
         {
             if (value == Pin.InPlan) return;
-            _market.SetPins(_market.Pins.Select(p => p.Same(Pin.MarketId, Pin.Symbol, Pin.SellHere) ? p with { InPlan = value } : p).ToList());
+            _market.SetPins(_market.Pins.Select((p, i) => i == _index ? p with { InPlan = value } : p).ToList());
         }
     }
 }

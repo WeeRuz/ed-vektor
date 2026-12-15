@@ -427,7 +427,7 @@ public class PriceBookTests
     }
 
     [Fact]
-    public void A_run_starts_at_its_start_station_and_comes_back_to_sell_there()
+    public void A_run_follows_the_order_of_the_pins_and_can_come_back_to_a_station()
     {
         var book = new PriceBook();
         book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
@@ -436,28 +436,25 @@ public class PriceBookTests
         book.OnFeed("commodity/3", Commodity(1, "Start", "Sol", "2026-11-22T10:00:00Z", ("gold", 9000, 8900, 500, 0), ("silver", 0, 7000, 0, 300)));
         book.OnFeed("commodity/3", Commodity(2, "Far", "Barnard's Star", "2026-11-22T10:00:00Z", ("gold", 0, 12000, 0, 300), ("silver", 4000, 3900, 1000, 0)));
         book.OnFeed("commodity/3", Commodity(3, "Close", "Wolf 359", "2026-11-22T10:00:00Z", ("gold", 0, 11000, 0, 300)));
-        RunOrder[] orders = [new(1, "gold", false), new(2, "gold", true), new(2, "silver", false), new(1, "silver", true)];
 
         // Buy gold at the start, sell it at Far, buy silver there and bring it back to the start.
-        var plan = book.PlanRun(new RunQuery(orders, (0, 0, 0), 300, StartMarket: 1));
+        var plan = book.PlanRun(new RunQuery([new(1, "gold", false), new(2, "gold", true), new(2, "silver", false), new(1, "silver", true)], (0, 0, 0), 300));
+        Assert.Empty(plan.Notes);
         Assert.Equal(["Start", "Far", "Start"], plan.Stops.Select(s => s.Market.Station));
         Assert.Equal("gold", plan.Stops[0].Buys.Single().Symbol);
-        Assert.Empty(plan.Stops[0].Sells);
         Assert.Equal("silver", plan.Stops[2].Sells.Single().Symbol);
         Assert.Equal(16, plan.DistanceLy, 3);
+        // Where an order after each stop goes among the pins.
+        Assert.Equal([1, 3, 4], plan.Stops.Select(s => s.Next));
 
-        // The start station comes first even when you are nearer another stop.
-        var fromClose = book.PlanRun(new RunQuery([new RunOrder(1, "gold", false), new RunOrder(3, "gold", true), new RunOrder(2, "gold", true)], (1, 0, 0), 300, StartMarket: 1));
-        Assert.Equal("Start", fromClose.Stops[0].Market.Station);
+        // The pins' order wins over the shortest way: Far first, then Close, though Close is nearer.
+        var ordered = book.PlanRun(new RunQuery([new(1, "gold", false), new(2, "gold", true), new(3, "gold", true)], (0, 0, 0), 600));
+        Assert.Equal(["Start", "Far", "Close"], ordered.Stops.Select(s => s.Market.Station));
 
-        // Orders that need a station twice (not the start) are flown as far as they go, with a note, never an empty run.
-        var twice = book.PlanRun(new RunQuery(orders, (0, 0, 0), 300));
-        Assert.Equal(["Start", "Far"], twice.Stops.Select(s => s.Market.Station));
-        Assert.Contains(twice.Notes, n => n.Contains("visited twice"));
-
-        // Nothing bought at the start: the run ends there.
-        var back = book.PlanRun(new RunQuery([new RunOrder(2, "silver", false), new RunOrder(1, "silver", true)], (0, 0, 0), 300, StartMarket: 1));
-        Assert.Equal(["Far", "Start"], back.Stops.Select(s => s.Market.Station));
+        // A sale before anything is bought is left out with a note.
+        var early = book.PlanRun(new RunQuery([new(1, "silver", true), new(2, "silver", false)], (0, 0, 0), 300));
+        Assert.Empty(early.Stops);
+        Assert.Contains(early.Notes, n => n.Contains("before it is bought"));
     }
 
     [Fact]

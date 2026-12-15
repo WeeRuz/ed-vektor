@@ -650,7 +650,7 @@
             </StackPanel>
           </Grid>
           <TextBlock Classes="caption faint" TextWrapping="Wrap"
-                     Text="Add loads with + Planner on Station, Find commodity or Deals &amp; alerts, Add to planner on Trade suggestions, or Find a load here. The planner puts them in the best order, fills in what each order lacks and suggests the next deal where the hold leaves empty." />
+                     Text="Add loads with + Planner on Station, Find commodity or Deals &amp; alerts, Add to planner on Trade suggestions, or Find a load here. The run follows the order you add them in (a station may come again), fills in what each order lacks and suggests a next stop where the hold leaves empty." />
           <WrapPanel>
             <StackPanel DataContext="{Binding Run.Origins}" x:DataType="vm:HomeChoices" Orientation="Horizontal" Spacing="10" Margin="0,0,16,6">
               <TextBlock Classes="th" VerticalAlignment="Center" Text="Work from" />
@@ -688,7 +688,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:PinRow">
                   <Border Classes="zebra" Padding="6,4" CornerRadius="{StaticResource SmallRadius}">
-                    <Grid ColumnDefinitions="Auto,48,1.2*,1.6*,100,Auto">
+                    <Grid ColumnDefinitions="Auto,48,1.2*,1.6*,100,Auto,Auto">
                       <CheckBox IsChecked="{Binding InPlan}" VerticalAlignment="Center" ToolTip.Tip="In the run, or kept aside" />
                       <Border Grid.Column="1" Classes="chip" Classes.sell="{Binding IsSell}" Classes.buy="{Binding !IsSell}" HorizontalAlignment="Left"><TextBlock Text="{Binding WhatText}" /></Border>
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2" Margin="0,0,10,0">
@@ -706,7 +706,15 @@
                         <TextBlock Classes="cell num price" Classes.bad="{Binding IsGone}" Text="{Binding PriceText}" />
                         <TextBlock Classes="caption faint num" HorizontalAlignment="Right" Classes.warn="{Binding IsOld}" Text="{Binding AgeText}" />
                       </StackPanel>
-                      <Button Grid.Column="5" Classes="flat small" Padding="4" Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it out of the planner">
+                      <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <Button Classes="flat small" Padding="4" IsEnabled="{Binding CanUp}" Command="{Binding UpCommand}" ToolTip.Tip="Earlier in the run">
+                          <ui:Glyph Data="{StaticResource Icon.Up}" Width="12" Height="12" Foreground="{StaticResource FaintBrush}" />
+                        </Button>
+                        <Button Classes="flat small" Padding="4" IsEnabled="{Binding CanDown}" Command="{Binding DownCommand}" ToolTip.Tip="Later in the run">
+                          <ui:Glyph Data="{StaticResource Icon.Down}" Width="12" Height="12" Foreground="{StaticResource FaintBrush}" />
+                        </Button>
+                      </StackPanel>
+                      <Button Grid.Column="6" Classes="flat small" Padding="4" Margin="4,0,0,0" VerticalAlignment="Center" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it out of the planner">
                         <ui:Glyph Data="{StaticResource Icon.Close}" Width="12" Height="12" Foreground="{StaticResource FaintBrush}" />
                       </Button>
                     </Grid>

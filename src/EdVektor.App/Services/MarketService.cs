@@ -17,7 +17,7 @@ public sealed class MarketService : IDisposable
     private const string PinsFile = "market-pins.json";
     private const string HomeFile = "market-home.json";
 
-    /// <summary>Pins kept at most (the run planner tries every order of up to eight stations).</summary>
+    /// <summary>Pins kept at most; their order is the order of the run.</summary>
     public const int MaxPins = 24;
 
     /// <summary>Fired alerts kept (newest first).</summary>
@@ -87,6 +87,22 @@ public sealed class MarketService : IDisposable
         }
         SavePins();
         return had < 0;
+    }
+
+    public void RemovePinAt(int index)
+    {
+        if (index < 0 || index >= _pins.Count) return;
+        _pins.RemoveAt(index);
+        SavePins();
+    }
+
+    /// <summary>Moves a pin one place earlier (-1) or later (+1): the run follows the order of the pins.</summary>
+    public void MovePin(int index, int by)
+    {
+        var to = index + by;
+        if (index < 0 || index >= _pins.Count || to < 0 || to >= _pins.Count) return;
+        (_pins[index], _pins[to]) = (_pins[to], _pins[index]);
+        SavePins();
     }
 
     public void SetPins(IEnumerable<MarketPin> pins)
