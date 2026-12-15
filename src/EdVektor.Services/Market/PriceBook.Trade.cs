@@ -126,7 +126,11 @@ public sealed partial class PriceBook
         var loops = new List<TradeLoop>();
         foreach (var ((from, to), hop) in best)
             if (from < to && best.TryGetValue((to, from), out var back))
-                loops.Add(new TradeLoop(hop, back));
+            {
+                // Start the round trip at the end closer to you, so it begins where you are.
+                var outFirst = (markets[from].FromLy ?? 0) <= (markets[to].FromLy ?? 0);
+                loops.Add(outFirst ? new TradeLoop(hop, back) : new TradeLoop(back, hop));
+            }
         loops = [.. (q.NearFirst
                 ? loops.OrderByDescending(l => l.Profit / (TradeMinutes(l.Out.HopLy, l.Out.FromLy) + TradeMinutes(l.Back.HopLy)))
                 : loops.OrderByDescending(l => l.Profit))

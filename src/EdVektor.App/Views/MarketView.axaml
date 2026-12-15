@@ -845,14 +845,14 @@
             <StackPanel Spacing="4" Margin="0,0,16,8">
               <TextBlock Classes="th" Text="Markets within" />
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBox Width="70" Text="{Binding Area}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you work from; 0 for no limit" />
+                <TextBox Width="70" Text="{Binding Area}" PlaceholderText="40" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you work from; 0 for no limit. Empty: 40" />
                 <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
               </StackPanel>
             </StackPanel>
             <StackPanel Spacing="4" Margin="0,0,16,8">
               <TextBlock Classes="th" Text="Longest hop" />
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBox Width="70" Text="{Binding MaxHop}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years between buying and selling; 0 for no limit" />
+                <TextBox Width="70" Text="{Binding MaxHop}" PlaceholderText="20" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years between buying and selling; 0 for no limit. Empty: 20" />
                 <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
               </StackPanel>
             </StackPanel>
@@ -976,21 +976,22 @@
       <Border Classes="card" IsVisible="{Binding HasLoops}">
         <StackPanel Spacing="8">
           <TextBlock Classes="headline" Text="Round trips" />
-          <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,80,140,120,Auto" Margin="8,0,8,4">
+          <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,90,80,140,120,Auto" Margin="8,0,8,4">
             <TextBlock Classes="th" Text="Between" />
             <TextBlock Grid.Column="1" Classes="th" Text="And" />
             <TextBlock Grid.Column="2" Classes="th" Text="Out" />
             <TextBlock Grid.Column="3" Classes="th" Text="Back" />
-            <TextBlock Grid.Column="4" Classes="th num" Text="Hop" />
-            <TextBlock Grid.Column="5" Classes="th num" Text="Profit" ToolTip.Tip="For one load each way" />
-            <TextBlock Grid.Column="6" Classes="th num" Text="Prices from" />
+            <TextBlock Grid.Column="4" Classes="th num" Text="{Binding FromHeader}" ToolTip.Tip="To where the round trip starts" />
+            <TextBlock Grid.Column="5" Classes="th num" Text="Hop" />
+            <TextBlock Grid.Column="6" Classes="th num" Text="Profit" ToolTip.Tip="For one load each way" />
+            <TextBlock Grid.Column="7" Classes="th num" Text="Prices from" />
           </Grid>
           <ItemsControl ItemsSource="{Binding Loops}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:TradeLoopRow">
                 <Border Classes="zebra" Padding="8,4" CornerRadius="{StaticResource SmallRadius}">
-                  <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,80,140,120,Auto" Background="Transparent"
+                  <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,90,80,140,120,Auto" Background="Transparent"
                        >
                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                       <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Out.From}" />
@@ -1008,9 +1009,10 @@
                       <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Back.Commodity}" />
                       <TextBlock Classes="caption faint" Text="{Binding Back.TonnesText}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding Out.HopText}" />
-                    <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding ProfitText}" />
-                    <TextBlock Grid.Column="6" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
+                    <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding Out.FromYouText}" />
+                    <TextBlock Grid.Column="5" Classes="cell num" Text="{Binding Out.HopText}" />
+                    <TextBlock Grid.Column="6" Classes="cell num good" Text="{Binding ProfitText}" />
+                    <TextBlock Grid.Column="7" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
                     <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Classes="flat small" Margin="10,0,0,0" Padding="6,0" Command="{Binding AddCommand}" Content="Add"
                             ToolTip.Tip="Add both loads to the trade route planner" />

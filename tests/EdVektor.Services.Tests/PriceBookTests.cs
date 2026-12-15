@@ -256,6 +256,21 @@ public class PriceBookTests
     }
 
     [Fact]
+    public void A_round_trip_starts_at_the_end_closer_to_you()
+    {
+        var book = new PriceBook();
+        // Fed far first, so the far market comes first in the book.
+        book.OnFeed("journal/1", Docked("Far", [30, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Near", [2, 0, 0], 2, "Coriolis", 2));
+        book.OnFeed("commodity/3", Commodity(1, "Far Hub", "Far", "2026-11-22T10:00:00Z", ("gold", 9000, 8900, 500, 0), ("silver", 0, 6000, 0, 300)));
+        book.OnFeed("commodity/3", Commodity(2, "Near Port", "Near", "2026-11-22T10:00:00Z", ("gold", 0, 10500, 0, 200), ("silver", 4800, 4700, 1000, 0)));
+
+        var loop = Assert.Single(book.PlanTrades(new TradeQuery((0, 0, 0), AreaLy: 100, MaxHopLy: 50, Cargo: 100)).Loops);
+        Assert.Equal("Near Port", loop.Out.From.Station);
+        Assert.Equal(2, loop.Out.FromLy);
+    }
+
+    [Fact]
     public void Trades_round_trips_and_a_route_come_from_the_book()
     {
         var book = new PriceBook();
