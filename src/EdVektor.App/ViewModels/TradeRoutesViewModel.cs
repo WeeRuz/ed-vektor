@@ -15,8 +15,6 @@ namespace EdVektor.App.ViewModels;
 public sealed class TradeRoutesViewModel : ObservableObject
 {
     private const string StateFile = "market-routes.json";
-    private const double DefaultArea = 40;
-    private const double DefaultHop = 20;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly MarketService _market;
@@ -246,14 +244,13 @@ public sealed class TradeRoutesViewModel : ObservableObject
 
     private TradeQuery Query()
     {
-        // An empty or unreadable field keeps the default, so the search never quietly covers the whole galaxy; 0 is "no limit".
-        static double Ly(string s, double fallback) => double.TryParse(s, NumberStyles.Float, Inv, out var d) && d >= 0 ? d : fallback;
+        static double Ly(string s) => double.TryParse(s, NumberStyles.Float, Inv, out var d) && d > 0 ? d : 0;
         var capital = long.TryParse(_capital.Replace(",", "").Replace(" ", ""), NumberStyles.Integer, Inv, out var k) && k > 0 ? k : 0;
         var hops = int.TryParse(_hops, NumberStyles.Integer, Inv, out var h) ? Math.Clamp(h, 1, 10) : 4;
         TimeSpan? age = _age switch { PriceAge.Day => TimeSpan.FromDays(1), PriceAge.Week => TimeSpan.FromDays(7), PriceAge.Month => TimeSpan.FromDays(31), _ => null };
         // From home the route starts at the home station; from here at the station you are docked at (or the nearest).
         var start = _market.UsesHome ? _market.Home!.MarketId : _market.Trade.DockedMarketId;
-        return new TradeQuery(_market.PlanOrigin, Ly(_area, DefaultArea), Ly(_maxHop, DefaultHop), CargoTonnes(), capital, _largePad, _carriers, age,
+        return new TradeQuery(_market.PlanOrigin, Ly(_area), Ly(_maxHop), CargoTonnes(), capital, _largePad, _carriers, age,
             start, hops, NearFirst: !_mostProfit);
     }
 

@@ -845,14 +845,14 @@
             <StackPanel Spacing="4" Margin="0,0,16,8">
               <TextBlock Classes="th" Text="Markets within" />
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBox Width="70" Text="{Binding Area}" PlaceholderText="40" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you work from; 0 for no limit. Empty: 40" />
+                <TextBox Width="70" Text="{Binding Area}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you work from; 0 for no limit" />
                 <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
               </StackPanel>
             </StackPanel>
             <StackPanel Spacing="4" Margin="0,0,16,8">
               <TextBlock Classes="th" Text="Longest hop" />
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBox Width="70" Text="{Binding MaxHop}" PlaceholderText="20" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years between buying and selling; 0 for no limit. Empty: 20" />
+                <TextBox Width="70" Text="{Binding MaxHop}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years between buying and selling; 0 for no limit" />
                 <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
               </StackPanel>
             </StackPanel>
