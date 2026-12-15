@@ -235,9 +235,13 @@ public sealed class CrimeTracker
         Prison = null;
         if (eventName == "Location" && Bool(e, "Docked")) Dock(time, e);
         _died = false;
-        var wanted = Bool(e, "Wanted");
+        // The game writes Wanted only when it is true, and 4.5 journals have not written it at all, so a missing
+        // flag says nothing: only an explicit false clears. Otherwise Status.json LegalState decides (ConfirmLegalState).
+        var wanted = e.TryGetProperty("Wanted", out var w) && w.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? w.ValueKind == JsonValueKind.True
+            : (bool?)null;
         WantedHere = wanted;
-        if (wanted || _address == 0) return;
+        if (wanted != false || _address == 0) return;
         // The game says you are not wanted here: bounties from earlier crimes in this system are gone (claimed when
         // you died, cleared, or expired) even though the journal did not say how.
         foreach (var c in _crimes.Where(c => c.IsOutstanding && c.Bounty > 0 && c.Address == _address && c.Time < time))
