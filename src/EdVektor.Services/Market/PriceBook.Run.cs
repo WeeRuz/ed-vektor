@@ -149,16 +149,20 @@ public sealed partial class PriceBook
         // The shortest order that buys before it sells.
         var pos = ids.ToDictionary(id => id, id => PositionOf(stations[id].System));
         double Leg((double, double, double)? a, (double, double, double)? b) => a is { } x && b is { } y ? Distance(x, y) : 0;
-        bool Fits(IReadOnlyList<long> order)
+        // loose: a stop that buys something also fits when some of its sales can't be made (those are skipped).
+        bool Fits(IReadOnlyList<long> order, bool loose = false)
         {
             if (order.Take(order.Count - 1).Contains(BackAtStart)) return false;
             // The run begins at its start station when it stops there.
             if (q.StartMarket is { } first && order.Skip(1).Contains(first)) return false;
             for (var i = 0; i < order.Count; i++)
+            {
+                if (loose && wants.Any(w => w.Market == order[i] && !w.Sell)) continue;
                 foreach (var w in wants.Where(w => w.Market == order[i] && w.Sell))
                     if (!(q.UseHold && hold.GetValueOrDefault(w.Symbol) > 0)
                         && !wants.Any(b => !b.Sell && b.Symbol == w.Symbol && order.Take(i).Contains(b.Market)))
                         return false;
+            }
             return true;
         }
         double Length(IReadOnlyList<long> order)
@@ -173,7 +177,7 @@ public sealed partial class PriceBook
         {
             // The run that earns the most among those at most a quarter longer than the shortest (selling first can
             // free the hold for more), then the shorter.
-            var allowed = Permutations(ids).Where(Fits).Select(o => (Order: o, Length: Length(o))).ToList();
+            var allowed = Permutations(ids).Where(o => Fits(o)).Select(o => (Order: o, Length: Length(o))).ToList();
             if (allowed.Count > 0)
             {
                 var shortest = allowed.Min(o => o.Length);
@@ -183,20 +187,23 @@ public sealed partial class PriceBook
                 route = [.. pick.Order];
             }
         }
-        else
+        if (route is null)
         {
-            // Nearest next stop that is allowed.
+            // Nearest next stop that is allowed; what can't be fitted in is left out with a note.
+            var loose = ids.Count <= MaxExactStops;
             route = [];
             var left = new List<long>(ids);
             var at = q.Origin;
             while (left.Count > 0)
             {
-                var next = left.Where(id => (id != BackAtStart || left.Count == 1) && Fits([.. route, id])).OrderBy(id => Leg(at, pos[id])).FirstOrDefault(-1);
-                if (next < 0) break;
+                var next = left.Where(id => (id != BackAtStart || left.Count == 1) && Fits([.. route, id], loose)).OrderBy(id => id == q.StartMarket ? 0 : 1).ThenBy(id => Leg(at, pos[id])).FirstOrDefault(long.MinValue);
+                if (next == long.MinValue) break;
                 route.Add(next);
                 left.Remove(next);
                 at = pos[next] ?? at;
             }
+            if (left.Count > 0 || loose)
+                notes.Add($"Not all orders fit in one run{(left.Count > 0 ? $" ({string.Join(", ", left.Select(id => stations[id].Station).Distinct())} left out)" : "")}: a station would have to be visited twice. Remove an order in the planner.");
         }
         if (route is null || route.Count == 0) return new RunPlan([], notes);
         return new RunPlan(Simulate(route), notes);

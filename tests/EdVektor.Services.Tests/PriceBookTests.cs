@@ -450,6 +450,11 @@ public class PriceBookTests
         var fromClose = book.PlanRun(new RunQuery([new RunOrder(1, "gold", false), new RunOrder(3, "gold", true), new RunOrder(2, "gold", true)], (1, 0, 0), 300, StartMarket: 1));
         Assert.Equal("Start", fromClose.Stops[0].Market.Station);
 
+        // Orders that need a station twice (not the start) are flown as far as they go, with a note, never an empty run.
+        var twice = book.PlanRun(new RunQuery(orders, (0, 0, 0), 300));
+        Assert.Equal(["Start", "Far"], twice.Stops.Select(s => s.Market.Station));
+        Assert.Contains(twice.Notes, n => n.Contains("visited twice"));
+
         // Nothing bought at the start: the run ends there.
         var back = book.PlanRun(new RunQuery([new RunOrder(2, "silver", false), new RunOrder(1, "silver", true)], (0, 0, 0), 300, StartMarket: 1));
         Assert.Equal(["Far", "Start"], back.Stops.Select(s => s.Market.Station));

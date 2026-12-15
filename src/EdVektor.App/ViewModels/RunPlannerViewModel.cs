@@ -216,32 +216,32 @@ public sealed class RunPlannerViewModel : ObservableObject
         {
             var p = book.PlanRun(q);
             var count = p.Stops.Count;
-            var homeDeals = EdVektor.Services.Market.FollowUps.None;
-            HomeDeal? closing = null;
-            // A loop should end where it began (or near it) with a load that pays: the best way home is put in the run.
+                        HomeDeal? closing = null;
+            // A loop ends where it began with a load that pays: the best way back (a load from the last stop, or one more
+            // stop to buy one) is put in the run. Ending only near the start does not count.
             var target = home ?? (count > 0 ? p.Stops[0].Market.MarketId : 0);
             if (loop && count > (home is null ? 1 : 0) && p.Stops[^1].Market.MarketId != target && p.Stops[^1].Buys.Count == 0)
             {
                 var fq = new FollowUpQuery(p.Stops[^1].Market.MarketId, target, q.Cargo, hop, q.LargePadOnly, q.IncludeCarriers, q.MaxAge,
                     Limit: 5, NearHomeLy: Math.Max(20, hop / 2));
-                homeDeals = book.FollowUps(fq);
-                // Nothing close: look twice as far before giving up.
-                if (homeDeals.Home.Count == 0) homeDeals = book.FollowUps(fq with { MaxHopLy = hop * 2, NearHomeLy = fq.NearHomeLy * 2 });
-                if (homeDeals.Home.Count > 0)
-                {
-                    closing = homeDeals.Home[0];
-                    p = book.CloseLoop(p, closing);
-                }
-                else p = p with { Notes = [.. p.Notes, $"No load found that sells at {book.Get(target)?.Station ?? p.Stops[0].Market.Station} or near it ({TradeRoutesViewModel.Ly(hop * 2)}); the way back is empty."] };
+                closing = book.FollowUps(fq).Home.FirstOrDefault(h => h.Way != HomeWay.NearHome)
+                    // Nothing close: look twice as far before giving up.
+                    ?? book.FollowUps(fq with { MaxHopLy = hop * 2 }).Home.FirstOrDefault(h => h.Way != HomeWay.NearHome);
+                if (closing is not null) p = book.CloseLoop(p, closing);
+                else p = p with { Notes = [.. p.Notes, $"No load found within {TradeRoutesViewModel.Ly(hop * 2)} that sells at {book.Get(target)?.Station ?? p.Stops[0].Market.Station}; the way back is empty."] };
             }
-            // Follow-up deals where the hold leaves empty: onward, and at the last stop of a loop the other ways home.
-            var f = p.Stops.Select((s, i) => i >= count ? EdVektor.Services.Market.FollowUps.None
-                : loop && i == count - 1 ? homeDeals with { Home = [.. homeDeals.Home.Skip(closing is null ? 0 : 1)], Onward = [] }
-                : s.Buys.Count == 0 ? book.FollowUps(new FollowUpQuery(s.Market.MarketId, null, q.Cargo, hop, q.LargePadOnly, q.IncludeCarriers, q.MaxAge))
-                : EdVektor.Services.Market.FollowUps.None).ToList();
+            // Follow-up deals where the hold leaves empty: a load from here to a market further on. Buyers at a stop
+            // already passed are left out (a station is visited once; only the start is come back to).
+            var f = p.Stops.Select((s, i) =>
+            {
+                if (i >= count || s.Buys.Count > 0) return [];
+                var passed = p.Stops.Take(i + 1).Select(x => x.Market.MarketId).Where(id => id != home).ToHashSet();
+                return book.FollowUps(new FollowUpQuery(s.Market.MarketId, null, q.Cargo, hop, q.LargePadOnly, q.IncludeCarriers, q.MaxAge, Limit: 8))
+                    .Onward.Where(h => !passed.Contains(h.To.MarketId)).Take(4).ToList();
+            }).ToList();
             var w = p.Stops.Select((_, i) => closing is null || i < count ? ""
-                : closing.Way == HomeWay.Via && i == count ? "VIA"
-                : closing.Way == HomeWay.NearHome ? "NEAR HOME" : "HOME").ToList();
+                : closing.Way == HomeWay.Via && i == count ? "WAY BACK"
+                : "BACK AT START").ToList();
             return (p, f, w);
         });
         if (run != _run) return;
@@ -332,10 +332,10 @@ public sealed class PinRow
 /// <summary>A stop on the run.</summary>
 public sealed class RunStopRow
 {
-    public RunStopRow(RunStop s, int number, FollowUps? follow = null, Action<TradeHop>? add = null, string way = "", bool fromHome = false)
+    public RunStopRow(RunStop s, int number, IReadOnlyList<TradeHop>? follow = null, Action<TradeHop>? add = null, string way = "", bool fromHome = false)
     {
         WayText = way;
-        FollowUps = [.. (follow?.Home ?? []).Select(d => new FollowUpRow(d.Hop, d, add)), .. (follow?.Onward ?? []).Select(h => new FollowUpRow(h, null, add))];
+        FollowUps = [.. (follow ?? []).Select(h => new FollowUpRow(h, add))];
         Stop = s;
         NumberText = number.ToString(CultureInfo.InvariantCulture);
         Station = s.Market.Station;
@@ -364,55 +364,24 @@ public sealed class RunStopRow
     public IReadOnlyList<RunLineRow> Lines { get; }
     public IReadOnlyList<FollowUpRow> FollowUps { get; }
     public bool HasFollowUps => FollowUps.Count > 0;
-    /// <summary>HOME, NEAR HOME or VIA on the stops the planner added to bring a loop back; empty otherwise.</summary>
+    /// <summary>WAY BACK or BACK AT START on the stops the planner added to bring a loop back; empty otherwise.</summary>
     public string WayText { get; }
     public bool IsWayHome => WayText.Length > 0;
 }
 
 /// <summary>
-/// A follow-up deal at a stop, read as a sentence: a kind chip, the load and what it earns, then where to buy and sell it
-/// ("Buy here, sell at X · 20.4 ly away", or for a load bought one stop on "Fly 7.1 ly to X, buy there, then sell where the run began").
+/// A follow-up deal at a stop: a load bought here that a market further on pays more for. Adding it adds that market
+/// as a stop. Shown as the load and what it earns, then "Buy here, sell at X · 20.4 ly away".
 /// </summary>
-public sealed class FollowUpRow(TradeHop h, HomeDeal? home, Action<TradeHop>? add)
+public sealed class FollowUpRow(TradeHop h, Action<TradeHop>? add)
 {
-    public string WayText { get; } = home?.Way switch
-    {
-        HomeWay.Home => "HOME",
-        HomeWay.NearHome => "NEAR HOME",
-        HomeWay.Via => "VIA",
-        _ => "ONWARD",
-    };
-    public bool IsHome { get; } = home is not null;
-    public string WayTip { get; } = home?.Way switch
-    {
-        HomeWay.Home => "Sold where the run began: the loop ends with a paying load",
-        HomeWay.NearHome => "Sold at a market near where the run began",
-        HomeWay.Via => "One more stop on the way: buy the load there and sell it where the run began",
-        _ => "Sold at a market near here that pays more; takes the run further",
-    };
     public string LoadText { get; } = $"{h.Tonnes:#,0} t";
     public string Commodity { get; } = CommodityCatalog.NameOf(h.Symbol);
     public string ProfitText { get; } = "+" + Format.Credits(h.Profit);
-    /// <summary>The sentence: Lead, then the market (Station, System), then Tail.</summary>
-    public string Lead { get; } = home?.Way == HomeWay.Via
-        ? (h.FromLy is { } ly ? $"Fly {TradeRoutesViewModel.Ly(ly)} to" : "Fly to")
-        : "Buy here, sell at";
-    public string Station { get; } = home?.Way == HomeWay.Via ? h.From.Station : h.To.Station;
-    public string System { get; } = home?.Way == HomeWay.Via ? h.From.System : h.To.System;
-    public string Tail { get; } = home?.Way switch
-    {
-        HomeWay.Via => $", buy there, then sell where the run began ({TradeRoutesViewModel.Ly(h.HopLy)} on)",
-        HomeWay.Home => $" where the run began · {TradeRoutesViewModel.Ly(h.HopLy)} away",
-        HomeWay.NearHome => $" · {TradeRoutesViewModel.Ly(h.HopLy)} away" + (home.HomeLy is { } l ? $", {TradeRoutesViewModel.Ly(l)} from the start" : ""),
-        _ => $" · {TradeRoutesViewModel.Ly(h.HopLy)} away",
-    };
-    public string Tip { get; } = (home?.Way switch
-    {
-        HomeWay.Via => $"One more stop: buy {h.Tonnes:#,0} t {CommodityCatalog.NameOf(h.Symbol)} at {h.From.Station} ({h.From.System}) for {Format.Credits(h.Buy)} each,\nsell where the run began, {h.To.Station}, for {Format.Credits(h.Sell)} each.",
-        HomeWay.NearHome => $"Buy {h.Tonnes:#,0} t {CommodityCatalog.NameOf(h.Symbol)} here for {Format.Credits(h.Buy)} each,\nsell at {h.To.Station} ({h.To.System}), {TradeRoutesViewModel.Ly(home.HomeLy)} from where the run began, for {Format.Credits(h.Sell)} each.",
-        _ => $"Buy {h.Tonnes:#,0} t {CommodityCatalog.NameOf(h.Symbol)} here for {Format.Credits(h.Buy)} each,\nsell at {h.To.Station} ({h.To.System}) for {Format.Credits(h.Sell)} each."
-             + (home is not null ? "\nBack where the run began." : ""),
-    }) + $"\n{TradeRoutesViewModel.AgeTip(h.To)}";
+    public string Station { get; } = h.To.Station;
+    public string System { get; } = h.To.System;
+    public string Tail { get; } = $" · {TradeRoutesViewModel.Ly(h.HopLy)} away";
+    public string Tip { get; } = $"Buy {h.Tonnes:#,0} t {CommodityCatalog.NameOf(h.Symbol)} here for {Format.Credits(h.Buy)} each,\nsell at {h.To.Station} ({h.To.System}) for {Format.Credits(h.Sell)} each.\n{TradeRoutesViewModel.AgeTip(h.To)}";
     public RelayCommand AddCommand { get; } = new(() => add?.Invoke(h));
 }
 
