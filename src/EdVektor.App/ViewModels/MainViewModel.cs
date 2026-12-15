@@ -89,6 +89,7 @@ public sealed class MainViewModel : ObservableObject
         [
             (EdVektor.App.Overlays.NextJumpOverlay.Definition, nextJump),
             (EdVektor.App.Overlays.RouteOverlay.Definition, nextJump),
+            (EdVektor.App.Overlays.TradeStopOverlay.Definition, new EdVektor.App.Overlays.TradeStopOverlay(Routes, Journal, Market)),
             (EdVektor.App.Overlays.SystemScanOverlay.Definition, new EdVektor.App.Overlays.SystemScanOverlay(CurrentSystem)),
             (EdVektor.App.Overlays.BodyInfoOverlay.Definition, new EdVektor.App.Overlays.BodyInfoOverlay(CurrentSystem, Journal)),
             (EdVektor.App.Overlays.ApproachOverlay.Definition, new EdVektor.App.Overlays.ApproachOverlay(Journal, CurrentSystem)),
