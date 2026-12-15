@@ -204,7 +204,13 @@ public sealed class CrimeTracker
         }
         Prison = Str(e, "StationName") ?? "Prison ship";
         // After being destroyed the game wakes you at a prison ship: that is being taken there, not a visit.
-        if (_died) _incidents.Add(new CrimeIncident(time, "Prison", "Taken to " + Prison, Str(e, "StarSystem") ?? _system));
+        if (_died)
+        {
+            _incidents.Add(new CrimeIncident(time, "Prison", "Taken to " + Prison, Str(e, "StarSystem") ?? _system));
+            // The prison stay settles the record: in 4.5 journals the bounties were gone afterwards (the
+            // game's statistics counted them as received and the unconfirmed ones as cleared), with no Pay event.
+            foreach (var c in _crimes.Where(c => c.IsOutstanding && c.Time < time)) Settle(c, CrimeStatus.Cleared, time, "Served in prison");
+        }
         _died = false;
     }
 

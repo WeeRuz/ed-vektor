@@ -121,6 +121,7 @@ public class CrimeTrackerTests
     {
         var t = new CrimeTracker();
         Feed(t, """{ "event":"FSDJump", "StarSystem":"Santy", "SystemAddress":7230678110938 }""");
+        Feed(t, """{ "event":"CommitCrime", "CrimeType":"assault", "Jurisdictions":[ { "Type":"Faction", "Name":"The Dark Wheel", "Bounty":8000, "Confirmed":false } ] }""");
         Feed(t, """{ "event":"Died", "KillerName":"Charles Kelly", "KillerShip":"viper", "KillerRank":"Dangerous" }""", 1);
         Feed(t, """
             { "event":"Location", "Docked":true, "StationName":"The Pillar of Fortitude", "StationType":"MegaShip",
@@ -132,6 +133,8 @@ public class CrimeTrackerTests
         Assert.Equal(2, t.Incidents.Count);
         Assert.Equal("Destroyed by Charles Kelly (Viper, Dangerous)", t.Incidents[0].Text);
         Assert.Equal(("Prison", "SPF-LF 1"), (t.Incidents[1].Kind, t.Incidents[1].System));
+        Assert.Equal(0, t.OutstandingBounties);
+        Assert.Equal("Served in prison", t.Crimes[0].SettledHow);
 
         Feed(t, """{ "event":"Undocked", "StationName":"The Pillar of Fortitude" }""", 3);
         Assert.Null(t.Prison);
