@@ -16,6 +16,47 @@
       <Setter Property="Spacing" Value="2" />
       <Setter Property="Margin" Value="0,0,28,0" />
     </Style>
+    <!-- Route list: a faction framed in the colour of how it stands with you -->
+    <Style Selector="Border.fchip">
+      <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{StaticResource TextBrush}" />
+      <Setter Property="Padding" Value="5,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="MaxWidth" Value="150" />
+    </Style>
+    <Style Selector="Border.fchip TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Border.fchip.controls TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.fchip.cordial">
+      <Setter Property="BorderBrush" Value="{StaticResource InfoBrush}" />
+    </Style>
+    <Style Selector="Border.fchip.cordial TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
+    </Style>
+    <Style Selector="Border.fchip.friendly">
+      <Setter Property="BorderBrush" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.fchip.friendly TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+    <Style Selector="Border.fchip.enemy">
+      <Setter Property="BorderBrush" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="Border.fchip.enemy TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="Border.fchip.pirate">
+      <Setter Property="BorderBrush" Value="{StaticResource EliteOrangeBrush}" />
+    </Style>
+    <Style Selector="Border.fchip.pirate TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource EliteOrangeBrush}" />
+    </Style>
     <Style Selector="Border.chip">
       <Setter Property="CornerRadius" Value="{StaticResource SmallRadius}" />
       <Setter Property="Padding" Value="6,1" />
@@ -1113,7 +1154,7 @@
 
       <!-- Column headers -->
       <Grid Grid.Row="1" Margin="12,18,12,4" IsVisible="{Binding HasRoute}"
-            ColumnDefinitions="40,2*,200,80,130,1.6*,120,150">
+            ColumnDefinitions="40,2*,200,80,130,1.6*,120,2*,150">
         <TextBlock Classes="th" Text="#" />
         <TextBlock Grid.Column="1" Classes="th" Text="System" />
         <TextBlock Grid.Column="2" Classes="th" Text="Star" />
@@ -1121,14 +1162,16 @@
         <TextBlock Grid.Column="4" Classes="th" Text="EDSM" ToolTip.Tip="Bodies EDSM lists for the system (of the total, when it is known)" />
         <TextBlock Grid.Column="5" Classes="th" Text="First discovered by" ToolTip.Tip="Who discovered the main star, as EDSM has it" />
         <TextBlock Grid.Column="6" Classes="th" Text="Spansh" ToolTip.Tip="Bodies Spansh has for the system" />
-        <TextBlock Grid.Column="7" Classes="th" Text="Your visits" ToolTip.Tip="From your own journal" />
+        <TextBlock Grid.Column="7" Classes="th" Text="Factions"
+                   ToolTip.Tip="From Spansh. White neutral or not met, blue cordial, green friendly or allied, red unfriendly, hostile or a bounty on you, orange pirates" />
+        <TextBlock Grid.Column="8" Classes="th" Text="Your visits" ToolTip.Tip="From your own journal" />
       </Grid>
 
       <!-- The stops (virtualised: Spansh routes can have hundreds) -->
       <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRoute}">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="vm:RouteStopRow">
-            <Grid Classes="stopRow" Classes.behind="{Binding IsBehind}" ColumnDefinitions="40,2*,200,80,130,1.6*,120,150"
+            <Grid Classes="stopRow" Classes.behind="{Binding IsBehind}" ColumnDefinitions="40,2*,200,80,130,1.6*,120,2*,150"
                   Background="Transparent" Cursor="Hand" Tapped="CopyName">
               <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding NumberText}" />
               <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto">
@@ -1172,7 +1215,19 @@
               </StackPanel>
               <TextBlock Grid.Column="6" Classes="cell" Classes.pending="{Binding IsSpanshPending}" Classes.unknown="{Binding IsUnknownToSpansh}"
                          Classes.missing="{Binding IsSpanshMissingBodies}" Text="{Binding SpanshText}" />
-              <TextBlock Grid.Column="7" Classes="cell" Classes.new="{Binding !IsVisited}" Text="{Binding VisitText}" />
+              <ItemsControl Grid.Column="7" ItemsSource="{Binding Factions}" IsVisible="{Binding HasFactions}" ClipToBounds="True"
+                            VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="{Binding FactionsTip}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:FactionChip">
+                    <Border Classes="fchip" Classes.cordial="{Binding IsCordial}" Classes.friendly="{Binding IsFriendly}"
+                            Classes.enemy="{Binding IsEnemy}" Classes.pirate="{Binding IsPirate}" Classes.controls="{Binding Controls}">
+                      <TextBlock Text="{Binding Name}" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Grid.Column="8" Classes="cell" Classes.new="{Binding !IsVisited}" Text="{Binding VisitText}" />
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>

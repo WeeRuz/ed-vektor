@@ -20,7 +20,14 @@ public sealed record EdsmSystem(bool Known, int Bodies, int BodiesWithDiscoverer
 /// <param name="Known">Spansh has the system.</param>
 /// <param name="BodyCount">The number of bodies Spansh says it has.</param>
 /// <param name="Updated">When Spansh last got data for it.</param>
-public sealed record SpanshSystem(bool Known, int? BodyCount, DateTimeOffset? Updated);
+/// <param name="Factions">The minor factions present (from EDDN), null when Spansh gave none (or an older cached answer).</param>
+/// <param name="ControllingFaction">The faction that controls the system.</param>
+/// <param name="ControllingPower">The power that controls the system.</param>
+public sealed record SpanshSystem(bool Known, int? BodyCount, DateTimeOffset? Updated,
+    IReadOnlyList<SpanshFaction>? Factions = null, string? ControllingFaction = null, string? ControllingPower = null);
+
+/// <summary>A minor faction in a system, as Spansh has it.</summary>
+public sealed record SpanshFaction(string Name, string? Government = null, string? Allegiance = null);
 
 /// <summary>One cached answer.</summary>
 public sealed record Cached<T>(T Value, DateTimeOffset Asked);
@@ -421,8 +428,24 @@ public sealed class SystemLookup : IAsyncDisposable
         if (hit is null) return new SpanshSystem(false, null, null);
         DateTimeOffset? updated = Str(hit["updated_at"]) is { } u && DateTimeOffset.TryParse(u, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal, out var t) ? t : null;
-        return new SpanshSystem(true, Int(hit["body_count"]), updated);
+        return new SpanshSystem(true, Int(hit["body_count"]), updated, SpanshFactions(hit),
+            NameOf(hit["controlling_minor_faction"]) ?? NameOf(hit["controlling_faction"]),
+            NameOf(hit["controlling_power"]) ?? (hit["power"] is JsonArray ? null : NameOf(hit["power"])));
     }
+
+    /// <summary>The minor factions of a Spansh system hit ("minor_faction_presences", or "factions"); null when it has none.</summary>
+    private static List<SpanshFaction>? SpanshFactions(JsonObject hit)
+    {
+        if ((hit["minor_faction_presences"] ?? hit["factions"]) is not JsonArray list) return null;
+        var factions = new List<SpanshFaction>();
+        foreach (var f in list)
+            if (NameOf(f) is { Length: > 0 } name)
+                factions.Add(new SpanshFaction(name, f is JsonObject o ? Str(o["government"]) : null, f is JsonObject a ? Str(a["allegiance"]) : null));
+        return factions;
+    }
+
+    /// <summary>A name given as a string or as an object with "name".</summary>
+    private static string? NameOf(JsonNode? n) => n is JsonObject o ? Str(o["name"]) : Str(n);
 
     private static string? Discoverer(JsonObject body) =>
         body["discovery"] is JsonObject d && Str(d["commander"]) is { Length: > 0 } c ? c : null;

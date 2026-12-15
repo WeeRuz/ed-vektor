@@ -631,7 +631,8 @@ public sealed class MainViewModel : ObservableObject
         {
             page = item.Section.Id switch
             {
-                SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings),
+                SectionId.Navigation => new NavigationViewModel(Routes, Journal, Connections, () => Navigate(SectionId.Accounts), _settings,
+                    new RouteFactions(Factions, Crime)),
                 SectionId.Exploration => new ExplorationViewModel(CurrentSystem, Journal, _settings, OpenBody, () => Navigate(SectionId.Accounts), SystemView, ExplorationHistory, Todo),
                 SectionId.Exobiology => new ExobiologyViewModel(Exobiology, CurrentSystem, _settings, OpenBody,
                     new FindPlanetsViewModel(Connections, Journal, CurrentSystem, Routes, ShowCurrentRoute, () => Navigate(SectionId.Accounts), ExplorationHistory),
