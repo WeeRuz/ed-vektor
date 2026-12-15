@@ -921,6 +921,8 @@
             <TextBlock Classes="headline" Text="{Binding RouteTitle}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
               <TextBlock Classes="caption gold" VerticalAlignment="Center" Text="{Binding RouteTotalText}" />
+              <Button Classes="primary" Command="{Binding StartPlanCommand}" Content="Start planning"
+                      ToolTip.Tip="Puts the first load in the trade route planner and opens it: it finds the next deals from where you sell" />
               <Button Classes="flat small" Command="{Binding AddRouteCommand}" Content="Add all to the planner"
                       ToolTip.Tip="Pins every load on the route, so you can change the run" />
               <Button Classes="flat small" IsVisible="{Binding CanSend}" Command="{Binding SendRouteCommand}" Content="Send to Navigation"

@@ -38,6 +38,7 @@ public sealed class MarketViewModel : ObservableObject, IPageTabs
             new(DealsTab, "Deals & alerts", "Prices far off the galactic average, and alerts when a market meets your price.", Select),
             new(ServicesTab, "Services", "The nearest material traders, technology brokers, Interstellar Factors, Universal Cartographics, Vista Genomics and more.", Select),
         ];
+        Routes.OpenPlanner = () => Select(Tabs.First(t => t.Key == RoutesTab));
         var saved = settings?.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Market));
         // The Run planner became part of Trade routes (now the Trade route planner).
         if (saved == RunTab) saved = RoutesTab;

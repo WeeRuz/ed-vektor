@@ -73,6 +73,13 @@ public sealed class TradeRoutesViewModel : ObservableObject
         PlanCommand = new RelayCommand(() => _ = PlanAsync());
         SendRouteCommand = new RelayCommand(() => Send(_route, "Market trade route", loop: false));
         AddRouteCommand = new RelayCommand(() => { foreach (var h in _route) Run.AddHop(h); Added(); });
+        StartPlanCommand = new RelayCommand(() =>
+        {
+            if (_route.Count == 0) return;
+            Run.AddHop(_route[0]);
+            Added();
+            OpenPlanner?.Invoke();
+        });
 
         // New prices from the feed are worked in every minute, and the ages move on.
         _refresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
@@ -113,6 +120,15 @@ public sealed class TradeRoutesViewModel : ObservableObject
     public RelayCommand PlanCommand { get; }
     public RelayCommand SendRouteCommand { get; }
     public RelayCommand AddRouteCommand { get; }
+
+    /// <summary>
+    /// Starts a run with the route's first load (a commodity and where to sell it) and opens the planner, which works
+    /// out the follow-up deals from there.
+    /// </summary>
+    public RelayCommand StartPlanCommand { get; }
+
+    /// <summary>Opens Market › Trade route planner (set by the page).</summary>
+    public Action? OpenPlanner { get; set; }
 
     /// <summary>Your own run, at the top of the tab; the suggestions below can be added to it.</summary>
     public RunPlannerViewModel Run { get; }
