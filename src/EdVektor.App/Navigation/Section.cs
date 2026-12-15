@@ -90,7 +90,7 @@ public static class Sections
             "The factions where you are, the BGS work you do for them, your reputation and Powerplay.",
             "bgs powerplay background simulation faction influence power merits tick reputation superpower war election conflict state"),
         new(SectionId.Crime, "Crime", "Commander", "Icon.Crime",
-            "Your legal state, the fines and bounties on you per system and faction, every crime and payment, and your crime and smuggling statistics.",
+            "Your legal state, the fines and bounties on you per system, faction and power, every crime, payment and prison stay, and your crime and smuggling statistics.",
             "crime crimes bounty bounties fine fines wanted clean notoriety legal law disorder smuggling smuggled stolen illegal piracy pirate black market record cleaner prison omnipol pfb"),
 
         new(SectionId.AccoladesOverview, "Overview", "Accolades", "Icon.Accolades",

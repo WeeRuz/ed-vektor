@@ -39,8 +39,9 @@ public sealed partial class CrimeViewModel : ObservableObject, IPageTabs
 
         Sort = new ColumnSort<CrimeStandingRow>("crime", Rebuild,
             new("System", r => r.System),
-            new("Faction", r => r.Faction),
-            new("Power", r => r.Power),
+            new("Name", r => r.Name),
+            new("Kind", r => r.KindText),
+            new("Unconfirmed", r => r.Standing.Unconfirmed, DescendingFirst: true),
             new("Crimes", r => r.Standing.Crimes, DescendingFirst: true),
             new("Fine", r => r.Standing.Fine, DescendingFirst: true),
             new("Bounty", r => r.Standing.Bounty, DescendingFirst: true),
@@ -69,6 +70,10 @@ public sealed partial class CrimeViewModel : ObservableObject, IPageTabs
     public string BountiesText { get; private set; } = "";
     public bool HasFines { get; private set; }
     public bool HasBounties { get; private set; }
+    public string UnconfirmedText { get; private set; } = "";
+    public bool HasUnconfirmed { get; private set; }
+    public string PrisonText { get; private set; } = "";
+    public bool IsInPrison { get; private set; }
 
     public ColumnSort<CrimeStandingRow> Sort { get; }
     public IReadOnlyList<CrimeStandingRow> Standings { get; private set; } = [];
@@ -126,13 +131,19 @@ public sealed partial class CrimeViewModel : ObservableObject, IPageTabs
         HasBounties = bounties > 0;
         FinesText = Format.Credits(fines);
         BountiesText = Format.Credits(bounties);
+        var unconfirmed = t?.OutstandingUnconfirmed ?? 0;
+        HasUnconfirmed = unconfirmed > 0;
+        UnconfirmedText = HasUnconfirmed ? $"{Format.Credits(unconfirmed)} of it unconfirmed" : "";
+        IsInPrison = t?.Prison is not null;
+        PrisonText = t?.Prison is { } prison ? "In prison at " + prison : "";
         Standings = t is null ? [] : [.. Sort.Apply(t.Outstanding().Select(s => new CrimeStandingRow(s)))];
 
         var log = new List<CrimeLogRow>();
         if (t is not null)
         {
-            log.AddRange(t.Crimes.Select(CrimeLogRow.Of));
+            log.AddRange(t.Crimes.GroupBy(c => c.CrimeId).Select(g => CrimeLogRow.Of([.. g])));
             log.AddRange(t.Payments.Select(CrimeLogRow.Of));
+            log.AddRange(t.Incidents.Select(CrimeLogRow.Of));
         }
         Log = [.. log.OrderByDescending(r => r.Time)];
 
@@ -154,22 +165,24 @@ public sealed partial class CrimeViewModel : ObservableObject, IPageTabs
     private static partial Regex SplitWords();
 }
 
-/// <summary>What is still owed to one faction in one system.</summary>
+/// <summary>What is still owed to one jurisdiction in one system.</summary>
 public sealed class CrimeStandingRow(CrimeStanding s)
 {
     public CrimeStanding Standing { get; } = s;
     public string System { get; } = s.System;
-    public string Faction { get; } = s.Faction.Length > 0 ? s.Faction : "—";
-    public string Power { get; } = s.Power ?? "";
+    public string Name { get; } = s.Name.Length > 0 ? s.Name : "—";
+    public string KindText { get; } = s.Kind.ToString();
+    public bool IsPower { get; } = s.Kind == JurisdictionKind.Power;
     public string CrimesText { get; } = s.Crimes.ToString("#,0", CultureInfo.InvariantCulture);
     public string CrimeTypes { get; } = s.CrimeTypes;
     public string FineText { get; } = s.Fine > 0 ? Format.Credits(s.Fine) : "";
     public string BountyText { get; } = s.Bounty > 0 ? Format.Credits(s.Bounty) : "";
+    public string UnconfirmedText { get; } = s.Unconfirmed > 0 ? Format.Credits(s.Unconfirmed) : "";
     public string LastText { get; } = Format.Ago(s.Last);
     public string LastTip { get; } = $"Last crime {s.Last.ToLocalTime():yyyy-MM-dd HH:mm}";
 }
 
-/// <summary>One line of the crime history: a crime or a payment.</summary>
+/// <summary>One line of the crime history: a crime, a payment, or being destroyed or taken to prison.</summary>
 public sealed class CrimeLogRow
 {
     public DateTimeOffset Time { get; init; }
@@ -180,28 +193,44 @@ public sealed class CrimeLogRow
     public string AmountText { get; init; } = "";
     public string StatusText { get; init; } = "";
     public bool IsCrime { get; init; }
-    public bool IsPayment => !IsCrime;
+    public bool IsPayment { get; init; }
     public bool IsOutstanding { get; init; }
 
-    public static CrimeLogRow Of(CrimeEntry c) => new()
+    /// <summary>One crime with every jurisdiction that holds it.</summary>
+    public static CrimeLogRow Of(IReadOnlyList<CrimeEntry> parts)
     {
-        Time = c.Time,
-        IsCrime = true,
-        What = c.CrimeText,
-        Detail = string.Join(" · ", new[] { c.Faction, c.Victim, c.Power }.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct()),
-        System = c.System,
-        AmountText = c.Bounty > 0 ? "Bounty " + Format.Credits(c.Bounty) : c.Fine > 0 ? "Fine " + Format.Credits(c.Fine) : "",
-        StatusText = c.Status switch
+        var c = parts[0];
+        var amounts = parts.Where(p => p.Bounty > 0 || p.Fine > 0)
+            .Select(p => (p.Bounty > 0 ? "Bounty " + Format.Credits(p.Bounty) : "Fine " + Format.Credits(p.Fine))
+                         + (parts.Count > 1 ? $" ({p.Kind.ToString().ToLowerInvariant()})" : ""));
+        var outstanding = parts.Any(p => p.IsOutstanding);
+        return new CrimeLogRow
         {
-            CrimeStatus.Outstanding => "Outstanding",
-            _ => c.SettledHow ?? c.Status.ToString(),
-        },
-        IsOutstanding = c.IsOutstanding,
+            Time = c.Time,
+            IsCrime = true,
+            What = c.CrimeText,
+            Detail = string.Join(" · ", new[] { c.Victim }.Concat(parts.Select(p => p.Name)).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct()),
+            System = c.System,
+            AmountText = string.Join(", ", amounts),
+            StatusText = outstanding
+                ? parts.Any(p => p.IsOutstanding && p.IsUnconfirmed) ? "Unconfirmed" : "Outstanding"
+                : c.SettledHow ?? c.Status.ToString(),
+            IsOutstanding = outstanding,
+        };
+    }
+
+    public static CrimeLogRow Of(CrimeIncident i) => new()
+    {
+        Time = i.Time,
+        What = i.Kind == "Prison" ? "Taken to prison" : "Destroyed",
+        Detail = i.Text,
+        System = i.System,
     };
 
     public static CrimeLogRow Of(CrimePayment p) => new()
     {
         Time = p.Time,
+        IsPayment = true,
         What = "Paid " + p.Kind.ToLowerInvariant(),
         Detail = p.Faction ?? "All factions",
         System = p.System,

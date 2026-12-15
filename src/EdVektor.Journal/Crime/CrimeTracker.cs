@@ -12,35 +12,54 @@ public enum CrimeStatus
     Cleared,
 }
 
+/// <summary>Who a crime is held by: a minor faction, or (since Law and Disorder) a power too.</summary>
+public enum JurisdictionKind
+{
+    Faction,
+    Power,
+}
+
 /// <summary>
-/// One crime the game wrote a <c>CommitCrime</c> for: where, against whom, and the fine or bounty it gave.
-/// <see cref="Power"/> is the crime's own power when the journal names one (Law and Disorder ties crimes to the
-/// power too), else the power that controlled the system when you were there.
+/// One crime as one jurisdiction holds it: where, against whom, and the fine or bounty that jurisdiction gave.
+/// Since Law and Disorder (4.5) one <c>CommitCrime</c> lists every jurisdiction (the faction and the power), each with
+/// its own amount and whether it is confirmed; an older <c>CommitCrime</c> gives one, the faction.
+/// <see cref="CrimeId"/> is the same for every jurisdiction of one crime.
 /// </summary>
 public sealed class CrimeEntry
 {
+    public int CrimeId { get; init; }
     public DateTimeOffset Time { get; init; }
     public string System { get; init; } = "";
     public long Address { get; init; }
-    public string Faction { get; init; } = "";
-    public string? Power { get; init; }
+    public string Name { get; init; } = "";
+    public JurisdictionKind Kind { get; init; }
     public string CrimeType { get; init; } = "";
     public string CrimeText { get; init; } = "";
     public string? Victim { get; init; }
     public long Fine { get; init; }
     public long Bounty { get; init; }
+    /// <summary>Whether it is confirmed (a scan, a witness, your death …); null before 4.5, when every crime was.</summary>
+    public bool? Confirmed { get; init; }
+    /// <summary>Whether the jurisdiction turned hostile to you for it (4.5); null before.</summary>
+    public bool? Hostile { get; init; }
     public CrimeStatus Status { get; internal set; }
     public DateTimeOffset? SettledAt { get; internal set; }
     /// <summary>How it was settled: "Paid fines", "Paid bounties", "Not wanted on arrival" …</summary>
     public string? SettledHow { get; internal set; }
 
     public bool IsOutstanding => Status == CrimeStatus.Outstanding;
+    public bool IsUnconfirmed => Confirmed == false;
 }
 
 /// <summary>A payment of fines or bounties (PayFines, PayBounties, PayLegacyFines).</summary>
 /// <param name="Kind">"Fines", "Bounties" or "Legacy fines".</param>
-/// <param name="Faction">The faction paid, null when everything was paid at once.</param>
+/// <param name="Faction">The faction (or power) paid, null when everything was paid at once.</param>
 public sealed record CrimePayment(DateTimeOffset Time, string Kind, string? Faction, long Amount, string System);
+
+/// <summary>Something that happened to you as a criminal: destroyed, or taken to a prison ship.</summary>
+/// <param name="Kind">"Destroyed" or "Prison".</param>
+/// <param name="Text">"Destroyed by Charles Kelly (Viper, Dangerous)", "Taken to The Pillar of Fortitude".</param>
+public sealed record CrimeIncident(DateTimeOffset Time, string Kind, string Text, string System);
 
 /// <summary>One number from the game's Statistics event, under its own key (e.g. "Total_Fines").</summary>
 public sealed record CrimeStat(string Key, long Value);
@@ -48,34 +67,43 @@ public sealed record CrimeStat(string Key, long Value);
 /// <summary>
 /// Commander › Crime: every crime you committed with the fine or bounty it gave, per system and faction, what you
 /// paid off, whether the game said you were wanted when you arrived in a system, and the Crime and Smuggling
-/// statistics the game writes when it starts. Law and Disorder (4.5) changed the crime system; the events here are
-/// the ones the journal had before it, read with care for fields that may be new.
+/// statistics the game writes when it starts. Since Law and Disorder (4.5) a crime is held by the faction and the
+/// power each, and starts unconfirmed; being destroyed by the law takes you to a prison ship.
 /// </summary>
 public sealed class CrimeTracker
 {
     /// <summary>The events this tracker reads.</summary>
     public static readonly IReadOnlySet<string> Events = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Location", "FSDJump", "CarrierJump", "CommitCrime", "PayFines", "PayBounties", "PayLegacyFines", "Statistics",
+        "Location", "FSDJump", "CarrierJump", "Docked", "Undocked", "CommitCrime", "PayFines", "PayBounties",
+        "PayLegacyFines", "Died", "Statistics",
     };
 
     private readonly List<CrimeEntry> _crimes = [];
     private readonly List<CrimePayment> _payments = [];
+    private readonly List<CrimeIncident> _incidents = [];
     private string _system = "";
     private long _address;
-    private string? _controllingPower;
+    private int _nextCrimeId;
+    private bool _died;
 
-    /// <summary>Every crime, oldest first.</summary>
+    /// <summary>Every crime per jurisdiction, oldest first.</summary>
     public IReadOnlyList<CrimeEntry> Crimes => _crimes;
 
     /// <summary>Every payment of fines or bounties, oldest first.</summary>
     public IReadOnlyList<CrimePayment> Payments => _payments;
+
+    /// <summary>Times you were destroyed or taken to a prison ship, oldest first.</summary>
+    public IReadOnlyList<CrimeIncident> Incidents => _incidents;
 
     /// <summary>The system you are in (from the last arrival).</summary>
     public string System => _system;
 
     /// <summary>Whether the game said you are wanted in the system you are in; null before the first arrival.</summary>
     public bool? WantedHere { get; private set; }
+
+    /// <summary>The prison ship you are docked at, null when you are not at one.</summary>
+    public string? Prison { get; private set; }
 
     /// <summary>The Crime numbers of the last Statistics event, in the game's order.</summary>
     public IReadOnlyList<CrimeStat> CrimeStats { get; private set; } = [];
@@ -92,7 +120,14 @@ public sealed class CrimeTracker
         switch (eventName)
         {
             case "Location" or "FSDJump" or "CarrierJump":
-                Arrive(timestamp, e);
+                Arrive(eventName, timestamp, e);
+                return true;
+            case "Docked":
+                Dock(timestamp, e);
+                return true;
+            case "Undocked":
+                if (Prison is null) return false;
+                Prison = null;
                 return true;
             case "CommitCrime":
                 Commit(timestamp, e);
@@ -107,6 +142,10 @@ public sealed class CrimeTracker
                 // Legacy fines and bounties are the old ones; paying them clears everything still owed.
                 _payments.Add(new CrimePayment(timestamp, "Legacy fines", null, Long(e, "Amount") ?? 0, _system));
                 foreach (var c in _crimes.Where(c => c.IsOutstanding)) Settle(c, CrimeStatus.Paid, timestamp, "Paid legacy fines");
+                return true;
+            case "Died":
+                _died = true;
+                _incidents.Add(new CrimeIncident(timestamp, "Destroyed", Killed(e), _system));
                 return true;
             case "Statistics":
                 CrimeStats = Stats(e, "Crime");
@@ -123,27 +162,31 @@ public sealed class CrimeTracker
     /// <summary>The bounties still on you.</summary>
     public long OutstandingBounties => _crimes.Where(c => c.IsOutstanding).Sum(c => c.Bounty);
 
-    /// <summary>What is still owed, per system and faction: biggest bounty first.</summary>
+    /// <summary>The part of <see cref="OutstandingBounties"/> and <see cref="OutstandingFines"/> not confirmed yet.</summary>
+    public long OutstandingUnconfirmed => _crimes.Where(c => c.IsOutstanding && c.IsUnconfirmed).Sum(c => c.Bounty + c.Fine);
+
+    /// <summary>What is still owed, per system and jurisdiction: biggest bounty first.</summary>
     public IReadOnlyList<CrimeStanding> Outstanding() =>
     [
         .. _crimes.Where(c => c.IsOutstanding)
-            .GroupBy(c => (c.Address, c.System, c.Faction))
+            .GroupBy(c => (c.Address, c.System, c.Name, c.Kind))
             .Select(g => new CrimeStanding(
-                g.Key.System, g.Key.Address, g.Key.Faction,
-                g.Select(c => c.Power).LastOrDefault(p => !string.IsNullOrEmpty(p)),
-                g.Count(), g.Sum(c => c.Fine), g.Sum(c => c.Bounty), g.Max(c => c.Time),
-                string.Join(", ", g.Select(c => c.CrimeText).Distinct())))
+                g.Key.System, g.Key.Address, g.Key.Name, g.Key.Kind,
+                g.Count(), g.Sum(c => c.Fine), g.Sum(c => c.Bounty), g.Where(c => c.IsUnconfirmed).Sum(c => c.Bounty + c.Fine),
+                g.Max(c => c.Time), string.Join(", ", g.Select(c => c.CrimeText).Distinct())))
             .OrderByDescending(s => s.Bounty).ThenByDescending(s => s.Fine).ThenByDescending(s => s.Last),
     ];
 
     // ---- Events -------------------------------------------------------------------------------
 
-    private void Arrive(DateTimeOffset time, JsonElement e)
+    private void Arrive(string eventName, DateTimeOffset time, JsonElement e)
     {
         _system = Str(e, "StarSystem") ?? _system;
         _address = Long(e, "SystemAddress") ?? _address;
-        _controllingPower = Str(e, "ControllingPower");
-        var wanted = e.TryGetProperty("Wanted", out var w) && w.ValueKind == JsonValueKind.True;
+        Prison = null;
+        if (eventName == "Location" && Bool(e, "Docked")) Dock(time, e);
+        _died = false;
+        var wanted = Bool(e, "Wanted");
         WantedHere = wanted;
         if (wanted || _address == 0) return;
         // The game says you are not wanted here: bounties from earlier crimes in this system are gone (claimed when
@@ -152,23 +195,75 @@ public sealed class CrimeTracker
             Settle(c, CrimeStatus.Cleared, time, "Not wanted on arrival");
     }
 
+    private void Dock(DateTimeOffset time, JsonElement e)
+    {
+        if (!string.Equals(Str(e, "StationGovernment"), "$government_Prison;", StringComparison.OrdinalIgnoreCase))
+        {
+            Prison = null;
+            return;
+        }
+        Prison = Str(e, "StationName") ?? "Prison ship";
+        // After being destroyed the game wakes you at a prison ship: that is being taken there, not a visit.
+        if (_died) _incidents.Add(new CrimeIncident(time, "Prison", "Taken to " + Prison, Str(e, "StarSystem") ?? _system));
+        _died = false;
+    }
+
     private void Commit(DateTimeOffset time, JsonElement e)
     {
         var type = Str(e, "CrimeType") ?? "";
-        _crimes.Add(new CrimeEntry
+        var id = _nextCrimeId++;
+        var system = Str(e, "StarSystem") ?? _system;
+        var address = Long(e, "SystemAddress") ?? _address;
+        var text = Str(e, "CrimeType_Localised") ?? CrimeName(type);
+        var victim = Str(e, "Victim_Localised") ?? Str(e, "Victim");
+        CrimeEntry Entry(string name, JurisdictionKind kind, JsonElement j) => new()
         {
+            CrimeId = id,
             Time = time,
-            System = Str(e, "StarSystem") ?? _system,
-            Address = Long(e, "SystemAddress") ?? _address,
-            Faction = Str(e, "Faction_Localised") ?? Str(e, "Faction") ?? "",
-            Power = Str(e, "Power") ?? _controllingPower,
+            System = system,
+            Address = address,
+            Name = name,
+            Kind = kind,
             CrimeType = type,
-            CrimeText = Str(e, "CrimeType_Localised") ?? CrimeName(type),
-            Victim = Str(e, "Victim_Localised") ?? Str(e, "Victim"),
-            Fine = Long(e, "Fine") ?? 0,
-            Bounty = Long(e, "Bounty") ?? 0,
-        });
+            CrimeText = text,
+            Victim = victim,
+            Fine = Long(j, "Fine") ?? 0,
+            Bounty = Long(j, "Bounty") ?? 0,
+            Confirmed = j.TryGetProperty("Confirmed", out var c) && c.ValueKind is JsonValueKind.True or JsonValueKind.False ? c.GetBoolean() : null,
+            Hostile = j.TryGetProperty("Hostile", out var h) && h.ValueKind is JsonValueKind.True or JsonValueKind.False ? h.GetBoolean() : null,
+        };
+
+        if (e.TryGetProperty("Jurisdictions", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            // Law and Disorder (4.5): every jurisdiction that holds the crime, each with its own amount.
+            foreach (var j in list.EnumerateArray())
+            {
+                if (j.ValueKind != JsonValueKind.Object) continue;
+                var kind = string.Equals(Str(j, "Type"), "Power", StringComparison.OrdinalIgnoreCase) ? JurisdictionKind.Power : JurisdictionKind.Faction;
+                _crimes.Add(Entry(Str(j, "Name_Localised") ?? Str(j, "Name") ?? "", kind, j));
+            }
+            return;
+        }
+        _crimes.Add(Entry(Str(e, "Faction_Localised") ?? Str(e, "Faction") ?? "", JurisdictionKind.Faction, e));
     }
+
+    /// <summary>"Destroyed by Charles Kelly (Viper, Dangerous)".</summary>
+    private static string Killed(JsonElement e)
+    {
+        if (e.TryGetProperty("Killers", out var killers) && killers.ValueKind == JsonValueKind.Array)
+        {
+            var names = killers.EnumerateArray().Select(k => Str(k, "Name_Localised") ?? Str(k, "Name")).Where(n => !string.IsNullOrEmpty(n)).ToList();
+            return names.Count == 0 ? "Destroyed" : "Destroyed by " + string.Join(", ", names);
+        }
+        var name = Str(e, "KillerName_Localised") ?? Str(e, "KillerName");
+        if (string.IsNullOrEmpty(name)) return "Destroyed";
+        var detail = string.Join(", ", new[] { Str(e, "KillerShip_Localised") ?? ShipName(Str(e, "KillerShip")), Str(e, "KillerRank") }
+            .Where(s => !string.IsNullOrEmpty(s)));
+        return detail.Length == 0 ? "Destroyed by " + name : $"Destroyed by {name} ({detail})";
+    }
+
+    private static string? ShipName(string? symbol) =>
+        string.IsNullOrEmpty(symbol) ? null : char.ToUpper(symbol[0], CultureInfo.InvariantCulture) + symbol[1..].Replace('_', ' ');
 
     private void Pay(DateTimeOffset time, JsonElement e, string kind, Func<CrimeEntry, bool> applies)
     {
@@ -177,7 +272,7 @@ public sealed class CrimeTracker
         if (faction is { Length: 0 }) faction = null;
         _payments.Add(new CrimePayment(time, kind, faction, Long(e, "Amount") ?? 0, _system));
         foreach (var c in _crimes.Where(c => c.IsOutstanding && applies(c)
-                     && (faction is null || string.Equals(c.Faction, faction, StringComparison.OrdinalIgnoreCase))))
+                     && (faction is null || string.Equals(c.Name, faction, StringComparison.OrdinalIgnoreCase))))
             Settle(c, CrimeStatus.Paid, time, "Paid " + kind.ToLowerInvariant());
     }
 
@@ -249,6 +344,8 @@ public sealed class CrimeTracker
         e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.True;
 }
 
-/// <summary>What is still owed to one faction in one system.</summary>
+/// <summary>What is still owed to one jurisdiction (a faction or a power) in one system.</summary>
+/// <param name="Unconfirmed">The part of the fine and bounty not confirmed yet.</param>
 public sealed record CrimeStanding(
-    string System, long Address, string Faction, string? Power, int Crimes, long Fine, long Bounty, DateTimeOffset Last, string CrimeTypes);
+    string System, long Address, string Name, JurisdictionKind Kind, int Crimes, long Fine, long Bounty, long Unconfirmed,
+    DateTimeOffset Last, string CrimeTypes);
