@@ -3,7 +3,7 @@ using EdVektor.App.Services;
 
 namespace EdVektor.App.ViewModels;
 
-/// <summary>Economy › Market and its tabs: Station, Cargo, Trade route planner, Trade suggestions, Find commodity, Deals &amp; alerts and Services; more tabs follow.</summary>
+/// <summary>Economy › Market and its tabs: Station, Services, Cargo, Trade route planner, Trade suggestions, Find commodity and Deals &amp; alerts; more tabs follow.</summary>
 public sealed class MarketViewModel : ObservableObject, IPageTabs
 {
     public const string StationTab = "station";
@@ -31,12 +31,12 @@ public sealed class MarketViewModel : ObservableObject, IPageTabs
         Tabs =
         [
             new(StationTab, "Station", "The market you opened last: prices against the galactic average, what your hold sells for and the best deals.", Select),
+            new(ServicesTab, "Services", "The nearest material traders, technology brokers, Interstellar Factors, Universal Cartographics, Vista Genomics and more.", Select),
             new(CargoTab, "Cargo", "Your hold and what you paid for it, where to sell it best, and every purchase and sale with its profit.", Select),
             new(RoutesTab, "Trade route planner", "Your own run from pinned orders and added trades, with follow-up deals at each stop, from where you are or your home station.", Select),
             new(SuggestionsTab, "Trade suggestions", "Trades around you or your home station: a route, round trips and the best single trades, close ones first.", Select),
             new(FindTab, "Find commodity", "Where to buy or sell a commodity near you, from the EDDN feed, Spansh and your own markets.", Select),
             new(DealsTab, "Deals & alerts", "Prices far off the galactic average, and alerts when a market meets your price.", Select),
-            new(ServicesTab, "Services", "The nearest material traders, technology brokers, Interstellar Factors, Universal Cartographics, Vista Genomics and more.", Select),
         ];
         Routes.OpenPlanner = () => Select(Tabs.First(t => t.Key == RoutesTab));
         var saved = settings?.Current.SectionPages.GetValueOrDefault(nameof(SectionId.Market));
