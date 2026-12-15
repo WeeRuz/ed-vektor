@@ -302,6 +302,13 @@ public sealed class RouteService : IDisposable
 
     private void Updated()
     {
+        // A route from a planner that has been flown to its end goes away, so leaving its last system does not show
+        // the whole route again (issue #200).
+        if (_tracker.FedRouteDone)
+        {
+            _tracker.BackToGameRoute();
+            SavedState.Save<PlannedRoute>(StateFile, null);
+        }
         (Target, TargetIndex) = FindTarget();
         Lookup.Want([.. (Target is { } t && TargetIndex < 0 ? [t] : Array.Empty<RouteStop>()).Concat(Remaining).Take(Lookahead)]);
         Perf.Raise(Changed, "Route");
