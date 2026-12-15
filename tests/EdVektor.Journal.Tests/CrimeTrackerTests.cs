@@ -69,7 +69,12 @@ public class CrimeTrackerTests
         Assert.True(t.WantedHere);
         Assert.Equal(5000, t.OutstandingBounties);
 
+        // No Wanted field (as in 4.5 journals) says nothing: the bounty stays.
         Feed(t, JumpShinrarta, 4);
+        Assert.Null(t.WantedHere);
+        Assert.Equal(5000, t.OutstandingBounties);
+
+        Feed(t, JumpShinrarta.Replace("\"FSDJump\",", "\"FSDJump\", \"Wanted\":false,"), 5);
         Assert.False(t.WantedHere);
         Assert.Equal(0, t.OutstandingBounties);
         Assert.Equal("Not wanted on arrival", t.Crimes[0].SettledHow);

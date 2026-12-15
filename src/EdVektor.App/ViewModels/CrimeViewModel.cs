@@ -139,12 +139,15 @@ public sealed partial class CrimeViewModel : ObservableObject, IPageTabs
         IsClean = legal is null or "Clean";
         LegalText = legal is null ? "Unknown" : Words(legal);
         HereName = t?.System ?? "";
-        IsWantedHere = t?.WantedHere == true;
+        // 4.5 journals do not say Wanted on arrival, so a bounty on record with a faction or power here counts too.
+        var onRecord = t is not null && t.WantedHereBy().Count > 0;
+        IsWantedHere = t?.WantedHere == true || onRecord;
         WantedHereText = t?.WantedHere switch
         {
             true => "Wanted here",
             false => "Not wanted here",
-            null => "Not known yet",
+            null when onRecord => "Wanted here (bounty on record)",
+            null => t?.System is null ? "Not known yet" : "No bounty on record here",
         };
         var fines = t?.OutstandingFines ?? 0;
         var bounties = t?.OutstandingBounties ?? 0;
