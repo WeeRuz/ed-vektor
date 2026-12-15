@@ -968,8 +968,6 @@
                     <TextBlock Grid.Column="7" Classes="cell num good" Text="{Binding ProfitText}" />
                     <TextBlock Grid.Column="8" Classes="cell num" Text="{Binding HopText}" />
                     <TextBlock Grid.Column="9" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
-                    <Button Grid.Column="10" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" Command="{Binding AddCommand}" Content="Add to planner"
-                            ToolTip.Tip="Add to the trade route planner: pins buying it there and selling it here" />
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -983,7 +981,10 @@
       <!-- Round trips -->
       <Border Classes="card" IsVisible="{Binding HasLoops}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="headline" Text="Round trips" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="headline" Text="Suggested nearby round trips" />
+            <TextBlock Grid.Column="1" Classes="caption warn" VerticalAlignment="Center" IsVisible="{Binding HasNoLoopHere}" Text="{Binding NoLoopHereText}" />
+          </Grid>
           <Grid ColumnDefinitions="1.8*,1.8*,1.6*,1.6*,90,80,140,120,Auto" Margin="8,0,8,4">
             <TextBlock Classes="th" Text="Between" />
             <TextBlock Grid.Column="1" Classes="th" Text="And" />

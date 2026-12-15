@@ -230,6 +230,8 @@ public sealed class TradeRoutesViewModel : ObservableObject
     public string RouteTitle { get; private set; } = "";
     public string RouteTotalText { get; private set; } = "";
     public string RouteNote { get; private set; } = "";
+    public bool HasNoLoopHere { get; private set; }
+    public string NoLoopHereText { get; private set; } = "";
     public bool HasRouteNote => RouteNote.Length > 0;
 
     private void Changed()
@@ -299,9 +301,12 @@ public sealed class TradeRoutesViewModel : ObservableObject
         }
         var startId = q.StartMarket;
         var startName = startId is { } sid ? _market.Prices.Get(sid)?.Station ?? (_market.UsesHome ? _market.Home!.Station : _market.Trade.DockedStation) : null;
-        RouteTitle = startName is not null ? $"Route from {startName}"
-            : plan.Route.Count > 0 ? $"Route from {plan.Route[0].From.Station} (nearest market)"
-            : "Route from here";
+        RouteTitle = startName is not null ? $"Suggested full route from {startName}"
+            : plan.Route.Count > 0 ? $"Suggested full route from {plan.Route[0].From.Station} (nearest market)"
+            : "Suggested full route from here";
+        // Docked (or home): say so when no round trip begins at that station.
+        HasNoLoopHere = startId is { } here && !plan.Loops.Any(l => l.Out.From.MarketId == here || l.Back.From.MarketId == here);
+        NoLoopHereText = _market.UsesHome ? "No good round trips from your home station found" : "No good round trips from current station found";
         // Docked (or home) the route must start at that station: say why there is none.
         RouteNote = plan.Route.Count > 0 || startId is null || q.Origin is null ? ""
             : _market.Prices.Get(startId.Value) is null ? $"No prices for {startName} yet. Open its commodity market in the game to get a route from there."
@@ -320,7 +325,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
         foreach (var t in plan.Best) Best.Add(new TradeHopRow(t, 0) { AddCommand = new RelayCommand(() => Add(t)) });
 
         foreach (var n in new[] { nameof(IsPlanning), nameof(PlannedText), nameof(HasRoute), nameof(HasLoops), nameof(HasBest), nameof(HasNothing),
-                     nameof(RouteTitle), nameof(RouteTotalText), nameof(RouteNote), nameof(HasRouteNote) })
+                     nameof(RouteTitle), nameof(RouteTotalText), nameof(RouteNote), nameof(HasRouteNote), nameof(HasNoLoopHere), nameof(NoLoopHereText) })
             OnPropertyChanged(n);
     }
 
