@@ -28,7 +28,7 @@ public class CrimeTrackerTests
 
         var s = Assert.Single(t.Outstanding());
         Assert.Equal("Shinrarta Dezhra", s.System);
-        Assert.Equal("Felicia Winters", s.Power);
+        Assert.Equal(JurisdictionKind.Faction, s.Kind);
         Assert.Equal(2, s.Crimes);
         Assert.Equal(400, s.Bounty);
         Assert.Equal(100, s.Fine);
@@ -87,5 +87,71 @@ public class CrimeTrackerTests
         Assert.Equal(["Fines", "Total_Fines", "pfb_received", "Piracy_Demands_Total"], t.CrimeStats.Select(s => s.Key));
         Assert.Equal(68920, t.SmugglingStats[1].Value);
         Assert.NotNull(t.StatsTime);
+    }
+
+    [Fact]
+    public void Law_and_disorder_crimes_are_held_by_faction_and_power()
+    {
+        var t = new CrimeTracker();
+        Feed(t, """{ "event":"FSDJump", "StarSystem":"Santy", "SystemAddress":7230678110938, "ControllingPower":"Aisling Duval" }""");
+        Feed(t, """
+            { "event":"CommitCrime", "CrimeType":"assault", "Victim":"Twan Verschure", "Jurisdictions":[
+              { "Type":"Faction", "Name":"The Dark Wheel", "FactionID":36032729296442074, "Bounty":4000, "Confirmed":false, "Hostile":true },
+              { "Type":"Power", "Name":"Aisling Duval", "PowerID":200020, "Bounty":1000, "Confirmed":false, "Hostile":false } ] }
+            """, 1);
+        Feed(t, """
+            { "event":"CommitCrime", "CrimeType":"assault", "Victim":"Retrocosm", "Jurisdictions":[
+              { "Type":"Faction", "Name":"The Dark Wheel", "Bounty":4000, "Confirmed":true, "Hostile":true },
+              { "Type":"Power", "Name":"Aisling Duval", "Bounty":1000, "Confirmed":true, "Hostile":false } ] }
+            """, 2);
+
+        Assert.Equal(4, t.Crimes.Count);
+        Assert.Equal(10000, t.OutstandingBounties);
+        Assert.Equal(5000, t.OutstandingUnconfirmed);
+        var standings = t.Outstanding();
+        Assert.Equal(2, standings.Count);
+        Assert.Equal(("The Dark Wheel", JurisdictionKind.Faction, 8000L, 4000L), (standings[0].Name, standings[0].Kind, standings[0].Bounty, standings[0].Unconfirmed));
+        Assert.Equal(("Aisling Duval", JurisdictionKind.Power, 2000L), (standings[1].Name, standings[1].Kind, standings[1].Bounty));
+        Assert.Equal(t.Crimes[0].CrimeId, t.Crimes[1].CrimeId);
+        Assert.NotEqual(t.Crimes[1].CrimeId, t.Crimes[2].CrimeId);
+    }
+
+    [Fact]
+    public void Destroyed_then_woken_at_a_prison_ship_is_a_prison_stay()
+    {
+        var t = new CrimeTracker();
+        Feed(t, """{ "event":"FSDJump", "StarSystem":"Santy", "SystemAddress":7230678110938 }""");
+        Feed(t, """{ "event":"CommitCrime", "CrimeType":"assault", "Jurisdictions":[ { "Type":"Faction", "Name":"The Dark Wheel", "Bounty":8000, "Confirmed":false } ] }""");
+        Feed(t, """{ "event":"Died", "KillerName":"Charles Kelly", "KillerShip":"viper", "KillerRank":"Dangerous" }""", 1);
+        Feed(t, """
+            { "event":"Location", "Docked":true, "StationName":"The Pillar of Fortitude", "StationType":"MegaShip",
+              "StationGovernment":"$government_Prison;", "StarSystem":"SPF-LF 1", "SystemAddress":22661187052961,
+              "SystemGovernment":"$government_Prison;" }
+            """, 2);
+
+        Assert.Equal("The Pillar of Fortitude", t.Prison);
+        Assert.Equal(2, t.Incidents.Count);
+        Assert.Equal("Destroyed by Charles Kelly (Viper, Dangerous)", t.Incidents[0].Text);
+        Assert.Equal(("Prison", "SPF-LF 1"), (t.Incidents[1].Kind, t.Incidents[1].System));
+        Assert.Equal(0, t.OutstandingBounties);
+        Assert.Equal("Served in prison", t.Crimes[0].SettledHow);
+
+        Feed(t, """{ "event":"Undocked", "StationName":"The Pillar of Fortitude" }""", 3);
+        Assert.Null(t.Prison);
+    }
+
+    [Fact]
+    public void Clean_legal_state_clears_confirmed_bounties_in_this_system_only()
+    {
+        var t = new CrimeTracker();
+        Feed(t, JumpShinrarta);
+        Feed(t, """{ "event":"CommitCrime", "CrimeType":"assault", "Jurisdictions":[ { "Type":"Faction", "Name":"A", "Bounty":4000, "Confirmed":true } ] }""", 1);
+        Feed(t, """{ "event":"CommitCrime", "CrimeType":"assault", "Jurisdictions":[ { "Type":"Faction", "Name":"A", "Bounty":8000, "Confirmed":false } ] }""", 2);
+
+        Assert.False(t.ConfirmLegalState("Wanted", T0.AddMinutes(10)));
+        Assert.False(t.ConfirmLegalState("Clean", T0.AddMinutes(1.5)));   // too soon after the crime
+        Assert.True(t.ConfirmLegalState("Clean", T0.AddMinutes(10)));
+        Assert.Equal(8000, t.OutstandingBounties);                       // the unconfirmed one stays
+        Assert.Equal("Clean here (game)", t.Crimes[0].SettledHow);
     }
 }

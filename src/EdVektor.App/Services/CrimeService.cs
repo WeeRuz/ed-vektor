@@ -11,12 +11,15 @@ namespace EdVektor.App.Services;
 /// </summary>
 public sealed class CrimeService
 {
+    private readonly JournalService _journal;
     private int _generation;
 
     public CrimeService(JournalService journal)
     {
+        _journal = journal;
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
+        journal.ShipChanged += CheckLegalState;
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
     }
 
@@ -43,6 +46,7 @@ public sealed class CrimeService
                 if (generation != _generation) return;
                 Tracker = tracker;
                 IsReady = true;
+                tracker.ConfirmLegalState(_journal.Ship?.LegalState, DateTimeOffset.UtcNow);
                 Perf.Raise(Changed, "Crime");
             });
         });
@@ -52,5 +56,15 @@ public sealed class CrimeService
     {
         if (!IsReady) return;
         if (JournalReplay.Live(entries, CrimeTracker.Events, Tracker.Observe)) Perf.Raise(Changed, "Crime");
+        // Arriving in a system and leaving a station are good moments to check the game's own word on your record.
+        // Status.json is rewritten a moment after the journal line, so the check waits a few seconds for it.
+        if (entries.Any(e => e.Event is "Undocked" or "FSDJump" or "CarrierJump" or "Location"))
+            DispatcherTimer.RunOnce(CheckLegalState, TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>The game's legal state (Status.json) changed: "Clean" here clears bounties the journal never said were paid.</summary>
+    private void CheckLegalState()
+    {
+        if (IsReady && Tracker.ConfirmLegalState(_journal.Ship?.LegalState, DateTimeOffset.UtcNow)) Perf.Raise(Changed, "Crime");
     }
 }
