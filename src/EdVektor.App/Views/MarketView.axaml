@@ -1067,7 +1067,7 @@
             <TextBlock Grid.Column="1" Classes="th" Text="And" />
             <TextBlock Grid.Column="2" Classes="th" Text="Out" />
             <TextBlock Grid.Column="3" Classes="th" Text="Back" />
-            <TextBlock Grid.Column="4" Classes="th num" Text="{Binding FromHeader}" ToolTip.Tip="To where the round trip starts" />
+            <TextBlock Grid.Column="4" Classes="th num" Text="{Binding FromHeader}" ToolTip.Tip="{Binding FromTip}" />
             <TextBlock Grid.Column="5" Classes="th num" Text="Hop" />
             <TextBlock Grid.Column="6" Classes="th num" Text="Profit" ToolTip.Tip="For one load each way" />
             <TextBlock Grid.Column="7" Classes="th num" Text="Per min" ToolTip.Tip="Credits a minute, getting there included (docking, jumps at about 15 ly). Near me ranks by this" />
@@ -1135,7 +1135,7 @@
             <TextBlock Grid.Column="5" Classes="th num" Text="Profit" />
             <TextBlock Grid.Column="6" Classes="th num" Text="Per min" ToolTip.Tip="Credits a minute, getting there included (docking, jumps at about 15 ly). Near me ranks by this" />
             <TextBlock Grid.Column="7" Classes="th num" Text="Hop" />
-            <TextBlock Grid.Column="8" Classes="th num" Text="{Binding FromHeader}" />
+            <TextBlock Grid.Column="8" Classes="th num" Text="{Binding FromHeader}" ToolTip.Tip="{Binding FromTip}" />
             <TextBlock Grid.Column="9" Classes="th num" Text="Updated" />
           </Grid>
           <ItemsControl ItemsSource="{Binding Best}">
