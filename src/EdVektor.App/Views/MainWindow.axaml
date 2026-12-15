@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:EdVektor.App.ViewModels"
         xmlns:views="using:EdVektor.App.Views"
+        xmlns:svc="using:EdVektor.App.Services"
         mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="880"
         x:Class="EdVektor.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
@@ -455,6 +456,23 @@
         </Grid>
       </Border>
     </Panel>
+
+    <!-- ===== App note: a short line at the bottom right when something was done in the app (AppToast) ===== -->
+    <Border DataContext="{x:Static svc:AppToast.Current}" x:DataType="svc:AppToast"
+            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,44" Padding="14,10"
+            IsHitTestVisible="False" Opacity="{Binding Opacity}"
+            Background="{StaticResource SidebarBrush}" CornerRadius="{StaticResource PanelRadius}"
+            BorderThickness="1,1,1,1" BorderBrush="{StaticResource AccentBrush}" BoxShadow="0 8 24 0 #80000000">
+      <Border.Transitions>
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
+        </Transitions>
+      </Border.Transitions>
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <ui:Glyph Data="{StaticResource Icon.Pin}" Width="14" Height="14" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
 
     <!-- ===== Loading cover: every page is made and laid out under it at start, then it goes ===== -->
     <Border x:Name="Cover" Background="{StaticResource WindowBrush}">

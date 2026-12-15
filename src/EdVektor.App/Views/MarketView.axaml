@@ -4,7 +4,7 @@
              xmlns:vm="using:EdVektor.App.ViewModels"
              x:Class="EdVektor.App.Views.MarketView"
              x:DataType="vm:MarketViewModel">
-  <!-- Economy › Market. Tabs: Station, Cargo, Trade routes, Find commodity, Deals &amp; alerts (more follow). -->
+  <!-- Economy › Market. Tabs: Station, Cargo, Trade route planner, Trade suggestions, Find commodity, Deals &amp; alerts, Services. -->
   <UserControl.Resources>
     <!-- The pin on a row: pins the order for the Run planner. -->
     <DataTemplate x:Key="PinTemplate" DataType="vm:PinButton">
@@ -155,6 +155,7 @@
               <TextBlock ui:Copy.OnClick="True" Classes="title" Text="{Binding StationText}" VerticalAlignment="Center" />
               <Border Classes="chip docked" IsVisible="{Binding IsDockedHere}"><TextBlock Text="DOCKED HERE" /></Border>
               <Border Classes="chip older" IsVisible="{Binding IsPinned}" ToolTip.Tip="You picked a market you opened before"><TextBlock Text="EARLIER MARKET" /></Border>
+              <Border Classes="chip home" IsVisible="{Binding IsHome}" ToolTip.Tip="Your home station: the trade pages can work from here"><TextBlock Text="HOME" /></Border>
               <Border Classes="chip feed" IsVisible="{Binding IsFromOthers}" ToolTip.Tip="{Binding SourceTip}"><TextBlock Text="{Binding SourceText}" /></Border>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="0">
@@ -165,6 +166,7 @@
               <TextBlock Classes="caption" Classes.warn="{Binding IsOld}" Classes.faint="{Binding !IsOld}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
               <TextBlock Classes="caption faint" Text="{Binding CountsText}" />
             </StackPanel>
+            <TextBlock Classes="caption dim" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left" Margin="0,6,0,0" Text="{Binding HelpText}" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center" Margin="16,0,0,0">
             <TextBlock Classes="th" Text="Market" />
@@ -179,7 +181,11 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <Button Classes="flat small" HorizontalAlignment="Right" IsVisible="{Binding IsPinned}" Command="{Binding FollowLatestCommand}" Content="Back to the latest market" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Classes="flat small" IsVisible="{Binding IsPinned}" Command="{Binding FollowLatestCommand}" Content="Back to the latest market" />
+              <Button Classes="flat small" Classes.active="{Binding IsHome}" IsVisible="{Binding CanBeHome}" Command="{Binding HomeCommand}"
+                      Content="{Binding HomeButtonText}" ToolTip.Tip="{Binding HomeTip}" />
+            </StackPanel>
           </StackPanel>
         </Grid>
       </Border>
@@ -568,7 +574,7 @@
     </ScrollViewer>
    </Panel>
    </Panel>
-   <!-- ==================================== Trade routes ==================================== -->
+   <!-- ==================================== Trade route planner ==================================== -->
    <Panel IsVisible="{Binding IsRoutesTab}">
    <Panel DataContext="{Binding Routes}" x:DataType="vm:TradeRoutesViewModel">
     <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
@@ -578,6 +584,33 @@
 
     <ScrollViewer IsVisible="{Binding IsReady}">
      <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <Border Classes="card" DataContext="{Binding Run}" x:DataType="vm:RunPlannerViewModel">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Pin orders on Station, Find commodity or Deals &amp; alerts, or add trades from Trade suggestions. The planner puts them in the best order, fills in what each order lacks and can send the run to Navigation." />
+          <WrapPanel>
+            <StackPanel DataContext="{Binding Origins}" x:DataType="vm:HomeChoices" Orientation="Horizontal" Spacing="10" Margin="0,0,16,6">
+              <TextBlock Classes="th" VerticalAlignment="Center" Text="Work from" />
+              <Border Classes="segmented" IsVisible="{Binding HasHome}">
+                <ItemsControl ItemsSource="{Binding Choices}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SegmentChoice">
+                      <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+              <Border Classes="chip home" IsVisible="{Binding HasHome}" VerticalAlignment="Center" ToolTip.Tip="{Binding HomeSystem}"><TextBlock Text="{Binding HomeName}" /></Border>
+              <Button Classes="flat small" IsVisible="{Binding HasHome}" VerticalAlignment="Center" Command="{Binding ClearCommand}" Content="Clear home" />
+              <TextBlock Classes="caption faint" IsVisible="{Binding HasNoHome}" VerticalAlignment="Center" TextWrapping="Wrap"
+                         Text="Where you are. Set a home station on Market › Station to work from it wherever you are." />
+              <TextBlock Classes="caption warn" IsVisible="{Binding IsHomeUnplaced}" VerticalAlignment="Center"
+                         Text="Where the home system is is not known yet, so where you are is used." />
+            </StackPanel>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
       <ui:CardColumns DataContext="{Binding Run}" x:DataType="vm:RunPlannerViewModel">
         <!-- Pinned orders -->
         <Border Classes="card" ui:CardColumns.Column="0">
@@ -751,16 +784,68 @@
         </Border>
       </ui:CardColumns>
 
-      <TextBlock Classes="title" Margin="4,8,0,0" Text="Suggestions" />
-      <TextBlock Classes="dim" Margin="4,0,0,0" TextWrapping="Wrap" Text="Trades around you from every price the app has kept. Add one to your run, or send it straight to Navigation." />
+     </StackPanel>
+    </ScrollViewer>
+   </Panel>
+   </Panel>
+
+   <!-- ==================================== Trade suggestions ==================================== -->
+   <Panel IsVisible="{Binding IsSuggestionsTab}">
+   <Panel DataContext="{Binding Routes}" x:DataType="vm:TradeRoutesViewModel">
+    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <ProgressBar IsIndeterminate="True" Width="240" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="dim" HorizontalAlignment="Center" Text="Reading the journal…" />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding IsReady}">
+     <StackPanel Spacing="12" MaxWidth="1760" Margin="0,0,16,16">
+      <StackPanel Spacing="2" Margin="4,0,0,0">
+        <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding AroundText}" />
+        <TextBlock Classes="caption faint" TextWrapping="Wrap"
+                   Text="Add one to the trade route planner, or send it straight to Navigation. Prices come from the markets you open in the game, the EDDN feed and Spansh: open the market where you are docked so its prices count." />
+      </StackPanel>
       <!-- The question -->
       <Border Classes="card">
         <StackPanel Spacing="10">
           <WrapPanel>
+            <StackPanel DataContext="{Binding Origins}" x:DataType="vm:HomeChoices" Orientation="Horizontal" Spacing="10" Margin="0,0,16,6">
+              <TextBlock Classes="th" VerticalAlignment="Center" Text="Work from" />
+              <Border Classes="segmented" IsVisible="{Binding HasHome}">
+                <ItemsControl ItemsSource="{Binding Choices}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SegmentChoice">
+                      <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+              <Border Classes="chip home" IsVisible="{Binding HasHome}" VerticalAlignment="Center" ToolTip.Tip="{Binding HomeSystem}"><TextBlock Text="{Binding HomeName}" /></Border>
+              <Button Classes="flat small" IsVisible="{Binding HasHome}" VerticalAlignment="Center" Command="{Binding ClearCommand}" Content="Clear home" />
+              <TextBlock Classes="caption faint" IsVisible="{Binding HasNoHome}" VerticalAlignment="Center" TextWrapping="Wrap"
+                         Text="Where you are. Set a home station on Market › Station to work from it wherever you are." />
+              <TextBlock Classes="caption warn" IsVisible="{Binding IsHomeUnplaced}" VerticalAlignment="Center"
+                         Text="Where the home system is is not known yet, so where you are is used." />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,16,6">
+              <TextBlock Classes="th" VerticalAlignment="Center" Text="Show first" />
+              <Border Classes="segmented" ToolTip.Tip="Near me: credits for the time a trade takes, getting there included, so close trades that pay less come first. Most profit: the most per load, however far">
+                <ItemsControl ItemsSource="{Binding Focuses}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:SegmentChoice">
+                      <Button Classes="flat segment" Classes.active="{Binding IsActive}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+            </StackPanel>
+          </WrapPanel>
+          <WrapPanel>
             <StackPanel Spacing="4" Margin="0,0,16,8">
               <TextBlock Classes="th" Text="Markets within" />
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBox Width="70" Text="{Binding Area}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you are; 0 for no limit" />
+                <TextBox Width="70" Text="{Binding Area}" FontFamily="{StaticResource MonoFont}" ToolTip.Tip="Light years from where you work from; 0 for no limit" />
                 <TextBlock Classes="dim" VerticalAlignment="Center" Text="ly" />
               </StackPanel>
             </StackPanel>
@@ -830,7 +915,7 @@
             <TextBlock Classes="headline" Text="{Binding RouteTitle}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
               <TextBlock Classes="caption gold" VerticalAlignment="Center" Text="{Binding RouteTotalText}" />
-              <Button Classes="flat small" Command="{Binding AddRouteCommand}" Content="Add all to your run"
+              <Button Classes="flat small" Command="{Binding AddRouteCommand}" Content="Add all to the planner"
                       ToolTip.Tip="Pins every load on the route, so you can change the run" />
               <Button Classes="flat small" IsVisible="{Binding CanSend}" Command="{Binding SendRouteCommand}" Content="Send to Navigation"
                       ToolTip.Tip="Shows the route in Navigation › Current route, with what to buy and sell at each stop" />
@@ -876,7 +961,7 @@
                     <TextBlock Grid.Column="8" Classes="cell num" Text="{Binding HopText}" />
                     <TextBlock Grid.Column="9" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
                     <Button Grid.Column="10" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" Command="{Binding AddCommand}" Content="Add"
-                            ToolTip.Tip="Add to your run: pins buying it there and selling it here" />
+                            ToolTip.Tip="Add to the trade route planner: pins buying it there and selling it here" />
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -928,7 +1013,7 @@
                     <TextBlock Grid.Column="6" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
                     <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Classes="flat small" Margin="10,0,0,0" Padding="6,0" Command="{Binding AddCommand}" Content="Add"
-                            ToolTip.Tip="Add both loads to your run" />
+                            ToolTip.Tip="Add both loads to the trade route planner" />
                     <Button Classes="flat small" Margin="6,0,0,0" VerticalAlignment="Center" Command="{Binding SendCommand}"
                             IsVisible="{Binding SendCommand, Converter={x:Static ObjectConverters.IsNotNull}}" Content="Navigate"
                             ToolTip.Tip="Send this round trip to Navigation as a looping route, with what to buy and sell at each stop" />
@@ -953,7 +1038,7 @@
             <TextBlock Grid.Column="4" Classes="th num" Text="Per tonne" />
             <TextBlock Grid.Column="5" Classes="th num" Text="Profit" />
             <TextBlock Grid.Column="6" Classes="th num" Text="Hop" />
-            <TextBlock Grid.Column="7" Classes="th num" Text="From you" />
+            <TextBlock Grid.Column="7" Classes="th num" Text="{Binding FromHeader}" />
             <TextBlock Grid.Column="8" Classes="th num" Text="Prices from" />
           </Grid>
           <ItemsControl ItemsSource="{Binding Best}">
@@ -984,7 +1069,7 @@
                     <TextBlock Grid.Column="7" Classes="cell num" Text="{Binding FromYouText}" />
                     <TextBlock Grid.Column="8" Classes="cell num" Classes.warn="{Binding IsOld}" Classes.bad="{Binding IsStale}" Text="{Binding AgeText}" ToolTip.Tip="{Binding AgeTip}" />
                     <Button Grid.Column="9" Classes="flat small" Margin="10,0,0,0" Padding="6,0" VerticalAlignment="Center" Command="{Binding AddCommand}" Content="Add"
-                            ToolTip.Tip="Add to your run: pins buying it there and selling it here" />
+                            ToolTip.Tip="Add to the trade route planner: pins buying it there and selling it here" />
                   </Grid>
                 </Border>
               </DataTemplate>

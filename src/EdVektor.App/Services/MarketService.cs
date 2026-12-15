@@ -14,6 +14,7 @@ public sealed class MarketService : IDisposable
     private const string StateFile = "markets.json";
     private const string AlertsFile = "market-alerts.json";
     private const string PinsFile = "market-pins.json";
+    private const string HomeFile = "market-home.json";
 
     /// <summary>Pins kept at most (the run planner tries every order of up to eight stations).</summary>
     public const int MaxPins = 24;
@@ -41,6 +42,9 @@ public sealed class MarketService : IDisposable
         Alerts.SetRules(alerts?.Rules ?? []);
         Alerts.Fired += hit => Dispatcher.UIThread.Post(() => OnAlert(hit));
         _pins = SavedState.Load<SavedPins>(PinsFile)?.Pins ?? [];
+        var home = SavedState.Load<SavedHome>(HomeFile);
+        Home = home?.Home;
+        _fromHome = home?.FromHome ?? true;
         journal.HistoryLoaded += OnHistory;
         journal.LiveEntries += OnLive;
         if (journal.Entries.Count > 0) OnHistory([.. journal.Entries]);
@@ -95,6 +99,49 @@ public sealed class MarketService : IDisposable
     {
         SavedState.Save(PinsFile, new SavedPins([.. _pins]));
         Perf.Raise(PinsChanged, "Market PinsChanged");
+    }
+
+    private sealed record SavedHome(HomeStation? Home, bool FromHome = true);
+    private bool _fromHome;
+
+    /// <summary>Your home station: trade suggestions and the planner can work from it wherever you are (kept between runs).</summary>
+    public HomeStation? Home { get; private set; }
+
+    /// <summary>The home station or where you are: which the trade pages work from. Only counts when a home is set.</summary>
+    public bool FromHome
+    {
+        get => _fromHome;
+        set
+        {
+            if (_fromHome == value) return;
+            _fromHome = value;
+            SaveHome();
+        }
+    }
+
+    /// <summary>True when the trade pages work from the home station now.</summary>
+    public bool UsesHome => Home is not null && _fromHome;
+
+    /// <summary>Where the trade pages work from: the home station's system when <see cref="UsesHome"/>, else where you are.</summary>
+    public (double X, double Y, double Z)? PlanOrigin => UsesHome && Prices.PositionOf(Home!.System) is { } p ? p : Trade.Position;
+
+    /// <summary>The home station was set, cleared or the choice to work from it changed (on the UI thread).</summary>
+    public event Action? HomeChanged;
+
+    public bool IsHome(long marketId) => Home?.MarketId == marketId;
+
+    /// <summary>Makes the market the home station, or clears it with null.</summary>
+    public void SetHome(HomeStation? home)
+    {
+        Home = home;
+        if (home is not null) _fromHome = true;
+        SaveHome();
+    }
+
+    private void SaveHome()
+    {
+        SavedState.Save(HomeFile, new SavedHome(Home, _fromHome));
+        Perf.Raise(HomeChanged, "Market HomeChanged");
     }
 
     private sealed record SavedAlerts(List<PriceAlert>? Rules, List<AlertHit>? Hits);
@@ -300,3 +347,6 @@ public sealed record MarketPin(
     public bool Same(long marketId, string symbol, bool sellHere) =>
         MarketId == marketId && SellHere == sellHere && string.Equals(Symbol, symbol, StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>The station you trade from (Market › Station and Trade route planner).</summary>
+public sealed record HomeStation(long MarketId, string Station, string System);
