@@ -30,6 +30,23 @@ public static class CommodityCatalog
 
     public static string CategoryOf(string symbol) => BySymbol(symbol)?.Category ?? "";
 
+    /// <summary>
+    /// Goods that are illegal in some systems, depending on the system's government and superpower: drugs and
+    /// liquor (Legal Drugs, rares included), weapons other than reactive armour, slaves, and a few more. Sold on the
+    /// black market where they are banned.
+    /// </summary>
+    public static bool IsIllegalSomewhere(CommodityInfo c) =>
+        c.Symbol is "combatstabilisers" or "nerveagents" or "politicalprisoner"
+        || c.Category.Equals("Legal Drugs", StringComparison.OrdinalIgnoreCase)
+        || c.Category.Equals("Slavery", StringComparison.OrdinalIgnoreCase)
+        || c.Category.Equals("Weapons", StringComparison.OrdinalIgnoreCase) && c.Symbol != "reactivearmour";
+
+    /// <summary>True when the commodity (by symbol) is illegal in some systems (<see cref="IsIllegalSomewhere(CommodityInfo)"/>).</summary>
+    public static bool IsIllegalSomewhere(string symbol) => BySymbol(symbol) is { } c && IsIllegalSomewhere(c);
+
+    /// <summary>The same, by the English name the app shows.</summary>
+    public static bool IsIllegalSomewhereByName(string name) => ByName(name) is { } c && IsIllegalSomewhere(c);
+
     private static Table Load()
     {
         var list = new List<CommodityInfo>();

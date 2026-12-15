@@ -129,6 +129,18 @@
     <Style Selector="Border.zebra:pointerover">
       <Setter Property="Background" Value="{StaticResource HoverBrush}" />
     </Style>
+    <!-- Goods illegal in some systems: red name, purple mask -->
+    <Style Selector="TextBlock.illegal">
+      <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+    </Style>
+    <Style Selector="ui|Glyph.illegal">
+      <Setter Property="Data" Value="{StaticResource Icon.Mask}" />
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Margin" Value="6,0,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="#B57BFF" />
+    </Style>
   </UserControl.Styles>
 
   <Panel>
@@ -212,7 +224,10 @@
                   <DataTemplate DataType="vm:HoldRow">
                     <Grid ColumnDefinitions="2*,70,120,130,130" Margin="0,3">
                       <StackPanel VerticalAlignment="Center">
-                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                          <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Name}" />
+                          <ui:Glyph Classes="illegal" IsVisible="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                        </StackPanel>
                         <TextBlock Classes="caption faint" IsVisible="{Binding HasNote}" Text="{Binding Note}" />
                       </StackPanel>
                       <TextBlock Grid.Column="1" Classes="cell num" Text="{Binding CountText}" />
@@ -242,7 +257,10 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:DealRow">
                     <Grid ColumnDefinitions="2*,120,70,1.4*" Margin="0,2">
-                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Name}" />
+                        <ui:Glyph Classes="illegal" IsVisible="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                      </StackPanel>
                       <TextBlock Grid.Column="1" Classes="cell num price" Text="{Binding PriceText}" />
                       <TextBlock Grid.Column="2" Classes="cell num good" Text="{Binding PercentText}" />
                       <TextBlock Grid.Column="3" Classes="caption faint" VerticalAlignment="Center" Text="{Binding Detail}" />
@@ -257,7 +275,10 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:DealRow">
                     <Grid ColumnDefinitions="2*,120,70,1.4*" Margin="0,2">
-                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Name}" />
+                        <ui:Glyph Classes="illegal" IsVisible="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                      </StackPanel>
                       <TextBlock Grid.Column="1" Classes="cell num price" Text="{Binding PriceText}" />
                       <TextBlock Grid.Column="2" Classes="cell num good" Text="{Binding PercentText}" />
                       <TextBlock Grid.Column="3" Classes="caption faint" VerticalAlignment="Center" Text="{Binding Detail}" />
@@ -320,7 +341,10 @@
                   <Grid Classes="row" ColumnDefinitions="2.2*,1.6*,110,100,110,100,120,80">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
                       <ContentControl Content="{Binding Pin}" ContentTemplate="{StaticResource PinTemplate}" />
-                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Name}" />
+                        <ui:Glyph Classes="illegal" IsVisible="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                      </StackPanel>
                       <Border Classes="chip rare" IsVisible="{Binding IsRare}" ToolTip.Tip="Rare commodity: sells best far from where it is made"><TextBlock Text="RARE" /></Border>
                     </StackPanel>
                     <TextBlock Grid.Column="1" Classes="cell" Margin="0,0,10,0" Text="{Binding Category}" />
@@ -379,7 +403,10 @@
                   <DataTemplate DataType="vm:CargoRow">
                     <Grid ColumnDefinitions="1.5*,70,100,100,1.7*,110" Margin="0,3">
                       <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Name}" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                          <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Name}" />
+                          <ui:Glyph Classes="illegal" IsVisible="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                        </StackPanel>
                         <TextBlock Classes="caption faint" IsVisible="{Binding HasNote}" Text="{Binding Note}" />
                       </StackPanel>
                       <TextBlock Grid.Column="1" Classes="cell num" Text="{Binding CountText}" />
@@ -553,7 +580,10 @@
                         <Border Classes="chip docked" IsVisible="{Binding IsSale}"><TextBlock Text="{Binding KindText}" /></Border>
                         <Border Classes="chip older" IsVisible="{Binding !IsSale}"><TextBlock Text="{Binding KindText}" /></Border>
                       </StackPanel>
-                      <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="name" Margin="0,0,10,0" Text="{Binding Name}" />
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2" Margin="0,0,10,0">
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Name}" />
+                        <ui:Glyph Classes="illegal" IsVisible="{Binding Name, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                      </StackPanel>
                       <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding CountText}" />
                       <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding PriceText}" />
                       <TextBlock Grid.Column="5" Classes="cell num price" Text="{Binding TotalText}" />
@@ -628,7 +658,10 @@
                     <Grid ColumnDefinitions="Auto,48,1.2*,1.6*,100,Auto">
                       <CheckBox IsChecked="{Binding InPlan}" VerticalAlignment="Center" ToolTip.Tip="In the run, or kept aside" />
                       <Border Grid.Column="1" Classes="chip" Classes.sell="{Binding IsSell}" Classes.buy="{Binding !IsSell}" HorizontalAlignment="Left"><TextBlock Text="{Binding WhatText}" /></Border>
-                      <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="name" Margin="0,0,10,0" VerticalAlignment="Center" Text="{Binding Commodity}" />
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2" Margin="0,0,10,0">
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Commodity}" />
+                        <ui:Glyph Classes="illegal" IsVisible="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                      </StackPanel>
                       <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,10,0">
                         <StackPanel Orientation="Horizontal">
                           <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Station}" />
@@ -732,7 +765,10 @@
                                 <Border Classes="chip" Classes.sell="{Binding IsSell}" Classes.buy="{Binding IsBuy}" HorizontalAlignment="Left"><TextBlock Text="{Binding WhatText}" /></Border>
                                 <TextBlock Grid.Column="1" Classes="cell num" Margin="0,0,10,0" Text="{Binding TonnesText}" />
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                  <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Commodity}" />
+                                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Commodity}" />
+                                    <ui:Glyph Classes="illegal" IsVisible="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                                  </StackPanel>
                                   <TextBlock Classes="caption faint" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsFound}" Text="found" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding PriceText}" />
@@ -749,7 +785,10 @@
                                 <Grid ColumnDefinitions="82,64,1.2*,2*,64,128,Auto" Margin="0,1" ToolTip.Tip="{Binding Tip}">
                                   <Border Classes="chip home" IsVisible="{Binding IsHome}" HorizontalAlignment="Left"><TextBlock Text="{Binding WayText}" /></Border>
                                   <TextBlock Grid.Column="1" Classes="cell num dim" Margin="0,0,10,0" Text="{Binding TonnesText}" />
-                                  <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="cell" Margin="0,0,10,0" Text="{Binding Commodity}" />
+                                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2" Margin="0,0,10,0">
+                                    <TextBlock ui:Copy.OnClick="True" Classes="cell" Classes.illegal="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Commodity}" />
+                                    <ui:Glyph Classes="illegal" IsVisible="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                                  </StackPanel>
                                   <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" ClipToBounds="True">
                                     <TextBlock Classes="caption faint" Text="{Binding Lead}" />
                                     <TextBlock ui:Copy.OnClick="True" Classes="caption" Text="{Binding To}" />
@@ -954,7 +993,10 @@
                       </StackPanel>
                       <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding FromSystem}" />
                     </StackPanel>
-                    <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2" Margin="0,0,10,0">
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Commodity}" />
+                      <ui:Glyph Classes="illegal" IsVisible="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                    </StackPanel>
                     <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding TonnesText}" />
                     <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding BuyText}" />
                     <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,10,0">
@@ -1011,11 +1053,17 @@
                       <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding Out.ToSystem}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="{Binding Out.Tip}">
-                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Out.Commodity}" />
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Out.Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Out.Commodity}" />
+                        <ui:Glyph Classes="illegal" IsVisible="{Binding Out.Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                      </StackPanel>
                       <TextBlock Classes="caption faint" Text="{Binding Out.TonnesText}" />
                     </StackPanel>
                     <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="{Binding Back.Tip}">
-                      <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Back.Commodity}" />
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Back.Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Back.Commodity}" />
+                        <ui:Glyph Classes="illegal" IsVisible="{Binding Back.Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                      </StackPanel>
                       <TextBlock Classes="caption faint" Text="{Binding Back.TonnesText}" />
                     </StackPanel>
                     <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding Out.FromYouText}" />
@@ -1072,7 +1120,10 @@
                       </StackPanel>
                       <TextBlock ui:Copy.OnClick="True" Classes="caption faint" Text="{Binding ToSystem}" />
                     </StackPanel>
-                    <TextBlock ui:Copy.OnClick="True" Grid.Column="2" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2" Margin="0,0,10,0">
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Commodity}" />
+                      <ui:Glyph Classes="illegal" IsVisible="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                    </StackPanel>
                     <TextBlock Grid.Column="3" Classes="cell num" Text="{Binding TonnesText}" />
                     <TextBlock Grid.Column="4" Classes="cell num price" Text="{Binding PerTonneText}" />
                     <TextBlock Grid.Column="5" Classes="cell num good" Text="{Binding ProfitText}" />
@@ -1339,7 +1390,10 @@
                   <Grid ColumnDefinitions="140,1*,80,120,140,2*,90,70" Background="Transparent"
                         ToolTip.Tip="{Binding Rule}">
                     <TextBlock Classes="cell" FontFamily="{StaticResource MonoFont}" Text="{Binding TimeText}" ToolTip.Tip="{Binding AgoText}" />
-                    <TextBlock ui:Copy.OnClick="True" Grid.Column="1" Classes="name" Margin="0,0,10,0" Text="{Binding Commodity}" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="1" Margin="0,0,10,0">
+                      <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Commodity}" />
+                      <ui:Glyph Classes="illegal" IsVisible="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                    </StackPanel>
                     <TextBlock Grid.Column="2" Classes="cell" Text="{Binding WhatText}" />
                     <TextBlock Grid.Column="3" Classes="cell num gold" Text="{Binding PriceText}" />
                     <TextBlock Grid.Column="4" Classes="cell num" Text="{Binding QuantityText}" />
@@ -1435,7 +1489,10 @@
                          >
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
                         <ContentControl Content="{Binding Pin}" ContentTemplate="{StaticResource PinTemplate}" />
-                        <TextBlock ui:Copy.OnClick="True" Classes="name" Text="{Binding Commodity}" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                          <TextBlock ui:Copy.OnClick="True" Classes="name" Classes.illegal="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" Text="{Binding Commodity}" />
+                          <ui:Glyph Classes="illegal" IsVisible="{Binding Commodity, Converter={x:Static ui:IllegalGoods.ByName}}" ToolTip.Tip="{x:Static ui:IllegalGoods.Tip}" />
+                        </StackPanel>
                         <Border Classes="chip rare" IsVisible="{Binding IsRare}"><TextBlock Text="RARE" /></Border>
                       </StackPanel>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">

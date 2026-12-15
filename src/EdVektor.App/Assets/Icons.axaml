@@ -48,6 +48,7 @@
   <StreamGeometry x:Key="Icon.Voice">M3.5,9.5 L7.5,9.5 L12.5,5 L12.5,19 L7.5,14.5 L3.5,14.5 Z M15.25,9.32 A3.5,3.5 0 0 1 15.25,14.68 M17.5,6.64 A7,7 0 0 1 17.5,17.36</StreamGeometry>
   <StreamGeometry x:Key="Icon.Storage">M3.5,7 H20.5 V17 H3.5 Z M3.5,12 L20.5,12 M14,14.5 L17.5,14.5 M6.5,14.5 L6.6,14.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.Contextuals">M3.5,12 A3.5,3.5 0 1 0 10.5,12 A3.5,3.5 0 1 0 3.5,12 Z M7,6.5 L7,7.5 M7,16.5 L7,17.5 M1.5,12 L2.5,12 M11.5,12 L15,12 M13.2,10.2 L15,12 L13.2,13.8 M16,4.5 H21 V19.5 H16 Z M17.5,8 L19.5,8 M17.5,11 L19.5,11</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Mask">M2,9 C2,7 4,6.5 7,6.5 C9.5,6.5 10.5,8 12,8 C13.5,8 14.5,6.5 17,6.5 C20,6.5 22,7 22,9 C22,13.5 19.5,17 16.5,17 C14.5,17 13.5,14.5 12,14.5 C10.5,14.5 9.5,17 7.5,17 C4.5,17 2,13.5 2,9 Z M5.5,11 C6.5,10 8.5,10 9.5,11.5 C8.5,12.5 6.5,12.5 5.5,11 Z M18.5,11 C17.5,10 15.5,10 14.5,11.5 C15.5,12.5 17.5,12.5 18.5,11 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Lock">M5.5,10.5 H18.5 V20.5 H5.5 Z M8.5,10.5 L8.5,7.5 A3.5,3.5 0 0 1 15.5,7.5 L15.5,10.5 M12,14.5 L12,16.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.Unlock">M5.5,10.5 H18.5 V20.5 H5.5 Z M8.5,10.5 L8.5,7.5 A3.5,3.5 0 0 1 15.5,7.5 L15.5,8 M12,14.5 L12,16.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.Stop">M6.5,6.5 H17.5 V17.5 H6.5 Z</StreamGeometry>
