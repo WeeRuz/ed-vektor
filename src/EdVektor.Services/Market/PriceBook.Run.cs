@@ -9,10 +9,12 @@ public sealed record RunOrder(long MarketId, string Symbol, bool SellHere);
 /// <param name="SearchLy">How far from a pinned order to look for the seller or buyer it lacks.</param>
 /// <param name="Cheapest">Found sellers by price; otherwise the nearest one that still leaves a profit.</param>
 /// <param name="UseHold">Sell what is aboard first, before buying more of it.</param>
+/// <param name="StartMarket">The station the run begins at (docked or home): a load bought further on that sells there
+/// is sold when the run comes back to it, at the end, so the run still starts there.</param>
 public sealed record RunQuery(
     IReadOnlyList<RunOrder> Orders, (double X, double Y, double Z)? Origin, long Cargo,
     IReadOnlyList<(string Symbol, long Tonnes)>? Hold = null, double SearchLy = 50, bool Cheapest = false, bool UseHold = true,
-    bool IncludeCarriers = false, bool LargePadOnly = false, TimeSpan? MaxAge = null);
+    bool IncludeCarriers = false, bool LargePadOnly = false, TimeSpan? MaxAge = null, long? StartMarket = null);
 
 /// <summary>Buy or sell one commodity at a stop.</summary>
 /// <param name="Pinned">One of your pinned orders; false when the planner found it.</param>
@@ -40,6 +42,9 @@ public sealed partial class PriceBook
 {
     /// <summary>Up to this many stops every order is tried; more are put in order nearest first.</summary>
     public const int MaxExactStops = 8;
+
+    /// <summary>Stands for the second visit to the run's start station, always the last stop.</summary>
+    private const long BackAtStart = -2;
 
     /// <summary>
     /// Plans a run from pinned orders. A pinned purchase without a pinned sale of the same commodity gets the best
@@ -123,6 +128,21 @@ public sealed partial class PriceBook
         foreach (var b in wants.Where(w => !w.Sell).ToList())
             if (!wants.Any(w => w.Sell && w.Symbol == b.Symbol))
                 wants.Remove(b);
+        // Back at the start: a load bought further on that sells at the start station is sold on a last visit there,
+        // so the run never has to fly elsewhere first.
+        if (q.StartMarket is { } sm && stations.ContainsKey(sm))
+        {
+            var moved = false;
+            for (var i = 0; i < wants.Count; i++)
+            {
+                var w = wants[i];
+                if (w.Market != sm || !w.Sell || (q.UseHold && hold.GetValueOrDefault(w.Symbol) > 0)
+                    || wants.Any(b => !b.Sell && b.Symbol == w.Symbol && b.Market == sm)) continue;
+                wants[i] = w with { Market = BackAtStart };
+                moved = true;
+            }
+            if (moved) stations[BackAtStart] = stations[sm];
+        }
         var ids = wants.Select(w => w.Market).Distinct().ToList();
         if (ids.Count == 0) return new RunPlan([], notes);
 
@@ -131,6 +151,9 @@ public sealed partial class PriceBook
         double Leg((double, double, double)? a, (double, double, double)? b) => a is { } x && b is { } y ? Distance(x, y) : 0;
         bool Fits(IReadOnlyList<long> order)
         {
+            if (order.Take(order.Count - 1).Contains(BackAtStart)) return false;
+            // The run begins at its start station when it stops there.
+            if (q.StartMarket is { } first && order.Skip(1).Contains(first)) return false;
             for (var i = 0; i < order.Count; i++)
                 foreach (var w in wants.Where(w => w.Market == order[i] && w.Sell))
                     if (!(q.UseHold && hold.GetValueOrDefault(w.Symbol) > 0)
@@ -168,7 +191,7 @@ public sealed partial class PriceBook
             var at = q.Origin;
             while (left.Count > 0)
             {
-                var next = left.Where(id => Fits([.. route, id])).OrderBy(id => Leg(at, pos[id])).FirstOrDefault(-1);
+                var next = left.Where(id => (id != BackAtStart || left.Count == 1) && Fits([.. route, id])).OrderBy(id => Leg(at, pos[id])).FirstOrDefault(-1);
                 if (next < 0) break;
                 route.Add(next);
                 left.Remove(next);
@@ -190,7 +213,7 @@ public sealed partial class PriceBook
             {
                 var m = stations[order[i]];
                 var sells = new List<RunAction>();
-                foreach (var w in wants.Where(w => w.Market == m.MarketId && w.Sell))
+                foreach (var w in wants.Where(w => w.Market == order[i] && w.Sell))
                 {
                     var row = m.Row(Known(w.Symbol)!.Value)!.Value;
                     var t = Math.Min(aboard.GetValueOrDefault(w.Symbol), row.Demand);
@@ -199,7 +222,7 @@ public sealed partial class PriceBook
                     sells.Add(new RunAction(w.Symbol, t, row.Sell, w.Pinned));
                 }
                 var buys = new List<RunAction>();
-                foreach (var w in wants.Where(w => w.Market == m.MarketId && !w.Sell))
+                foreach (var w in wants.Where(w => w.Market == order[i] && !w.Sell))
                 {
                     var row = m.Row(Known(w.Symbol)!.Value)!.Value;
                     // Only what the buyers still ahead take.

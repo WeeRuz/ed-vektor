@@ -191,7 +191,8 @@ public sealed class RunPlannerViewModel : ObservableObject
             .Select(h => (h.Symbol, Math.Max(0, h.Count - h.Stolen - h.MissionCount)))
             .Where(h => h.Item2 > 0 && h.Symbol != "drones").ToList();
         return new RunQuery([.. _market.Pins.Where(p => p.InPlan).Select(p => new RunOrder(p.MarketId, p.Symbol, p.SellHere))],
-            _market.PlanOrigin, CargoTonnes(), hold, ly, _cheapest, _useHold, _carriers, _largePad, age);
+            _market.PlanOrigin, CargoTonnes(), hold, ly, _cheapest, _useHold, _carriers, _largePad, age,
+            _market.UsesHome ? _market.Home!.MarketId : _market.Trade.DockedMarketId);
     }
 
     /// <summary>Works the run out from the pins and the latest prices, in the background.</summary>
@@ -207,9 +208,10 @@ public sealed class RunPlannerViewModel : ObservableObject
         var book = _market.Prices;
         var hop = double.TryParse(_searchLy, NumberStyles.Float, Inv, out var d) && d > 0 ? d : 50;
         var loop = _loop;
-        // A loop comes back to the home station when the run works from it, otherwise to where it began.
-        var home = _market.UsesHome ? _market.Home!.MarketId : (long?)null;
-        var fromHome = home is not null;
+        // A loop comes back to where it starts: the home station when the run works from it, else the station you are
+        // docked at, else its first stop.
+        var fromHome = _market.UsesHome;
+        var home = q.StartMarket;
         var (plan, follow, ways) = await Task.Run(() =>
         {
             var p = book.PlanRun(q);
