@@ -256,6 +256,28 @@ public class PriceBookTests
     }
 
     [Fact]
+    public void The_route_starts_at_the_start_market_or_not_at_all()
+    {
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Barnard's Star", [4, 0, 0], 2, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Far", [60, 0, 0], 3, "Coriolis", 2));
+        book.OnFeed("commodity/3", Commodity(1, "Home", "Sol", "2026-11-01T10:00:00Z", ("gold", 9000, 8900, 500, 0)));
+        book.OnFeed("commodity/3", Commodity(2, "Next Door", "Barnard's Star", "2026-11-22T10:00:00Z", ("gold", 0, 10500, 0, 200), ("silver", 4800, 4700, 1000, 0)));
+        book.OnFeed("commodity/3", Commodity(3, "Far Hub", "Far", "2026-11-22T10:00:00Z", ("silver", 0, 6000, 0, 300)));
+
+        var now = new DateTimeOffset(2026, 11, 23, 0, 0, 0, TimeSpan.Zero);
+        var q = new TradeQuery((4, 0, 0), AreaLy: 10, MaxHopLy: 100, Cargo: 100, MaxAge: TimeSpan.FromDays(7), StartMarket: 1, Hops: 2);
+        // Home's prices are three weeks old, yet the route starts there because you are docked there.
+        Assert.Equal("Home", book.PlanTrades(q, now).Route[0].From.Station);
+        // A start market that sells nothing that pays: no route, not one from somewhere else.
+        Assert.Empty(book.PlanTrades(q with { StartMarket = 3 }, now).Route);
+        Assert.Empty(book.PlanTrades(q with { StartMarket = 99 }, now).Route);
+        // No start market: the nearest one.
+        Assert.Equal("Next Door", book.PlanTrades(q with { StartMarket = null, AreaLy = 100 }, now).Route[0].From.Station);
+    }
+
+    [Fact]
     public void A_round_trip_starts_at_the_end_closer_to_you()
     {
         var book = new PriceBook();

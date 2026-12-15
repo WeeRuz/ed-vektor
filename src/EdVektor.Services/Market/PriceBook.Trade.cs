@@ -8,7 +8,7 @@ namespace EdVektor.Services.Market;
 /// <param name="MaxHopLy">Longest jump between buying and selling (0: no limit). Both systems' positions must be known.</param>
 /// <param name="Cargo">Tonnes the hold takes.</param>
 /// <param name="Capital">Credits to spend on one load (0: no limit).</param>
-/// <param name="StartMarket">Where the route starts (null: the nearest market).</param>
+/// <param name="StartMarket">Where the route starts, whatever the filters (null: the nearest market). No route when its prices are not known.</param>
 /// <param name="Hops">Stops on the route from here.</param>
 /// <param name="NearFirst">Rank by credits for the time it takes (getting there counts), so a close trade that pays
 /// less comes before a far one that pays more; otherwise by profit per load.</param>
@@ -74,12 +74,18 @@ public sealed partial class PriceBook
         var markets = new List<(StoredMarket M, (double, double, double) Pos, double? FromLy)>();
         foreach (var m in all)
         {
-            if (m.Updated < oldest) continue;
-            if (!q.IncludeCarriers && m.IsFleetCarrier) continue;
-            if (q.LargePadOnly && m.Pad != 'L') continue;
-            if (!positions.TryGetValue(m.System, out var p)) continue;
+            // The start market (where you are docked, or home) is always in, whatever the filters: the route begins there.
+            var isStart = m.MarketId == q.StartMarket;
+            if (!isStart && m.Updated < oldest) continue;
+            if (!isStart && !q.IncludeCarriers && m.IsFleetCarrier) continue;
+            if (!isStart && q.LargePadOnly && m.Pad != 'L') continue;
+            if (!positions.TryGetValue(m.System, out var p))
+            {
+                if (isStart && q.Origin is { } here) p = here;
+                else continue;
+            }
             double? from = q.Origin is { } o ? Distance(o, p) : null;
-            if (q.AreaLy > 0 && from > q.AreaLy) continue;
+            if (!isStart && q.AreaLy > 0 && from > q.AreaLy) continue;
             markets.Add((m, p, from));
         }
 
@@ -140,8 +146,9 @@ public sealed partial class PriceBook
         var byFrom = best.GroupBy(kv => kv.Key.From).ToDictionary(g => g.Key, g => g.Select(kv => (To: kv.Key.To, Hop: kv.Value))
             .OrderByDescending(x => q.NearFirst ? x.Hop.Profit / TradeMinutes(x.Hop.HopLy) : x.Hop.Profit).ToList());
         var route = new List<TradeHop>();
+        // With a start market the route begins there or not at all; without one, at the market nearest you.
         var start = q.StartMarket is { } id ? markets.FindIndex(m => m.M.MarketId == id) : -1;
-        if (start < 0 && markets.Count > 0 && q.Origin is not null)
+        if (q.StartMarket is null && markets.Count > 0 && q.Origin is not null)
             start = markets.Select((m, i) => (m.FromLy, i)).MinBy(x => x.FromLy ?? double.MaxValue).i;
         var at = start;
         for (var n = 0; n < Math.Max(0, q.Hops) && at >= 0 && byFrom.TryGetValue(at, out var next) && next.Count > 0; n++)

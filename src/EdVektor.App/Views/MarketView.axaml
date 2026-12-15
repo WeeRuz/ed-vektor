@@ -909,6 +909,12 @@
       </Border>
 
       <!-- Route from here -->
+      <Border Classes="card" IsVisible="{Binding HasRouteNote}">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="headline" Text="{Binding RouteTitle}" />
+          <TextBlock Classes="dim" TextWrapping="Wrap" Text="{Binding RouteNote}" />
+        </StackPanel>
+      </Border>
       <Border Classes="card" IsVisible="{Binding HasRoute}">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
