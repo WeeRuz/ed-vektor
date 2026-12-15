@@ -90,11 +90,14 @@ public sealed record AlertKind(string Key, string Group, string Title, string Ex
     public static readonly AlertKind WantedHere = new("wanted_here", "Crime", "Arriving where you are wanted",
         "\"Warning. Wanted in Santy by The Dark Wheel.\"", true, true);
 
+    public static readonly AlertKind IllegalCargo = new("illegal_cargo", "Market", "Cargo illegal in this system",
+        "\"Warning. Narcotics is illegal in Lave.\"", true, true);
+
     /// <summary>Every kind, in the order System › Alerts lists them.</summary>
     public static readonly IReadOnlyList<AlertKind> All =
         [ValuableBody, BioSignals, SpeciesAnalysed, AllBodiesFound, NotScoopable, SpecialStar, RefuelHere, SpanshKnowsMore, SpanshLacksBodies, HighGravity,
          MissionDone, MassacreDone, MissionExpiring, MiningMotherlode, MiningProspect, MiningHoldFull,
-         CarrierJumpSoon, CarrierArrived, CarrierReady, AppMissionOffered, WantedHere];
+         CarrierJumpSoon, CarrierArrived, CarrierReady, AppMissionOffered, WantedHere, IllegalCargo];
 
     /// <summary>A kind by its key; null when there is no such kind.</summary>
     public static AlertKind? Find(string key) => All.FirstOrDefault(k => k.Key == key);

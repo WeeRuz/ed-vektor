@@ -61,6 +61,8 @@ public sealed class MainViewModel : ObservableObject
         AlertWatcher = new AlertWatcher(Alerts, journal, CurrentSystem, Routes);
         Missions = new MissionService(journal, Alerts);
         Crime = new CrimeService(journal, Alerts);
+        // Cargo banned where you are (System › Alerts › Market).
+        Market.UseAlerts(Alerts);
         // Accolades: records, rare finds and milestones, with their own gold toast (Accolades, System › Alerts › Accolades).
         Accolades = new AccoladeService(journal, settings, Alerts);
         // Vektor Missions: made-up missions for accolade points (Accolades › Active Vektor Missions and Vektor Mission Board).

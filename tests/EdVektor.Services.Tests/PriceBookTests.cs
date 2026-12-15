@@ -236,6 +236,37 @@ public class PriceBookTests
     }
 
     [Fact]
+    public void Prohibited_goods_come_from_the_feed_are_kept_and_warn_about_the_hold()
+    {
+        var book = new PriceBook();
+        var msg = Commodity(1, "Home", "Lave", "2026-11-22T10:00:00Z", ("gold", 9000, 8900, 500, 0));
+        ((JsonObject)msg["message"]!)["prohibited"] = new JsonArray("BasicNarcotics", "Slaves");
+        book.OnFeed("commodity/3", msg);
+        Assert.True(book.KnowsProhibited("lave"));
+        Assert.Equal(["basicnarcotics", "slaves"], book.ProhibitedIn("Lave").Order());
+        Assert.Empty(book.ProhibitedIn("Sol"));
+
+        // Kept on disk with the rest of the book.
+        var path = Path.Combine(Path.GetTempPath(), $"edv-prohibited-{Guid.NewGuid():N}.bin");
+        try
+        {
+            book.Save(path);
+            var again = new PriceBook();
+            again.Load(path);
+            Assert.Contains("slaves", again.ProhibitedIn("Lave"));
+        }
+        finally { File.Delete(path); }
+
+        var banned = book.ProhibitedIn("Lave");
+        var alert = EdVektor.Services.Alerts.MarketAlerts.IllegalCargo("Lave", [("basicnarcotics", 12), ("gold", 4)], banned, _ => true, DateTimeOffset.Now);
+        Assert.NotNull(alert);
+        Assert.Equal("Warning. Narcotics is illegal in Lave.", alert.Speech);
+        Assert.Null(EdVektor.Services.Alerts.MarketAlerts.IllegalCargo("Lave", [("gold", 4)], banned, _ => true, DateTimeOffset.Now));
+        Assert.Null(EdVektor.Services.Alerts.MarketAlerts.IllegalCargo("Sol", [("slaves", 4)], book.ProhibitedIn("Sol"), _ => true, DateTimeOffset.Now));
+        Assert.Null(EdVektor.Services.Alerts.MarketAlerts.IllegalCargo("Lave", [("slaves", 4)], banned, _ => false, DateTimeOffset.Now));
+    }
+
+    [Fact]
     public void Near_first_puts_a_close_trade_before_a_far_one_that_pays_a_little_more()
     {
         var book = new PriceBook();
