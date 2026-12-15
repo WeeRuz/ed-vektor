@@ -10,9 +10,12 @@ namespace EdVektor.Services.Market;
 /// <param name="Capital">Credits to spend on one load (0: no limit).</param>
 /// <param name="StartMarket">Where the route starts (null: the nearest market).</param>
 /// <param name="Hops">Stops on the route from here.</param>
+/// <param name="NearFirst">Rank by credits for the time it takes (getting there counts), so a close trade that pays
+/// less comes before a far one that pays more; otherwise by profit per load.</param>
 public sealed record TradeQuery(
     (double X, double Y, double Z)? Origin, double AreaLy, double MaxHopLy, long Cargo, long Capital = 0,
-    bool LargePadOnly = false, bool IncludeCarriers = false, TimeSpan? MaxAge = null, long? StartMarket = null, int Hops = 4);
+    bool LargePadOnly = false, bool IncludeCarriers = false, TimeSpan? MaxAge = null, long? StartMarket = null, int Hops = 4,
+    bool NearFirst = false);
 
 /// <summary>Buy a load at one market and sell it at another.</summary>
 /// <param name="FromLy">From you to where you buy; null when not known.</param>
@@ -35,6 +38,19 @@ public sealed partial class PriceBook
 {
     public const int MaxTrades = 50;
     public const int MaxLoops = 30;
+
+    /// <summary>Light years one jump is taken to cover when time is guessed (a laden trader).</summary>
+    public const double LyPerJump = 15;
+
+    /// <summary>
+    /// A rough guess at the minutes a trade takes: docking, trading and undocking at both ends, a minute a jump, and
+    /// getting to the seller first. Only used to rank, so close trades come first.
+    /// </summary>
+    public static double TradeMinutes(double hopLy, double? toSellerLy = 0) =>
+        4 + Math.Ceiling(hopLy / LyPerJump) + Math.Ceiling((toSellerLy ?? 0) / LyPerJump);
+
+    /// <summary>Credits a minute for the trade, getting to it included.</summary>
+    public static double PerMinute(TradeHop t) => t.Profit / TradeMinutes(t.HopLy, t.FromLy);
 
     /// <summary>
     /// Trades between the markets around you, from every price the book has (yours, the EDDN feed's, Spansh's). For each
@@ -102,8 +118,7 @@ public sealed partial class PriceBook
                 }
         }
 
-        var trades = best.Values
-            .OrderByDescending(t => t.Profit)
+        var trades = (q.NearFirst ? best.Values.OrderByDescending(PerMinute) : best.Values.OrderByDescending(t => t.Profit))
             .ThenBy(t => t.HopLy)
             .Take(MaxTrades)
             .ToList();
@@ -112,11 +127,14 @@ public sealed partial class PriceBook
         foreach (var ((from, to), hop) in best)
             if (from < to && best.TryGetValue((to, from), out var back))
                 loops.Add(new TradeLoop(hop, back));
-        loops = [.. loops.OrderByDescending(l => l.Profit).ThenBy(l => l.Out.HopLy).Take(MaxLoops)];
+        loops = [.. (q.NearFirst
+                ? loops.OrderByDescending(l => l.Profit / (TradeMinutes(l.Out.HopLy, l.Out.FromLy) + TradeMinutes(l.Back.HopLy)))
+                : loops.OrderByDescending(l => l.Profit))
+            .ThenBy(l => l.Out.HopLy).Take(MaxLoops)];
 
         // The route: from the start market, always the best load onwards.
         var byFrom = best.GroupBy(kv => kv.Key.From).ToDictionary(g => g.Key, g => g.Select(kv => (To: kv.Key.To, Hop: kv.Value))
-            .OrderByDescending(x => x.Hop.Profit).ToList());
+            .OrderByDescending(x => q.NearFirst ? x.Hop.Profit / TradeMinutes(x.Hop.HopLy) : x.Hop.Profit).ToList());
         var route = new List<TradeHop>();
         var start = q.StartMarket is { } id ? markets.FindIndex(m => m.M.MarketId == id) : -1;
         if (start < 0 && markets.Count > 0 && q.Origin is not null)

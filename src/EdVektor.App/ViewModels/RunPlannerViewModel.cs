@@ -67,6 +67,7 @@ public sealed class RunPlannerViewModel : ObservableObject
         ClearPinsCommand = new RelayCommand(() => _market.SetPins([]));
         PlanCommand = new RelayCommand(() => _ = PlanAsync());
         SendCommand = new RelayCommand(Send);
+        Origins = HomeChoices.For(market);
 
         // New prices from the feed are worked in every minute, and the ages move on.
         _refresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
@@ -78,6 +79,7 @@ public sealed class RunPlannerViewModel : ObservableObject
         _refresh.Start();
         if (_connections is not null) _connections.Changed += () => OnPropertyChanged(nameof(FeedOn));
         market.PinsChanged += () => _ = PlanAsync();
+        market.HomeChanged += () => _ = PlanAsync();
         market.Changed += OnMarketChanged;
         OnMarketChanged();
     }
@@ -101,6 +103,9 @@ public sealed class RunPlannerViewModel : ObservableObject
 
     public IReadOnlyList<SegmentChoice> Ages { get; }
     public IReadOnlyList<SegmentChoice> SellerModes { get; }
+
+    /// <summary>Plan from where you are or from the home station.</summary>
+    public HomeChoices Origins { get; }
     public RelayCommand ClearPinsCommand { get; }
     public RelayCommand PlanCommand { get; }
     public ObservableCollection<PinRow> PinRows { get; } = [];
@@ -147,7 +152,9 @@ public sealed class RunPlannerViewModel : ObservableObject
     public string PinsTitle => $"Pinned orders ({PinRows.Count} of {MarketService.MaxPins})";
     public string CargoHint => _market.Trade.CargoCapacity is { } c and > 0 ? $"{c:#,0} (your ship)" : "Tonnes";
     public string TotalText { get; private set; } = "";
-    public string PlannedText => _plannedAt is { } t ? $"worked out {Format.Ago(t)}" + (_market.Trade.System is { } s ? $" from {s}" : "") : "";
+    public string PlannedText => _plannedAt is { } t
+        ? $"worked out {Format.Ago(t)}" + (_market.UsesHome ? $" from {_market.Home!.Station}" : _market.Trade.System is { } s ? $" from {s}" : "")
+        : "";
 
     /// <summary>The run as it stands, for "Send to Navigation".</summary>
     public RunPlan Plan { get; private set; } = RunPlan.Empty;
@@ -184,7 +191,7 @@ public sealed class RunPlannerViewModel : ObservableObject
             .Select(h => (h.Symbol, Math.Max(0, h.Count - h.Stolen - h.MissionCount)))
             .Where(h => h.Item2 > 0 && h.Symbol != "drones").ToList();
         return new RunQuery([.. _market.Pins.Where(p => p.InPlan).Select(p => new RunOrder(p.MarketId, p.Symbol, p.SellHere))],
-            _market.Trade.Position, CargoTonnes(), hold, ly, _cheapest, _useHold, _carriers, _largePad, age);
+            _market.PlanOrigin, CargoTonnes(), hold, ly, _cheapest, _useHold, _carriers, _largePad, age);
     }
 
     /// <summary>Works the run out from the pins and the latest prices, in the background.</summary>
@@ -200,6 +207,9 @@ public sealed class RunPlannerViewModel : ObservableObject
         var book = _market.Prices;
         var hop = double.TryParse(_searchLy, NumberStyles.Float, Inv, out var d) && d > 0 ? d : 50;
         var loop = _loop;
+        // A loop comes back to the home station when the run works from it, otherwise to where it began.
+        var home = _market.UsesHome ? _market.Home!.MarketId : (long?)null;
+        var fromHome = home is not null;
         var (plan, follow, ways) = await Task.Run(() =>
         {
             var p = book.PlanRun(q);
@@ -207,9 +217,10 @@ public sealed class RunPlannerViewModel : ObservableObject
             var homeDeals = EdVektor.Services.Market.FollowUps.None;
             HomeDeal? closing = null;
             // A loop should end where it began (or near it) with a load that pays: the best way home is put in the run.
-            if (loop && count > 1 && p.Stops[^1].Market.MarketId != p.Stops[0].Market.MarketId && p.Stops[^1].Buys.Count == 0)
+            var target = home ?? (count > 0 ? p.Stops[0].Market.MarketId : 0);
+            if (loop && count > (home is null ? 1 : 0) && p.Stops[^1].Market.MarketId != target && p.Stops[^1].Buys.Count == 0)
             {
-                var fq = new FollowUpQuery(p.Stops[^1].Market.MarketId, p.Stops[0].Market.MarketId, q.Cargo, hop, q.LargePadOnly, q.IncludeCarriers, q.MaxAge,
+                var fq = new FollowUpQuery(p.Stops[^1].Market.MarketId, target, q.Cargo, hop, q.LargePadOnly, q.IncludeCarriers, q.MaxAge,
                     Limit: 5, NearHomeLy: Math.Max(20, hop / 2));
                 homeDeals = book.FollowUps(fq);
                 // Nothing close: look twice as far before giving up.
@@ -219,7 +230,7 @@ public sealed class RunPlannerViewModel : ObservableObject
                     closing = homeDeals.Home[0];
                     p = book.CloseLoop(p, closing);
                 }
-                else p = p with { Notes = [.. p.Notes, $"No load found that sells at {p.Stops[0].Market.Station} or near it ({TradeRoutesViewModel.Ly(hop * 2)}); the way back is empty."] };
+                else p = p with { Notes = [.. p.Notes, $"No load found that sells at {book.Get(target)?.Station ?? p.Stops[0].Market.Station} or near it ({TradeRoutesViewModel.Ly(hop * 2)}); the way back is empty."] };
             }
             // Follow-up deals where the hold leaves empty: onward, and at the last stop of a loop the other ways home.
             var f = p.Stops.Select((s, i) => i >= count ? EdVektor.Services.Market.FollowUps.None
@@ -236,7 +247,7 @@ public sealed class RunPlannerViewModel : ObservableObject
         _plannedAt = DateTimeOffset.UtcNow;
         Plan = plan;
         Stops.Clear();
-        for (var i = 0; i < plan.Stops.Count; i++) Stops.Add(new RunStopRow(plan.Stops[i], i + 1, follow[i], AddHop, ways[i]));
+        for (var i = 0; i < plan.Stops.Count; i++) Stops.Add(new RunStopRow(plan.Stops[i], i + 1, follow[i], AddHop, ways[i], fromHome));
         Notes.Clear();
         foreach (var n in plan.Notes) Notes.Add(n);
         TotalText = plan.Stops.Count == 0 ? "" :
@@ -319,7 +330,7 @@ public sealed class PinRow
 /// <summary>A stop on the run.</summary>
 public sealed class RunStopRow
 {
-    public RunStopRow(RunStop s, int number, FollowUps? follow = null, Action<TradeHop>? add = null, string way = "")
+    public RunStopRow(RunStop s, int number, FollowUps? follow = null, Action<TradeHop>? add = null, string way = "", bool fromHome = false)
     {
         WayText = way;
         FollowUps = [.. (follow?.Home ?? []).Select(d => new FollowUpRow(d.Hop, d, add)), .. (follow?.Onward ?? []).Select(h => new FollowUpRow(h, null, add))];
@@ -328,7 +339,7 @@ public sealed class RunStopRow
         Station = s.Market.Station;
         System = s.Market.System;
         IsCarrier = s.Market.IsFleetCarrier;
-        LegText = s.LegLy is { } ly ? $"{TradeRoutesViewModel.Ly(ly)} {(number == 1 ? "from you" : "from the last stop")}" : "distance not known";
+        LegText = s.LegLy is { } ly ? $"{TradeRoutesViewModel.Ly(ly)} {(number == 1 ? fromHome ? "from home" : "from you" : "from the last stop")}" : "distance not known";
         PadText = s.Market.Pad is { } p ? $"{p} pad" : "pad not known";
         Updated = s.Market.Updated;
         AgeText = Updated == DateTimeOffset.MinValue ? "prices of unknown age" : "prices " + Format.Ago(Updated);

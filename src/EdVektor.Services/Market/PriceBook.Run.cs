@@ -343,7 +343,7 @@ public sealed partial class PriceBook
     /// </summary>
     public RunPlan CloseLoop(RunPlan plan, HomeDeal deal)
     {
-        if (plan.Stops.Count < 2) return plan;
+        if (plan.Stops.Count == 0) return plan;
         var stops = plan.Stops.ToList();
         var last = stops[^1];
         var h = deal.Hop;

@@ -236,6 +236,26 @@ public class PriceBookTests
     }
 
     [Fact]
+    public void Near_first_puts_a_close_trade_before_a_far_one_that_pays_a_little_more()
+    {
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Barnard's Star", [4, 0, 0], 2, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Far", [90, 0, 0], 3, "Coriolis", 2));
+        book.OnFeed("commodity/3", Commodity(1, "Home", "Sol", "2026-11-22T10:00:00Z", ("gold", 9000, 8900, 500, 0)));
+        book.OnFeed("commodity/3", Commodity(2, "Next Door", "Barnard's Star", "2026-11-22T10:00:00Z", ("gold", 0, 10500, 0, 200)));
+        book.OnFeed("commodity/3", Commodity(3, "Far Hub", "Far", "2026-11-22T10:00:00Z", ("gold", 0, 11500, 0, 200)));
+
+        var q = new TradeQuery((0, 0, 0), AreaLy: 0, MaxHopLy: 0, Cargo: 100, StartMarket: 1, Hops: 1);
+        // By profit Far Hub's 250,000 wins; for the time it takes Next Door's 150,000 four light years off does.
+        Assert.Equal("Far Hub", book.PlanTrades(q).Best[0].To.Station);
+        var near = book.PlanTrades(q with { NearFirst = true });
+        Assert.Equal("Next Door", near.Best[0].To.Station);
+        Assert.Equal("Next Door", near.Route.Single().To.Station);
+        Assert.True(PriceBook.TradeMinutes(90, 30) > PriceBook.TradeMinutes(4));
+    }
+
+    [Fact]
     public void Trades_round_trips_and_a_route_come_from_the_book()
     {
         var book = new PriceBook();

@@ -8,7 +8,7 @@ using EdVektor.Services.Market;
 namespace EdVektor.App.ViewModels;
 
 /// <summary>
-/// Economy › Market › Trade routes: where to buy a load and where to sell it, around you. Worked out in the background
+/// Economy › Market › Trade suggestions (and the planner it feeds): where to buy a load and where to sell it, around you. Worked out in the background
 /// from every market the app has kept (yours, the EDDN feed's while it is on, Spansh's answers), so it needs no
 /// connection and gets better while the feed runs. Each trade says how old its prices are. The choices are saved.
 /// </summary>
@@ -27,6 +27,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
     private string _hops;
     private bool _largePad;
     private bool _carriers;
+    private bool _mostProfit;
     private PriceAge _age;
     private bool _isPlanning;
     private DateTimeOffset? _plannedAt;
@@ -54,6 +55,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
         _hops = saved?.Hops ?? "4";
         _largePad = saved?.LargePad ?? false;
         _carriers = saved?.Carriers ?? false;
+        _mostProfit = saved?.MostProfit ?? false;
         _age = saved?.Age ?? PriceAge.Week;
         Ages =
         [
@@ -62,9 +64,15 @@ public sealed class TradeRoutesViewModel : ObservableObject
             new("1 week", () => Age == PriceAge.Week, () => Age = PriceAge.Week),
             new("1 month", () => Age == PriceAge.Month, () => Age = PriceAge.Month),
         ];
+        Focuses =
+        [
+            new("Near me", () => !MostProfit, () => MostProfit = false),
+            new("Most profit", () => MostProfit, () => MostProfit = true),
+        ];
+        Origins = HomeChoices.For(market);
         PlanCommand = new RelayCommand(() => _ = PlanAsync());
         SendRouteCommand = new RelayCommand(() => Send(_route, "Market trade route", loop: false));
-        AddRouteCommand = new RelayCommand(() => { foreach (var h in _route) Run.AddHop(h); });
+        AddRouteCommand = new RelayCommand(() => { foreach (var h in _route) Run.AddHop(h); Added(); });
 
         // New prices from the feed are worked in every minute, and the ages move on.
         _refresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
@@ -76,12 +84,32 @@ public sealed class TradeRoutesViewModel : ObservableObject
         _refresh.Start();
         if (_connections is not null) _connections.Changed += () => OnPropertyChanged(nameof(FeedOn));
         market.Changed += OnMarketChanged;
+        market.HomeChanged += () =>
+        {
+            OnPropertyChanged(nameof(FromHeader));
+            OnPropertyChanged(nameof(AroundText));
+            OnPropertyChanged(nameof(HasNoPosition));
+            _ = PlanAsync();
+        };
         OnMarketChanged();
     }
 
-    private sealed record Saved(string Area, string MaxHop, string Cargo, string Capital, string Hops, bool LargePad, bool Carriers, PriceAge Age);
+    private sealed record Saved(string Area, string MaxHop, string Cargo, string Capital, string Hops, bool LargePad, bool Carriers, PriceAge Age,
+        bool MostProfit = false);
+
+    /// <summary>Tells you the trade went to the planner.</summary>
+    private static void Added() => AppToast.Show("Route added to trade route planner");
+
+    /// <summary>Adds the trade to the planner's run.</summary>
+    private void Add(TradeHop h)
+    {
+        Run.AddHop(h);
+        Added();
+    }
 
     public IReadOnlyList<SegmentChoice> Ages { get; }
+    public IReadOnlyList<SegmentChoice> Focuses { get; }
+    public HomeChoices Origins { get; }
     public RelayCommand PlanCommand { get; }
     public RelayCommand SendRouteCommand { get; }
     public RelayCommand AddRouteCommand { get; }
@@ -137,6 +165,18 @@ public sealed class TradeRoutesViewModel : ObservableObject
     public bool LargePad { get => _largePad; set { if (Set(ref _largePad, value)) Changed(); } }
     public bool Carriers { get => _carriers; set { if (Set(ref _carriers, value)) Changed(); } }
 
+    /// <summary>Most profit per load first; otherwise close trades first (credits for the time it takes).</summary>
+    public bool MostProfit
+    {
+        get => _mostProfit;
+        set
+        {
+            if (!Set(ref _mostProfit, value)) return;
+            foreach (var f in Focuses) f.Refresh();
+            Changed();
+        }
+    }
+
     public PriceAge Age
     {
         get => _age;
@@ -160,7 +200,12 @@ public sealed class TradeRoutesViewModel : ObservableObject
         ? $"{_markets:#,0} {(_markets == 1 ? "market" : "markets")} in the area · worked out {Format.Ago(t)}" + (_plannedFrom is { } f ? $" from {f}" : "")
         : "";
 
-    public bool HasNoPosition => _market.IsReady && _market.Trade.Position is null;
+    public bool HasNoPosition => _market.IsReady && _market.PlanOrigin is null;
+
+    /// <summary>"From you" or "From home" over the distance column.</summary>
+    public string FromHeader => _market.UsesHome ? "From home" : "From you";
+    public string AroundText => _market.UsesHome ? $"Trades around your home station, {_market.Home!.Station}, from every price the app has kept."
+        : "Trades around you from every price the app has kept.";
     public bool HasNoCargo => _market.IsReady && CargoTonnes() <= 0;
     public bool HasRoute => Route.Count > 0;
     public bool HasLoops => Loops.Count > 0;
@@ -171,7 +216,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
 
     private void Changed()
     {
-        SavedState.Save(StateFile, new Saved(_area, _maxHop, _cargo, _capital, _hops, _largePad, _carriers, _age));
+        SavedState.Save(StateFile, new Saved(_area, _maxHop, _cargo, _capital, _hops, _largePad, _carriers, _age, _mostProfit));
         OnPropertyChanged(nameof(HasNoCargo));
         _ = PlanAsync();
     }
@@ -203,8 +248,10 @@ public sealed class TradeRoutesViewModel : ObservableObject
         var capital = long.TryParse(_capital.Replace(",", "").Replace(" ", ""), NumberStyles.Integer, Inv, out var k) && k > 0 ? k : 0;
         var hops = int.TryParse(_hops, NumberStyles.Integer, Inv, out var h) ? Math.Clamp(h, 1, 10) : 4;
         TimeSpan? age = _age switch { PriceAge.Day => TimeSpan.FromDays(1), PriceAge.Week => TimeSpan.FromDays(7), PriceAge.Month => TimeSpan.FromDays(31), _ => null };
-        return new TradeQuery(_market.Trade.Position, Ly(_area), Ly(_maxHop), CargoTonnes(), capital, _largePad, _carriers, age,
-            _market.Trade.DockedMarketId, hops);
+        // From home the route starts at the home station; from here at the station you are docked at (or the nearest).
+        var start = _market.UsesHome ? _market.Home!.MarketId : _market.Trade.DockedMarketId;
+        return new TradeQuery(_market.PlanOrigin, Ly(_area), Ly(_maxHop), CargoTonnes(), capital, _largePad, _carriers, age,
+            start, hops, NearFirst: !_mostProfit);
     }
 
     /// <summary>Works the trades out from the kept prices, in the background.</summary>
@@ -219,20 +266,20 @@ public sealed class TradeRoutesViewModel : ObservableObject
         var book = _market.Prices;
         var plan = q.Origin is null ? new TradePlan([], [], [], 0) : await Task.Run(() => book.PlanTrades(q));
         if (run != _plan) return;
-        using var busy = Perf.Activity("Market Trade routes: show results");
+        using var busy = Perf.Activity("Market Trade suggestions: show results");
         _isPlanning = false;
         _markets = plan.Markets;
         _plannedAt = DateTimeOffset.UtcNow;
-        _plannedFrom = _market.Trade.System;
+        _plannedFrom = _market.UsesHome ? _market.Home!.Station : _market.Trade.System;
 
         _route = plan.Route;
         Route.Clear();
         for (var i = 0; i < plan.Route.Count; i++)
         {
             var h = plan.Route[i];
-            Route.Add(new TradeHopRow(h, i + 1) { AddCommand = new RelayCommand(() => Run.AddHop(h)) });
+            Route.Add(new TradeHopRow(h, i + 1) { AddCommand = new RelayCommand(() => Add(h)) });
         }
-        RouteTitle = plan.Route.Count > 0 ? $"Route from {plan.Route[0].From.Station}" : "Route from here";
+        RouteTitle = plan.Route.Count > 0 ? $"Route from {plan.Route[0].From.Station}" : _market.UsesHome ? "Route from home" : "Route from here";
         RouteTotalText = plan.Route.Count > 0
             ? $"{plan.Route.Count} {(plan.Route.Count == 1 ? "stop" : "stops")} · +{Format.Credits(plan.Route.Sum(h => h.Profit))} · {plan.Route.Sum(h => h.HopLy).ToString("0.#", Inv)} ly"
             : "";
@@ -241,10 +288,10 @@ public sealed class TradeRoutesViewModel : ObservableObject
             Loops.Add(new TradeLoopRow(l)
             {
                 SendCommand = new RelayCommand(() => Send([l.Out, l.Back], $"Market round trip {l.Out.From.Station} – {l.Out.To.Station}", loop: true)),
-                AddCommand = new RelayCommand(() => { Run.AddHop(l.Out); Run.AddHop(l.Back); }),
+                AddCommand = new RelayCommand(() => { Run.AddHop(l.Out); Run.AddHop(l.Back); Added(); }),
             });
         Best.Clear();
-        foreach (var t in plan.Best) Best.Add(new TradeHopRow(t, 0) { AddCommand = new RelayCommand(() => Run.AddHop(t)) });
+        foreach (var t in plan.Best) Best.Add(new TradeHopRow(t, 0) { AddCommand = new RelayCommand(() => Add(t)) });
 
         foreach (var n in new[] { nameof(IsPlanning), nameof(PlannedText), nameof(HasRoute), nameof(HasLoops), nameof(HasBest), nameof(HasNothing),
                      nameof(RouteTitle), nameof(RouteTotalText) })

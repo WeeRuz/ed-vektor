@@ -68,6 +68,12 @@ public sealed class StationMarketViewModel : ObservableObject
             Save();
             Rebuild();
         });
+        HomeCommand = new RelayCommand(() =>
+        {
+            if (Shown is not { } m || m.MarketId == 0) return;
+            _market.SetHome(_market.IsHome(m.MarketId) ? null : new HomeStation(m.MarketId, m.StationName, m.StarSystem));
+        });
+        market.HomeChanged += RaiseHome;
         market.Changed += Rebuild;
         market.PinsChanged += () => { foreach (var r in Rows) r.Pin?.Refresh(); };
         Rebuild();
@@ -79,6 +85,27 @@ public sealed class StationMarketViewModel : ObservableObject
     public RelayCommand<string> SortCommand { get; }
     public RelayCommand ClearSearchCommand { get; }
     public RelayCommand FollowLatestCommand { get; }
+
+    /// <summary>Makes the market shown the home station, or clears it when it already is.</summary>
+    public RelayCommand HomeCommand { get; }
+    public bool IsHome => Shown is { } m && _market.IsHome(m.MarketId);
+    public bool CanBeHome => Shown is { MarketId: not 0 };
+    public string HomeButtonText => IsHome ? "Home station ✓" : "Set as home station";
+    public string HomeTip => IsHome
+        ? "Trade suggestions and the trade route planner work from here, wherever you are. Click to clear"
+        : "Trade suggestions and the trade route planner work out their trades from here, even when you are somewhere else";
+
+    /// <summary>How the page gets its prices: only opening the market in the game updates it.</summary>
+    public string HelpText =>
+        "This page shows the commodity market you opened last. It is not updated by docking alone: the game writes the prices only when you open the commodity market at the station, so open it to see up-to-date prices here. Markets opened earlier, and other commanders' through the EDDN feed, can be picked on the right.";
+
+    private void RaiseHome()
+    {
+        OnPropertyChanged(nameof(IsHome));
+        OnPropertyChanged(nameof(CanBeHome));
+        OnPropertyChanged(nameof(HomeButtonText));
+        OnPropertyChanged(nameof(HomeTip));
+    }
 
     public ObservableCollection<MarketChoice> Choices { get; } = [];
     public ObservableCollection<MarketRow> Rows { get; } = [];
@@ -202,6 +229,7 @@ public sealed class StationMarketViewModel : ObservableObject
             _rebuilding = false;
         }
         OnPropertyChanged(nameof(Selected));
+        RaiseHome();
         RebuildHold();
         RebuildDeals();
         RebuildRows();
