@@ -427,6 +427,35 @@ public class PriceBookTests
     }
 
     [Fact]
+    public void A_run_starts_at_its_start_station_and_comes_back_to_sell_there()
+    {
+        var book = new PriceBook();
+        book.OnFeed("journal/1", Docked("Sol", [0, 0, 0], 1, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Barnard's Star", [8, 0, 0], 2, "Coriolis", 2));
+        book.OnFeed("journal/1", Docked("Wolf 359", [1, 0, 0], 3, "Coriolis", 2));
+        book.OnFeed("commodity/3", Commodity(1, "Start", "Sol", "2026-11-22T10:00:00Z", ("gold", 9000, 8900, 500, 0), ("silver", 0, 7000, 0, 300)));
+        book.OnFeed("commodity/3", Commodity(2, "Far", "Barnard's Star", "2026-11-22T10:00:00Z", ("gold", 0, 12000, 0, 300), ("silver", 4000, 3900, 1000, 0)));
+        book.OnFeed("commodity/3", Commodity(3, "Close", "Wolf 359", "2026-11-22T10:00:00Z", ("gold", 0, 11000, 0, 300)));
+        RunOrder[] orders = [new(1, "gold", false), new(2, "gold", true), new(2, "silver", false), new(1, "silver", true)];
+
+        // Buy gold at the start, sell it at Far, buy silver there and bring it back to the start.
+        var plan = book.PlanRun(new RunQuery(orders, (0, 0, 0), 300, StartMarket: 1));
+        Assert.Equal(["Start", "Far", "Start"], plan.Stops.Select(s => s.Market.Station));
+        Assert.Equal("gold", plan.Stops[0].Buys.Single().Symbol);
+        Assert.Empty(plan.Stops[0].Sells);
+        Assert.Equal("silver", plan.Stops[2].Sells.Single().Symbol);
+        Assert.Equal(16, plan.DistanceLy, 3);
+
+        // The start station comes first even when you are nearer another stop.
+        var fromClose = book.PlanRun(new RunQuery([new RunOrder(1, "gold", false), new RunOrder(3, "gold", true), new RunOrder(2, "gold", true)], (1, 0, 0), 300, StartMarket: 1));
+        Assert.Equal("Start", fromClose.Stops[0].Market.Station);
+
+        // Nothing bought at the start: the run ends there.
+        var back = book.PlanRun(new RunQuery([new RunOrder(2, "silver", false), new RunOrder(1, "silver", true)], (0, 0, 0), 300, StartMarket: 1));
+        Assert.Equal(["Far", "Start"], back.Stops.Select(s => s.Market.Station));
+    }
+
+    [Fact]
     public void A_run_fills_pinned_orders_with_buyers_and_sellers_and_buys_before_it_sells()
     {
         var book = new PriceBook();
@@ -503,6 +532,8 @@ public class PriceBookTests
         Assert.Equal(("gold", "Neighbour", 3.0), (near.Hop.Symbol, near.Hop.To.Station, near.HomeLy!.Value));
         var via = Assert.Single(f.Home, h => h.Way == HomeWay.Via);
         Assert.Equal(("silver", "Shop", "Home"), (via.Hop.Symbol, via.Hop.From.Station, via.Hop.To.Station));
+        // How far the stop is from where the load is bought.
+        Assert.Equal(2.0, via.Hop.FromLy!.Value, 3);
 
         // Put in the run: Via adds the shop and then home.
         var plan = new RunPlan([

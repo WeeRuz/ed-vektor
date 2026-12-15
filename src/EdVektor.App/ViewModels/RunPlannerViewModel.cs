@@ -191,7 +191,8 @@ public sealed class RunPlannerViewModel : ObservableObject
             .Select(h => (h.Symbol, Math.Max(0, h.Count - h.Stolen - h.MissionCount)))
             .Where(h => h.Item2 > 0 && h.Symbol != "drones").ToList();
         return new RunQuery([.. _market.Pins.Where(p => p.InPlan).Select(p => new RunOrder(p.MarketId, p.Symbol, p.SellHere))],
-            _market.PlanOrigin, CargoTonnes(), hold, ly, _cheapest, _useHold, _carriers, _largePad, age);
+            _market.PlanOrigin, CargoTonnes(), hold, ly, _cheapest, _useHold, _carriers, _largePad, age,
+            _market.UsesHome ? _market.Home!.MarketId : _market.Trade.DockedMarketId);
     }
 
     /// <summary>Works the run out from the pins and the latest prices, in the background.</summary>
@@ -207,9 +208,10 @@ public sealed class RunPlannerViewModel : ObservableObject
         var book = _market.Prices;
         var hop = double.TryParse(_searchLy, NumberStyles.Float, Inv, out var d) && d > 0 ? d : 50;
         var loop = _loop;
-        // A loop comes back to the home station when the run works from it, otherwise to where it began.
-        var home = _market.UsesHome ? _market.Home!.MarketId : (long?)null;
-        var fromHome = home is not null;
+        // A loop comes back to where it starts: the home station when the run works from it, else the station you are
+        // docked at, else its first stop.
+        var fromHome = _market.UsesHome;
+        var home = q.StartMarket;
         var (plan, follow, ways) = await Task.Run(() =>
         {
             var p = book.PlanRun(q);
@@ -367,30 +369,43 @@ public sealed class RunStopRow
     public bool IsWayHome => WayText.Length > 0;
 }
 
-/// <summary>A follow-up deal at a stop: buy a load here and sell it there, or a way back where the run began.</summary>
+/// <summary>
+/// A follow-up deal at a stop, read as a sentence: a kind chip, the load and what it earns, then where to buy and sell it
+/// ("Buy here, sell at X · 20.4 ly away", or for a load bought one stop on "Fly 7.1 ly to X, buy there, then sell where the run began").
+/// </summary>
 public sealed class FollowUpRow(TradeHop h, HomeDeal? home, Action<TradeHop>? add)
 {
-    public bool IsHome { get; } = home is not null;
     public string WayText { get; } = home?.Way switch
     {
         HomeWay.Home => "HOME",
         HomeWay.NearHome => "NEAR HOME",
         HomeWay.Via => "VIA",
-        _ => "",
+        _ => "ONWARD",
     };
-    public string Commodity { get; } = CommodityCatalog.NameOf(h.Symbol);
-    public string TonnesText { get; } = $"{h.Tonnes:#,0} t";
-    /// <summary>Where it goes; for a load bought on the way, where it is bought.</summary>
-    public string Lead { get; } = home?.Way == HomeWay.Via ? "buy at " : "to ";
-    public string To { get; } = home?.Way == HomeWay.Via ? h.From.Station : h.To.Station;
-    public string ToSystem { get; } = home?.Way switch
+    public bool IsHome { get; } = home is not null;
+    public string WayTip { get; } = home?.Way switch
     {
-        HomeWay.Via => h.From.System,
-        HomeWay.NearHome => $"{h.To.System} · {TradeRoutesViewModel.Ly(home.HomeLy)} from the start",
-        _ => h.To.System,
+        HomeWay.Home => "Sold where the run began: the loop ends with a paying load",
+        HomeWay.NearHome => "Sold at a market near where the run began",
+        HomeWay.Via => "One more stop on the way: buy the load there and sell it where the run began",
+        _ => "Sold at a market near here that pays more; takes the run further",
     };
-    public string HopText { get; } = TradeRoutesViewModel.Ly(h.HopLy);
+    public string LoadText { get; } = $"{h.Tonnes:#,0} t";
+    public string Commodity { get; } = CommodityCatalog.NameOf(h.Symbol);
     public string ProfitText { get; } = "+" + Format.Credits(h.Profit);
+    /// <summary>The sentence: Lead, then the market (Station, System), then Tail.</summary>
+    public string Lead { get; } = home?.Way == HomeWay.Via
+        ? (h.FromLy is { } ly ? $"Fly {TradeRoutesViewModel.Ly(ly)} to" : "Fly to")
+        : "Buy here, sell at";
+    public string Station { get; } = home?.Way == HomeWay.Via ? h.From.Station : h.To.Station;
+    public string System { get; } = home?.Way == HomeWay.Via ? h.From.System : h.To.System;
+    public string Tail { get; } = home?.Way switch
+    {
+        HomeWay.Via => $", buy there, then sell where the run began ({TradeRoutesViewModel.Ly(h.HopLy)} on)",
+        HomeWay.Home => $" where the run began · {TradeRoutesViewModel.Ly(h.HopLy)} away",
+        HomeWay.NearHome => $" · {TradeRoutesViewModel.Ly(h.HopLy)} away" + (home.HomeLy is { } l ? $", {TradeRoutesViewModel.Ly(l)} from the start" : ""),
+        _ => $" · {TradeRoutesViewModel.Ly(h.HopLy)} away",
+    };
     public string Tip { get; } = (home?.Way switch
     {
         HomeWay.Via => $"One more stop: buy {h.Tonnes:#,0} t {CommodityCatalog.NameOf(h.Symbol)} at {h.From.Station} ({h.From.System}) for {Format.Credits(h.Buy)} each,\nsell where the run began, {h.To.Station}, for {Format.Credits(h.Sell)} each.",

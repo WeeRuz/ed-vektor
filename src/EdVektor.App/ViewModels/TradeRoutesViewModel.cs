@@ -103,7 +103,7 @@ public sealed class TradeRoutesViewModel : ObservableObject
         market.Changed += OnMarketChanged;
         market.HomeChanged += () =>
         {
-            OnPropertyChanged(nameof(FromHeader));
+            OnPropertyChanged(nameof(FromTip));
             OnPropertyChanged(nameof(AroundText));
             OnPropertyChanged(nameof(HasNoPosition));
             _ = PlanAsync();
@@ -231,8 +231,9 @@ public sealed class TradeRoutesViewModel : ObservableObject
 
     public bool HasNoPosition => _market.IsReady && _market.PlanOrigin is null;
 
-    /// <summary>"From you" or "From home" over the distance column.</summary>
-    public string FromHeader => _market.UsesHome ? "From home" : "From you";
+    /// <summary>The distance column's title; its tip says from where.</summary>
+    public string FromHeader => "Distance";
+    public string FromTip => _market.UsesHome ? "From your home station to where the trade starts" : "From you to where the trade starts";
     public string AroundText => _market.UsesHome ? $"Trades around your home station, {_market.Home!.Station}, from every price the app has kept."
         : "Trades around you from every price the app has kept.";
     public bool HasNoCargo => _market.IsReady && CargoTonnes() <= 0;
